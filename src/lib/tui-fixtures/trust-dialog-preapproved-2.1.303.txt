@@ -1,0 +1,28 @@
+# surface: trust-dialog-preapproved-2-1-303
+# parser: parseTrustDialog (src/lib/pty-auq.ts) - the folder-trust screen when the folder's .claude/settings.json pre-approves tool permissions (B250 A3)
+# cc-version: 2.1.303
+# captured: 2026-10-19, B250 QA run (e2e/qa-run.mjs): a live Haiku session in a throwaway project at the audit instance's hidden terminal; the project folder neutralised to /mock/qa-run/C01
+# anchors: Accessing workspace: | pre-approves | These will apply without asking. Only proceed if you trust this configuration. | No, continue without these permissions
+# expect: source trust-dialog with Claude Code's two labels once (caret on "No, continue without these permissions") and the warning block split into title, permission list and note
+---
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Accessing workspace:
+
+ /mock/qa-run/C01
+
+ Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from your team). If not, take a moment to review what's in this
+ folder first.
+
+ Claude Code'll be able to read, edit, and execute files here.
+
+ ⚠ This folder pre-approves 3 tool permissions in .claude/settings.json:
+   Bash(sleep:*), Bash(seq:*), and Bash(node:*)
+ These will apply without asking. Only proceed if you trust this configuration.
+
+ Security guide
+
+ ❯ No, continue without these permissions
+   Yes, I trust this folder
+
+ Enter to confirm · Esc to cancel

@@ -1,0 +1,29 @@
+# surface: permission-dangerous-rm-2-1-289
+# parser: parseAuqMenu (src/lib/pty-auq.ts) — Claude Code 2.1.289's permission prompt with its danger line and the auto-deny countdown
+# cc-version: 2.1.289
+# captured: 2026-10-05, B55: a live Haiku session in bypass mode (--dangerously-skip-permissions) driven through @lydell/node-pty + @xterm/headless at 89x26, asked to run `rm -f /tmp_probe_b55.txt; echo done`; the viewport as xterm translated it, trailing spaces kept where it drew them
+# anchors: Do you want to proceed? | Esc to cancel
+# expect: source permission, 2 options (Yes / No); the description under the title, the command between the two ╌ rules, the danger line as the reason and the auto-deny line as its own field
+---
+
+  Thought for 1s (ctrl+o to expand)
+
+● Bash(rm -f /tmp_probe_b55.txt; echo done)
+  ⎿  Waiting…
+
+─────────────────────────────────────────────────────────────────────────────────────────
+ Bash command
+ Remove file and echo done
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ rm -f /tmp_probe_b55.txt; echo done
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Dangerous rm operation on critical path: /tmp_probe_b55.txt
+ ⚠ Claude Code will automatically deny this request in 1:58, to avoid blocking progress  
+ on an unattended session
+ 
+ 
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No
+
+ Esc to cancel · Tab to amend

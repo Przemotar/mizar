@@ -1,0 +1,35 @@
+# surface: auq-preview-panel
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.284
+# captured: owner report 2026-09-28 (B11) - transcribed from his screenshot of the raw terminal (97x40) beside the launcher card; options with `preview` draw a framed side panel, and "Chat about this" carries no number on this version
+# anonymised: 2026-10-06 (O14) - the owner's own words replaced by neutral English of the same width, line for line; every glyph, indent, column and wrap point is the capture's
+# anchors: Enter to select | Chat about this
+# expect: two options (caret on 1, "(Recommended)" back on its label), no frame text in any label or description, the panel's content as the preview of option 1, the notes hint and the unnumbered chat row not read as descriptions
+---
+←  ☐ Choice ctrl  ☐ Task UI  ☐ Toggle ctrl  ☐ Select tint  ✔ Submit  →
+
+In Settings, picking one of a few options uses three controls today: big cards (Motion:    
+Subtle / Off), native radios (sound: Always / Only when… / Off) and a button pair (Claude Code 
+queue / After this turn). The on/off switches stay as they are. Which control goes    
+for all? 
+
+❯ 1. Segments, as Normal/Debug     ┌──────────────────────────────────────────────────────────┐
+     (Recommended)                 │ Motion                                                   │
+  2. Radio list with notes         │ ┌────────┬──────┐                                        │
+                                   │ │ Subtle │ Off  │                                        │
+                                   │ └────────┴──────┘                                        │
+                                   │ Shows where a pane goes when the layout changes.         │
+                                   │                                                          │
+                                   │ Sound                                                    │
+                                   │ ┌────────┬────────────────────────────┬─────┐            │
+                                   │ │ Always │ Only when I am not looking │ Off │            │
+                                   │ └────────┴────────────────────────────┴─────┘            │
+                                   │ Every finished turn and every question.                  │
+                                   └──────────────────────────────────────────────────────────┘
+
+                                     Notes: press n to add notes
+
+─────────────────────────────────────────────────────────────────────────────────────────────
+  Chat about this
+
+Enter to select · ↑/↓ to navigate · n to add notes · Tab to switch questions · Esc to cancel

@@ -1,0 +1,58 @@
+# surface: auq-quote-bar-review
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.274
+# captured: L15 s845 2026-09-17 09:4x - same AUDIT session as auq-quote-bar-4q, the REVIEW screen after the 4th answer
+# anonymised: 2026-10-06 (O14) - the owner's own words replaced by neutral English of the same width, line for line; every glyph, indent, column and wrap point is the capture's
+# anchors: Review your answers | Type something. | Chat about this | Enter to select
+# expect: the quote bar lands on an OPTION row (" |4. Type something."). A bar'd option row does not match the option shape at all, so it is swallowed as the DESCRIPTION of the row above it - the mechanism behind the owner's "Type something. - 4. Chat about this" in ONE option.
+---
+
+ ▐▛███▛█   Claude Code v2.1.274
+▝▜██████▀  Haiku 4.5 · Claude Max
+  ▝▝ ▝▝    ~/.claude-launcher/l15-project-before
+
+
+❯ Use the AskUserQuestion tool and ask me FOUR questions in ONE call. Each question needs a long text (about 200 characters), in plain words, with no markup at all (keep it simple and readable), and  
+  3 options with descriptions. Do nothing else.                                                                                                                                                         
+
+  Thought for 2s 
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☒ Role  ☒ Explain style  ☒ Ecosystem  ☒ Testing  ✔ Submit  →    
+
+Review your answers
+
+ ● What is your main role in building software right now? 
+   → Frontend developer
+ │ ● How would you like Claude to explain complicated code or ideas to you by default?
+   → Short and direct     
+ ● Which kinds of tools and technologies do you use most in your daily work? 
+   → JavaScript/TypeScript ecosystem
+ │4. Type something.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+ 
+                                                                                                                          
+
+
+
+  
+  ❯ Use the AskUserQuestion tool and ask me FOUR questions in ONE call. Each question needs a long text (about 200 characters), in plain words, with no markup at all (keep it simple and readable),  
+    and 3 options with descriptions. Do nothing else.    

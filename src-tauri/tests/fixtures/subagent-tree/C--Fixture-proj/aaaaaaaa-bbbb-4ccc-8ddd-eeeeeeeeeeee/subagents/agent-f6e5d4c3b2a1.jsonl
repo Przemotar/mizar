@@ -1,0 +1,1 @@
+{"type":"assistant","sessionId":"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee","timestamp":"2026-08-03T15:07:00.000Z","message":{"model":"claude-3-5-haiku-latest","content":[{"type":"text","text":"nested reply"}],"usage":{"input_tokens":2,"cache_creation_input_tokens":0,"cache_read_input_tokens":8000,"output_tokens":15}}}

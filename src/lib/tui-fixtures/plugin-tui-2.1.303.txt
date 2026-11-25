@@ -1,0 +1,37 @@
+# surface: plugin-tui-2-1-303
+# parser: parsePluginTui (src/lib/pty-plugin-tui.ts)
+# cc-version: 2.1.303
+# captured: 2026-10-19, B250 QA run (case C36): a throwaway Haiku session, /plugin sent from the launcher composer right after an unknown command, the screen read through the app's own buffer capture (200x50); the session header, the remote-control row and the blank rows above the overlay dropped, the previous command's two answer rows kept, one marketplace name neutralised
+# anchors: Esc to go back | Discover plugins | Space to toggle
+# expect: the /plugin TUI on 2.1.303 (a 4-digit plugin count, the marketplace filter on one row) parses into its tab row and 5 plugin rows, caret on the first; the earlier answer rows above the overlay are not part of the screen
+---
+● Unknown command: /notacommand
+
+● Args from unknown skill: hello
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+   Plugins  Discover   Installed   Marketplaces   Errors   Stats
+
+   Discover plugins (1/3703)
+   ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+   │ ⌕ Search…                                                                                                                                                                                      │
+   ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+    All 3703 · Anthropic Directory 3601 · claude-plugins-official 313 · example-skills 4 · +4 more  (ctrl+s to filter by marketplace)
+
+   ❯ ◯ frontend-design · Anthropic Directory · 1.3M installs
+       Frontend design skill for UI/UX implementation
+
+     ◯ Superpowers · Anthropic Directory · 1.1M installs
+       Core skills library for Claude Code: TDD, debugging, collab…
+
+     ◯ code-review · Anthropic Directory · 477.6K installs
+       Automated code review for pull requests using multiple spec…
+
+     ◯ context7 · Anthropic Directory · 441.5K installs
+       Upstash Context7 MCP server for up-to-date documentation lo…
+
+     ◯ skill-creator · Anthropic Directory · 429K installs
+       Create new skills, improve existing skills, and measure ski…
+    ↓ more below
+
+   Type to search · Space to toggle · Enter to view · Esc to go back

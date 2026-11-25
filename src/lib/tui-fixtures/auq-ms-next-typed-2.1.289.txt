@@ -1,0 +1,34 @@
+# surface: auq-ms-next-typed-2-1-289
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.289
+# captured: 2026-10-05, B58: a live Haiku session driven through @lydell/node-pty + @xterm/headless at 84x34 - a two-question AskUserQuestion, question 1 multi-select; the probe moved the caret to "Type something", typed "Pick yourself", then pressed Down and Enter. Screen: typed text
+# anchors: Enter to select
+# expect: multi-select, 5 rows; row 4 is the operator's text, ticked, caret on it; the Next row under it is not its description
+---
+ ▐▛███▛█   Claude Code v2.1.289
+▝▜██████▀  Haiku 4.5 · Claude Max
+ ▝▝   ▝▝   ~\work\demo    
+
+
+❯ Call the AskUserQuestion tool exactly once with TWO questions. Question 1: header 
+  'Sources', question 'Which newsletters are a model for us?', multiSelect true,    
+  options 'Simon Willison', 'Latent Space', 'Import AI'. Question 2: header         
+  'Format', question 'Which format?', multiSelect false, options 'Short', 'Long'.   
+  Do nothing else.
+
+  Thought for 1s (ctrl+o to expand)
+────────────────────────────────────────────────────────────────────────────────────
+←  ☒ Sources  ☐ Format  ✔ Submit  →
+
+Which newsletters are a model for us?
+
+  1. [ ] Simon Willison
+  2. [ ] Latent Space
+  3. [ ] Import AI
+❯ 4. [✔] Pick yourself
+     Next
+────────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · ctrl+g to edit in Notepad · Esc to 
+cancel

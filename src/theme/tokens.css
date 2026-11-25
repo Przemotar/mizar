@@ -1,0 +1,427 @@
+/* ============================================================
+   B191 (owner 2026-10-14: "I want colours changeable in one place later"): EVERY colour role of
+   the app, for both themes, lives in this file. Components read roles (`var(--fg-muted)`), never
+   literal colours; `src/theme/__tests__/no-literal-colours.test.ts` refuses a literal anywhere
+   else. How to change the look: DESIGN.md § "How to change the look".
+   Theme switch: `html.dark` / `:root.dark` is dark, `:root:not(.dark)` light - the selectors
+   below are the ones the app has always used; keep them, their specificity is load-bearing.
+   Imported once, first thing in styles.css (Tailwind reads the @theme palette from here).
+   ============================================================ */
+
+/* ---------------------------------------------------------------- raw palette (Tailwind @theme) */
+@theme {
+  /* --- Stone palette (OKLCH) --- */
+  --color-stone-50: oklch(0.985 0.002 75);
+  --color-stone-100: oklch(0.970 0.005 75);
+  --color-stone-200: oklch(0.930 0.008 75);
+  --color-stone-300: oklch(0.870 0.010 75);
+  --color-stone-400: oklch(0.720 0.015 75);
+  --color-stone-500: oklch(0.560 0.015 75);
+  --color-stone-600: oklch(0.450 0.015 75);
+  --color-stone-700: oklch(0.370 0.012 75);
+  --color-stone-800: oklch(0.270 0.010 75);
+  --color-stone-900: oklch(0.190 0.008 75);
+  --color-stone-950: oklch(0.130 0.006 75);
+
+  /* --- Amber brand --- */
+  --color-amber-500: oklch(0.79 0.16 82);
+  --color-amber-600: oklch(0.70 0.15 75);
+  --color-amber-700: oklch(0.58 0.13 60);
+
+  /* --- Semantic --- */
+  --color-emerald-600: oklch(0.59 0.14 150);
+  --color-red-600: oklch(0.58 0.20 25);
+  --color-blue-500: oklch(0.60 0.16 240);
+
+  /* --- Shadows v2 (T311 session 116) --- */
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.05);
+  --shadow-md: 0 4px 8px oklch(0 0 0 / 0.08), 0 1px 2px oklch(0 0 0 / 0.05);
+  --shadow-lg: 0 8px 24px oklch(0 0 0 / 0.10), 0 2px 4px oklch(0 0 0 / 0.06);
+  --shadow-xl: 0 16px 40px oklch(0 0 0 / 0.14), 0 4px 8px oklch(0 0 0 / 0.08);
+}
+
+/* ---------------------------------------------------------------- roles (from styles.css) */
+/* ============================================================
+   Semantic tokens (layer 2)
+   ============================================================ */
+
+/* s790 — two tokens were REFERENCED but never DECLARED anywhere:
+   `--accent-amber` (50 uses across 31 files) and `--border-subtle` (12 uses).
+   Consequences we measured before this fix:
+     1. two different ambers on screen at once — app chrome painted `--accent`, while the whole
+        message body (Bash prompts, edit markers, blockquote rails, links, final-answer frames,
+        resume "You" labels, slash + model pickers, dropdown checkmarks, cross-pane search hits)
+        fell back to a hardcoded `#b45309`;
+     2. every alternate theme was broken INSIDE the transcript — Nord's blue, Dracula's purple and
+        claude-code's terracotta restyled the chrome and left the message body amber;
+     3. three sites carried NO fallback (ViewModeToggle's selected-✓, TodoWriteToolUI's in-progress
+        marker), so they resolved to the inherited text colour and "selected" looked identical to
+        "not selected".
+   Every theme block below re-declares `--accent` / `--border` on the SAME element (html), so
+   aliasing here resolves per-theme automatically — one declaration repairs all 50 sites and all
+   five variants. The hardcoded `var(--accent-amber, #b45309)` fallbacks scattered through the
+   components are now dead code (a declared var never reaches its fallback); they get swept
+   separately so this change stays a one-line behavioural fix.
+   Direction of travel: these are ALIASES, not a second namespace — the call sites migrate to
+   `--accent` / `--border` and then these two lines get deleted. */
+:root {
+  --accent-amber: var(--accent);
+  --border-subtle: var(--border);
+  /* s792 — ONE colour for an engaged launch option.
+     The three launch chips shipped in three different hues: `skip perms` amber (the app accent),
+     `sys-prompt` a raw purple literal and `worktree` a raw blue literal — the blue chosen, per its
+     own code comment, specifically to spare amber, while the chip right next to it used amber
+     anyway. Two of the three were hardcoded, so no theme could touch them.
+     Blue, not amber: these are persistent SETTINGS, and the ratified T1367 rule reserves amber for
+     "waiting for you". A toggle that wears the attention colour is why the real attention signal
+     could not win. */
+  --chip-on: oklch(0.68 0.11 220);
+  /* R52: the subagent viewer's frame and label - a semantic token, not a raw palette colour. */
+  --subagent: var(--color-blue-500);
+}
+
+html.dark,
+.dark {
+  color-scheme: dark;
+  /* s822 redesign — FOUR stepped near-blacks, one lightness step apart, cold hue 265.
+     base = the transcript (what you read for 8 h) · surface = chrome that frames it (sidebar,
+     header, composer) · elevated = hover / cards / menus · overlay = popovers on top of cards.
+     Each step is visible against its neighbour without a border; borders are hairlines only. */
+  --bg-base: oklch(0.145 0.004 265);
+  --bg-surface: oklch(0.175 0.005 265);
+  --bg-elevated: oklch(0.215 0.006 265);
+  --bg-overlay: oklch(0.255 0.007 265);
+  --bg-hover: oklch(1 0 0 / 0.05);
+  /* L004 finding 4, B190: active rows take a teal tint (the switches' --chip-on), amber stays "needs you". */
+  --bg-active: color-mix(in oklch, var(--chip-on) 16%, transparent);
+  --fg-primary: oklch(0.93 0.004 75);
+  --fg-secondary: oklch(0.78 0.006 75);
+  --fg-muted: oklch(0.66 0.008 75);      /* ~5.1:1 on base, ~4.6:1 on elevated (AA) */
+  --border: oklch(1 0 0 / 0.08);
+  --border-strong: oklch(1 0 0 / 0.16);
+  /* B554: the ring of the pane you are in (3 px, near-text ink) */
+  --pane-focus-ring: var(--color-stone-200);
+  --accent: var(--color-amber-600);
+  --accent-hover: var(--color-amber-500);
+  --accent-fg: var(--color-stone-950);   /* text ON the accent — never white on amber */
+  --ring: oklch(0.78 0.006 75);          /* B174: neutral (= --fg-secondary), not amber */
+  --scrim: oklch(0 0 0 / 0.55);
+  --user-msg-bg: oklch(0.40 0.06 255);
+  --user-msg-fg: oklch(0.95 0.012 255);
+  /* Audit M8 (s850): TEXT shades of the semantic hues. The fills (emerald-600, red-600, amber-600)
+     were used as text and measured 2.1-3.7:1; each shade below clears 4.5:1 on every surface step
+     of its theme (scratch contrast script over the oklch values). */
+  --accent-text: var(--accent);
+  --lc-skill-text: oklch(0.62 0.18 280);
+  --fg-ok: oklch(0.72 0.14 150);
+  --fg-warn: var(--color-amber-600);
+  --fg-danger: oklch(0.72 0.16 25);
+  --fg-thinking: oklch(0.72 0.12 280);
+  /* T1843 visual audit H2: code (fenced blocks + the file editor) is themed from these roles,
+     never from a library palette - oneDark kept code dark on white paper. Hues are the cold set;
+     each clears AA on --code-bg. */
+  --code-bg: var(--bg-elevated);
+  --code-fg: var(--fg-primary);
+  --code-comment: var(--fg-muted);
+  --code-punct: var(--fg-secondary);
+  --code-keyword: oklch(0.78 0.11 300);
+  --code-string: oklch(0.80 0.11 150);
+  --code-number: oklch(0.82 0.10 70);
+  --code-function: oklch(0.80 0.09 230);
+  --code-type: oklch(0.82 0.08 190);
+  --code-tag: oklch(0.78 0.10 25);
+  --code-selection: oklch(0.70 0.08 240 / 0.28);
+}
+
+html:not(.dark),
+:root:not(.dark) {
+  color-scheme: light;
+  /* s822 — the same four steps, inverted in ROLE not in value: the transcript is the
+     brightest surface (paper), chrome steps down into stone. */
+  --bg-base: #ffffff;
+  --bg-surface: var(--color-stone-50);
+  --bg-elevated: var(--color-stone-100);
+  --bg-overlay: #ffffff;
+  --bg-hover: var(--color-stone-100);
+  /* L004 finding 4, B190: active rows take a teal tint (the switches' --chip-on), amber stays "needs you". */
+  --bg-active: color-mix(in oklch, var(--chip-on) 16%, transparent);
+  --fg-primary: var(--color-stone-900);
+  --fg-secondary: var(--color-stone-700);
+  --fg-muted: var(--color-stone-600);
+  --border: var(--color-stone-200);
+  --border-strong: var(--color-stone-300);
+  --pane-focus-ring: var(--color-stone-800);
+  --accent: var(--color-amber-700);
+  --accent-hover: var(--color-amber-600);
+  --accent-fg: var(--color-stone-950);  /* white on amber-700 = 4.4:1; near-black clears AA */
+  --ring: var(--color-stone-600);        /* B174: neutral, not amber */
+  --scrim: oklch(0.2 0.01 75 / 0.45);
+  /* Audit M8 (s850): the light text shades - amber-700 as text is 4.45:1 on white and 4.17:1 on
+     its own tint; these clear 5.4:1 or more on white, stone-50 and stone-100. */
+  --accent-text: oklch(0.50 0.12 55);
+  /* R53: the skill reader's name - the dark purple is 3.5:1 on the light surface. */
+  --lc-skill-text: oklch(0.48 0.19 280);
+  --fg-ok: oklch(0.48 0.12 150);
+  --fg-warn: oklch(0.50 0.12 55);
+  --fg-danger: oklch(0.50 0.19 25);
+  --fg-thinking: oklch(0.50 0.14 280);
+  /* s836 point 14 / F15 (s835 audit, `pnpm gate` scan): `--chip-on` was declared ONCE, in :root,
+     so the light theme inherited a blue tuned for a near-black background. Measured on the light
+     scan: "skip perms" 2.66:1 in ALL 20 states, "claudemd-only" 2.55:1 - the chip sits in fixed
+     chrome, so every state carried it. Same hue, dark enough for white paper. */
+  --chip-on: oklch(0.45 0.13 220);
+  --subagent: var(--color-blue-700); /* R50 follow-up: blue-600 measured 4.34:1 at 12px */
+  /* T1843 H2: the same code roles, dark enough for stone-100 (AA). */
+  --code-bg: var(--bg-surface);
+  --code-fg: var(--fg-primary);
+  --code-comment: var(--fg-muted);
+  --code-punct: var(--fg-secondary);
+  --code-keyword: oklch(0.45 0.15 300);
+  --code-string: oklch(0.45 0.12 150);
+  --code-number: oklch(0.48 0.12 60);
+  --code-function: oklch(0.45 0.13 240);
+  --code-type: oklch(0.45 0.09 200);
+  --code-tag: oklch(0.48 0.15 25);
+  --code-selection: oklch(0.60 0.10 240 / 0.22);
+}
+
+/* the action shimmer's light (SpinnerRow) */
+:root {
+  --lc-shimmer-highlight: rgba(150, 150, 150, 0.95);
+}
+:root.dark {
+  --lc-shimmer-highlight: rgba(255, 255, 255, 0.85);
+}
+
+/* tool-result / diff / status roles */
+:root {
+  --lc-error: #b91c1c; /* R50 follow-up: red-600 was 4.37:1 as 11px text on the sidebar */
+  --lc-success: #16a34a;
+  --lc-warning: #b45309;
+  --lc-permission: #b45309;
+  --lc-remember: #6366f1;
+  --lc-diff-added: #15803d; /* R50: green-600 was 3.3:1 as a 12px counter on light paper */
+  --lc-diff-removed: #dc2626;
+  --lc-diff-added-bg: rgba(22, 163, 74, 0.12);
+  --lc-diff-removed-bg: rgba(220, 38, 38, 0.12);
+  --lc-diff-added-dim: rgba(22, 163, 74, 0.4);
+  --lc-diff-removed-dim: rgba(220, 38, 38, 0.4);
+  /* L16 point 4 (owner, s845 11:03): the CHANGED FRAGMENT inside a line, in a stronger tint than
+     the line's own wash - a 3-character edit at the start of a 500-character wrapped line read as
+     "the same text replaced by the same text". Same hue, ~3x the alpha. */
+  --lc-diff-added-word-bg: rgba(22, 163, 74, 0.38);
+  --lc-diff-removed-word-bg: rgba(220, 38, 38, 0.38);
+}
+
+:root.dark {
+  --lc-error: #ef4444;
+  --lc-success: #22c55e;
+  --lc-warning: #d97706;
+  --lc-permission: #d97706;
+  --lc-remember: #818cf8;
+  --lc-diff-added: #22c55e;
+  --lc-diff-removed: #ef4444;
+  --lc-diff-added-bg: rgba(34, 197, 94, 0.18);
+  --lc-diff-removed-bg: rgba(239, 68, 68, 0.18);
+  --lc-diff-added-dim: rgba(34, 197, 94, 0.5);
+  --lc-diff-removed-dim: rgba(239, 68, 68, 0.5);
+  --lc-diff-added-word-bg: rgba(34, 197, 94, 0.45);
+  --lc-diff-removed-word-bg: rgba(239, 68, 68, 0.45);
+}
+
+/* ---------------------------------------------------------------- roles (from shell.css) */
+/* fallbacks that predate the theme blocks above; they lose to `html.dark` / `:root:not(.dark)` */
+:root {
+  --bg-overlay: var(--bg-elevated);
+  --accent-fg: var(--color-stone-950);
+  --scrim: oklch(0 0 0 / 0.55);
+}
+
+/* B88/B98/B99: the pane signal's orange (shell.css, "working vs waiting") */
+:root {
+  --lc-sig: #ea580c;
+  --lc-sig-text: #c2410c;
+}
+:root.dark {
+  --lc-sig: #fb923c;
+  --lc-sig-text: #fdba74;
+}
+
+/* B188 "Ink & honey": dialogs, popovers, menus and the asking cards (shell.css § B188) */
+/* ---------------------------------------------------------------- tokens (no :root overrides of
+   existing tokens: the main window reads none of these) */
+:root.dark {
+  --lc-float-pop: oklch(0.215 0.010 265);
+  --lc-float-panel-top: oklch(0.225 0.010 265);
+  --lc-float-panel-bot: oklch(0.198 0.009 265);
+  --lc-float-raise: oklch(0.262 0.010 265);   /* selected / highlighted rows: text 12.6:1, muted 5.8:1 */
+  --lc-float-recess: oklch(0.185 0.008 265);
+  --lc-float-band: oklch(0.178 0.008 265);
+  --lc-float-well: oklch(0.152 0.007 265);
+  --lc-float-hover: oklch(1 0 0 / 0.06);
+  --lc-float-hairline: oklch(1 0 0 / 0.09);
+  --lc-float-edge: oklch(1 0 0 / 0.13);
+  --lc-float-highlight: oklch(1 0 0 / 0.06);
+  --lc-float-muted: oklch(0.70 0.008 75);
+  --lc-float-kbd: oklch(1 0 0 / 0.06);
+  --lc-float-shadow: 0 24px 56px -12px oklch(0 0 0 / 0.70), 0 8px 18px -8px oklch(0 0 0 / 0.55);
+  --lc-float-scrim: oklch(0.06 0.008 265 / 0.62);
+}
+:root:not(.dark) {
+  --lc-float-pop: #ffffff;
+  --lc-float-panel-top: #ffffff;
+  --lc-float-panel-bot: #ffffff;
+  --lc-float-raise: var(--color-stone-100);
+  --lc-float-recess: oklch(0.972 0.004 75);
+  --lc-float-band: oklch(0.982 0.003 75);
+  --lc-float-well: oklch(0.982 0.003 75);
+  --lc-float-hover: oklch(0.955 0.005 75);
+  --lc-float-hairline: var(--color-stone-200);
+  --lc-float-edge: oklch(0.86 0.006 75);
+  --lc-float-highlight: transparent;
+  --lc-float-muted: var(--color-stone-600);
+  --lc-float-kbd: var(--color-stone-50);
+  --lc-float-shadow: 0 24px 56px -16px oklch(0.25 0.02 60 / 0.28), 0 6px 14px -6px oklch(0.25 0.02 60 / 0.16);
+  --lc-float-scrim: oklch(0.22 0.010 75 / 0.36);
+}
+/* The ACTION colour: a wheat honey, lighter and less saturated than the "needs you" amber
+   (amber-600 0.70 0.15 75): ΔE(OKLab) 0.112 to the signal, ink 9.8-11.3:1. Same in both themes. */
+:root {
+  --lc-act-top: oklch(0.845 0.110 88);
+  --lc-act-bot: oklch(0.805 0.118 84);
+  --lc-act-hover-top: oklch(0.87 0.105 90);
+  --lc-act-hover-bot: oklch(0.83 0.112 86);
+  --lc-act-press: oklch(0.77 0.115 81);
+  --lc-act-rim: oklch(0.60 0.100 76);
+  --lc-act-ink: oklch(0.20 0.030 60);
+  --lc-act-sheen: oklch(1 0 0 / 0.30);
+}
+:root.dark { --lc-act-disabled-bg: oklch(1 0 0 / 0.07); --lc-act-disabled-fg: oklch(0.70 0.008 75); }
+:root:not(.dark) { --lc-act-disabled-bg: var(--color-stone-100); --lc-act-disabled-fg: var(--color-stone-600); }
+
+/* B188: a destructive confirm is red, never the honey commit colour */
+:root.dark { --lc-danger-fill: oklch(0.55 0.19 25); --lc-danger-fill-hover: oklch(0.59 0.19 25); }  /* white text 5.4:1 */
+:root:not(.dark) { --lc-danger-fill: #b91c1c; --lc-danger-fill-hover: #a51818; }                  /* white text 6.5:1 */
+
+/* ================================================================ B191: roles that were literal
+   colours in component CSS and TSX. Same values as before the move (no visible change); a role
+   that only one surface uses is named after that surface. */
+:root {
+  /* text on a saturated fill (the destructive confirm, the Windows close button's hover) */
+  --fg-on-danger: #fff;
+  --switch-knob: #fff;
+  /* the terminal's ground (side panel terminal, xterm surfaces) */
+  --terminal-bg: #09090b;
+  /* the orange of a pane-drop target and of the composer's notices */
+  --drop-target: oklch(0.74 0.18 60);
+  --drop-target-glow: oklch(0.74 0.18 60 / 0.30);
+  --drop-target-bg: oklch(0.74 0.18 60 / 0.10);
+  --notice-text: oklch(0.55 0.16 60);
+  --notice-border: oklch(0.74 0.18 60 / 0.45);
+  --notice-border-soft: oklch(0.74 0.18 60 / 0.35);
+  --notice-bg: oklch(0.74 0.18 60 / 0.08);
+  --input-focus-halo: oklch(0.58 0.13 60 / 0.10);
+  /* blue (blue-500) washes: the worktree tag, the update pill */
+  --worktree-tag-bg: oklch(0.60 0.16 240 / 0.10);
+  --update-pill-bg: oklch(0.60 0.16 240 / 0.12);
+  --update-pill-border: oklch(0.60 0.16 240 / 0.35);
+  --update-pill-bg-hover: oklch(0.60 0.16 240 / 0.2);
+  /* red (red-600) washes: a sidebar tab's badge, the over-budget pill */
+  --danger-wash: oklch(0.58 0.20 25 / 0.10);
+  --over-budget-bg: oklch(0.58 0.20 25 / 0.12);
+  --over-budget-border: oklch(0.58 0.20 25 / 0.35);
+  --over-budget-bg-hover: oklch(0.58 0.20 25 / 0.18);
+  /* shadows by surface */
+  --shadow-menu: 0 8px 24px oklch(0 0 0 / 0.28);
+  --shadow-panel: 0 10px 28px oklch(0 0 0 / 0.28);
+  --shadow-popover: 0 8px 24px rgba(0,0,0,.35);
+  --shadow-button: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --shadow-float-button: 0 4px 14px oklch(0 0 0 / 0.35);
+  --shadow-side-overlay: -8px 0 24px oklch(0 0 0 / 0.28);
+  --shadow-sidebar-peek: 10px 0 32px rgb(0 0 0 / 0.45), 2px 0 8px rgb(0 0 0 / 0.25);
+  /* the honey commit button's drop, its pressed shade and its key hint */
+  --lc-act-drop: oklch(0 0 0 / 0.30);
+  --lc-act-press-shade: oklch(0.20 0.03 60 / 0.35);
+  --lc-act-kbd-bg: oklch(0.20 0.03 60 / 0.14);
+  --lc-act-kbd-border: oklch(0.20 0.03 60 / 0.30);
+
+  /* ---- from TSX inline styles (B191 stage B) ---- */
+  /* the two screens drawn without the app around them: the crash screen (main.tsx ErrorBoundary)
+     and the "needs its desktop runtime" notice of a plain browser - zinc on near-black, both themes */
+  --fallback-bg: #09090b;
+  --fallback-fg: #fafafa;
+  --fallback-fg-soft: #d4d4d8;
+  --fallback-muted: #a1a1aa;
+  --fallback-error: #f87171;
+  --fallback-code-bg: #18181b;
+  --fallback-action: #fbbf24;
+  --fallback-action-fg: #09090b;
+  /* a thinking block's dashed rule and its wash (AssistantThinkingMessage) */
+  --thinking-rule: oklch(0.62 0.13 280 / 0.55);
+  --thinking-wash: color-mix(in oklch, oklch(0.62 0.13 280) 4%, transparent);
+  /* the skill chip's purple (SkillToolUI mixes its border and wash from it) */
+  --skill-accent: oklch(0.62 0.18 280);
+  /* a tool row's warning note (Bash timeout, file-edit note) */
+  --tool-note-warn: oklch(0.79 0.16 82);
+  /* diff counters (+N / -N) and allow / deny marks, same in both themes */
+  --lc-diff-added-fg: #16a34a;
+  --lc-diff-removed-fg: #dc2626;
+  /* the subagent strip's finished / failed marks */
+  --subagent-done: oklch(0.68 0.15 150);
+  --subagent-failed: oklch(0.62 0.2 25);
+  /* the spinner verb's shimmer light */
+  --lc-spin-highlight: oklch(0.96 0.06 88);
+  /* the recovery toast of a refused start: amber for his informed risk, red for a hard refusal */
+  --recovery-warn: oklch(0.74 0.16 70);
+  --recovery-warn-soft: oklch(0.74 0.16 70 / 0.45);
+  --recovery-warn-text: oklch(0.82 0.14 70);
+  --recovery-refused: oklch(0.58 0.20 25);
+  --recovery-refused-soft: oklch(0.58 0.20 25 / 0.4);
+  --recovery-refused-text: oklch(0.70 0.17 25);
+  /* the pane name's inline rename field */
+  --rename-field-halo: oklch(0.70 0.15 75 / 0.25);
+  /* a turn's error notice (TurnNotices mixes its border and wash from it) */
+  --notice-error: #f87171;
+  /* the large-CLAUDE.md warning in the session banner */
+  --banner-amber-wash: rgba(202, 138, 4, 0.08);
+  /* the image lightbox's backdrop (LIGHTBOX_OVERLAY_ALPHA in ImageLightbox.tsx is its alpha) */
+  --lightbox-scrim: rgba(0, 0, 0, 0.75);
+  /* B607: a badge laid on a picture (a thumbnail's number, its remove x): dark in both themes */
+  --on-image-badge: oklch(0.15 0.005 265 / 0.78);
+  --on-image-badge-hover: oklch(0.15 0.005 265 / 0.95);
+  --on-image-text: oklch(0.95 0 0);
+  /* behind a video or image in the file drawer */
+  --media-bg: #000;
+  /* more shadows by surface */
+  --shadow-side-panel: -8px 0 24px rgba(0,0,0,0.35);
+  --shadow-chip: 0 6px 20px rgb(0 0 0 / 0.25);
+  --shadow-popover-up: 0 -4px 16px rgba(0,0,0,0.12);
+  --shadow-dropdown: 0 4px 16px rgba(0,0,0,0.18);
+  --shadow-toast: 0 4px 16px rgba(0,0,0,0.4);
+}
+html.dark,
+.dark {
+  --demo-badge-fg: oklch(0.74 0.15 60);
+}
+html:not(.dark),
+:root:not(.dark) {
+  --demo-badge-fg: oklch(0.42 0.14 60);
+}
+:root.dark {
+  /* B217: a waiting pane's warm header tint and its glow */
+  --warm-header: oklch(0.70 0.15 65);
+  --warm-glow: oklch(0.70 0.15 75);
+  /* B188: a float's strong hairline in the dark theme */
+  --lc-float-border-strong: oklch(1 0 0 / 0.15);
+}
+:root:not(.dark) {
+  --warm-header: oklch(0.86 0.11 75);
+  --warm-glow: oklch(0.86 0.11 75);
+}
+
+/* B224: the dragged pane's card and the ghost card standing in a gap */
+:root {
+  --shadow-drag-card: 0 22px 52px rgb(0 0 0 / 0.30);
+  --shadow-drop-ghost: 0 6px 20px rgb(0 0 0 / 0.25);
+}
+:root.dark { --shadow-drag-card: 0 22px 52px rgb(0 0 0 / 0.55); }

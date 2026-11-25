@@ -1,0 +1,19 @@
+# surface: auq-menu
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: unknown
+# captured: s256, ~/.claude-launcher/captures/latest.txt — live session, hidden xterm buffer; the capture predates the practice of stamping the CC version, and no record names it
+# anonymised: 2026-10-06 (O14) - the owner's own words replaced by neutral English of the same width, line for line; every glyph, indent, column and wrap point is the capture's
+# anchors: Enter to select | Esc to cancel | Type something | Chat about this
+# expect: the single-question AskUserQuestion menu parses into 6 options with the caret on 1 and the tab titles read off the tab bar
+---
+←  [ ] First steps  [ ] Inbox  [ ] Testing  √ Submit  →
+Where do we really start this session? (the build is green and CI is quiet — a good moment.)
+> 1. Quick fix: lints + types (Recommended)  
+     2 messages, ~2 min in all. Clears two small tasks that slipped for 2.5 weeks.    
+  2. Project retro check    
+     The date passed 10 days ago. Summary: issues + analysis + notes.    
+  3. Vite vs webpack — decide
+  4. Mailbox sweep
+  5. Type something.
+  6. Chat about this
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel

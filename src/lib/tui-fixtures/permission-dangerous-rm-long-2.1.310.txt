@@ -1,0 +1,37 @@
+# surface: permission-dangerous-rm-long-2-1-310
+# parser: parseAuqMenu (src/lib/pty-auq.ts) - the dangerous-rm prompt with a wrapped one-line command (6 rows)
+# cc-version: 2.1.310
+# captured: 2026-10-26, B366: a live Haiku session in bypass mode driven through @lydell/node-pty + @xterm/headless at 89x30; the rm target is a root-level path that does not exist
+# anchors: Do you want to proceed?
+# expect: source permission, Yes / No; the command without its │ gutter, the description, the danger line as the reason, the countdown
+---
+  = sum(range(94)); print('ok')" && echo "step one finished with a fairly long trailing  
+  explanation so the row wraps" && rm -rf $S && echo done                                
+                                                                                         
+● Running the single probe command unchanged                                             
+  ⎿  $ S=/tmp_probe_b366_none; mkdir -p ./out && python -c "x0 = sum(range(3)); x1 =     
+     sum(range(10)); x2 = sum(range(17)); x3 = sum(range(24)); x4 = sum(range(31)); x5 = 
+     sum(range(38)); x6 = sum(range(45)); x7 = sum(range(52)); x8 = sum(range(59)); x9 = 
+     sum(range(66)); x10 = sum(range(73)); x11 = sum(ran…                                
+                                                                                         
+─────────────────────────────────────────────────────────────────────────────────────────
+ Bash command                                                                            
+ Run the single probe command unchanged                                                  
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ │ S=/tmp_probe_b366_none; mkdir -p ./out && python -c "x0 = sum(range(3)); x1 =         
+ │ sum(range(10)); x2 = sum(range(17)); x3 = sum(range(24)); x4 = sum(range(31)); x5 =   
+ │ sum(range(38)); x6 = sum(range(45)); x7 = sum(range(52)); x8 = sum(range(59)); x9 =   
+ │ sum(range(66)); x10 = sum(range(73)); x11 = sum(range(80)); x12 = sum(range(87)); x13 
+ │ = sum(range(94)); print('ok')" && echo "step one finished with a fairly long          
+ │ trailing explanation so the row wraps" && rm -rf $S && echo done                      
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Dangerous rm operation on critical path: /tmp_probe_b366_none                           
+ ⚠ Claude Code will automatically deny this request in 1:57, to avoid blocking progress  
+ on an unattended session                                                                
+                                                                                         
+                                                                                         
+ Do you want to proceed?                                                                 
+ ❯ 1. Yes                                                                                
+   2. No                                                                                 
+                                                                                         
+ Esc to cancel · Tab to amend                                                            

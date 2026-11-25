@@ -1,0 +1,23 @@
+# surface: permission-hook-ask-mcp-2-1-331
+# parser: parseAuqMenu (src/lib/pty-auq.ts) - an MCP tool's permission prompt asked by a PreToolUse hook ('ask'), its title and tool name scrolled off above ('↑ 10 more lines' under the options)
+# cc-version: 2.1.331
+# captured: 2026-11-24, B606: rebuilt from his report's screen (report 2026-11-24-1107, ~100 columns) with mock names: the MCP server, the tool, the hook's rule and the project path replaced
+# anchors: Do you want to proceed? | ↑ 10 more lines | Esc to cancel
+# expect: source permission, Yes / Yes, and don't ask again ... / No (the caret on 2, the wrapped path joined), the hook's reason kept
+---
+ │ (BXT, NXT, SXT) so Pause/Abort works. No ES6 module syntax; the snippet is eval-ed as a script, so
+#include does not work and a top-level return is a syntax error; `include` prepends files…
+ (ctrl+o to expand description)
+ │ Hook PreToolUse:mcp__mockserver__run_script requires confirmation for this tool:
+ │ Grey zone (CLAUDE.md §3): '\bMultiscaleTransform\b'. Needs user consent; record the decision in
+PREFERENCES.md. [settings]
+ settings.json to update hooks
+ Do you want to proceed?
+   1. Yes
+ ❯ 2. Yes, and don't ask again for mockserver — Run Script commands in /mock/claude-
+projects/alpha-astro
+   3. No
+↑ 10 more lines
+ Esc to cancel
+────────────────────────────────────────────────────────────────────────────────────────────────────
+──────────────────────────────────────────────────────────────────── alpha greeting startup ─

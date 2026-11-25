@@ -1,0 +1,34 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/**/*.test.{ts,tsx}",
+    "scripts/**/*.mjs",
+    "e2e/**/*.mjs",
+    "docs/redesign/**/*.mjs",
+    ".claude/skills/**/*.{mjs,ts}"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx,css}",
+    "scripts/**/*.mjs",
+    "e2e/**/*.mjs"
+  ],
+  "ignore": [
+    "src/generated/**"
+  ],
+  "ignoreDependencies": [
+    "@lydell/node-pty"
+  ],
+  "ignoreBinaries": [
+    "rustc",
+    "tasklist",
+    "pgrep",
+    "screencapture",
+    "caffeinate",
+    "script",
+    "vm_stat",
+    "osascript",
+    "sips",
+    "ffmpeg"
+  ],
+  "ignoreExportsUsedInFile": true
+}

@@ -1,0 +1,37 @@
+# surface: permission-dangerous-rm-tall-2-1-310
+# parser: parseAuqMenu (src/lib/pty-auq.ts) - the dangerous-rm prompt with a 40-row command, taller than the viewport
+# cc-version: 2.1.310
+# captured: 2026-10-26, B366: a live Haiku session in bypass mode driven through @lydell/node-pty + @xterm/headless at 89x30; the rm target is a root-level path that does not exist
+# anchors: Do you want to proceed?
+# expect: source permission, Yes / No; the title and opening rule scrolled off: the command cut at the top (…), the reason and the countdown kept
+---
+ │ x19 = sum(range(136))                                                                 
+ │ x20 = sum(range(143))                                                                 
+ │ x21 = sum(range(150))                                                                 
+ │ x22 = sum(range(157))                                                                 
+ │ x23 = sum(range(164))                                                                 
+ │ x24 = sum(range(171))                                                                 
+ │ x25 = sum(range(178))                                                                 
+ │ x26 = sum(range(185))                                                                 
+ │ x27 = sum(range(192))                                                                 
+ │ x28 = sum(range(199))                                                                 
+ │ x29 = sum(range(206))                                                                 
+ │ x30 = sum(range(213))                                                                 
+ │ x31 = sum(range(220))                                                                 
+ │ x32 = sum(range(227))                                                                 
+ │ x33 = sum(range(234))                                                                 
+ │ x34 = sum(range(241))                                                                 
+ │ x35 = sum(range(248))                                                                 
+ │ print('ok')                                                                           
+ │ " && rm -rf $S && echo done                                                           
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Dangerous rm operation on critical path: /tmp_probe_b366_none                           
+ ⚠ Claude Code will automatically deny this request in 1:57, to avoid blocking progress  
+ on an unattended session                                                                
+                                                                                         
+                                                                                         
+ Do you want to proceed?                                                                 
+ ❯ 1. Yes                                                                                
+   2. No                                                                                 
+                                                                                         
+ Esc to cancel · Tab to amend                                                            

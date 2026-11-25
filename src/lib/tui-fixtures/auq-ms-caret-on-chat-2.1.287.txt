@@ -1,0 +1,22 @@
+# surface: auq-ms-caret-on-chat-2-1-287
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.287
+# captured: 2026-10-01, B39 probe - a real claude 2.1.287 driven through node-pty into a one-question multi-select AskUserQuestion, Down one row at a time from the first option, the screen read from @xterm/headless at 120x40; the probe folder is a throwaway one
+# anchors: Enter to select | Chat about this
+# expect: four Downs from Apple: the caret is on Chat about this
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☐ Fruit  ✔ Submit  →
+
+Which fruits?
+
+  1. [ ] Apple
+         red
+  2. [ ] Pear
+         green
+  3. [ ] Type something
+     Submit
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 4. Chat about this
+
+Enter to select · ↑/↓ to navigate · ctrl+g to edit in Notepad · Esc to cancel

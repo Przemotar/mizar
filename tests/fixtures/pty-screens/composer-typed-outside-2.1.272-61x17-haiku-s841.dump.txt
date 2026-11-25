@@ -1,0 +1,22 @@
+=== tests/fixtures/pty-screens/composer-typed-outside-2.1.272-61x17-haiku-s841.raw (final screen, 61x17) ===
+ 0 |
+ 1 |
+ 2 |❯ Do not use any tool. Reply with one short sentence asking  
+ 3 |  me whether to proceed, and stop.                           
+ 4 |  
+ 5 |  Thought for 1s 
+ 6 |
+ 7 |⏺ Should I proceed with the tmux installation?
+ 8 |
+ 9 |✻ Cogitated for 1s · done 9:55 PM
+10 |                               
+11 |─────────────────────────────────────────────────────────────
+12 |❯ text typed outside the launcher
+13 |─────────────────────────────────────────────────────────────
+14 |  ctx: 14% | 5h: 54% | 7d: 27%/43%✓ | 708 cr | msg 43s | h…
+15 |  ⏸ manual mode on
+16 |
+composer block: row 12 rows 1 text "text typed outside the launcher"
+verdict: typed="text typed outside the launcher" suggestion=null
+cells[12]: ❯:fg-1 t:fg-1 e:fg-1 x:fg-1 t:fg-1 t:fg-1 y:fg-1 p:fg-1 e:fg-1 d:fg-1 o:fg-1 u:fg-1 t:fg-1 s:fg-1 i:fg-1 d:fg-1 e:fg-1 t:fg-1 h:fg-1 e:fg-1 l:fg-1 a:fg-1 u:fg-1 n:fg-1 c:fg-1 h:fg-1 e:fg-1 r:fg-1
+

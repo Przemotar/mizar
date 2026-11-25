@@ -1,0 +1,44 @@
+# surface: cost-tui
+# parser: parseUsageTui (src/lib/pty-usage-tui.ts) - /cost opens the SAME screen as /usage (measured s827, re-measured s847 on 2.1.278)
+# cc-version: 2.1.278
+# captured: s847 batch-8, 2026-09-20, the AUDIT instance (fresh session, port 1448) - /cost typed into the launcher composer, hidden parser buffer via Ctrl+Shift+B
+# note: names neutralised as in usage-tui. Rows 1-2 carry the emulator's differential-repaint smear ("pobreakdown" / "ne") exactly as captured - a fixture that cleaned it up would hide the one thing that makes this capture different from the /usage one.
+# anchors: these are independent characteristics | of your usage | Usage credits | Esc to cancel
+# expect: /cost parses through the SAME parser as /usage - the launcher owes both commands one card, not two
+---
+  Last 24h · these are independent characteristics of your usage, not a
+pobreakdown
+ne
+  90% of your usage was at >150k context
+   Longer sessions are more expensive even when cached. /compact mid-task,
+   /clear when switching to new tasks.
+
+  82% of your usage came from subagent-heavy sessions
+   Each subagent runs its own requests. Be deliberate about spawning them
+   — and consider configuring a cheaper model for simpler subagents.
+
+  65% of your usage came from sessions active for 8+ hours
+   These are often background/loop sessions. Continuous usage can add up
+   quickly so make sure it is intentional.
+
+  40% of your usage came from subagents under "worker-one"
+   If this runs frequently, consider configuring its subagents with a
+   cheaper model or tightening their prompts.
+
+  Skills                  % of usage
+  /demo-skill                     1%
+
+  Subagents               % of usage
+  worker-one                     40%
+  worker-one-high                 1%
+  worker-ui                       1%
+
+  MCP servers             % of usage
+  Example Server                  1%
+
+  d to day · w to week
+
+  Usage credits
+  Usage credits are off · /usage-credits to turn them on
+
+  Esc to cancel

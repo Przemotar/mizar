@@ -1,0 +1,164 @@
+{
+  "_what": "Perf budgets for `pnpm nightly`. `measured` is what the harness reported on the machine and date below; `max` is that number + the margin. A metric over `max` turns the nightly RED with a CARD line. The fix for a red is a profile, never a threshold bump — raising a number here is a decision, and it needs a new measurement and a new date.",
+  "_remeasure": "node scripts/perf-harness.mjs --fixture tests/fixtures/transcript-shapes.jsonl --panes 1,2,4 --repeats 3 --expand-diffs --label baseline --out /tmp/perf.json   — then take the MEDIAN per pane count, which is what the nightly compares",
+  "_metrics": {
+    "idleScriptMsPerSec": "main-thread JS per second while the panes sit idle with the transcript replayed — the number that made two open sessions unusable (s839)",
+    "scrollP95Ms": "rAF frame time p95 during a programmatic scroll; 16.7 ms is one frame at 60 Hz",
+    "longFramePct": "share of scroll frames over 32 ms. Measured 0 at every pane count, so +25 % would be 0 — a budget of 5 % is an ABSOLUTE floor, stated as such rather than dressed up as a measurement",
+    "documentNodes": "DOM nodes in the whole document. Near variance-free, so it catches a mount regression the timing metrics would have to be unlucky to see",
+    "scrollRenders": "T1882: React component renders during the 120-step programmatic scroll (perf-harness `counts.scroll.renders`). A COUNT, so it does not move with machine load; T1827 took it from ~6 per mounted row per step to the newly mounted rows only. `ratchet: true` = a green nightly that comes in under `measured` rewrites this file with the new median and `max` = it + `count_margin` (scripts/perf-ratchet.mjs)"
+  },
+  "count_margin": 0.1,
+  "_counts": "scrollRenders measured 2026-09-24 (s852 launcher worker) on Windows 10, headless Edge 153, median of 3 runs of `_remeasure` at commit 27a4694ccb. The 2-pane case is BIMODAL on identical runs (103 / 204 / 204: one extra Virtuoso commit re-renders every mounted row), so it is budgeted but does not ratchet — a lucky 103 would otherwise become a budget the ordinary run breaks.",
+  "measured_on": "2026-09-16",
+  "measured_by": "s842 launcher worker, median of 3 runs of the command in `_remeasure`. Observed spread on those runs, idleScriptMsPerSec: 1 pane 2.3-2.5, 2 panes 4.4-6.3, 4 panes 8.0-11.7 — the metric is that noisy, which is why the verdict is a median of 3 and why there is a load ceiling",
+  "machine": "macOS 25.5.0, 12 cores, headless Google Chrome, 1-minute load 2.9-3.1 during the baseline, harness under nice -n 19",
+  "fixture": "tests/fixtures/transcript-shapes.jsonl (31 replayable records, 12 mounted rows/pane, diffs EXPANDED)",
+  "_load": "1-minute load average above which the perf step is INCONCLUSIVE rather than red or green. MEASURED s842: the same code read 2.5 ms/s at load 2.3 and 3.9 ms/s at load 6.1, so a number taken on a busy machine is not evidence about the code. 4.0 on this 12-core box = a third of the cores busy.",
+  "max_load1": 4,
+  "_reported": "A metric with \"gate\": false is PRINTED with its reference number and never turns the nightly red. idleScriptMsPerSec is one: MEASURED s842, same commit, same fixture, 1-minute load 3.57 vs 3.21, median of 3 runs each — 4 panes read 7.8 ms/s standalone and 13.5 ms/s at the end of a full nightly. The carry-over from the release build in the step before it is larger than any regression this gate would be catching, so a verdict from it would be noise. It stays on the report as a trend line. The three gating metrics (scrollP95Ms, longFramePct, documentNodes) moved by under 5 % across every run of that day.",
+  "margin": 0.25,
+  "cases": {
+    "1": {
+      "idleScriptMsPerSec": {
+        "measured": 2.4,
+        "max": 3,
+        "gate": false
+      },
+      "scrollP95Ms": {
+        "measured": 17.4,
+        "max": 21.8
+      },
+      "longFramePct": {
+        "measured": 0,
+        "max": 5
+      },
+      "documentNodes": {
+        "measured": 656,
+        "max": 820
+      },
+      "scrollRenders": {
+        "measured": 103,
+        "max": 114,
+        "ratchet": true,
+        "measured_on": "2026-09-24"
+      }
+    },
+    "2": {
+      "idleScriptMsPerSec": {
+        "measured": 4.7,
+        "max": 5.9,
+        "gate": false
+      },
+      "scrollP95Ms": {
+        "measured": 17.4,
+        "max": 21.8
+      },
+      "longFramePct": {
+        "measured": 0,
+        "max": 5
+      },
+      "documentNodes": {
+        "measured": 1156,
+        "max": 1445
+      },
+      "scrollRenders": {
+        "measured": 204,
+        "max": 225,
+        "measured_on": "2026-09-24"
+      }
+    },
+    "4": {
+      "idleScriptMsPerSec": {
+        "measured": 8.8,
+        "max": 11,
+        "gate": false
+      },
+      "scrollP95Ms": {
+        "measured": 17.5,
+        "max": 21.9
+      },
+      "longFramePct": {
+        "measured": 0,
+        "max": 5
+      },
+      "documentNodes": {
+        "measured": 2160,
+        "max": 2700
+      },
+      "scrollRenders": {
+        "measured": 461,
+        "max": 508,
+        "ratchet": true,
+        "measured_on": "2026-09-24"
+      }
+    }
+  },
+  "long": {
+    "_what": "R37 (2026-09-30): the LONG synthetic transcript - 1 427 records, 120 turns, Markdown with tables and code, Bash / Edit / Write / Read / Agent, generated by scripts/gen-perf-fixture.mjs (deterministic, no owner data). The short fixture above mounts 12 rows per pane and stayed green while real sessions went over budget; this one is the size of a real session. One run per pane count (the harness takes minutes on it); max = measured + 25 %.",
+    "fixture": "tests/fixtures/transcript-long-synthetic.jsonl",
+    "measured_on": "2026-09-30",
+    "measured_by": "maintainer session, one run of `node scripts/perf-harness.mjs --fixture tests/fixtures/transcript-long-synthetic.jsonl --panes 1,4,6 --expand-diffs`",
+    "machine": "Windows 10, local Chrome, no load guard (Windows has no load average)",
+    "_note": "scrollP95Ms at 1 and 6 panes is ABOVE the short fixture's 21.8 ms budget - that is R06, still open (the last ~3 ms). These budgets pin today's cost so it cannot grow; they are not a claim that it is fine.",
+    "cases": {
+      "1": {
+        "idleScriptMsPerSec": {
+          "measured": 2.7,
+          "max": 3.4,
+          "gate": false
+        },
+        "scrollP95Ms": {
+          "measured": 23.1,
+          "max": 28.9
+        },
+        "longFramePct": {
+          "measured": 0.8,
+          "max": 5
+        },
+        "documentNodes": {
+          "measured": 1517,
+          "max": 1896
+        }
+      },
+      "4": {
+        "idleScriptMsPerSec": {
+          "measured": 11.5,
+          "max": 14.4,
+          "gate": false
+        },
+        "scrollP95Ms": {
+          "measured": 22.1,
+          "max": 27.6
+        },
+        "longFramePct": {
+          "measured": 0.8,
+          "max": 5
+        },
+        "documentNodes": {
+          "measured": 5205,
+          "max": 6506
+        }
+      },
+      "6": {
+        "idleScriptMsPerSec": {
+          "measured": 12,
+          "max": 15,
+          "gate": false
+        },
+        "scrollP95Ms": {
+          "measured": 27.9,
+          "max": 34.9
+        },
+        "longFramePct": {
+          "measured": 1.7,
+          "max": 5
+        },
+        "documentNodes": {
+          "measured": 5598,
+          "max": 6998
+        }
+      }
+    }
+  }
+}

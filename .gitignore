@@ -1,0 +1,60 @@
+node_modules/
+dist/
+.vite/
+*.log
+*.tsbuildinfo
+vite.config.d.ts
+vite.config.js
+
+# Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# Local session data
+/sessions/
+e2e-smoke.png
+
+# s813: e2e probe screenshot artifacts (regenerated on run)
+e2e/scroll-probe-*.png
+e2e/ledger-shot.png
+
+# s829 (D5): local shot output of render-audit / state-shots / settings-shots — regenerated per run,
+# never a baseline. A gate that writes into a committed dir can erase the evidence of a regression.
+#
+# s842: this used to be `screenshots/`, the whole directory — and `PUBLISH-WHITELIST.md` says
+# `allow screenshots/**`. In the published repo (a fresh `git init && git add -A`) the ignore won,
+# so the ten committed state PNGs never entered it and the README's hero image was a broken link on
+# GitHub. Every shot driver writes into a SUBDIRECTORY (`render-audit/`, `s829-states/`,
+# `s829-settings/`, `s830-*/`), so ignoring only subdirectories keeps `git status` clean after a
+# gate run AND lets the baselines ship. Named one by one rather than as `screenshots/*/` because
+# `export-check`'s no-git fallback reads this file with a three-shape parser, and a wildcard path
+# pattern there would swallow the PNGs again in exactly the mode that has no git to correct it.
+screenshots/render-audit/
+screenshots/s829-states/
+screenshots/s829-settings/
+screenshots/s830-readability/
+screenshots/s830-rebuild/
+screenshots/s830-resume-guard/
+screenshots/s845-l16/
+screenshots/live-check/
+reports/
+mailbox/
+
+# The owner's project list lives in the app config folder; the repo ships only agents-config.example.yaml.
+agents-config.yaml
+
+# Subagent worktrees (Claude Code)
+.claude/worktrees/
+
+# B109: built installers and the update feed (scripts/release-bundle.mjs)
+/release/
+
+# owner 2026-10-21: the last full release-check run (the weekly clock)
+.release-check-full
+.release-check-green
+.vitest-green
+.DS_Store
+
+# B556: the session-host sidecar copied in by scripts/release-bundle.mjs
+src-tauri/binaries/
+.eslintcache

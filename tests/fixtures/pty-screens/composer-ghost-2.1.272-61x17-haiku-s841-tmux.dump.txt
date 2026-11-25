@@ -1,0 +1,22 @@
+=== tests/fixtures/pty-screens/composer-ghost-2.1.272-61x17-haiku-s841-tmux.raw (final screen, 61x17) ===
+ 0 |
+ 1 |
+ 2 |❯ Do not use any tool. Reply with one short sentence asking  
+ 3 |  me whether to proceed, and stop.
+ 4 |
+ 5 |  Thought for 1s
+ 6 |
+ 7 |⏺ Should I proceed with the tmux installation?
+ 8 |
+ 9 |✻ Cogitated for 1s · done 9:55 PM
+10 |
+11 |─────────────────────────────────────────────────────────────
+12*|❯ yes
+13 |─────────────────────────────────────────────────────────────
+14 |  ctx: 14% | 5h: 54% | 7d: 27%/43%✓ | 708 cr | msg 43s | h…  
+15 |  ⏸ manual mode on · ← for agents
+16 |[g4] 0:2.1.272*       "✳ Tmux installation q" 21:55 15-Sep-26
+composer block: row 12 rows 1 text "yes"
+verdict: typed="" suggestion="yes"
+cells[12]: ❯:fg-1 y/DIM:fg-1 e/DIM:fg-1 s/DIM:fg-1
+

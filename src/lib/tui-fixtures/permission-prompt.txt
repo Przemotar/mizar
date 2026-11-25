@@ -1,0 +1,19 @@
+# surface: permission-prompt
+# parser: parseAuqMenu (src/lib/pty-auq.ts) — CC's native tool-permission prompt shares the AUQ menu shape
+# cc-version: 2.1.263
+# captured: s825 — live session, hidden xterm buffer (the `C:/tmp/s825-probe.txt` write probe)
+# anchors: Do you want to proceed? | Yes, and always allow | Esc to cancel
+# expect: 3 options, caret on Yes, the `Esc to cancel · Tab to amend` footer does NOT become option 3's description
+---
+  Writing probe marker file to specified directory
+  ⎿  $ echo probe > "C:/tmp/s825-probe.txt"
+────────────────────────────────────────────────────────────
+ Bash command
+   │ echo probe > "C:/tmp/s825-probe.txt"
+   Write probe marker file to specified directory
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and always allow access to this directory from
+      this project
+   3. No
+ Esc to cancel · Tab to amend

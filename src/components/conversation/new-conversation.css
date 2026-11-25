@@ -1,0 +1,234 @@
+/* T1838 - the New conversation style (mock v8 minus the editor links). No frames: actions are grey
+   rows so the agent's messages stand out. Tokens come from the app's semantic layer. */
+
+.lc-nc-item { min-width: 0; }
+.lc-nc-act {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--fg-muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.5;
+  min-width: 0;
+}
+.lc-nc-compact .lc-nc-act { padding: 1px 0; }
+.lc-nc-act:hover { color: var(--fg-secondary); }
+.lc-nc-act:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--ring)); outline-offset: 1px; }
+.lc-nc-ic { flex: none; align-self: center; color: var(--fg-muted); opacity: 0.8; }
+.lc-nc-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-nc-t b { font-weight: 500; color: var(--fg-secondary); }
+/* R48: a command in a step row is data (DESIGN: mono for data) - in the body font with tabular
+   figures "--short" read as "- -short". Mono at 12px sits on the 13px row's baseline. */
+.lc-nc-t b.lc-nc-cmd { font-family: var(--font-mono); font-size: 12px; font-weight: 400; font-variant-numeric: normal; }
+.lc-nc-split { display: flex; align-items: baseline; }
+.lc-nc-split > .lc-nc-tn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-nc-split > .lc-nc-r { flex: none; }
+.lc-nc-suffix { color: var(--fg-muted); }
+.lc-nc-r {
+  margin-left: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lc-nc-sp { flex: 1; min-width: 0; }
+.lc-nc-ch { flex: none; align-self: center; color: var(--fg-muted); }
+.lc-nc-add { color: var(--lc-diff-added, var(--lc-success)); }
+.lc-nc-del { color: var(--lc-diff-removed, var(--lc-error)); }
+.lc-nc-act.err, .lc-nc-act.err .lc-nc-t b, .lc-nc-act.err .lc-nc-ic { color: var(--lc-error); }
+
+.lc-nc-body { margin: 4px 0 6px 22px; }
+.lc-nc-dline {
+  margin: 0 0 4px;
+  font: 11.5px/1.4 var(--font-mono);
+  color: var(--fg-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+/* T1876 item 2c: ONE expanded-content box for every tool (mock v8 `.out`): mono, thin frame. */
+.lc-nc-out,
+.lc-nc-box {
+  margin: 0;
+  max-height: 360px;
+  overflow: auto;
+  padding: 6px 10px;
+  background: var(--bg-base);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: 12px/1.5 var(--font-mono);
+  color: var(--fg-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.lc-nc-lead { color: var(--fg-muted); }
+/* B402: the command (two lines, then "show command") stands on its own above the output */
+.lc-nc-leadwrap { display: block; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--border); white-space: normal; }
+.lc-nc-leadwrap > .lc-nc-lead { white-space: pre-wrap; }
+.lc-nc-leadwrap > .lc-nc-leadmore { display: block; margin-top: 2px; }
+/* A fixed number column, so 9 and 10 line up (each line is its own grid). */
+.lc-nc-ol { display: grid; grid-template-columns: 4ch 1fr; column-gap: 10px; }
+.lc-nc-ol .n,
+.lc-nc-dl .n {
+  color: var(--fg-muted);
+  opacity: 0.75;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.lc-nc-more {
+  all: unset;
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--fg-secondary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  cursor: pointer;
+}
+.lc-nc-more:hover { color: var(--fg-primary); }
+
+/* T1876 item 2d: the diff box (mock v8 `.diff`). Path header with +N -M, two number columns,
+   full-width tinted rows with a -/+ marker, collapsed context, "... N more hunks · show all". */
+.lc-nc-diff {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg-base);
+  margin: 0 0 4px;
+}
+.lc-nc-dh {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  font: 12px/1.5 var(--font-mono);
+  color: var(--fg-muted);
+  min-width: 0;
+}
+.lc-nc-dh .p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-secondary); }
+.lc-nc-dh.foot {
+  all: unset;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  border-top: 1px solid var(--border);
+  font: 12px/1.5 var(--font-mono);
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.lc-nc-dh.foot:hover { color: var(--fg-primary); background: var(--bg-hover); }
+.lc-nc-hunk.next { border-top: 1px dashed var(--border); }
+.lc-nc-dl {
+  display: grid;
+  grid-template-columns: 36px 36px 1fr;
+  font: 12px/1.55 var(--font-mono);
+  color: var(--fg-secondary);
+}
+.lc-nc-dl .n { padding-right: 8px; }
+.lc-nc-dl .x { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 8px 0 4px; min-width: 0; }
+.lc-nc-dl .m { display: inline-block; width: 1.4ch; color: var(--fg-muted); user-select: none; }
+.lc-nc-dl.a { background: var(--lc-diff-added-bg); color: var(--fg-primary); }
+.lc-nc-dl.d { background: var(--lc-diff-removed-bg); color: var(--fg-primary); }
+.lc-nc-dl.a .m { color: var(--lc-diff-added); }
+.lc-nc-dl.d .m { color: var(--lc-diff-removed); }
+.lc-nc-dl.gap .x { color: var(--fg-muted); font-style: italic; }
+
+/* T1876 follow-up (mock v8 "obok siebie"): the side-by-side diff. One grid per row, so the old and
+   the new line of a pair always share a height; a missing side is an empty, untinted cell. */
+.lc-nc-diff-seg { flex: none; margin-left: 4px; }
+.lc-nc-diff-seg > button { font-size: 11px; padding: 0 8px; min-height: 20px; }
+.lc-nc-sl {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 36px minmax(0, 1fr);
+  font: 12px/1.55 var(--font-mono);
+  color: var(--fg-secondary);
+}
+.lc-nc-sl .n {
+  padding-right: 8px;
+  color: var(--fg-muted);
+  opacity: 0.75;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.lc-nc-sl .n.r { border-left: 1px solid var(--border); }
+.lc-nc-sl .x { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 8px 0 4px; min-width: 0; }
+.lc-nc-sl .d { background: var(--lc-diff-removed-bg); color: var(--fg-primary); }
+.lc-nc-sl .a { background: var(--lc-diff-added-bg); color: var(--fg-primary); }
+.lc-nc-sl.gap { display: block; padding-left: 40px; }
+.lc-nc-sl.gap .x { color: var(--fg-muted); font-style: italic; }
+
+/* Groups: a header sentence, then the steps behind one thin rule (no card). */
+.lc-nc-grp { margin: 2px 0; }
+.lc-nc-gh {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 1px 0;
+  text-align: left;
+  cursor: pointer;
+  color: var(--fg-muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  min-width: 0;
+}
+.lc-nc-gh:hover { color: var(--fg-secondary); }
+/* B395 (review): the header text is a row of two: the phrases (with their gloss and fade,
+   .lc-nc-ghfade in styles.css) shrink and ellipsize, the tail (error count, duration) stays whole,
+   so a narrow pane never clips " · 2 errors" or draws two ellipses. `pre` keeps the tail's leading
+   separator space (a flex item drops it as a line start). */
+.lc-nc-ghtext { display: flex; align-items: baseline; min-width: 0; overflow: hidden; white-space: nowrap; }
+.lc-nc-ghtext > .lc-nc-gtail { flex: none; white-space: pre; }
+/* B231: the running gloss keeps the header's ellipsis on its own box */
+.lc-nc-ghfade > .lc-nc-ghshim { max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
+.lc-nc-gerr { color: var(--lc-error); font-weight: 590; cursor: pointer; }
+.lc-nc-items {
+  margin: 4px 0 2px 6px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.lc-nc-pass { display: inline-block; vertical-align: -1px; margin-left: 3px; }
+
+/* T1876 item 2a: the agent's prose is plain text, not a card. B205 (owner 2026-10-14: "there
+   should not be this vertical line left of the agent's message"): the thin rule of mock v8 is gone,
+   from the notes too; the class stays, it is what the live reply matches (B108). */
+.lc-nc-note {
+  color: var(--fg-secondary);
+  font-size: 13px;
+  margin: 2px 0;
+  white-space: pre-wrap;
+}
+.lc-nc-start { color: var(--fg-muted); }
+
+
+/* B184 (owner 2026-10-14, the Claude app): a picture the group looked at, small on its folded header */
+.lc-nc-gthumb { flex: none; height: 24px; max-width: 48px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); }
+/* B246 / B247: the header's picture opens the preview; its (+ -) opens the diffs */
+.lc-nc-gthumb { cursor: zoom-in; }
+.lc-nc-gthumb:hover { border-color: var(--fg-muted); }
+.lc-nc-gdiff { cursor: pointer; border-radius: 3px; }
+.lc-nc-gdiff:hover { background: var(--bg-hover); }
+.lc-nc-gthumb:focus-visible, .lc-nc-gdiff:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+/* B250 A10: every picture of the group on its header (up to three, then "+N"), and each image
+   read's own picture on its row */
+.lc-nc-gthumbs { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.lc-nc-gthumb-more { flex: none; font-size: 11px; color: var(--fg-muted); padding: 0 3px; border-radius: 3px; cursor: zoom-in; }
+.lc-nc-gthumb-more:hover { color: var(--fg-primary); background: var(--bg-hover); }
+.lc-nc-rthumb { flex: none; height: 18px; max-width: 36px; object-fit: cover; border-radius: 3px; border: 1px solid var(--border); cursor: zoom-in; margin-right: 6px; }
+.lc-nc-rthumb:hover { border-color: var(--fg-muted); }
+.lc-nc-rthumb:focus-visible, .lc-nc-gthumb-more:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }

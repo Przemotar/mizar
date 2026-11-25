@@ -1,0 +1,51 @@
+# surface: plugin-tui-loading-2-1-329
+# parser: parsePluginTui (src/lib/pty-plugin-tui.ts)
+# cc-version: 2.1.329
+# captured: 2026-11-20, readers audit QA run (case C36, step 07): a live Haiku session, /plugin sent from the composer, Claude Code's own screen while the marketplace loads; the banner and the folder path left out
+# anchors: Loading plugins | Esc to close
+# expect: the loading frame of /plugin is the plugin card already, with no rows and Claude Code's loading line
+---
+
+● Unknown command: /notacommand
+
+● Args from unknown skill: hello
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Plugins  Discover   Installed   Marketplaces   Errors   Stats
+
+ ✶ Loading plugins…
+
+ ←/→ to switch · Esc to close

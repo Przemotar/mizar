@@ -1,0 +1,38 @@
+# surface: compact-progress-start
+# parser: extractCompactProgress (src/lib/pty-activity.ts)
+# cc-version: 2.1.272
+# captured: s839 2026-09-15 19:25-19:26 — live interactive `claude` on a 200x50 pty (no -p/--print) in a trusted scratch dir: ONE model turn, then `/compact`, the raw byte log recorded with timestamps and replayed through @xterm/headless at the same grid, rows taken with translateToString(true); this frame is 0.2 s after the submit
+# anchors: Compacting conversation | esc to interrupt
+# expect: the FIRST seconds of a compaction parse into a progress row with a percent and NO elapsed — Claude Code does not print the `(Ns)` until ~16 s in, so the launcher's row must not require it
+---
+      272 +waiting for the hand that needs it,                                                                                                                                                   
+      273 +the traveler, the lost, the late,                                                                                                                                                     
+      274 +the one who stands at some dark crossroads                                                                                                                                            
+      275 +and does not know which way to wait.                                                                                                                                                  
+      276 +                                                                                                                                                                                      
+      277 +For them I drew the river first.                                                                                                                                                      
+      278 +For them the bridge, the moss, the track.                                                                                                                                             
+      279 +For them the orchard with its ninety-one                                                                                                                                              
+      280 +impossible trees standing back                                                                                                                                                        
+      281 +                                                                                                                                                                                      
+      282 +exactly where the frost once was,                                                                                                                                                     
+      283 +blossoming in permanent May.                                                                                                                                                          
+      284 +For them I keep the lamp on.                                                                                                                                                          
+      285 +For them I give the land away.                                                                                                                                                        
+
+  Read 4 files (ctrl+o to expand)
+
+⏺ poem.txt: a 285-line poem, "The Cartographer of Small Hours," in 12 numbered sections about a mapmaker, memory, and naming things; a.txt: alpha; b.txt: beta; c.txt: gamma.
+
+✻ Sautéed for 21s · done 7:26 PM
+
+❯ /compact                                                                                                                                                                                              
+
+✻ Compacting conversation… 
+  ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱ 0%
+  ⎿  Tip: Continue your session in Claude Code Desktop with /desktop
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on (shift+tab to cycle) · esc to interrupt · ← for agents

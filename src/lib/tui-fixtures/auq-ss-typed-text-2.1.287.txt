@@ -1,0 +1,21 @@
+# surface: auq-ss-typed-text-2-1-287
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.287
+# captured: 2026-10-01, B42 probe - a real claude 2.1.287 driven through node-pty into a one-question single-select AskUserQuestion, the screen read from @xterm/headless at 120x40; the probe folder is a throwaway one
+# anchors: Enter to select | Chat about this
+# expect: the same row after typing Mango with no Enter - the row now reads Mango; the Enter after it answers Which fruit? -> Mango
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☐ Fruit
+
+Which fruit?
+
+  1. Apple
+     red
+  2. Pear
+     green
+❯ 3. Mango
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  4. Chat about this
+
+Enter to select · ↑/↓ to navigate · ctrl+g to edit in Notepad · Esc to cancel

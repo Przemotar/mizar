@@ -1,0 +1,12 @@
+# surface: agents-strip-no-hint
+# parser: parseAgentsStrip (src/lib/pty-agents.ts)
+# cc-version: 2.1.302
+# captured: 2026-10-18 cc-update probe (drive.mjs, live Haiku, one background general-purpose agent running `sleep 45`), 20 s after the session opened; the statusline line replaced by a neutral one
+# anchors: bypass permissions on
+# expect: the agent row below `● main` with no `← for agents` hint (2.1.302 hides it after 10 s): rows read, not attachable (B218: the composer focus is read from the caret, not from the hint)
+---
+  ctx: 4% | msg 8s | haiku-5-5 @medium
+  ⏵⏵ bypass permissions on (shift+tab to cycle)
+
+  ● main
+  ◯ general-purpose  Run sleep 45 in background                                                    3s · ↓ 31.1k tokens  

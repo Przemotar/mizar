@@ -1,0 +1,19 @@
+# surface: confirm-switch-model-2-1-284
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.284
+# captured: 2026-09-29, B17: a live Haiku session in a PTY driven from a script (pywinpty + pyte, 160x50), screen text as pyte rendered it
+# anchors: Switch model? | Your next response will be slower
+# expect: the model-switch confirm (no footer) is framed by a rule and parses into Yes / No with the question as header
+---
+✻ Brewed for 3s · done 15:02
+
+❯ /model
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Switch model?
+  Your next response will be slower and use more tokens
+
+  This conversation is cached for the current model. Switching to Sonnet 5.5 means the full history gets re-read on your next message.
+
+  ❯ 1. Yes, switch to Sonnet 5.5
+    2. No, go back

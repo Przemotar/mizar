@@ -1,0 +1,72 @@
+{
+  "win32-x64 AMD Ryzen 9 5950X 16-Core Processor": {
+    "recorded": "2026-11-25",
+    "figures": {
+      "idleTaskMsPerSec": 8.7,
+      "workingTaskMsPerSec": 44.5,
+      "idleFullMs": 90,
+      "idleBackMs": 88,
+      "workingFullMs": 77,
+      "workingBackMs": 97,
+      "winMaximizeMs": 151,
+      "winRestoreMs": 108,
+      "winUnhideMs": 44,
+      "paneFullMs": 177,
+      "paneBackMs": 431,
+      "paneToDockMs": 237,
+      "paneFromDockMs": 251,
+      "paneActivateMs": 53,
+      "soloTaskMsPerSec": 220,
+      "winHiddenTaskMsPerSec": 68,
+      "winMaximizeMsX4": 871,
+      "winRestoreMsX4": 818,
+      "winUnhideMsX4": 197,
+      "paneFullMsX4": 1694,
+      "paneBackMsX4": 1724,
+      "paneToDockMsX4": 2620,
+      "paneFromDockMsX4": 2655,
+      "paneActivateMsX4": 633,
+      "soloTaskMsPerSecX4": 912,
+      "winHiddenTaskMsPerSecX4": 325
+    },
+    "noise": {
+      "idleTaskMsPerSec": 2.9,
+      "workingTaskMsPerSec": 3.2,
+      "idleFullMs": 21,
+      "idleBackMs": 27,
+      "workingFullMs": 6,
+      "workingBackMs": 24,
+      "winMaximizeMs": 46,
+      "winRestoreMs": 32,
+      "winUnhideMs": 11,
+      "paneFullMs": 12,
+      "paneBackMs": 90,
+      "paneToDockMs": 70,
+      "paneFromDockMs": 46,
+      "paneActivateMs": 16,
+      "soloTaskMsPerSec": 25,
+      "winHiddenTaskMsPerSec": 4,
+      "winMaximizeMsX4": 39,
+      "winRestoreMsX4": 110,
+      "winUnhideMsX4": 180,
+      "paneFullMsX4": 213,
+      "paneBackMsX4": 442,
+      "paneToDockMsX4": 906,
+      "paneFromDockMsX4": 446,
+      "paneActivateMsX4": 246,
+      "soloTaskMsPerSecX4": 17,
+      "winHiddenTaskMsPerSecX4": 37
+    }
+  },
+  "darwin-arm64 Apple M2 Pro": {
+    "recorded": "2026-10-23",
+    "figures": {
+      "idleTaskMsPerSec": 15.7,
+      "workingTaskMsPerSec": 53.3,
+      "idleFullMs": 64,
+      "idleBackMs": 54,
+      "workingFullMs": 61,
+      "workingBackMs": 78
+    }
+  }
+}

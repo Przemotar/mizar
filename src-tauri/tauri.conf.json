@@ -1,0 +1,63 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Mizar",
+  "version": "0.2.0-rc.3",
+  "identifier": "com.ptarkowski.mizar",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1435",
+    "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "pnpm build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Mizar",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 720,
+        "minHeight": 640,
+        "resizable": true,
+        "fullscreen": false,
+        "visible": true,
+        "center": true,
+        "dragDropEnabled": false,
+        "decorations": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; frame-src 'self' blob: lcpreview: http://lcpreview.localhost; base-uri 'self'; form-action 'none'; frame-ancestors 'none'",
+      "devCsp": null,
+      "dangerousDisableAssetCspModification": ["style-src"]
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": { "schemes": ["mizar", "coorbit"] }
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU1RTZBMzgwREQ0NDdEMTIKUldRU2ZVVGRnS1BtNWF1NFdBM2p5a28xVkxGcUJmdWgwYUVhSVRkY0F6RWxCcnhqTFAvZ1c5eEoK",
+      "endpoints": ["https://github.com/Przemotar/mizar/releases/latest/download/latest.json"],
+      "dangerousInsecureTransportProtocol": true,
+      "requireSignedVersion": true
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "app", "dmg", "appimage", "deb"],
+    "createUpdaterArtifacts": false,
+    "resources": {
+      "vendor/conpty/conpty.dll": "conpty.dll",
+      "vendor/conpty/x64/OpenConsole.exe": "x64/OpenConsole.exe",
+      "vendor/conpty/LICENSE": "conpty-LICENSE.txt"
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

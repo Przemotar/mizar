@@ -1,0 +1,51 @@
+# surface: auq-review-2-1-329
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.329
+# captured: 2026-11-20, readers audit QA run (case C09, step 05): a live Haiku session at 200 columns, Claude Code's own screen as the run read it; the banner and the folder path left out, the session name is the run's own
+# anchors: Review your answers | Submit answers
+# expect: the two-question review step parses into Submit answers / Cancel with both answers, no question header and no rule row read as a description
+---
+
+❯ Call the AskUserQuestion tool exactly once with TWO questions. Question 1: "Which size?", header "Size", multiSelect false, options "Small" and "Large". Question 2: "Which shape?", header "Shape",
+  multiSelect false, options "Circle" and "Square". After the answers, reply with both answers in one line.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☒ Size  ☒ Shape  ✔ Submit  →
+
+Review your answers
+
+ ● Which size?
+   → Large
+ ● Which shape?
+   → Square
+
+❯ 1. Submit answers
+  2. Cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── size-shape-questions ─

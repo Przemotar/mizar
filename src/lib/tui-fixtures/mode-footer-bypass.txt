@@ -1,0 +1,8 @@
+# surface: mode-footer-bypass
+# parser: findPermissionMode (src/lib/cc-statusline.ts)
+# cc-version: 2.1.263
+# captured: s827 — the footer row of the live agents-strip capture, verbatim
+# anchors: (none extractable — see the note; `bypass permissions on` and `shift+tab to cycle` are NOT string literals in any installed binary from 2.1.263 to 2.1.270, so this row is composed at render time and cannot be asserted against the bundle)
+# expect: the permission mode reads as bypassPermissions — the ONLY source of truth for it, since the JSONL said `default` while the footer had cycled
+---
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · /tasks to see subagents · ← for agents

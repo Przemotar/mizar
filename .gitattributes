@@ -1,0 +1,58 @@
+# Line endings and byte fidelity (s839 publish-readiness gate, item 14).
+#
+# Windows is this tool's daily-driver target, and a Windows clone with `core.autocrlf=true` rewrites
+# line endings on checkout. For source that is harmless; for the VERBATIM PTY captures below it
+# is not — the parsers are asserted on the exact bytes and column positions of a real Claude Code
+# screen, so a CRLF rewrite turns a golden corpus into a fabrication that fails on the platform the
+# README names first. `-text` means: never convert, in either direction, on any machine. Every
+# shipped fixture that carries CR bytes is listed by name below, not left to git's content check.
+
+*               text=auto eol=lf
+
+# Executable and interpreted files where a CR would reach an interpreter as part of the shebang.
+*.sh            text eol=lf
+*.mjs           text eol=lf
+*.py            text eol=lf
+
+# Verbatim PTY captures — the CR bytes ARE the test data (see the header).
+tests/fixtures/composer-ghost-2.1.272-61x17.raw                          -text
+tests/fixtures/composer-ghost-text-2.1.270.raw                           -text
+src-tauri/tests/fixtures/pty-screens/external-imports-dialog-2.1.270.txt -text
+src-tauri/tests/fixtures/pty-screens/fresh-composer-2.1.270.txt          -text
+src-tauri/tests/fixtures/pty-screens/resumed-composer-2.1.270.txt        -text
+src-tauri/tests/fixtures/pty-screens/trust-dialog-2.1.270.txt            -text
+src-tauri/tests/fixtures/pty-screens/trust-dialog-2.1.273.txt            -text
+src-tauri/tests/fixtures/pty-raw/cc-boot-classic-2.1.281.bin             -text
+src-tauri/tests/fixtures/pty-raw/cc-boot-fullscreen-2.1.281.bin          -text
+src/lib/tui-fixtures/auq-back-to-back.bytes                              -text
+src/lib/tui-fixtures/auq-review-screen.bytes                             -text
+src/lib/tui-fixtures/trust-dialog-short-2.1.332.bytes                  -text
+src/lib/tui-fixtures/plugin-tui.txt                                      -text
+tests/fixtures/pty-screens/composer-ghost-2.1.272-61x17-haiku-s841-direct.raw -text
+tests/fixtures/pty-screens/composer-ghost-2.1.272-61x17-haiku-s841-tmux.raw   -text
+tests/fixtures/pty-screens/composer-typed-outside-2.1.272-61x17-haiku-s841.raw -text
+tests/fixtures/pty-screens/real-resize-read-cc2.1.316-win.raw          -text
+tests/fixtures/pty-screens/real-resize-shadow-cc2.1.316-win.raw        -text
+
+# Binary: no line-ending conversion, no textual diff.
+*.png           binary
+*.jpg           binary
+*.jpeg          binary
+*.gif           binary
+*.ico           binary
+*.icns          binary
+*.webp          binary
+*.pdf           binary
+*.woff          binary
+*.woff2         binary
+*.ttf           binary
+tests/fixtures/paste-f20-reddit-8417chars.txt                             -text
+
+# Vendored sidecar ConPTY (src-tauri/vendor/conpty/README.md).
+*.dll           binary
+*.exe           binary
+
+# Files that are tracked here but never published (PUBLISH-WHITELIST.md `defer`): `git archive`
+# honours export-ignore, so an archive of this folder leaves them out too.
+agents-config.yaml export-ignore
+HUB.md             export-ignore

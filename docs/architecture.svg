@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-labelledby="t d">
+  <title id="t">How Mizar runs Claude Code sessions</title>
+  <desc id="d">Each pane starts your own claude in a pseudo-terminal. The Rust side tails the session's transcript and reads the terminal screen; a parser turns both into a stream the React panes render. Beside it, a small local status server tells other apps what each pane is doing.</desc>
+  <style>
+    .box { fill: none; stroke: #8a8f98; stroke-width: 1.5; rx: 8; }
+    .box.strong { stroke: #d08a3a; }
+    .lbl { font: 600 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #8a8f98; }
+    .lbl.strong { fill: #d08a3a; }
+    .sub { font: 12px ui-monospace, Consolas, Menlo, monospace; fill: #8a8f98; }
+    .arrow { stroke: #8a8f98; stroke-width: 1.5; fill: none; marker-end: url(#m); }
+    .note { font: italic 12px ui-sans-serif, system-ui, sans-serif; fill: #8a8f98; }
+  </style>
+  <defs>
+    <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8a8f98"/>
+    </marker>
+  </defs>
+
+  <!-- column 1: the sessions -->
+  <rect class="box strong" x="24" y="40" width="200" height="120"/>
+  <text class="lbl strong" x="40" y="66">Your Claude Code</text>
+  <text class="sub" x="40" y="90">claude, per pane</text>
+  <text class="sub" x="40" y="108">your login, settings,</text>
+  <text class="sub" x="40" y="126">plugins and CLAUDE.md</text>
+  <text class="sub" x="40" y="144">up to 12 side by side</text>
+
+  <rect class="box" x="24" y="200" width="200" height="72"/>
+  <text class="lbl" x="40" y="226">Transcript</text>
+  <text class="sub" x="40" y="248">~/.claude/projects/…/*.jsonl</text>
+
+  <rect class="box" x="24" y="300" width="200" height="72"/>
+  <text class="lbl" x="40" y="326">Statusline JSON</text>
+  <text class="sub" x="40" y="348">limits, context, model, cost</text>
+
+  <!-- column 2: the Rust side -->
+  <rect class="box" x="300" y="40" width="240" height="120"/>
+  <text class="lbl" x="316" y="66">Pseudo-terminal (PTY)</text>
+  <text class="sub" x="316" y="90">spawn, keys, the screen</text>
+  <text class="sub" x="316" y="108">permission prompts and</text>
+  <text class="sub" x="316" y="126">questions read off the TUI</text>
+  <text class="sub" x="316" y="144">Rust · src-tauri</text>
+
+  <rect class="box" x="300" y="200" width="240" height="72"/>
+  <text class="lbl" x="316" y="226">Transcript tail</text>
+  <text class="sub" x="316" y="248">records as they land</text>
+
+  <rect class="box" x="300" y="300" width="240" height="72"/>
+  <text class="lbl" x="316" y="326">Statusline feed</text>
+  <text class="sub" x="316" y="348">one reading per session, pushed</text>
+
+  <!-- column 3: parser + panes -->
+  <rect class="box" x="616" y="40" width="150" height="332"/>
+  <text class="lbl" x="632" y="66">Parser</text>
+  <text class="sub" x="632" y="90">NDJSON →</text>
+  <text class="sub" x="632" y="108">rendered</text>
+  <text class="sub" x="632" y="126">messages,</text>
+  <text class="sub" x="632" y="144">tool rows,</text>
+  <text class="sub" x="632" y="162">cards</text>
+  <text class="sub" x="632" y="200">TypeScript</text>
+  <text class="sub" x="632" y="218">src/lib</text>
+
+  <rect class="box strong" x="800" y="40" width="136" height="332"/>
+  <text class="lbl strong" x="816" y="66">Panes</text>
+  <text class="sub" x="816" y="90">React grid</text>
+  <text class="sub" x="816" y="108">conversation</text>
+  <text class="sub" x="816" y="126">as a page</text>
+  <text class="sub" x="816" y="162">"Waiting for</text>
+  <text class="sub" x="816" y="180">you" chip</text>
+  <text class="sub" x="816" y="216">question and</text>
+  <text class="sub" x="816" y="234">permission</text>
+  <text class="sub" x="816" y="252">cards</text>
+  <text class="sub" x="816" y="288">ctx · msg age</text>
+  <text class="sub" x="816" y="306">5h / 7d usage</text>
+
+  <!-- arrows -->
+  <path class="arrow" d="M 224 100 L 298 100"/>
+  <path class="arrow" d="M 298 112 L 224 112" />
+  <path class="arrow" d="M 224 236 L 298 236"/>
+  <path class="arrow" d="M 224 336 L 298 336"/>
+  <path class="arrow" d="M 540 100 L 614 100"/>
+  <path class="arrow" d="M 540 236 L 614 236"/>
+  <path class="arrow" d="M 540 336 L 614 336"/>
+  <path class="arrow" d="M 766 206 L 798 206"/>
+  <!-- the panes type back into the PTY -->
+  <path class="arrow" d="M 868 372 L 868 396 L 124 396 L 124 162"/>
+  <text class="note" x="400" y="412">what you type, and your clicks on a card, go back as keystrokes</text>
+
+  <!-- beside: the local status server -->
+  <rect class="box" x="300" y="372" width="0" height="0"/>
+  <text class="note" x="24" y="30">Each session is yours; Mizar only starts, watches and shows it.</text>
+  <text class="note" x="616" y="30">Beside it: a local status API (127.0.0.1) for a stream deck or a script.</text>
+</svg>

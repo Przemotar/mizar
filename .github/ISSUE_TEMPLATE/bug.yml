@@ -1,0 +1,49 @@
+name: Bug report
+description: Something in Mizar is broken, wrong or slow.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The quickest route is **Report a problem** inside Mizar (`Ctrl/Cmd+K`, then "Report a problem"): it opens a new issue already filled with the version, the system and a log tail, with your home folder replaced by `~`. Read what it filled in before you submit - remove anything you do not want public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      description: The steps, if you know them. "It happened once" is a useful answer too.
+  - type: input
+    id: version
+    attributes:
+      label: Mizar version
+      description: The tooltip on the version in the sidebar, or the report form fills it in.
+    validations:
+      required: true
+  - type: input
+    id: claude
+    attributes:
+      label: Claude Code version
+      description: The output of `claude --version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: System
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshot or log
+      description: Drag the screenshot the report saved into this box. Never paste conversation content you would not want public.

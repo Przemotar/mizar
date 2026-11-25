@@ -1,0 +1,1 @@
+{ "name": "mizar-probe", "version": "0.1.0", "description": "Measurement only: logs prompts, commands, permission asks, turn ends, stops and usage to a file." }

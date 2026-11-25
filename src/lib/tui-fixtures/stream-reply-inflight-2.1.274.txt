@@ -1,0 +1,57 @@
+# surface: stream-reply-inflight
+# parser: extractLiveReply (src/lib/pty-reply.ts)
+# cc-version: 2.1.274
+# captured: s845 2026-09-17 15:58-16:00 - the AUDIT instance (own bundle id, own port 1446), a live interactive `claude --model haiku` on the launcher's own 200x50 direct PTY (no -p/--print); the raw bytes were tapped with LC_PTY_RAW_DUMP, sliced into 200 ms frames and replayed through @xterm/headless at the same grid, rows taken with translateToString(true); frame at 3.6 s: two of the four wrapped lines are painted, the spinner is still running
+# anchors: Tip: Use /feedback to help us improve!
+# expect: a reply that is still being printed parses into the text on screen, so the pane can mirror it before any transcript row exists
+---
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+❯ In four sentences, explain why the sea is salty. Plain prose, no lists, no code.
+
+  Thought for 2s
+
+⏺ The sea is salty because water continuously erodes rocks and minerals on land, dissolving salts like sodium and chloride that get carried to the ocean by rivers and streams. Once seawater reaches
+  the ocean, the salt remains dissolved in the water while pure water evaporates back into the atmosphere during the water cycle. Over millions of years, this process has concentrated the salts that
+
+
+
+
+
+
+
+
+
+
+
+
+
+✶ Mustering… (3s · ↓ 220 tokens · thought for 1s)
+  ⎿  Tip: Use /feedback to help us improve!
+
+
+❯ 
+
+                                                          2s | haiku-4-5-202510 1
+
+                                                · ← for agents

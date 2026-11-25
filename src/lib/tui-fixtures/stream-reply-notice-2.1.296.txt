@@ -1,0 +1,57 @@
+# surface: stream-reply-notice
+# parser: extractLiveReply (src/lib/pty-reply.ts)
+# cc-version: 2.1.296
+# captured: 2026-10-13, a timeline probe of a live Haiku session driven through @lydell/node-pty + @xterm/headless at 120x50, the probe folder neutralised to /work/demo; a background Bash command finished while a foreground one ran, and Claude Code drew its notification after it
+# anchors: ← for agents
+# expect: the notification row (`⏺ Background command "…" completed (exit code 0)`) is never the live reply (B162): null
+---
+
+ ▐▛███▛█   Claude Code v2.1.296
+▝▜██████▀  Haiku 5.5 · Claude Max
+ ▝▝   ▝▝   /work/demo
+
+
+❯ Do exactly these steps with the Bash tool. Step 1: start the command 'sleep 4; echo first-done' with                  
+  run_in_background true, description 'Wait for the probe build'. Step 2: in the foreground run 'sleep 15; echo         
+  second'. Step 3: say done.                                                                                            
+
+  Thought for 3s, ran 2 shell commands 
+
+⏺ Background command "Wait for the probe build" completed (exit code 0)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+✢ Hullaballooing… (18s · ↓ 388 tokens)
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents

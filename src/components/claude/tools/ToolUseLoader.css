@@ -1,0 +1,8 @@
+/* T328 Phase 5: blink animation for ToolUseLoader (replicates the claude TUI useBlink). */
+.lc-tool-loader-blink {
+  animation: lc-blink 1.2s steps(2, end) infinite;
+}
+@keyframes lc-blink {
+  0%, 50% { opacity: 0.6; }
+  51%, 100% { opacity: 0.15; }
+}

@@ -1,0 +1,44 @@
+[
+ {
+  "at": 8170,
+  "atAfterCall": 10050,
+  "cols": 120,
+  "rows": 40,
+  "phase": "busy-shrink"
+ },
+ {
+  "at": 10393,
+  "atAfterCall": 12911,
+  "cols": 200,
+  "rows": 50,
+  "phase": "busy-grow"
+ },
+ {
+  "at": 13487,
+  "atAfterCall": 15751,
+  "cols": 150,
+  "rows": 45,
+  "phase": "busy-shrink2"
+ },
+ {
+  "at": 16446,
+  "atAfterCall": 19160,
+  "cols": 200,
+  "rows": 50,
+  "phase": "busy-grow2"
+ },
+ {
+  "at": 26166,
+  "atAfterCall": 28613,
+  "cols": 100,
+  "rows": 30,
+  "phase": "quiet-shrink"
+ },
+ {
+  "at": 28613,
+  "atAfterCall": 32303,
+  "cols": 200,
+  "rows": 50,
+  "phase": "quiet-grow"
+ }
+]

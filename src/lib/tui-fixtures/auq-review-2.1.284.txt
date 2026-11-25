@@ -1,0 +1,23 @@
+# surface: auq-review-2-1-284
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.284
+# captured: 2026-09-29, B9 parity sweep: a live Haiku session in a PTY driven from a script (pywinpty + pyte, 160x50), screen text as pyte rendered it; the probe folder's path neutralised
+# anchors: Review your answers | Ready to submit your answers?
+# expect: the multi-question review screen on 2.1.284 parses into Submit answers / Cancel
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☒ Colour  ☒ Size  ☒ Extras  ✔ Submit  →
+
+Review your answers
+
+ ● Which colour for the header?
+   → Blue
+ ● How big is the font?
+   → Small
+ ● Which extras do we add?
+   → Icons, Shadows
+
+Ready to submit your answers?
+
+❯ 1. Submit answers
+  2. Cancel

@@ -1,0 +1,21 @@
+name: Idea
+description: Something Mizar could do better, or something you miss.
+labels: ["idea"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: The work you do with Claude Code, and where Mizar gets in the way or falls short. The need matters more than a proposed solution.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: A workaround, another tool, or Claude Code alone.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: Optional - your idea of a solution.

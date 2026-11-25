@@ -1,0 +1,41 @@
+# surface: permission-edit-2-1-303
+# parser: parseAuqMenu (src/lib/pty-auq.ts) - an Edit permission prompt on 2.1.303: the file excerpt between two `╌` rules, `-` / `+` rows for the change (B250 A12)
+# cc-version: 2.1.303
+# captured: 2026-10-19, B250 QA run (e2e/qa-run.mjs, case C17): a live Haiku session in default permission mode at 205x50, asked to edit a six-line file; paths and session ids anonymised
+# anchors: Do you want to make this edit to | Tab to amend
+# expect: source permission, 3 options; tool Edit file, the excerpt's six rows without the `╌` rules
+---
+
+ ▐▛███▛█   Claude Code v2.1.303
+▝▜██████▀  Haiku 5.5 · Claude Max
+ ▝▝   ▝▝   /mock/qa-run/C17 · /rc
+
+▎ Using Haiku 5.5 (from .claude\settings.json) · /model
+
+  /remote-control is active · Continue here, on your phone, or at https://claude.ai/code/session_mock
+
+❯ In multi.txt replace 'two' with 'TWO' and 'four' with 'FOUR'. Use MultiEdit if you have it, otherwise two Edit calls. Do nothing else.
+
+  Thought for 7s, read 1 file
+
+● Update(multi.txt)
+
+● Update(multi.txt)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Edit file
+ multi.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ 1  one
+ 2 -two
+ 2 +TWO
+ 3  three
+ 4  four
+ 5  five
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to make this edit to multi.txt?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)
+   3. No
+
+ Esc to cancel · Tab to amend

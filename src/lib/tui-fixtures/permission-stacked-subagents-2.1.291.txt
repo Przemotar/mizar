@@ -1,0 +1,41 @@
+# surface: permission-stacked-subagents-2-1-291
+# parser: parseAuqMenu (src/lib/pty-auq.ts) — the first of three subagent permission prompts waiting at once (2.1.286: `N of M` on the title row; 2.1.290: the stop-background-agents hint in the footer)
+# cc-version: 2.1.291
+# captured: 2026-10-06, B70, cc-update drive (.claude/skills/cc-update/drive.mjs): a live Haiku session in default permission mode at 120x40, asked to launch three general-purpose subagents that each run one Bash write; the viewport as xterm translated it, the probe folder neutralised to C:\work\demo
+# anchors: Do you want to proceed? | Esc to cancel
+# expect: source permission, 3 options; tool Bash command, agent general-purpose (the count is not part of the name), the stack position 1 of 3, command and description as drawn
+---
+
+ ▐▛███▛█   Claude Code v2.1.291
+▝▜██████▀  Haiku 4.5 · Claude Max
+ ▝▝   ▝▝   C:\work\demo
+
+
+❯ Launch THREE general-purpose subagents in parallel (three Agent tool calls in ONE message, run_in_background false).  
+  Subagent 1 must run the Bash command 'echo 1 > s1.txt', subagent 2 'echo 2 > s2.txt', subagent 3 'echo 3 > s3.txt'.   
+  Each does nothing else. You do nothing else.
+
+  Thought for 3s 
+
+● 2 background agents launched (↓ to manage)
+   ├ Run bash command echo 1 > s1.txt
+   └ Run bash command echo 2 > s2.txt
+     
+  Thought for 2s 
+
+● Three subagents launched in parallel.
+
+✻ Waiting for 3 background agents to finish
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command · from the general-purpose agent                                                                   1 of 3
+ Echo "1" to a file named s1.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ echo 1 > s1.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and always allow access to C:\work\demo from this project
+   3. No
+
+ Esc to cancel · Tab to amend · ctrl+x ctrl+k twice to stop background agents

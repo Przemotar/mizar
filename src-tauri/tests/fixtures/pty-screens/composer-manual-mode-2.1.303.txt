@@ -1,0 +1,10 @@
+ ▐▛███▛█   Claude Code v2.1.303
+▝▜██████▀  Haiku 5.5 · Claude Max
+ ▝▝   ▝▝   /mock/qa-run/C28 · /rc
+▎ Using Haiku 5.5 (from .claude/settings.json) · /model
+                                                                                    ◐ medium · /effort
+────────────────────────────────────────────────────────────────────────────────
+❯ Try "how do I log an error?"
+────────────────────────────────────────────────────────────────────────────────
+
+  ⏸ manual mode on · ← 3 agents

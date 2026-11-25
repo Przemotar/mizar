@@ -1,0 +1,37 @@
+# surface: subagent-clear-confirm-2-1-332
+# parser: parseSubagentScopeConfirm (src/lib/pty-auq/dialogs.ts)
+# cc-version: 2.1.332
+# captured: 2026-11-25, run task 55 (E1): a live claude (Haiku) in a ConPTY of 120x30, a general-purpose subagent running a 240 s sleep, its view opened from the agents list (down, down, down, Enter, Esc), then /clear and Enter; Esc after the capture (nothing cleared)
+# anchors: acts on the main conversation, not this agent | Run /clear on the main conversation
+# expect: Claude Code's scope question in a subagent's view, read as a card - the question as its title, Yes listed first, the caret on "No, cancel"
+---
+
+● Bash(sleep 240)
+  ⎿  Running in the background (↓ to manage)
+
+  Thought for 4s (ctrl+o to expand)
+
+  Thought for 6s (ctrl+o to expand)
+
+● The 240-second sleep is running in the background. I'm waiting for its completion notification before replying "done."
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  /clear acts on the main conversation, not this agent
+
+    Run /clear on the main conversation
+  ❯ No, cancel
+                                      
+  Enter to confirm · Esc to cancel
+
+───────────────────────────────────────────────────────────────────────────────────────── Run sleep 240 and reply done ─
+❯ /clear  [name]
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⚠ Transcript saving is off — inherited CLAUDE_CODE_CHILD_SESSION marker · restart with CLAUDE_CODE_FORCE_SESSION_PE…
+  ctx: 5% | 5h: ? | 7d: 93%/57%✗ | msg ? | haiku-5-5 @medium
+  ⚠ 7d over budget: 93%/57% (+36%) day 4/7
+  ⏵⏵ auto mode on · 1 shell
+
+  ◯ main
+  ● general-purpose  waiting on 1 shell · Run sleep 240 and reply done · since 17:26
+
+

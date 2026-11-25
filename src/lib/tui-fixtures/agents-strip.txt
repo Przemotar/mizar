@@ -1,0 +1,13 @@
+# surface: agents-strip
+# parser: parseAgentsStrip (src/lib/pty-agents.ts)
+# cc-version: 2.1.263
+# captured: s827 (C9) — live Haiku session with two general-purpose agents dispatched in one message; same moment as that session's subagent-strip screenshot (kept outside this repository)
+# anchors: /tasks to see subagents
+# expect: two agent rows below `● main`, each with type + activity + elapsed + tokens, and the footer read as attachable
+---
+  ctx: 21% | 5h: 37% →3:36 | 7d: 48%/29%✗ | 7.6K cr | msg 6s | haiku-4-5-20251001                          /rc
+  ⚠ 7d over budget: 48%/29% (+19%) day 2/7
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · /tasks to see subagents · ← for agents
+  ● main
+  ◯ general-purpose  Run python3 sleep 90 and reply DONE-s827                                         31s · ↓ 26.0k tokens
+  ◯ general-purpose  Run python3 sleep 90 and reply DONE-s827                                         30s · ↓ 26.1k tokens

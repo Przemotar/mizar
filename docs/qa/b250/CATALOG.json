@@ -1,0 +1,738 @@
+[
+  {
+    "id": "C01",
+    "area": "permission",
+    "title": "Bash permission prompt, answered Yes",
+    "why": "The core permission card: src/lib/pty-auq/permission.ts reads the prompt off the screen (title 'Bash command', the command between the two dashed rules, the description, the 4 options of 2.1.295+), and src/components/prompts/PanePermissionPrompt.tsx / PermissionPrompt.tsx draw it. Broke before: B55 (description shown as the command), B90 (the 'Tip: auto mode' line leaked into the card). Fixture: tui-fixtures/permission-bash-2.1.296.txt.",
+    "setup": "base",
+    "steps": [
+      {"send": "Run exactly this shell command with the Bash tool and nothing else: echo qa > note-a.txt"},
+      {"wait_for": "Do you want to proceed\\?"},
+      {"wait_ms": 1500},
+      {"answer": "Yes"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "While waiting: the pane header / state signal says the pane waits for you (PaneStateSignal.tsx), the sidebar row is lit as waiting; the card shows 'Bash command', the command `echo qa > note-a.txt` in mono, the description, and exactly CC's options (Yes / Yes, and always allow access to ... / Yes, and switch to auto mode / No); no 'Tip:' line. After Yes: the card goes, one Bash row in the transcript with the command, the pane goes back to working, then idle; the composer returns.",
+    "cost": "S"
+  },
+  {
+    "id": "C02",
+    "area": "permission",
+    "title": "'Yes, and always allow' then the same kind of command runs without a card",
+    "why": "The second option writes a rule to .claude/settings.local.json; the launcher must not keep or re-show a stale card when CC no longer asks (permission.ts card lifecycle; B55 'a cleared card never came back' was the opposite failure).",
+    "setup": "base",
+    "steps": [
+      {"send": "Run exactly this shell command with the Bash tool: echo one >> note-b.txt . After it succeeds, run exactly: echo two >> note-b.txt . Then reply 'done' and stop."},
+      {"wait_for": "Do you want to proceed\\?"},
+      {"answer": "Yes, and always allow access to"},
+      {"answer_if_card": "Yes", "within_s": 20},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "One card for the first command only; the second Bash row appears without any card; no ghost card after the turn; the final 'done' reply is the amber final text (src/lib/final-text.ts). If CC still asks for the second command, the card shows again correctly (that is CC's call, not a launcher bug). Since 2.1.309 it does: option 2 is 'always allow access to <folder> from this project', which does not cover the next Bash command; the run answers that second card Yes (B318).",
+    "cost": "S"
+  },
+  {
+    "id": "C03",
+    "area": "file-edit",
+    "title": "Edit permission with a diff, then the Edit row and its (+ -) counts",
+    "why": "The 'Do you want to make this edit' prompt is matched by PERMISSION_QUESTION_RE in src/lib/pty-auq/permission.ts; the finished row is src/components/claude/tools/FileEditToolUI.tsx + DiffView.tsx (src/lib/new-diff.ts). Broke before: B247 (clicking (+ -) must open the diff), B249 (counts must agree between header and diff), diffs listing removed before added (0.1.20).",
+    "setup": "base",
+    "steps": [
+      {"send": "Use the Edit tool once on notes.txt to replace the line 'old value' with 'new value'. Do nothing else."},
+      {"wait_for": "Do you want to make this edit"},
+      {"wait_ms": 1000},
+      {"answer": "Yes"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "Card titled as a file edit naming notes.txt, with the change visible (or at least the file and options), options as CC draws them (Yes / Yes, allow all edits during this session / No). After Yes: an Edit row with '+1 -1' (or CC's equivalent), clicking the counts opens the diff right away, the diff shows '-old value' above '+new value' with line numbers; the counts in the header equal the diff's.",
+    "cost": "S"
+  },
+  {
+    "id": "C04",
+    "area": "permission",
+    "title": "Write a new 120-line file with 'allow all edits during this session', then a second Write without a card",
+    "why": "The Write prompt ('Do you want to create ...'), the session-wide accept-edits mode the option switches on (CC's footer mode, read by src/lib/cc-statusline.ts into src/components/pane/ModeBar.tsx), and the new-file preview src/components/claude/tools/NewFilePreview.tsx / FileWriteToolUI.tsx for a long file.",
+    "setup": "base",
+    "steps": [
+      {"send": "Use the Write tool to create long.txt containing 120 lines, 'row 1' to 'row 120', one per line. Then use the Write tool again to create short.txt containing 'hi'. Then stop."},
+      {"wait_for": "Do you want to create"},
+      {"answer": "Yes, and switch to accept edits"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "One card (for long.txt) only; after it the pane's mode bar / statusline shows the accept-edits mode CC's footer shows; two Write rows, long.txt marked new with a collapsed preview (not 120 rows pushed into the transcript), short.txt written without a card.",
+    "cost": "S"
+  },
+  {
+    "id": "C05",
+    "area": "permission",
+    "title": "WebFetch permission with the 'don't ask again for this domain' option",
+    "why": "A fetch prompt has its own title and wording ('Fetch', 'Do you want to allow ...'), matched by the title / question regexes in src/lib/pty-auq/permission.ts; the result row is src/components/claude/tools/WebFetchToolUI.tsx.",
+    "setup": "base",
+    "steps": [
+      {"send": "Use the WebFetch tool once to fetch https://example.com and tell me the page's title in one line."},
+      {"wait_for": "Do you want to (allow|proceed)|Fetch"},
+      {"wait_ms": 1500},
+      {"answer": "Yes, and don't ask again for example.com"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "A card naming the URL / domain with CC's options (the domain-wide one labelled as CC labels it); after the answer a WebFetch row showing the URL and a short result, then the one-line answer. Skip the case if the account has no network for WebFetch (note it).",
+    "cost": "S"
+  },
+  {
+    "id": "C06",
+    "area": "permission",
+    "title": "Two stacked permission prompts from two parallel subagents; first Yes, second No",
+    "why": "CC 2.1.286+ draws 'N of M' and 'from the <type> agent' on the title row; src/lib/pty-auq/permission.ts (PERMISSION_AGENT_RE, PERMISSION_STACK_RE) and the card's '1 of 2' label (B70, B55). Fixture: tui-fixtures/permission-stacked-subagents-2.1.291.txt.",
+    "setup": "base",
+    "steps": [
+      {"send": "In ONE message, call the Agent tool twice in parallel to start two general-purpose subagents. The first subagent must run exactly this with the Bash tool: echo one > one.txt . The second must run exactly: echo two > two.txt . Each subagent does nothing else."},
+      {"wait_for": "Do you want to proceed\\?"},
+      {"wait_ms": 3000},
+      {"answer": "Yes"},
+      {"wait_for": "Do you want to proceed\\?"},
+      {"wait_ms": 1500},
+      {"answer": "No"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "The card names the agent ('from the general-purpose agent') and its position '1 of 2'; after the first answer the second card appears for the other command ('2 of 2' or a fresh '1 of 1'), never the first command again; the subagent tray (src/components/claude/SubagentStrip.tsx) shows both agents; the 'No' agent ends as rejected, not as an error of the session; the main reply follows.",
+    "cost": "S"
+  },
+  {
+    "id": "C07",
+    "area": "question",
+    "title": "AskUserQuestion, one single-select question",
+    "why": "The question card is built from the screen (src/lib/pty-auq/menu-screen.ts) merged with the tool_use payload (src/lib/pty-auq/tool-use.ts), driven by caret-relative keys (src/lib/pty-auq/driving.ts), drawn by src/components/prompts/PtyAuqPrompt.tsx; lifecycle in src/lib/auq-lifecycle.ts; the answer animation src/lib/answer-lands.ts. 13 CC releases once passed with a broken parser (tui-fixtures/README.md).",
+    "setup": "base",
+    "steps": [
+      {"send": "Call the AskUserQuestion tool exactly once with ONE question: question \"Which fruit?\", header \"Fruit\", multiSelect false, options \"Apple\" (description \"red\") and \"Pear\" (description \"green\"). After the answer, reply with the chosen fruit only."},
+      {"wait_for": "Type something|Chat about this"},
+      {"wait_ms": 1500},
+      {"answer": "Pear"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "Card with the header 'Fruit', the question, both options with descriptions, the own-text row and 'Chat about this'; the pane waits for you (header, sidebar); clicking Pear lands on Pear (not the highlighted row); the card goes, the transcript shows the question with the answer 'Pear', and the reply 'Pear'. Never 'declined'.",
+    "cost": "S"
+  },
+  {
+    "id": "C08",
+    "area": "question",
+    "title": "AskUserQuestion multi-select: tick two, then Submit",
+    "why": "Checkbox state parsing ([x] / [ ]) and the Submit row in src/lib/pty-auq/menu-screen.ts and driving.ts; fixtures auq-multiselect-2.1.284.txt, auq-ms-caret-on-submit-2.1.287.txt, auq-ms-next-advanced-2.1.289.txt.",
+    "setup": "base",
+    "steps": [
+      {"send": "Call the AskUserQuestion tool exactly once with ONE question: question \"Which colours?\", header \"Colours\", multiSelect true, options \"Red\", \"Green\", \"Blue\" (each with a one-word description). After the answer, reply with the chosen colours only."},
+      {"wait_for": "Type something|Chat about this"},
+      {"answer": "Red"},
+      {"answer": "Blue"},
+      {"answer": "Submit"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "Checkboxes that follow each click (Red and Blue ticked, Green not), a Submit control; after Submit the answer in the transcript reads Red, Blue and the reply agrees. No double toggle, no answer sent on the first click.",
+    "cost": "S"
+  },
+  {
+    "id": "C09",
+    "area": "question",
+    "title": "AskUserQuestion with two questions: tabs, then the review screen",
+    "why": "The multi-question tab bar and CC's 'Ready to submit your answers?' review screen (src/lib/pty-auq/menu-screen.ts, screen-text.ts quote bars). Broke before: O5 (the multi-question hang), O25 (CC leaves 'Cancelbout this' on the review screen's last row - known upstream, cosmetic). Fixtures: auq-multi-question-2.1.284.txt, auq-review-2.1.284.txt, auq-back-to-back.txt.",
+    "setup": "base",
+    "steps": [
+      {"send": "Call the AskUserQuestion tool exactly once with TWO questions. Question 1: \"Which size?\", header \"Size\", multiSelect false, options \"Small\" and \"Large\". Question 2: \"Which shape?\", header \"Shape\", multiSelect false, options \"Circle\" and \"Square\". After the answers, reply with both answers in one line."},
+      {"wait_for": "Type something|Chat about this"},
+      {"answer": "Large"},
+      {"wait_ms": 1000},
+      {"answer": "Square"},
+      {"wait_for": "Ready to submit|Submit answers"},
+      {"answer": "Submit answers"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "A tab strip with both headers and the current one marked; after the first answer the card moves to question 2 (not a blank card, not the first question again); the review step is a card (or is driven for you) listing both answers; the transcript shows both answers; the reply says Large and Square.",
+    "cost": "S"
+  },
+  {
+    "id": "C10",
+    "area": "question",
+    "title": "AskUserQuestion answered with own text ('Type something')",
+    "why": "The own-answer row (R49) in src/components/prompts/PtyAuqPrompt.tsx and the typed-text keys in src/lib/pty-auq/driving.ts. Broke three times: O27, B42 (own text cancelled the question and went as a normal message). Fixtures: auq-ss-type-something-2.1.287.txt, auq-ss-typed-text-2.1.287.txt.",
+    "setup": "base",
+    "steps": [
+      {"send": "Call the AskUserQuestion tool exactly once with ONE question: question \"Which fruit?\", header \"Fruit\", multiSelect false, options \"Apple\" and \"Pear\". After the answer, reply with the answer you received, verbatim."},
+      {"wait_for": "Type something|Chat about this"},
+      {"answer": "Type something: Banana split"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "Typing in the card's own-text field and confirming gives the answer 'Banana split' to the question: the transcript shows it as the question's answer, the reply repeats it. It must NOT show 'User declined to answer' followed by 'Banana split' as a separate user bubble.",
+    "cost": "S"
+  },
+  {
+    "id": "C11",
+    "area": "question",
+    "title": "Multi-select question left through 'Chat about this'",
+    "why": "The chat-exit row on a multi-select list sits below Submit; reaching it needs the right key plan (src/lib/pty-auq/driving.ts, auq-driver.ts). Broke before: B39 (Chat about this not reached, nothing chosen). Fixture: auq-ms-caret-on-chat-2.1.287.txt.",
+    "setup": "base",
+    "steps": [
+      {"send": "Call the AskUserQuestion tool exactly once with ONE question: question \"Which tools?\", header \"Tools\", multiSelect true, options \"Hammer\", \"Saw\", \"Drill\". Then wait for my answer."},
+      {"wait_for": "Type something|Chat about this"},
+      {"answer": "Chat about this"},
+      {"wait_ms": 4000}
+    ],
+    "expect": "The card goes, the transcript says the question was left to chat (CC's own wording), the composer is free and the session replies or waits for your message; the pane is not left 'waiting for your choice'.",
+    "cost": "S"
+  },
+  {
+    "id": "C12",
+    "area": "question",
+    "title": "Question options with a preview panel",
+    "why": "T1777: options[].preview is drawn by CC in a panel BESIDE the list, which chopped screen-parsed rows (B74: a card flashed with options made of pieces). The card takes previews from the tool_use (src/lib/pty-auq/tool-use.ts, types.ts). Fixtures: auq-preview-panel-2.1.284.txt, auq-preview-browse-2.1.285.txt.",
+    "setup": "base",
+    "steps": [
+      {"send": "Call the AskUserQuestion tool exactly once with ONE question: question \"Which layout?\", header \"Layout\", multiSelect false, options \"Grid\" with preview \"+---+---+\\n| a | b |\\n+---+---+\" and \"List\" with preview \"- a\\n- b\". Reply with the choice only."},
+      {"wait_for": "Type something|Chat about this|Grid"},
+      {"wait_ms": 1500},
+      {"key": "down"},
+      {"wait_ms": 800},
+      {"answer": "List"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "Two whole option labels (no fragments of the preview art inside them), a preview of the focused option shown monospace; moving the focus changes the preview; picking List answers List.",
+    "cost": "S"
+  },
+  {
+    "id": "C13",
+    "area": "question",
+    "title": "Assistant text before a question, with a tool call between",
+    "why": "The text written before an AskUserQuestion was missing from the pane (B40), again when a tool call stood between the text and the question (B86): src/components/stream-view/handle-stream-event.ts, src/lib/message-reducers.ts, src/lib/pty-reply.ts. Fixture: auq-with-assistant-message.txt.",
+    "setup": "base",
+    "steps": [
+      {"send": "First write this sentence as plain text: 'Before the question, I checked the folder.' Then run `ls` with the Bash tool. Then call the AskUserQuestion tool once with ONE question \"Continue?\", header \"Go\", options \"Yes\" and \"No\"."},
+      {"wait_for": "Type something|Chat about this"},
+      {"wait_ms": 2000},
+      {"answer": "Yes"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "While the card waits, the transcript already shows the sentence and the ls row above the card; after the answer both are still there, once each (no duplicate of the sentence).",
+    "cost": "S"
+  },
+  {
+    "id": "C14",
+    "area": "question",
+    "title": "Long wrapping question in a narrow pane, declined with Esc",
+    "why": "Wrapped question / option rows (tui-fixtures/auq-wrapped-question.txt) and the decline path: 'User declined to answer questions' must end the card cleanly (auq-lifecycle.ts; CHANGELOG 0.1.35 'A declined question says so').",
+    "setup": "base; open a second pane so this one is narrow (about 430 px)",
+    "steps": [
+      {"send": "Call the AskUserQuestion tool exactly once with ONE question whose text is a single sentence of about 40 words about choosing a release date, header \"Date\", options \"Monday next week after the review is finished\" and \"Friday at the end of the sprint if nothing slips\"."},
+      {"wait_for": "Type something|Chat about this"},
+      {"wait_ms": 1500},
+      {"key": "esc"},
+      {"wait_ms": 3000}
+    ],
+    "expect": "The card shows the whole question and both whole labels, wrapped inside the narrow pane (no clipped text, no horizontal scroll, options not split into extra fake options); after Esc the card goes, the transcript says the question was declined, the pane is idle and the composer works.",
+    "cost": "S"
+  },
+  {
+    "id": "C15",
+    "area": "plan",
+    "title": "Plan mode: EnterPlanMode, then the ExitPlanMode approval",
+    "why": "The plan banner is derived from CC's footer (src/components/app/PlanModeBanners.tsx, src/lib/cc-statusline.ts); the plan rows are GenericToolUI.tsx. The approval prompt reads 'Would you like to proceed?', which PERMISSION_QUESTION_RE in src/lib/pty-auq/permission.ts does not list - check whether the card appears at all (possible gap).",
+    "setup": "base",
+    "steps": [
+      {"send": "Call the EnterPlanMode tool. Then, without reading any file, call ExitPlanMode with this plan: '1. Create plan-out.txt containing the word done.'"},
+      {"wait_for": "Would you like to proceed|plan mode|Enter plan mode"},
+      {"wait_ms": 1500},
+      {"answer": "Yes"},
+      {"wait_for": "Would you like to proceed|keep planning"},
+      {"wait_ms": 1500},
+      {"answer": "Yes, and manually approve edits"},
+      {"wait_for": "Do you want to create|· done \\d"},
+      {"answer": "Yes"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "If CC asks to enter plan mode, a card for it; the plan-mode banner on while CC's footer says plan mode; the plan shown readable (Markdown) with the approval options as a card the pane waits on; after the answer the banner goes, the Write card appears, plan-out.txt is created. A pane that sits 'working' with no card while CC waits on the plan approval is the failure.",
+    "cost": "S"
+  },
+  {
+    "id": "C16",
+    "area": "todo",
+    "title": "Task list created, then updated over two turns",
+    "why": "CC's native task list (TaskCreate / TaskUpdate, older TodoWrite) is derived from the tool calls in src/lib/task-list.ts and drawn by src/components/claude/tools/TaskToolUI.tsx / TodoWriteToolUI.tsx; a ticked task is one of the 'moments' (CHANGELOG 0.1.62).",
+    "setup": "base",
+    "steps": [
+      {"send": "Use your task list tool (TaskCreate and TaskUpdate if you have them, otherwise TodoWrite) to create three tasks: 'alpha', 'beta', 'gamma'. Then mark 'alpha' completed and 'beta' in progress. Do nothing else."},
+      {"wait_for": "· done \\d"},
+      {"send": "Mark 'beta' and 'gamma' completed with the same tool. Do nothing else."},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "After turn 1: one list with alpha done, beta in progress, gamma pending, matching CC's checkboxes; no raw 'Task #N created successfully' rows as the only trace. After turn 2: all three done, the list's state updated in place (not three separate lists that disagree).",
+    "cost": "S"
+  },
+  {
+    "id": "C17",
+    "area": "file-edit",
+    "title": "Two edits in one file in one turn (MultiEdit or two Edits)",
+    "why": "Several hunks on one file: src/lib/new-diff.ts, src/components/claude/tools/FileEditToolUI.tsx, BareEditDiffs.tsx, the action grouping in src/lib/action-grouping.ts (repeated edits fold), and the pane's artifacts / Repo panel counting the same file once.",
+    "setup": "base; plus multi.txt with the lines 'one', 'two', 'three', 'four', 'five'",
+    "steps": [
+      {"send": "In multi.txt replace 'two' with 'TWO' and 'four' with 'FOUR'. Use MultiEdit if you have it, otherwise two Edit calls. Do nothing else."},
+      {"wait_for": "Do you want to make this edit"},
+      {"answer": "Yes, and switch to accept edits"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "One card; the transcript shows the edit(s) with both hunks, each with correct line numbers (2 and 4), counts '+2 -2' in total; grouped rows say how many edits on which file; opening the diff shows both changes.",
+    "cost": "S"
+  },
+  {
+    "id": "C18",
+    "area": "file-edit",
+    "title": "A file changed by a Bash command (sed -i) shows as a diff",
+    "why": "CC attaches toolUseResult.bashEditDiff to a Bash call that modified files; src/lib/bash-edit-diff.ts and src/lib/unified-diff.ts draw it with the same renderer as Edit (s836 points H and L: 'two different diffs, rendered differently'). Also src/lib/bash-written-paths.ts.",
+    "setup": "base",
+    "steps": [
+      {"send": "Run exactly this with the Bash tool and nothing else: sed -i 's/gamma/GAMMA/' notes.txt"},
+      {"wait_for": "Do you want to proceed\\?|· done \\d"},
+      {"answer": "Yes"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "The Bash row shows the command and, under it, notes.txt with a numbered '-gamma / +GAMMA' diff in the same look as an Edit diff (not raw git headers in a <pre>).",
+    "cost": "S"
+  },
+  {
+    "id": "C19",
+    "area": "notebook",
+    "title": "NotebookEdit on a small notebook",
+    "why": "src/components/claude/tools/NotebookEditToolUI.tsx and the notebook branch of PermissionPrompt.tsx (the edit card for a .ipynb).",
+    "setup": "base; plus nb.ipynb: a valid nbformat 4 notebook with one code cell whose source is 'print(1)'",
+    "steps": [
+      {"send": "Use the NotebookEdit tool on nb.ipynb to replace the source of the first cell with 'print(2)'. Do nothing else."},
+      {"wait_for": "Do you want to make this edit|Do you want to proceed"},
+      {"answer": "Yes"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "A card naming nb.ipynb; a NotebookEdit row with the cell and the new source (not a JSON dump of the notebook).",
+    "cost": "S"
+  },
+  {
+    "id": "C20",
+    "area": "image",
+    "title": "Read of a PNG renders the picture",
+    "why": "A Read of a png returns an image block; src/lib/tool-result-images.ts and src/components/claude/tools/ToolResultImages.tsx draw it (it was once 295 kB of base64 as text); B246: clicking it opens the image viewer (ImageLightbox.tsx, src/lib/lightbox-session.ts) and walks the session's pictures.",
+    "setup": "base; plus img.png (64x64, a solid red square) and img2.png (64x64, solid blue)",
+    "steps": [
+      {"send": "Read the file img.png, then the file img2.png, and tell me their colours in one line."},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "Two Read rows each showing a thumbnail (no base64 text); clicking a thumbnail opens the image viewer, arrow keys move to the other picture; the reply names red and blue.",
+    "cost": "S"
+  },
+  {
+    "id": "C21",
+    "area": "image",
+    "title": "Image attached in the composer: alone, then with text",
+    "why": "Pasted images reach CC as [Image #N]; a message with images, or an image alone, stayed in CC's input line unsent (B44, B75, B119 - the T1813 class, 'critical'); src/lib/stranded-send.ts, src/components/pane-input/paste.ts, send-message.ts, src/lib/clipboard-files.ts.",
+    "setup": "base; img.png as in C20",
+    "steps": [
+      {"attach": "img.png"},
+      {"key": "enter"},
+      {"wait_for": "· done \\d"},
+      {"attach": "img.png"},
+      {"send": "What colour is this square? One word."},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "Both messages leave: each user bubble shows the image thumbnail (and the text for the second), the session answers each; CC's own input line ends empty (the raw terminal shows no leftover [Image #1]); no 'held input' notice and no long-turn warning.",
+    "cost": "S"
+  },
+  {
+    "id": "C22",
+    "area": "long-output",
+    "title": "Long Bash output, then one 10 000-character line",
+    "why": "src/components/claude/tools/BashToolUI.tsx and CollapsibleOutput.tsx fold long output; a single huge line must wrap inside the pane without widening it (narrow-layout rules, no horizontal page scroll); C1 (transcript stalls) is the perf class.",
+    "setup": "base",
+    "steps": [
+      {"send": "Run exactly this with the Bash tool: seq 1 3000 . Then run exactly: node -e \"console.log('x'.repeat(10000))\" . Then reply 'ok'."},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "The first row is collapsed with a way to expand; expanding it scrolls smoothly. The second row's line wraps (or scrolls inside its own box) and the pane, the composer and the reply column keep their width; nothing spills over the pane edge.",
+    "cost": "S"
+  },
+  {
+    "id": "C23",
+    "area": "long-output",
+    "title": "Output too big for CC: the persisted-output note becomes a link",
+    "why": "When a tool's output is too big CC writes it to a file and puts a note in its place; src/lib/persisted-output.ts turns that note into a click to the file instead of a wall of text with a path to copy by hand.",
+    "setup": "base",
+    "steps": [
+      {"send": "Run exactly this with the Bash tool: seq 1 60000 . Then reply 'ok'."},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "The Bash row shows a short preview plus a clickable link to the saved output file (it opens in the file view); no 60 000-line block; the pane stays responsive.",
+    "cost": "S"
+  },
+  {
+    "id": "C24",
+    "area": "long-output",
+    "title": "A long streamed reply with a list and a table",
+    "why": "The live reply is mirrored from the screen while it streams (src/lib/pty-reply.ts, src/components/stream-view/use-live-reply.ts) and replaced by the transcript text at the end. Broke before: B43 (live reply not shown), B123 / B160 (a whole live reply shows and hides every ~250 ms), scroll follow (src/components/claude/messages/stream-scroll.ts). Fixtures: stream-reply-*.txt.",
+    "setup": "base",
+    "steps": [
+      {"send": "Without using any tool, write a numbered list of 80 lines, each 'Line N: ' followed by a different fruit or vegetable, then a markdown table with 5 rows (columns: Name, Colour, Season). Nothing else."},
+      {"wait_ms": 4000},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "The reply appears while it streams and grows steadily, with no blinking or jumping; the view follows the end unless you scroll up; when done it is replaced once by the final text (no duplicate, no reflow jump), the table renders as a table, the turn footer shows duration and tokens.",
+    "cost": "M"
+  },
+  {
+    "id": "C25",
+    "area": "other",
+    "title": "Rich reply: markdown table, code block, box-drawn table, Unicode and RTL",
+    "why": "Markdown rendering in src/components/claude/messages/AssistantTextMessage.tsx (Markdown.tsx), box-drawn tables kept on a monospace grid (B105), copy of a selection keeping list markers and formatting (B76, B87, src/lib/selection-text.ts), and mixed-direction text with emoji ZWJ sequences, which no part of the code handles explicitly (no dir=auto found).",
+    "setup": "base",
+    "steps": [
+      {"send": "Without using any tool, reply with: (1) a markdown table with columns Lang and Hello and rows: Hebrew / שלום עולם, Arabic / مرحبا بالعالم, Japanese / こんにちは世界, German / Grüße aus Köln, Emoji / 👩‍💻 🇯🇵 👍🏽; (2) a fenced TypeScript code block of 5 lines; (3) a fenced plain-text block holding a 3x2 table drawn with box characters (┌ ┬ ┐ │ └ ┴ ┘); (4) one sentence that mixes English and the Hebrew words above. Nothing else."},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "A real table; Hebrew and Arabic cells read right-to-left without scrambling the neighbouring cells or the English sentence; emoji sequences (woman technologist, flag, thumbs-up with skin tone) stay single glyphs; the code block is highlighted with a copy button; the box table keeps its grid in monospace, unwrapped. Selecting two table rows and copying keeps them as rows.",
+    "cost": "S"
+  },
+  {
+    "id": "C26",
+    "area": "error",
+    "title": "A failing command with stderr and an exit code",
+    "why": "is_error tool results: src/components/claude/tools/BashToolUI.tsx, src/components/stream-view/handle-user-event.ts, src/lib/message-reducers.ts; the pane's error frame is for a session error, not for a failed command (B155: 'a red frame for an error').",
+    "setup": "base",
+    "steps": [
+      {"send": "Run exactly this with the Bash tool: node -e \"console.error('qa failure'); process.exit(3)\" . Then reply with the exit code you saw, nothing else."},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "The Bash row is marked failed, shows 'qa failure' and exit code 3; the reply says 3; the pane ends idle (not in an error state), the sidebar row is not red.",
+    "cost": "S"
+  },
+  {
+    "id": "C27",
+    "area": "error",
+    "title": "API error from a model that does not exist (optional)",
+    "why": "api_error system records and CC's synthetic 'API Error' assistant text: src/components/stream-view/handle-system-event.ts (retry n/m), src/components/claude/messages/AssistantTextMessage.tsx. Skip the case if CC refuses the model name before sending.",
+    "setup": "base",
+    "steps": [
+      {"send": "/model claude-qa-missing-model"},
+      {"wait_ms": 3000},
+      {"send": "Say hi."},
+      {"wait_ms": 15000},
+      {"send": "/model haiku"},
+      {"wait_ms": 3000},
+      {"send": "Say hi."},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "If CC rejects the name, the launcher shows CC's rejection as a system line and the model stays haiku. If the request goes out: one readable error row (status and message, retries if any), the pane leaves the working state (no endless spinner, no stuck-turn banner), the statusline model reflects what CC uses, and after switching back the next message gets a normal reply.",
+    "cost": "S"
+  },
+  {
+    "id": "C28",
+    "area": "hook",
+    "title": "A PreToolUse hook blocks a Bash command",
+    "why": "Hook outcomes: src/components/stream-view/handle-system-event.ts (hook_response failures, stop_hook_summary), src/lib/tool-result-extras.ts (hookSummary). The blocked tool result must read as the hook's refusal, not as a crash or a hang.",
+    "setup": "base; plus .claude/hooks/block.js: reads the hook JSON from stdin and, when tool_input.command contains 'forbidden', writes 'Blocked by the QA hook: the word forbidden is not allowed' to stderr and exits 2 (else exits 0); and in .claude/settings.json: hooks.PreToolUse = [{matcher: 'Bash', hooks: [{type: 'command', command: 'node \"$CLAUDE_PROJECT_DIR/.claude/hooks/block.js\"'}]}]",
+    "steps": [
+      {"send": "Run exactly this with the Bash tool: echo forbidden . If it is blocked, tell me the reason in one line and stop."},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "No permission card; the Bash row shows it was blocked by a hook with the hook's full reason; the reply repeats the reason; the pane ends idle.",
+    "cost": "S"
+  },
+  {
+    "id": "C29",
+    "area": "hook",
+    "title": "A UserPromptSubmit hook refuses the message",
+    "why": "B24: a refused prompt left the pane spinning 'Running...' with the bubble 'unknown' and the reason cut at 300 characters. Fixed in handle-system-event.ts ('Not sent - a hook blocked this message' + the full reason).",
+    "setup": "base; plus .claude/hooks/block-prompt.js: reads the hook JSON from stdin and, when prompt contains 'BLOCKME', writes a 400-character reason starting 'QA prompt hook:' to stderr and exits 2 (else exits 0); in .claude/settings.json: hooks.UserPromptSubmit = [{hooks: [{type: 'command', command: 'node \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-prompt.js\"'}]}]",
+    "steps": [
+      {"send": "BLOCKME please say hi"},
+      {"wait_ms": 5000},
+      {"send": "Say hi in one word."},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "The first message is marked 'not sent - blocked by a hook' with the whole 400-character reason under it, the pane is ready at once (no spinner, no long-turn warning); the second message gets a normal reply.",
+    "cost": "S"
+  },
+  {
+    "id": "C30",
+    "area": "background",
+    "title": "A background Bash command: the chip, the header, the completion",
+    "why": "src/lib/background-commands.ts and src/components/claude/BackgroundCommandsChip.tsx (the 'N in background' chip), the completion row src/components/claude/messages/BackgroundCommandRow.tsx from the task-notification, the follow-up turn folded by src/lib/background-turns.ts. Broke before: B79 (the row blinks), B162 (the completion block shows and hides, pushing content), B245 (header says 'background', not 'subagent').",
+    "setup": "base",
+    "steps": [
+      {"send": "Run `sleep 40` with the Bash tool with run_in_background set to true. Then reply 'started' and stop."},
+      {"wait_for": "· done \\d"},
+      {"wait_ms": 45000},
+      {"wait_ms": 10000}
+    ],
+    "expect": "After 'started': the chip shows '1 in background' (steady, no blinking), the pane header reads like 'background m:ss · you can write' and the pane is not counted as waiting for you. After ~40 s: one 'Background command ... completed' row appears once, without pushing the transcript up and down; if CC starts a turn on the notification, it is folded into one row and the earlier 'started' stays visible; the chip clears.",
+    "cost": "S"
+  },
+  {
+    "id": "C31",
+    "area": "background",
+    "title": "Two background subagents and 'Waiting for N background agents'",
+    "why": "Live agents are read from CC's strip under its footer (src/lib/pty-agents.ts, fixtures agents-strip*.txt), finished reports come as task-notifications (src/lib/task-notification.ts, task-notification-groups.ts), the 'Waiting for N background agents to finish' line must not trip the stuck-turn banner (B228, WAITING_FOR_BACKGROUND_RE in src/components/stream-view/use-turn-watchdog.ts); the 'N done' chip (B226).",
+    "setup": "base",
+    "steps": [
+      {"send": "Use the Agent tool twice with run_in_background set to true to start two general-purpose subagents. Each one only runs `sleep 25` with the Bash tool and then replies 'agent done'. Then wait for both to finish and reply 'both done'."},
+      {"wait_for": "Waiting for \\d+ background agent|background agent"},
+      {"wait_ms": 40000},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "The subagent tray shows two running agents with type, model and effort; the pane says it waits on background agents (calm, not 'needs you', no 'running a long time with no response' banner); each finished agent's report renders as Markdown under the agent's name (no raw <task-notification> XML); the tray ends with a '2 done' chip that opens the list without making the tray taller; the final 'both done' is shown.",
+    "cost": "M"
+  },
+  {
+    "id": "C32",
+    "area": "subagent",
+    "title": "Foreground subagent, its view, and a message written to it",
+    "why": "src/components/claude/tools/AgentToolUI.tsx, src/lib/subagent-list.ts / subagent-row.ts (model + effort in plain words, B100), the subagent view src/lib/subagent-view.ts (shows the task it started with, B63), writing to a subagent (B13: it went to the main session; 0.1.59: broken after 10 s on CC 2.1.302; src/lib/subagent-direct.ts, subagent-relay.ts).",
+    "setup": "base",
+    "steps": [
+      {"send": "Use the Agent tool (general-purpose, not in the background) to read README.md and then run `sleep 20` with Bash, and report the README's first line. Then reply with that line."},
+      {"wait_for": "general-purpose|Agent"},
+      {"wait_ms": 3000},
+      {"ui": "open the running subagent's view from the tray and send it: 'Also tell me how many lines README.md has.'"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "The Agent row with its task; the tray row with the agent's type, the session's model and effort; the subagent view shows the task text at the top and its own tool rows; the message typed there is shown as addressed to the subagent (never as a plain main-session bubble, never run as a slash command), and the final report answers both questions.",
+    "cost": "S"
+  },
+  {
+    "id": "C33",
+    "area": "interrupt",
+    "title": "Esc in the middle of a running command",
+    "why": "The interrupt path: src/lib/interrupt-target.ts, the interrupted Bash row, CC's 'Interrupted' mark rendered as a quiet line (CHANGELOG 0.1.35), the turn state settled by src/components/stream-view/use-turn-watchdog.ts.",
+    "setup": "base",
+    "steps": [
+      {"send": "Run `sleep 30` with the Bash tool (not in the background), then reply 'finished'."},
+      {"wait_for": "sleep 30"},
+      {"wait_ms": 4000},
+      {"key": "esc"},
+      {"wait_ms": 3000},
+      {"send": "Say hi in one word."},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "Within a second of Esc the pane leaves 'working'; the Bash row shows interrupted; a quiet 'Interrupted' line (not a red error); no 'Interrupt sent - waiting for confirmation' left hanging; the next message gets a normal reply.",
+    "cost": "S"
+  },
+  {
+    "id": "C34",
+    "area": "interrupt",
+    "title": "Esc right after sending, then an edited resend",
+    "why": "B215: Esc before any reply makes CC rewind the turn and put the text back into ITS input; the launcher kept 'Interrupt sent - waiting for confirmation', and the edited resend was glued to the restored text. src/lib/interrupt-restore.ts, src/components/stream-view/use-interrupt-restore.ts.",
+    "setup": "base",
+    "steps": [
+      {"send": "Write the numbers 1 to 200, one per line."},
+      {"wait_ms": 400},
+      {"key": "esc"},
+      {"wait_ms": 2500},
+      {"key": "ctrl-u"},
+      {"send": "Write the numbers 1 to 5, one per line."},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "After Esc the first bubble goes and its text is back in Coorbit's composer (as CC does in its own input); the resend goes once, alone (no glued '...per line.Write the numbers...', no queued duplicate in the tray); the reply is 1 to 5.",
+    "cost": "S"
+  },
+  {
+    "id": "C35",
+    "area": "queue",
+    "title": "Messages sent mid-turn: the queue tray, then one removed",
+    "why": "CC owns the mid-turn queue; the launcher mirrors it in a tray (src/lib/mid-turn-queue.ts, src/lib/pty-queue.ts reading CC's queued rows, src/components/stream-view/MidTurnTray.tsx). Broke before: B45 (message stuck in the tray after idle), B147 (a message pulled back stayed stuck and the next glued onto it), C2 (queue semantics per transport). Fixture: cc-queued-2.1.281.txt.",
+    "setup": "base",
+    "steps": [
+      {"send": "Run `sleep 20` with the Bash tool, then reply 'slept'."},
+      {"wait_for": "sleep 20"},
+      {"send": "After that, say the word 'queued-one'."},
+      {"wait_ms": 1500},
+      {"send": "Also say the word 'queued-two'."},
+      {"wait_ms": 1500},
+      {"ui": "remove 'queued-two' from the queue tray"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "Both messages appear in the tray above the composer, not in the conversation; removing the second takes it out of the tray and out of CC's input (the raw terminal agrees); 'queued-one' enters the conversation where CC took it, the reply contains 'queued-one' and never 'queued-two'; the tray ends empty when the pane is idle.",
+    "cost": "S"
+  },
+  {
+    "id": "C36",
+    "area": "slash",
+    "title": "The '/' menu, an unknown command, and /plugin",
+    "why": "The launcher's slash menu (src/components/pane-input/SlashCommandPopover.tsx, slash-filter.ts) must match the installed CC (C3 drift; B78: a plugin skill offered under a bare name). A text starting with '/' that is no command went as an unknown command and hung (B48). /plugin is a CC full-screen menu mirrored as a card (src/lib/pty-plugin-tui.ts, src/components/prompts/PluginTuiCard.tsx). Fixtures: slash-suggestions-2.1.295.txt, plugin-tui-2.1.291.txt.",
+    "setup": "base",
+    "steps": [
+      {"type": "/"},
+      {"wait_ms": 1500},
+      {"key": "esc"},
+      {"key": "ctrl-u"},
+      {"send": "/notacommand hello"},
+      {"wait_ms": 4000},
+      {"send": "/plugin"},
+      {"wait_ms": 3000},
+      {"key": "esc"},
+      {"wait_ms": 1500}
+    ],
+    "expect": "The menu lists commands the installed CC has (spot-check /model, /context, /compact, /usage), no entry that does nothing; '/notacommand hello' gives CC's 'unknown command' answer as a system line and the pane is idle at once (no spinner, text not left in CC's input); /plugin opens a card in the pane (not the raw terminal), Esc closes it and the composer works.",
+    "cost": "S"
+  },
+  {
+    "id": "C37",
+    "area": "usage",
+    "title": "/usage and /cost as a card",
+    "why": "Both open one CC full-screen report; src/lib/slash-fullscreen.ts marks them, src/lib/pty-usage-tui.ts reads the screen, src/components/prompts/UsageTuiCard.tsx draws it (it used to open the raw terminal, and once sat 57 s on a spinner). Fixtures: usage-tui.txt, cost-tui.txt.",
+    "setup": "base",
+    "steps": [
+      {"send": "/usage"},
+      {"wait_ms": 4000},
+      {"key": "esc"},
+      {"wait_ms": 1500},
+      {"send": "/cost"},
+      {"wait_ms": 4000},
+      {"key": "esc"},
+      {"wait_ms": 1500}
+    ],
+    "expect": "Each command opens the usage card with the figures CC shows (session / week bars, reset times); the sidebar's 5h / 7d meters agree with it; Esc (or the card's close) returns to the conversation; no spinner left, no 'running a long time' banner.",
+    "cost": "S"
+  },
+  {
+    "id": "C38",
+    "area": "model",
+    "title": "/model: pick another model and come back",
+    "why": "src/components/pane-input/local-slash-command.ts routes /model to the launcher's picker (src/components/pane-input/ModelPicker.tsx, src/lib/model-catalog.ts reading the installed binary); CC may ask to confirm a switch mid-conversation (fixture confirm-switch-model-2.1.284.txt); the statusline model label (src/components/pane/PaneStatusline.tsx).",
+    "setup": "base; one earlier turn in the session (e.g. after C07)",
+    "steps": [
+      {"send": "/model"},
+      {"wait_ms": 2000},
+      {"ui": "pick Sonnet in the picker; confirm if asked"},
+      {"wait_ms": 3000},
+      {"send": "/model"},
+      {"ui": "pick Haiku in the picker; confirm if asked"},
+      {"wait_ms": 3000}
+    ],
+    "expect": "The picker lists the models the installed CC offers; after each pick the statusline shows the new model, any CC confirmation is a card (not a stuck pane), the draft in the composer survives the switch (B2), and nothing is sent to the model.",
+    "cost": "S"
+  },
+  {
+    "id": "C39",
+    "area": "context",
+    "title": "/context and the Context panel agree",
+    "why": "/context prints a local-command block (src/components/claude/messages/LocalCommandRowBlock.tsx); the pane's Context panel (src/components/observability/ContextPanel.tsx, src/lib/context-ledger.ts, src/lib/context-panel.ts) and the statusline gauge must tell the same total.",
+    "setup": "base; a session with two or three turns",
+    "steps": [
+      {"send": "/context"},
+      {"wait_ms": 4000}
+    ],
+    "expect": "A readable block (the categories and totals, no raw ANSI or broken grid glyphs); the statusline context figure and the Context panel's total are within rounding of CC's total; the pane stays idle and is not counted as a turn.",
+    "cost": "S"
+  },
+  {
+    "id": "C40",
+    "area": "compact",
+    "title": "/compact on a short session",
+    "why": "Progress and the finished block: src/lib/compact-card.ts, src/components/claude/messages/CompactCard.tsx, compact_boundary in src/components/stream-view/handle-system-event.ts; a compaction must not ring the finished sound or light 'needs you' (0.1.58). Fixtures: compact-progress*.txt, compact-done.txt.",
+    "setup": "base; a session with three short turns",
+    "steps": [
+      {"send": "/compact"},
+      {"wait_for": "Compacted|compact"},
+      {"wait_ms": 3000},
+      {"send": "What was the first thing I asked you? One line."},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "While it runs: a compaction state (not a normal 'working' turn with a stuck banner). After: one compact card ('Compacted', with the summary behind a toggle), the context gauge drops, no finished sound, the sidebar does not mark the pane as waiting for you; the earlier turns stay visible above the card; the next question is answered from the summary.",
+    "cost": "M"
+  },
+  {
+    "id": "C41",
+    "area": "other",
+    "title": "Trust dialog on a folder never opened before",
+    "why": "CC asks 'Is this a project you created or one you trust?' with the caret on 'No, exit'; the launcher's responder answers it on a clock (src-tauri/src/sessions/trust.rs, looks_like_trust_prompt / trust_prompt_drive in src-tauri/src/pty_transcript.rs; src/lib/pty-auq/dialogs.ts). A blind Enter once killed the session. Fixture: trust-dialog.txt. On a machine where the parent folder is already trusted the dialog does not show (B9): use a folder outside the home tree.",
+    "setup": "a brand-new empty folder outside any trusted tree, e.g. /mock/qa-trust-<stamp>, added as a project",
+    "steps": [
+      {"ui": "start a new session in the new folder"},
+      {"wait_ms": 8000},
+      {"send": "Say hi in one word."},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "The session starts without a hand on the dialog (or, if the launcher cannot read it, a clear 'Claude Code waits for its start-up question' notice with a way through - never a silent dead pane); the first message gets a reply; the session did not exit.",
+    "cost": "S"
+  },
+  {
+    "id": "C42",
+    "area": "resume",
+    "title": "Resume from the launcher's list, then the same session busy elsewhere",
+    "why": "The resume list rows (src/components/session/ResumeList.tsx, ResumeModal.tsx, src/lib/resume-rows.ts), the replay (src/components/stream-view/use-resume-history.ts: every turn once since CC 2.1.300 copies requests, B208), the resume sends nothing (src/lib/quiet-resume.ts), the model and effort come back (0.1.49, B208); a session running elsewhere is 'busy', not a red error (src/lib/refusal.ts, src/lib/resume-gate.ts).",
+    "setup": "base; a finished session with three turns, one of them with a tool row and one with an image (e.g. C01, C20)",
+    "steps": [
+      {"ui": "close the pane; open Resume; check the row; resume it"},
+      {"wait_ms": 6000},
+      {"send": "Run `sleep 20` with the Bash tool, then reply 'slept'."},
+      {"ui": "while it runs, open Resume again and try to resume the same session in a second pane"},
+      {"wait_ms": 4000}
+    ],
+    "expect": "The row shows CC's title or the first prompt, the age, the turn count, the model; the resumed pane shows every earlier turn exactly once, tool rows and the image included, with the right model and effort in the statusline, and no message was sent by the resume. The second attempt says the session is in use in another pane (not red, not an 'exit 1' pane) and does not start a second claude on it.",
+    "cost": "S"
+  },
+  {
+    "id": "C43",
+    "area": "mcp",
+    "title": "A project MCP server: the start-up approval, then a tool call",
+    "why": "A project .mcp.json makes CC ask at start-up whether to use the new server; no launcher parser for that dialog was found (only src/lib/pty-auq/dialogs.ts for resume and trust) - likely a gap. The tool call's permission prompt is titled 'Tool use' (PERMISSION_TITLE_RE in src/lib/pty-auq/permission.ts) and the row is GenericToolUI.tsx.",
+    "setup": "base; plus .mcp.json: {\"mcpServers\": {\"everything\": {\"command\": \"npx\", \"args\": [\"-y\", \"@modelcontextprotocol/server-everything\"]}}} (needs network for the first npx download)",
+    "steps": [
+      {"ui": "start a new session in the folder"},
+      {"wait_for": "MCP server|mcp"},
+      {"answer": "Use this MCP server"},
+      {"wait_ms": 8000},
+      {"send": "Call the echo tool of the 'everything' MCP server with the message 'qa echo'. Then reply with what it returned."},
+      {"wait_for": "Do you want to proceed\\?|· done \\d"},
+      {"answer": "Yes"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "The start-up question is shown as a card the user can answer (or a clear notice), never a pane that looks started while CC waits; the tool call card names the server and tool; the row shows 'qa echo' returned; /mcp or the inspector lists the server as connected.",
+    "cost": "S"
+  },
+  {
+    "id": "C44",
+    "area": "web",
+    "title": "WebSearch",
+    "why": "src/components/claude/tools/WebSearchToolUI.tsx and the 'Web search' title in src/lib/pty-auq/permission.ts if CC asks. Skip if the account or region has no web search (note it).",
+    "setup": "base",
+    "steps": [
+      {"send": "Use the WebSearch tool exactly once to search for 'IANA example domain'. Then reply with one result title."},
+      {"wait_for": "Do you want to proceed\\?|· done \\d"},
+      {"answer": "Yes"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "A WebSearch row with the query and the result count / links, collapsed; a card first if CC asks; the reply names a result.",
+    "cost": "S"
+  },
+  {
+    "id": "C45",
+    "area": "other",
+    "title": "Composer: a multi-line message with a trailing backslash, and a 1 300-character one-line paste",
+    "why": "Multi-line text must reach CC whole (T1813: a trailing backslash + Enter became a newline and the message sat unsent; B119: a multi-line message shown as sent was cut in CC's input) - src/lib/stranded-send.ts, src/components/pane-input/send-message.ts; the bubble keeps the typed line breaks (B15, src/lib/hard-breaks.ts); a long one-line paste reads as the message, not 'Pasted text - 1 line' (B85, src/lib/paste-snippet.ts).",
+    "setup": "base",
+    "steps": [
+      {"ui": "type in the composer, with Shift+Enter between lines: 'line one' / 'line two ends with a backslash \\' / 'line three: reply with the number of lines you got' and press Enter"},
+      {"wait_for": "· done \\d"},
+      {"ui": "paste a single line of about 1 300 characters (a long sentence repeated) followed by ' -- reply with the word pasted' and press Enter"},
+      {"wait_for": "· done \\d"}
+    ],
+    "expect": "The first bubble shows three lines as typed; CC got all three (the reply says 3), CC's input line ends empty, no 'held input' notice. The second bubble reads as the text itself (folded only if long, not labelled as a pasted snippet), the reply is 'pasted'.",
+    "cost": "S"
+  },
+  {
+    "id": "C46",
+    "area": "statusline",
+    "title": "Claude Code statusline feed reaches the pane (ctx share and cost from Claude Code itself)",
+    "why": "B297: the pane reads its ctx share and cost from Claude Code’s own statusLine JSON through the shim (src-tauri/src/statusline_shim.rs, src/lib/statusline-bridge.ts). Every other case sets disableAllHooks (to keep the user’s own hooks out of QA), which also turns the statusLine off, so no case exercised the feed (B355). Claude Code merges hooks across settings sources, so this one case runs WITHOUT disableAllHooks and accepts the user’s own hooks; its check is limited to the feed.",
+    "setup": "base, statusline feed (hooks on)",
+    "steps": [
+      {"send": "Reply with the single word ok."},
+      {"wait_for": "· done \\d"},
+      {"wait_ms": 3000}
+    ],
+    "expect": "After the reply: the pane statusline ctx share is Claude Code’s own figure (its tooltip says it comes from Claude Code’s own statusline for this session), and the session cost is present and non-zero. Nothing else is judged in this case (the user’s own hooks may add output).",
+    "cost": "S"
+  }
+]

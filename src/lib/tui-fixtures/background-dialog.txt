@@ -1,0 +1,11 @@
+# surface: background-dialog
+# parser: looksLikeBackgroundDialog (src/lib/pty-agents.ts)
+# cc-version: 2.1.270
+# captured: s829 — NOT a screen capture. s827 measured this dialog live (it is what `←` opened once every dispatched agent had finished) but recorded only its title; the rows below are the component's own strings read out of the shipped 2.1.270 binary — title "Background this session?", confirmLabel "Background", cancelLabel "Stay"
+# anchors: Background this session?
+# expect: recognised, because its confirm action moves the operator's session to the background — a launcher that sends ← blind must never leave this on a screen nobody is watching
+---
+ Background this session?
+ ❯ Background
+   Stay
+ Enter to confirm · Esc to cancel

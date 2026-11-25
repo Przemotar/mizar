@@ -1,0 +1,23 @@
+# surface: trust-dialog
+# parser: looks_like_trust_prompt / trust_prompt_drive (src-tauri/src/pty_transcript.rs) — RUST surface, exercised by `cargo test pty_transcript`
+# cc-version: 2.1.269
+# captured: s829 — live under a PTY on macOS, 2026-09-12, in /private/tmp/trustdir3. Every string below is also a verbatim literal in the 2.1.270 bundle (title "Accessing workspace:", confirmLabel "Yes, I trust this folder", cancelFirst:true focus:"cancel").
+# anchors: Accessing workspace: | Quick safety check: Is this a project you created or one you trust? | Yes, I trust this folder
+# expect: recognised AS A DIALOG and driven with ESC[B then CR — the caret defaults to "No, exit", so the responder's old blind CR killed the session it had just spawned
+---
+────────────────────────────────────────────────────────────
+ Accessing workspace:
+
+ /private/tmp/trustdir3
+
+ Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from your team). If not, take a moment to review what's in this
+ folder first.
+
+ Claude Code'll be able to read, edit, and execute files here.
+
+ Security guide
+
+ ❯ No, exit
+   Yes, I trust this folder
+
+ Enter to confirm · Esc to cancel

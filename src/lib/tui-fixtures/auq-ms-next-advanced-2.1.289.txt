@@ -1,0 +1,31 @@
+# surface: auq-ms-next-advanced-2-1-289
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.289
+# captured: 2026-10-05, B58: a live Haiku session driven through @lydell/node-pty + @xterm/headless at 84x34 - a two-question AskUserQuestion, question 1 multi-select; the probe moved the caret to "Type something", typed "Pick yourself", then pressed Down and Enter. Screen: enter on Next
+# anchors: Enter to select
+# expect: the form moved on to question 2 (single-select, Short / Long)
+---
+ ▐▛███▛█   Claude Code v2.1.289
+▝▜██████▀  Haiku 4.5 · Claude Max
+ ▝▝   ▝▝   ~\work\demo    
+
+
+❯ Call the AskUserQuestion tool exactly once with TWO questions. Question 1: header 
+  'Sources', question 'Which newsletters are a model for us?', multiSelect true,    
+  options 'Simon Willison', 'Latent Space', 'Import AI'. Question 2: header         
+  'Format', question 'Which format?', multiSelect false, options 'Short', 'Long'.   
+  Do nothing else.
+
+  Thought for 1s (ctrl+o to expand)
+────────────────────────────────────────────────────────────────────────────────────
+←  ☒ Sources  ☐ Format  ✔ Submit  →
+
+Which format?
+
+❯ 1. Short
+  2. Long
+  3. Type something.
+────────────────────────────────────────────────────────────────────────────────────
+  4. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel

@@ -1,0 +1,23 @@
+# surface: auq-multiselect
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: unknown
+# captured: s256 #12 — live session capture, hidden xterm buffer; CC version not recorded at capture time
+# anonymised: 2026-10-06 (O14) - the owner's own words replaced by neutral English of the same width, line for line; every glyph, indent, column and wrap point is the capture's
+# anchors: Enter to select | Esc to cancel | Type something | Chat about this
+# expect: the checkbox form is recognised as multiSelect with 6 options, descriptions indented by 2 rather than 5
+---
+←  [ ] Today  √ Submit  →
+What do you want to get done in this session? (pick several — it is evening, so 1-2 light)
+> 1. [ ] Deploy — smoke test
+  Overdue by about four weeks now.        
+  2. [ ] Two reviews — upstream  
+  Two pull requests that have waited ~2 weeks. 
+  3. [ ] Yarn vs pnpm + checkpoint  
+  Pick the build tooling.   
+  4. [ ] Launch — the day after
+  Light debrief.
+  5. [ ] Type something
+     Submit
+────────────────────────────
+  6. Chat about this
+Enter to select · ↑/↓ to navigate · Esc to cancel

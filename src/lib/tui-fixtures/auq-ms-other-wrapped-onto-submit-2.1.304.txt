@@ -1,0 +1,28 @@
+# surface: auq-ms-other-wrapped-onto-submit-2-1-304
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.304
+# captured: 2026-10-20, the owner's own pane (B257 report, PTY capture auq-unreadable-*), 200x50; every text replaced by mock words of the same shape, the geometry kept
+# anchors: Enter to select | Chat about this
+# expect: the caret is on the Submit row of a one-question multi-select of a multi-question form; option 5's typed Other answer was longer than the row and its last word (works) is drawn glued after Submit
+---
+● Alpha asks four things before the next stage.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☒ Logout  ☒ Inputs  ☒ Start  ☒ Simplify  ✔ Submit  →
+
+│ Beta counts about 120k lines across 10 tasks; most of those features were never used. What can go after stage gamma?
+
+  1. [ ] Night, away, tonight, cloud, benchmark
+         The night queue, away mode, tonight, wake-up, a cloud routine, benchmark, graveyard, replay. 0 uses.
+  2. [ ] Retire, counter, repeats, scout
+         Retire cards, a usage counter, known repeats, scout ideas (5 cards, 0 taken), local agent creation.
+  3. [ ] Judge, autonomy, boost A/B
+         A results judge, corrections, a case study, autonomy promotion, an attention budget, the boost A/B machine. Three rating chips stay.
+  4. [ ] Screens, routes, card kinds, old e2e
+         Panel, Palette, Live, Receipt as a screen of its own; 20 card kinds to 5; old note routes; e2e tests s1-s9.
+  5. [✔] Not used yet because the system is not finished - write these down, then we test them together, give me time to try each one, describe what each does and we check what
+❯    Submitworks
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · ctrl+g to edit in Notepad · Esc to cancel

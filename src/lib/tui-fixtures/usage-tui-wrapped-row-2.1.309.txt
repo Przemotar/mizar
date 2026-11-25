@@ -1,0 +1,56 @@
+# surface: usage-tui-wrapped-row-2-1-309
+# parser: parseUsageTui (src/lib/pty-usage-tui.ts)
+# cc-version: 2.1.309
+# captured: 2026-10-23, reconstructed for B315: the 2.1.308 capture (usage-tui-full-2.1.308.txt, same layout and columns) with the two shapes the Mac QA run (case C37, CC 2.1.309) saw on the real screen - a 'contributing' row whose advice Claude Code wraps onto a second line aligned under the advice column, and skill names longer than the old 16ch label column; the screen keeps the 2.1.308 capture's height (49 rows), so the rows the additions push below the fold (the last subagent, the MCP servers table) are dropped, as Claude Code's own fold would
+# note: every name and path is a mock (alpha, beta, demo-skill, /mock/...); the wrapped row keeps the QA screen's shape (share, two spaces, advice; the tail indented to the advice's first column)
+# anchors: Current session | Current week (all models) | What's contributing to your limits usage? | sessions on this machine only
+# expect: a 'contributing' row Claude Code wrapped onto two lines is read as one row (its tail joined to the advice), and long skill names are kept whole
+---
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+   Settings  Status   Config   Usage   Stats
+
+   Session
+
+   Total cost:            $0.0000
+   Total duration (API):  0s
+   Total duration (wall): 18s
+   Total code changes:    0 lines added, 0 lines removed
+   Usage:                 0 input, 0 output, 0 cache read, 0 cache write
+
+   Current session
+   ████                                               8% used
+   Resets 5pm (Etc/UTC)
+
+   Current week (all models)
+   ███▌                                               7% used
+   Resets Oct 24, 11pm (Etc/UTC)
+
+   What's contributing to your limits usage?
+   Approximate · sessions on this machine only
+
+   Last 24h · shares overlap
+
+   89%  Give "general-purpose" subagents a cheaper model
+   82%  Start fresh when you switch tasks · run /clear
+   51%  Run fewer sessions at once · up to 9 at once
+   19%  Review the "alpha" plugin
+   17%  Stop sessions you no longer need · some ran 8 hours or more
+   11%  Read /mock/…/digest-2026-10.md in
+        parts · up to 17k tokens, 3 times
+
+   Skills                  % of usage
+   /alpha-kit-session-close        3%
+   /beta-kit:unit-test-runner      2%
+   /alpha:close                    1%
+   /demo-skill                     1%
+
+   Subagents               % of usage
+   general-purpose                27%
+   worker-one                     10%
+   worker-two                      5%
+   Explore                         2%
+
+   Plugins                 % of usage
+   alpha                          19%
+
+   d to day · w to week                                                                                                                                                                               ↓

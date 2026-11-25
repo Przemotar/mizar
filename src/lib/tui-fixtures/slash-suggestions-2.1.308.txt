@@ -1,0 +1,39 @@
+# surface: slash-suggestions-2-1-308
+# parser: parseAuqMenu (src/lib/pty-auq.ts) — must NOT recognise it
+# cc-version: 2.1.308
+# captured: 2026-10-22, cc-update probe (.claude/skills/cc-update/probe.mjs): a live Haiku session in default permission mode driven through @lydell/node-pty + @xterm/headless at 120x40; the viewport as xterm translated it, the probe folder neutralised to C:\work\demo; `/` typed into an empty prompt. Neutralised: the machine's one-time "fullscreen renderer didn't finish starting" notice above the banner dropped, and the three rows of a user-installed plugin's commands removed from the list (so the list is three entries shorter than drawn)
+# anchors: (none - the rows are the built-in commands' own names)
+# expect: the `/` suggestion list on 2.1.308 (below the input, the selected row with a ❯ pointer) is never read as a question or permission menu
+---
+ ▐▛███▛█   Claude Code v2.1.308
+▝▜██████▀  Haiku 5.5 · Claude Max
+ ▝▝   ▝▝   C:\work\demo
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ❯ /claude-api                       Build and debug apps that use the Claude API
+    /artifact-capabilities            Runtime capabilities for published Artifacts
+    /add-dir                          Add a new working directory
+    /advisor                          Let Claude consult a stronger model at key moments
+    /artifacts                        Browse your published and shared artifacts
+    /auto-mode-setup                  Teach auto mode about your environment, plus optional rule tweaks
+    /autocompact                      Set how full the context gets before auto-summarizing
+    /autofix-pr                       Monitor and autofix any issues with the current PR
+    /background                       Send this session to the background and free the terminal
+    /branch                           Create a branch of the current conversation at this point
+    /btw                              Ask a quick side question without interrupting the main conversation
+    /bug                              Report a bug or share your conversation
+    /cd                               Move this session to a new working directory
+    /chrome                           Open Claude in Chrome settings
+
+
+
+
+
+
+
+
+
+

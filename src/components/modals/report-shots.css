@@ -1,0 +1,22 @@
+/* B607 variant A: the report dialog's thumbnail strip. */
+.lc-rs-head { display: flex; align-items: baseline; gap: 8px; }
+.lc-rs-count { margin-left: auto; font-size: 11px; color: var(--fg-muted); }
+.lc-rs-cap { font-size: 12px; color: var(--fg-secondary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-rs-strip { display: flex; flex-wrap: wrap; gap: 8px; }
+.lc-rs-thumb { position: relative; width: 88px; height: 50px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--lc-float-well); }
+.lc-rs-thumb[data-selected] { border-color: var(--fg-muted); box-shadow: 0 0 0 2px color-mix(in oklch, var(--fg-muted) 45%, transparent); }
+.lc-rs-pick { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.lc-rs-pick img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lc-rs-pick:focus-visible { outline: 2px solid var(--fg-muted); outline-offset: -2px; }
+.lc-rs-num { position: absolute; left: 3px; bottom: 3px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 4px; background: var(--on-image-badge); color: var(--on-image-text); font: 10px/15px var(--font-mono); text-align: center; pointer-events: none; }
+.lc-rs-x { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: var(--on-image-badge); color: var(--on-image-text); cursor: pointer; opacity: 0; transition: opacity var(--motion-fast, 120ms) ease; }
+.lc-rs-x:hover { background: var(--on-image-badge-hover); }
+.lc-rs-thumb:hover .lc-rs-x, .lc-rs-thumb[data-selected] .lc-rs-x, .lc-rs-x:focus-visible { opacity: 1; }
+.lc-rs-add-wrap { position: relative; }
+.lc-rs-add { width: 88px; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 1px dashed var(--border-strong); border-radius: 6px; background: transparent; color: var(--fg-muted); font: 590 11px var(--font-body); cursor: pointer; }
+.lc-rs-add:hover, .lc-rs-add[aria-expanded="true"] { background: var(--bg-hover); color: var(--fg-primary); border-color: var(--fg-muted); }
+.lc-rs-menu { position: absolute; z-index: 3; top: 56px; left: 0; width: 236px; padding: 4px; border: 1px solid var(--lc-float-edge); border-radius: 8px; background: var(--lc-float-pop); box-shadow: var(--lc-float-shadow); }
+.lc-rs-menu button { width: 100%; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; color: var(--fg-primary); font: 12px var(--font-body); text-align: left; cursor: pointer; }
+.lc-rs-menu button:hover, .lc-rs-menu button:focus-visible { background: var(--lc-float-raise); outline: none; }
+.lc-rs-sep { height: 1px; margin: 4px 2px; background: var(--lc-float-hairline); }
+.lc-rs-hint { padding: 4px 8px; font-size: 11px; color: var(--fg-muted); line-height: 1.4; }

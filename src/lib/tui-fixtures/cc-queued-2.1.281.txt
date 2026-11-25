@@ -1,0 +1,28 @@
+# surface: cc-queued
+# parser: parseCcQueue (src/lib/pty-queue.ts)
+# cc-version: 2.1.281
+# captured: s851 2026-09-24 11:29 - `examples/queue_capture.rs`: a live interactive `claude --model haiku` on a 200x50 system-ConPTY PTY (no -p/--print), turn 1 running `sleep 20` in Bash, then "Also tell me what 2+2 is." typed + Enter mid-turn; the raw bytes replayed through @xterm/headless at 200x50, rows via translateToString(true), frame 2 s after the Enter; trailing blanks trimmed, and the three statusline rows below the composer (the capturing machine's own statusline script) cut
+# anchors: Press up to edit queued messages
+# expect: the queued message is read as exactly "Also tell me what 2+2 is." and the composer row is recognised as Claude Code's own hint, not as text in its input
+---
+ ▐▛███▛█   Claude Code v2.1.281
+▝▜██████▀  Haiku 4.5 · Claude Max
+  ▝▝ ▝▝    ~\AppData\Local\Temp\t1875-queue-8387c7a5-4b99-4770-b439-44b9db4d013b
+
+
+❯ Use the Bash tool to run exactly this command: sleep 20 && echo slept. Then reply with the single word done.
+
+  Thought for 1s (ctrl+o to expand)
+
+  Bash(sleep 20 && echo slept)
+  ⎿  Running…
+
+❯ Also tell me what 2+2 is.
+  ctrl+x ctrl+s to send now
+
+✢ Julienning… (5s · ↓ 137 tokens)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Press up to edit queued messages
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle)

@@ -1,0 +1,13 @@
+78>0q>4m<u0;✳ Claude Code
+ ▐▛███▛█Claude Codev2.1.270
+▝▜██████▀Opus 5 (1M context) with medium effort · Claude Max
+  ▝▝ ▝▝  /…/scratchpad/probe-dir · /rc connecting…
+◐ medium · /effort
+────────────────────────────────────────────────────────────────────────────────
+❯ Try "write a test for <filepath>"
+────────────────────────────────────────────────────────────────────────────────
+⚠ Transcript saving is off — inherited CLAUDE_CODE_CHILD_SESSION marker · r…
+⏵⏵ bypass permissions on (shift+tab to cycle)>0q
+ctx: ? | 5h: 73% | 7d: 19%/29%✓ | msg ? | opus-5[1m] @medium
+/rc(B
+tell me about wrapping

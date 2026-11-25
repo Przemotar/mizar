@@ -1,0 +1,36 @@
+# surface: auq-preview-browse
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.285
+# captured: B30 probe 2026-09-30 - a real claude 2.1.285 (haiku, throwaway folder) driven through node-pty into an AskUserQuestion whose three options carry previews, the screen read from @xterm/headless at 110x45
+# anchors: Enter to select | Chat about this
+# expect: after one ArrowDown - caret on option 2, the panel now shows option 2's preview
+---
+
+  Thought for 5s (ctrl+o to expand)
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☐ /usage 
+
+B19: which /usage card layout?
+  
+  1. A: figures + bars            ┌────────────────────────────────────────────┐
+    (Recommended)                 │ USAGE · last 24h            [ Day | Week ] │
+❯ 2. B: compact, collapsed        │                                            │
+    insights                      │ Subagents                                  │
+  3. C: I'll pick on a page       │  worker-one       ████████░░░░  40%        │
+                                  │  worker-one-high  ▏             1%         │
+                                  │  worker-ui        ▏             1%         │
+                                  │ Skills · /demo-skill 1%                    │
+                                  │ MCP · Example Server 1%                    │
+                                  │                                            │
+                                  │ ▸ 4 insights (90% at >150k context, ...)   │
+                                  │                                            │
+                                  │ Usage credits off · Esc closes             │
+                                  └────────────────────────────────────────────┘
+                                  
+                                  Notes: press n to add notes  
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Chat about this
+
+Enter to select · ↑/↓ to navigate · n to add notes · Esc to cancel

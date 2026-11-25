@@ -1,0 +1,13 @@
+# s836 point 17 (owner: option 3a) — one formatting truth for the Rust half, so `cargo fmt --check`
+# can be a gate instead of a permanently red baseline (s835 measured 9 201 diff lines).
+#
+# The width is MEASURED, not invented: the repo has no other rustfmt.toml to copy, and this crate's
+# 22 583 source lines break down as 622 over 100 columns, 181 over 110 and 113 over 120. 110 is the
+# width the code was already written to - it reflows the tail without reshaping the whole file.
+max_width = 110
+
+# Comments are left exactly as written - they carry measured numbers, verbatim transcript shapes and
+# ASCII box drawing that a re-wrap would corrupt. That is rustfmt's behaviour on stable by default;
+# the explicit `wrap_comments = false` / `format_code_in_doc_comments = false` keys are NOT set here
+# because stable rustfmt warns on every file for them, and a gate whose output is full of warnings
+# is a gate people stop reading.

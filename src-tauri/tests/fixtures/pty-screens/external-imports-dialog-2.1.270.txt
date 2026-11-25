@@ -1,0 +1,38 @@
+^D
+
+────────────────────────────────────────────────────────────────────────────────
+
+AllowexternalCLAUDE.mdfileimports?
+
+
+
+Thisproject'sCLAUDE.mdimportsfilesoutsidethecurrentworking
+
+directory.Neverallowthisforthird-partyrepositories.
+
+
+
+Externalimports:
+
+ /Users/user/user/.claude/wor…ci/user/shared-core/shared-core.md
+
+ /Users/user/user/.claude/wor…/shared-core/shared-config.user.md
+
+ /Users/user/user/.claude/wor…/workspace/user/reference/INDEX.md
+
+
+
+Important:OnlyuseClaudeCodewithfilesyoutrust.Accessinguntrusted
+
+filesmayposesecurityriskshttps://code.claude.com/docs/en/security
+
+
+
+❯No,disableexternalimports
+
+Yes,allowexternalimports
+
+
+
+Entertoconfirm·Esctocancel
+

@@ -1,0 +1,35 @@
+# surface: permission-bash-2-1-303
+# parser: parseAuqMenu (src/lib/pty-auq.ts) - a plain Bash permission prompt on 2.1.303; the footer lost `Tab to amend` and reads `Esc to cancel` alone (B250 A1)
+# cc-version: 2.1.303
+# captured: 2026-10-19, B250 QA run (e2e/qa-run.mjs, case C02): a live Haiku session in default permission mode at 205x50, asked to append to a file with the Bash tool; paths and session ids anonymised
+# anchors: Do you want to proceed? | Esc to cancel
+# expect: source permission, 4 options (the caret on 2), no `Chat about this`, `No` without a description; tool Bash command, the command and the description as drawn, the Tip line dropped
+---
+
+ ▐▛███▛█   Claude Code v2.1.303
+▝▜██████▀  Haiku 5.5 · Claude Max
+ ▝▝   ▝▝   /mock/qa-run/C02 · /rc
+
+▎ Using Haiku 5.5 (from .claude\settings.json) · /model
+
+  /remote-control is active · Continue here, on your phone, or at https://claude.ai/code/session_mock
+
+❯ Run exactly this shell command with the Bash tool: echo one >> note-b.txt . After it succeeds, run exactly: echo two >> note-b.txt . Then reply 'done' and stop.
+
+● Appending "one" to note-b.txt
+  ⎿  $ echo one >> note-b.txt
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command
+ Tip: auto mode handles these prompts for you — choose "switch to auto mode" below
+ Append "one" to note-b.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ echo one >> note-b.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+   1. Yes
+ ❯ 2. Yes, and always allow access to /mock/qa-run/C02 from this project
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+
+ Esc to cancel

@@ -1,0 +1,13 @@
+# surface: resume-dialog
+# parser: parseResumeDialog (src/lib/pty-auq.ts)
+# cc-version: unknown
+# captured: s813 — the dialog a blind CR once auto-answered, so the session ran /compact; recorded from the user's screenshot, CC version not stamped
+# anchors: Resume from summary | Don't ask me again
+# expect: the caret list (no numbers, no AUQ footer) parses into 3 options with the caret on "Resume from summary"
+---
+
+This session has a long history. How do you want to resume?
+ ❯ Resume from summary
+   Resume the full session as-is
+   Don't ask me again
+

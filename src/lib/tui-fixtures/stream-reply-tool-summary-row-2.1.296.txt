@@ -1,0 +1,57 @@
+# surface: stream-reply-tool-summary-row
+# parser: extractLiveReply (src/lib/pty-reply.ts)
+# cc-version: 2.1.296
+# captured: 2026-10-13, a timeline probe (screen every 100 ms + transcript records) of a live Haiku session driven through @lydell/node-pty + @xterm/headless at 120x50, the probe folder neutralised to /work/demo; a long reply, then a Bash call in the same turn
+# anchors: ← for agents
+# expect: the running tool is the folded summary row (`⏺ Running 1 shell command…`) under the reply; the live reply is the plan above it (B160), not null
+---
+ ▝▝   ▝▝   /work/demo
+
+
+❯ Write a plan of about 30 short bullet lines (three headed sections) for publishing an open-source desktop app. Then,  
+  in the same turn, run this exact Bash command: python3 - <<'EOF'                                                      
+  import time; time.sleep(8); print('ok')                                                                               
+  EOF                                                                                                                   
+
+  Thought for 4s 
+
+⏺ Publishing an Open-Source Desktop App: Plan
+ 
+  1. Prepare the codebase
+  - Choose and add an OSI-approved license (e.g., MIT or Apache-2.0) with a LICENSE file.
+  - Audit dependencies for license compatibility and remove anything proprietary or secret.
+  - Scrub the git history for API keys, tokens, certificates, and personal data.
+  - Move all credentials to environment variables or a local config that is git-ignored.
+  - Write a README covering what the app does, install steps, build steps, and screenshots.
+  - Add CONTRIBUTING.md, CODE_OF_CONDUCT.md, and SECURITY.md with a vulnerability reporting route.
+  - Set up issue and pull request templates.
+  - Pin versions of the build toolchain and dependencies so builds are reproducible.
+
+  2. Build, sign, and release
+  - Set up CI (e.g., GitHub Actions) to build for macOS, Windows, and Linux on every tag.
+  - Obtain code-signing certificates: Apple Developer ID plus notarization, and a Windows signing cert.
+  - Configure an auto-update mechanism (e.g., electron-updater or Sparkle) and host update feeds.
+  - Generate checksums and sign release artifacts so users can verify downloads.
+  - Write a changelog and use semantic versioning for the first tagged release (v1.0.0).
+  - Publish installers and packages to GitHub Releases, and consider Homebrew, winget, or Flathub.
+  - Test a clean install on each target OS before announcing the release.
+
+  3. Launch and maintain
+  - Choose a public repository home and set branch protection on the default branch.
+  - Enable Dependabot and secret scanning, and review the first wave of alerts.
+  - Post the launch in relevant communities (e.g., Hacker News, Reddit, Product Hunt) with a demo.
+  - Triage incoming issues within a set response window and label them consistently.
+  - Publish a roadmap and tag "good first issue" items to attract contributors.
+  - Plan a regular release cadence and a deprecation policy for breaking changes.
+  - Track adoption (release download counts) and gather crash or feedback reports with user consent.
+  - Review the project's governance model as contributors grow (maintainers, decision-making).
+
+⏺ Running 1 shell command…
+
+✶ Ideating… (5s · ↓ 807 tokens)
+                                                                                                    ◐ medium · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents

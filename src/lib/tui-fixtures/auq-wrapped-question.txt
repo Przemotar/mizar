@@ -1,0 +1,46 @@
+# surface: auq-wrapped-question
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.274
+# captured: L15 s845 2026-09-17 09:47 - AUDIT instance (port 1447), session f3f86c83 with the raw terminal DOCKED, which resizes the PTY to the tile: 71 columns, the shape the owner works in (his pane was 61x17). Prompt asked for two questions, each one very long sentence. Raw PTY bytes via LC_PTY_RAW_DUMP, replayed through @xterm/headless at 200x50.
+# anonymised: 2026-10-06 (O14) - the owner's own words replaced by neutral English of the same width, line for line; every glyph, indent, column and wrap point is the capture's
+# anchors: Enter to select | Type something. | Chat about this
+# expect: a question too long for the terminal is WRAPPED by Claude Code across four rows, each opened with a quote bar. The card printed the four fragments (the owner's "breaks mid-sentence"); the parser joins one quoted block back into one question.
+---
+  call. Each question needs a long text (about 200 characters), in     
+  plain words, with no markup at all (keep it simple and readable),    
+  and 3 options with descriptions. Do nothing else.                    
+
+  Thought for 4m 9s 
+
+⏺ Saving your preferences to memory for future conversations.   
+
+  Thought for 3s, wrote 2 memories 
+
+⏺ Done. Saved your preferences.       
+
+✻ Cogitated for 29s · done 9:47 AM
+
+❯ Use AskUserQuestion and ask me TWO questions in one call; each       
+  question must be one very long sentence in plain words (over 250     
+  characters) and have 3 options. Do nothing else.                     
+
+  Thought for 4s 
+───────────────────────────────────────────────────────────────────────
+←  ☐ Approach  ☐ Teamwork  ✔ Submit  →   
+     
+│ Would you rather have Claude first work out a detailed plan  
+│ for a complicated task, with an explanation of each step, or would   
+│ you rather have it start writing code and making changes at  
+│ once, showing the results as it goes, with no planning first?
+     
+❯ 1. Plan first   
+     I want a detailed plan before the code   
+  2. Code now   
+     Start coding at once, show me the results  
+  3. Depends on it    
+     Decide by how complex the task is     
+  4. Type something.
+───────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel

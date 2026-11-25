@@ -1,0 +1,323 @@
+{
+  "format": 1,
+  "note": "B643 (his word 2026-11-25): one owner per concern, held by scripts/owners.mjs; a count outside the owner may only fall. Concerns: the plan's six and the outside audit's invariants I1-I16 that are a pattern (2026-11-24); 'probe' is a bypass each guard must catch (scripts/__tests__/owners.b643.test.mjs).",
+  "exclude": [
+    "**/node_modules/**",
+    "src/generated/**",
+    "src/lib/tui-fixtures/**"
+  ],
+  "size": {
+    "in": [
+      "src/**/*.ts",
+      "src/**/*.tsx",
+      "src-tauri/src/**"
+    ],
+    "max_lines": 1000
+  },
+  "concerns": [
+    {
+      "id": "scroll",
+      "what": "a scroll position (I1: the transcript has four owners)",
+      "pattern": "\\.scrollTop\\s*[-+]?=[^=]|\\.scrollTo\\(|\\.scrollIntoView\\(|\\.scrollBy\\(|\\.scrollToIndex\\(",
+      "in": [
+        "src/**"
+      ],
+      "owners": [
+        "src/components/claude/messages/transcript-scroll.ts"
+      ],
+      "use": "transcriptScroll(el).request(intent, reason) - the transcript's one owner; a scroller of its own (a palette, a popover, a panel) gets a concern of its own",
+      "probe": {
+        "file": "src/components/pane/NewThing.tsx",
+        "line": "el.scrollTop = el.scrollHeight;"
+      }
+    },
+    {
+      "id": "turn-end",
+      "what": "the end of a turn and every turn field of the store (E27: one writer)",
+      "pattern": "\\b(applyMarks|mark(EndTurn|QuietEnd))\\(",
+      "in": [
+        "src/**"
+      ],
+      "owners": ["src/components/stream-view/pane-machine.ts"],
+      "use": "turnSignal (components/stream-view/pane-machine.ts, B410 stage 2)",
+      "probe": {
+        "file": "src/components/pane/NewThing.tsx",
+        "line": "store.applyMarks(tab, marks);"
+      }
+    },
+    {
+      "id": "turn-in-progress",
+      "what": "'turn in progress' (I7)",
+      "pattern": "setTurnInProgress\\(|turnInProgressRef\\.current\\s*=[^=]|SHADOW_ON",
+      "in": [
+        "src/**"
+      ],
+      "owners": ["src/components/stream-view/pane-machine.ts"],
+      "use": "turnSignal (components/stream-view/pane-machine.ts, B410 stage 2)",
+      "probe": {
+        "file": "src/components/pane/NewThing.tsx",
+        "line": "turnInProgressRef.current = true;"
+      }
+    },
+    {
+      "id": "local-storage",
+      "what": "localStorage directly",
+      "pattern": "\\blocalStorage\\.(getItem|setItem|removeItem)\\(",
+      "in": [
+        "src/**"
+      ],
+      "owners": [
+        "src/lib/local-store.ts"
+      ],
+      "use": "one persisted-settings wrapper",
+      "probe": {
+        "file": "src/components/pane/NewThing.tsx",
+        "line": "localStorage.setItem(\"k\", v);"
+      }
+    },
+    {
+      "id": "global-keydown",
+      "what": "a window or document keydown listener",
+      "pattern": "(window|document)\\.addEventListener\\(\\s*[\"']keydown",
+      "in": [
+        "src/**"
+      ],
+      "owners": [],
+      "use": "one shortcut registry",
+      "probe": {
+        "file": "src/components/pane/NewThing.tsx",
+        "line": "window.addEventListener(\"keydown\", onKey);"
+      }
+    },
+    {
+      "id": "shell-has",
+      "what": "a :has() on the shell root (B616: every class change of a pane re-ran it over the document; style time of the window actions about halved without them)",
+      "pattern": "\\.lc-shell[^{},]*:has\\(",
+      "in": [
+        "src/**/*.css"
+      ],
+      "owners": [],
+      "use": "a flag on .lc-shell held by the element that is the condition (src/lib/shell-flags.ts)",
+      "probe": {
+        "file": "src/shell.css",
+        "line": ".lc-shell[data-platform=\"other\"]:has(.lc-pane.active) .lc-caption-btns { top: 0; }"
+      }
+    },
+    {
+      "id": "format-helpers",
+      "what": "its own formatDuration / formatAge / formatTokens / stripAnsi",
+      "pattern": "(function|const)\\s+(formatDuration|formatAge|formatTokens|stripAnsi)\\b",
+      "in": [
+        "src/**"
+      ],
+      "owners": [],
+      "use": "one format module",
+      "probe": {
+        "file": "src/components/pane/NewThing.tsx",
+        "line": "function formatAge(ms: number) {"
+      }
+    },
+    {
+      "id": "rust-now-ms",
+      "what": "its own now-in-ms helper (I13)",
+      "pattern": "fn (now_ms|now_epoch_ms|now_unix_ms)\\(",
+      "in": [
+        "src-tauri/src/**"
+      ],
+      "owners": [],
+      "use": "one clock helper",
+      "probe": {
+        "file": "src-tauri/src/new_thing.rs",
+        "line": "fn now_ms() -> u64 {"
+      }
+    },
+    {
+      "id": "claude-dir",
+      "what": "~/.claude built by hand (I2; CLAUDE_CONFIG_DIR ignored there)",
+      "pattern": "\\b(home|h)\\.join\\(\"\\.claude\"\\)|home_dir\\(\\)[^;]*\\.join\\(\"\\.claude\"\\)",
+      "in": [
+        "src-tauri/src/**"
+      ],
+      "owners": [
+        "src-tauri/src/model.rs"
+      ],
+      "use": "cc_user_dir() in model.rs",
+      "probe": {
+        "file": "src-tauri/src/new_thing.rs",
+        "line": "let p = home.join(\".claude\").join(\"x\");"
+      }
+    },
+    {
+      "id": "home-dir",
+      "what": "dirs::home_dir() outside the user-dir helper",
+      "pattern": "dirs::home_dir\\(\\)",
+      "in": [
+        "src-tauri/src/**"
+      ],
+      "owners": [
+        "src-tauri/src/model.rs"
+      ],
+      "use": "cc_user_dir() or the path helpers",
+      "probe": {
+        "file": "src-tauri/src/new_thing.rs",
+        "line": "let h = dirs::home_dir();"
+      }
+    },
+    {
+      "id": "private-clock",
+      "what": "a private ticking clock in a component (I4)",
+      "pattern": "setInterval\\(\\s*\\(\\)\\s*=>\\s*set\\w+\\(\\s*(Date\\.now\\(\\)|\\(?\\w+\\)?\\s*=>\\s*\\w+\\s*\\+\\s*1)",
+      "in": [
+        "src/**"
+      ],
+      "owners": [
+        "src/lib/use-slow-now.ts",
+        "src/lib/shared-clock.ts"
+      ],
+      "use": "use-slow-now / shared-clock",
+      "probe": {
+        "file": "src/components/pane/NewThing.tsx",
+        "line": "const id = setInterval(() => setNow(Date.now()), 1000);"
+      }
+    },
+    {
+      "id": "private-interval",
+      "what": "a private setInterval (I16)",
+      "pattern": "\\bsetInterval\\(",
+      "in": [
+        "src/**"
+      ],
+      "owners": [
+        "src/lib/visible-poll.ts",
+        "src/lib/shared-clock.ts",
+        "src/lib/use-slow-now.ts",
+        "src/components/diagnostics/**"
+      ],
+      "use": "visible-poll.ts (pollWhileVisible) or the shared clock",
+      "probe": {
+        "file": "src/components/pane/NewThing.tsx",
+        "line": "setInterval(refresh, 5000);"
+      }
+    },
+    {
+      "id": "spinner-set",
+      "what": "a spinner glyph set (I5; Claude Code's screen emulated more than once)",
+      "pattern": "✢|\\\\u\\{?2722|\\\\u2700|✀-➿",
+      "in": [
+        "src/**",
+        "src-tauri/src/**"
+      ],
+      "owners": [],
+      "use": "one spinner table (B411)",
+      "probe": {
+        "file": "src/lib/new-thing.ts",
+        "line": "const SPIN = [\"·\", \"✢\", \"✳\"];"
+      }
+    },
+    {
+      "id": "vt-screen",
+      "what": "the old VtScreen / hidden-xterm screen or its switch (I6)",
+      "pattern": "struct VtScreen\\b|LC_SCREEN_MODEL",
+      "in": [
+        "src/**",
+        "src-tauri/src/**"
+      ],
+      "owners": [],
+      "use": "screen_model (B411)",
+      "probe": {
+        "file": "src-tauri/src/new_thing.rs",
+        "line": "if std::env::var(\"LC_SCREEN_MODEL\").is_ok() {"
+      }
+    },
+    {
+      "id": "composer-focus",
+      "what": "focusing the composer by hand (I11)",
+      "pattern": "inputRef\\.current\\?\\.focus\\(|\\bel\\?\\.focus\\(",
+      "in": [
+        "src/components/pane-input/**"
+      ],
+      "owners": [],
+      "use": "one composer focus owner",
+      "probe": {
+        "file": "src/components/pane-input/NewThing.tsx",
+        "line": "inputRef.current?.focus();"
+      }
+    },
+    {
+      "id": "no-console-spawn",
+      "what": "a hand-rolled no-console spawn flag (I12)",
+      "pattern": "creation_flags\\((0x0?8[0_]+|CREATE_NO_WINDOW)\\)",
+      "in": [
+        "src-tauri/src/**"
+      ],
+      "owners": [
+        "src-tauri/src/lib.rs"
+      ],
+      "use": "silent_command in lib.rs",
+      "probe": {
+        "file": "src-tauri/src/new_thing.rs",
+        "line": "cmd.creation_flags(0x0800_0000);"
+      }
+    },
+    {
+      "id": "command-new",
+      "what": "a process spawned outside the spawn helpers",
+      "pattern": "\\bCommand::new\\(",
+      "in": [
+        "src-tauri/src/**"
+      ],
+      "owners": [],
+      "use": "the spawn module (silent_command)",
+      "probe": {
+        "file": "src-tauri/src/new_thing.rs",
+        "line": "let mut c = std::process::Command::new(\"git\");"
+      }
+    },
+    {
+      "id": "context-sum",
+      "what": "the context size summed by hand (I14)",
+      "pattern": "cache_read\\w*.*cache_creation|cache_creation\\w*.*cache_read",
+      "in": [
+        "src/**",
+        "src-tauri/src/**"
+      ],
+      "owners": [],
+      "use": "one context-size function per language",
+      "probe": {
+        "file": "src/lib/new-thing.ts",
+        "line": "const n = u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens;"
+      }
+    },
+    {
+      "id": "raw-ipc",
+      "what": "Tauri's invoke / listen imported outside src/lib/ipc",
+      "pattern": "from [\"']@tauri-apps/api/(core|event)[\"']",
+      "in": [
+        "src/**"
+      ],
+      "owners": [
+        "src/lib/ipc/**",
+        "src/lib/tauri.ts"
+      ],
+      "use": "the wrappers in src/lib/ipc",
+      "probe": {
+        "file": "src/components/pane/NewThing.tsx",
+        "line": "import { invoke } from \"@tauri-apps/api/core\";"
+      }
+    },
+    {
+      "id": "source-reading-test",
+      "what": "a test that reads source text instead of behaviour",
+      "pattern": "include_str!\\(\"\\.\\./|readFileSync\\([^)]*\\b(src|sessions)\\b[^)]*\\.(tsx?|rs)",
+      "in": [
+        "src-tauri/src/**"
+      ],
+      "owners": [],
+      "use": "a behaviour test",
+      "probe": {
+        "file": "src-tauri/src/new_thing.rs",
+        "line": "let src = include_str!(\"../sessions.rs\");"
+      }
+    }
+  ]
+}

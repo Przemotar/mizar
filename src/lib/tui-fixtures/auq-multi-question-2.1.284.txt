@@ -1,0 +1,20 @@
+# surface: auq-multi-question-2-1-284
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.284
+# captured: 2026-09-29, B9 parity sweep: a live Haiku session in a PTY driven from a script (pywinpty + pyte, 160x50), screen text as pyte rendered it; the probe folder's path neutralised
+# anchors: Tab/Arrow keys to navigate | Chat about this
+# expect: a three-question AskUserQuestion on 2.1.284 reads its tab titles off the glyph tab bar
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☐ Colour  ☐ Size  ☐ Extras  ✔ Submit  →
+
+Which colour for the header?
+
+❯ 1. Blue
+  2. Green
+  3. Grey
+  4. Type something.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel

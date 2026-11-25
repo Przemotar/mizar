@@ -1,0 +1,21 @@
+# surface: permission-prompt-2-1-284
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.284
+# captured: 2026-09-29, B9 parity sweep: a live Haiku session in a PTY driven from a script (pywinpty + pyte, 160x50), screen text as pyte rendered it; the probe folder's path neutralised
+# anchors: Do you want to proceed?
+# expect: a Bash permission prompt on 2.1.284 parses as a permission menu with 3 options; the command is no longer drawn behind a quote bar (see B16)
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command
+
+   echo parity > parity.txt
+   Write "parity" to parity.txt file
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and always allow access to
+      C:\work\demo from this
+      project
+   3. No
+
+ Esc to cancel · Tab to amend

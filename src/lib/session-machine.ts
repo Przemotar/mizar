@@ -1,0 +1,541 @@
+// B410 (audit B404 step 6): one pure reducer for a session's turn lifecycle,
+// `reduce(state, signal) -> { state, effects }`. No React, no stores, no timers: every input is a
+// signal (with its own `now`), every output is a plain description the caller acts on.
+//
+// B410 stage 2 done (run task 10, plan MZ-3): this machine decides every turn signal. The one owner
+// that feeds it and applies its effects is components/stream-view/pane-machine.ts (`turnSignal`):
+// the pane's turnInProgressRef / turnStartedAtRef / turnState and the store's turn marks are written
+// there alone. E27: every turn field of paneActivityStore is modelled here (`turnMarks` maps them)
+// and the store writes them through one sink, `applyMarks`, deciding nothing; the machine is seeded
+// from the store when a pane registers or its store entry was cleared.
+//
+// Signal                         -> transition (who sends it)
+// localSend {midTurn:false}      -> turn starts at `now`, opened by the transport (not the screen);
+//                                   interrupt pending cleared (use-stream-listeners onLocalUserMsg)
+// localSend {midTurn:true}       -> joins the running turn (nothing moves); with no turn running it
+//                                   starts one as above (B250 B6)
+// userInput                      -> his input: releases the B317 hold and the resume settle
+//                                   (send-message, a typed prompt in the transcript, the queue drain,
+//                                   the tray's Send now)
+// heartbeat {stream?}            -> activity (not live): Claude Code's PTY activity, a send; held
+//                                   off while the screen-end hold or the resume settle runs; only
+//                                   Claude Code's own (`stream`) resets the watchdog clock
+// sendFailed {queued?}           -> turn ends (both cases; `queued` only changes the bubble);
+//                                   an announced end (use-stream-listeners onSendFailed, send-message)
+// transcriptRecord result        -> if a screen-ended turn owes its result (B317 M1): only its done
+//                                   line, nothing else moves; else the turn ends, interrupt pending
+//                                   cleared, an announced end (handle-stream-event)
+// transcriptRecord assistant     -> activity (not live); post-compact card closes; a turn starts
+//                                   at `now` unless one runs or the screen ended the last one < 30 s
+//                                   ago (B317 hold)
+// transcriptRecord user          -> nothing (watchdog heartbeat only)
+// transcriptRecord localCommand  -> turn ends, an announced end (handle-system-event, s698 #16)
+// transcriptRecord compactBoundary -> post-compact card opens, turn ends; a quiet end for an
+//                                   idle / auto trigger (B181), else an announced end
+// transcriptRecord promptRefused -> (hook-blocked prompt B24, unknown command B48) turn ends,
+//                                   an announced end
+// screenStatus {status, armsTurn}-> B394: the spinner clock is fed; B252: a status whose clock
+//                                   started > 3 s before the last turn end is a leftover (null),
+//                                   unless that clock ticks; a status with no turn running arms one
+//                                   (started now - elapsed, opened by the screen) unless a full-screen
+//                                   view is opening (B250 B7); with a turn running, the first status
+//                                   of that turn remembers it (spinnerTurn) and the done row on screen
+//                                   then (armDoneRow); a compaction row marks compactSeen; no status
+//                                   closes a turn the screen opened (s837 point 29) and remembers it
+//                                   (parserClosedTurn) (StreamView onStatus)
+// screenLive                     -> activity (live): a moving spinner releases the hold (not
+//                                   inside the resume settle)
+// screenDoneRow {doneRow}        -> B317: ends the turn when this turn's spinner was seen first, the
+//                                   row differs from the one on screen when it came, and no
+//                                   compaction runs (screenEndsTurn); the screen end then owes the
+//                                   result - only when the store reads the turn open (activity after
+//                                   the last end); the row is remembered (StreamView onTurnDoneRow)
+// interrupt                      -> the interrupt went out: pending, sent at `now`
+// tick {now}                     -> s813 watchdog: interrupt pending + turn running + 2.5 s without a
+//                                   stream event since max(last event, interrupt) -> the turn ends,
+//                                   an announced end (use-turn-watchdog)
+// streamActivity                 -> watchdog heartbeat only (a claude-stream payload)
+// resumed {lastTurnClosed}       -> the resume: unless he already typed, a closed history is a turn
+//                                   end now (the B252 reference) with a 4 s settle; an open one is
+//                                   activity now (use-resume-history)
+// sessionEnd                     -> turn ends, interrupt pending cleared (no announce)
+// externalEnd rewound            -> B215: an Esc before any reply rewound the turn; turn ends,
+//                                   an announced end (use-interrupt-restore decides the rewind)
+// externalEnd stranded           -> T1855: a send that never left the input line; ends a turn the
+//                                   transport opened (use-stranded-send decides the stranding)
+// externalEnd agentsGone         -> B491: the wait for background agents ended with no final record;
+//                                   a quiet end (use-turn-watchdog decides from the screen)
+// waitingAgents {n}              -> B491: a sub-turn ended with n agents pending; the turn goes on:
+//                                   activity after the last end (handle-stream-event)
+// turnOpened {at}                -> B491: a user record nobody typed opens a turn: its clock, the
+//                                   first after a turn end only (handle-stream-event)
+//
+// Inputs decided outside, from what only the pane sees: `armsTurn` (the full-screen view state),
+// `compacting` on a done row (the store's /compact flag), the rewind, stranding and agents-gone
+// judgements.
+
+import type { PtyStatus } from "@/lib/pty-activity";
+import { statusElapsedMs } from "@/lib/pty-activity";
+import { isStaleStatus, NO_SPINNER_CLOCK, stepSpinnerClock, type SpinnerClock } from "@/lib/stale-status";
+import { screenEndsTurn } from "@/lib/screen-turn-done";
+
+/** B317: how long a screen-seen turn end holds against the transcript's late records (O0010: the
+ *  hold's rules live here alone; paneActivityStore reads them). */
+export const SCREEN_END_HOLD_MS = 30_000;
+/**
+ * How long the repaint after a resume is allowed to look like activity. Claude Code redraws the
+ * restored conversation in well under a second; the window is generous because the cost of being
+ * wrong is asymmetric — too short brings the false "busy" back, too long only delays the first
+ * honest busy state (which the operator's own send re-arms immediately, see `his input`).
+ */
+export const RESUME_SETTLE_MS = 4_000;
+/** B337: a resume is confirmed by two heartbeats this far apart after the settle (a moving spinner). */
+export const RESUME_CONFIRM_GAP_MS = 1000;
+/** s813: an interrupt with this much quiet after it ends the turn (= use-turn-watchdog). */
+export const INTERRUPT_CONFIRM_MS = 2_500;
+
+export type TurnOpener = "send" | "screen" | "record";
+
+export interface SessionState {
+  inProgress: boolean;
+  startedAt: number | null;
+  /** s837 point 29: the screen's spinner opened this turn, so its leaving closes it. */
+  parserArmed: boolean;
+  /** B317: the start of the turn whose spinner the screen showed. */
+  spinnerTurn: number | null;
+  /** B317: the start of the screen-opened turn its spinner's leaving closed. */
+  parserClosedTurn: number | null;
+  /** B317 S1: the last done row on screen, and the one there when this turn's spinner came. */
+  lastDoneRow: string | null;
+  armDoneRow: string | null;
+  /** B317 S2: this turn's spinner was the compaction row. */
+  compactSeen: boolean;
+  /** s839: a post-compact card is open (compact_boundary until the next assistant record). */
+  compactCard: boolean;
+  interruptPending: boolean;
+  interruptSentAt: number;
+  /** T607: the last stream event (watchdog). */
+  lastStreamAt: number;
+  /** = the store's lastActivityTs. */
+  activityAt: number;
+  /** = the store's lastEndTurnTs: the B252 reference. */
+  lastEndAt: number;
+  /** = the store's lastUserInputTs (the resume's guard). */
+  userInputAt: number;
+  /** = the store's resumeSettleUntil (0 = none). */
+  resumeSettleUntil: number;
+  /** B317: when the screen ended the turn (0 = not, or released). */
+  screenEndAt: number;
+  /** B317 M1: one stamp per result owed by a screen-ended turn, oldest first. */
+  resultsOwedAt: number[];
+  /** E27: the store's other turn fields (lastLiveTs, the B337 resume confirm, resumedEndTs, endSeq,
+   *  waitingAgents, turnOpenedTs), modelled here so the store only writes them. */
+  liveAt: number;
+  resumeUnconfirmed: boolean;
+  resumeConfirmAfter: number;
+  resumeBeatAt: number;
+  resumedEndAt: number;
+  endSeq: number;
+  waitingAgents: number;
+  turnOpenedAt: number;
+  /** B394: the spinner clock (last elapsed seen, when it last moved). */
+  clock: SpinnerClock;
+}
+
+export type RecordKind = "result" | "assistant" | "user" | "localCommand" | "compactBoundary" | "promptRefused";
+
+export type Signal =
+  | { kind: "transcriptRecord"; record: RecordKind; now: number; trigger?: string | null }
+  | { kind: "streamActivity"; now: number }
+  | { kind: "heartbeat"; now: number; stream?: boolean }
+  /** `midTurn`: only the store's turn clock reads it (B250 B11). */
+  | { kind: "userInput"; now: number; midTurn?: boolean }
+  | { kind: "resumed"; now: number; lastTurnClosed: boolean }
+  | { kind: "screenStatus"; status: PtyStatus | null; now: number; armsTurn?: boolean }
+  | { kind: "screenLive"; now: number }
+  | { kind: "screenDoneRow"; doneRow: string | null; now: number; compacting?: boolean }
+  | { kind: "localSend"; now: number; msgId?: string; midTurn?: boolean }
+  | { kind: "sendFailed"; now: number; msgId?: string; queued?: boolean }
+  | { kind: "interrupt"; now: number }
+  | { kind: "tick"; now: number }
+  | { kind: "sessionEnd"; now: number }
+  | { kind: "externalEnd"; how: "rewound" | "stranded" | "agentsGone"; now: number }
+  | { kind: "waitingAgents"; n: number; now: number }
+  /** B491: a user record that opens a turn nobody typed (a task notification), written `at`. */
+  | { kind: "turnOpened"; at: number; now: number };
+
+export type EndHow =
+  | "result"
+  | "screen"
+  | "spinnerGone"
+  | "interrupt"
+  | "sendFailed"
+  | "sessionEnd"
+  | "localCommand"
+  | "compaction"
+  | "refused"
+  | "rewound"
+  | "stranded"
+  | "agentsGone";
+
+export type Effect =
+  | { kind: "turnStarted"; at: number; how: TurnOpener }
+  | { kind: "turnEnded"; how: EndHow }
+  /** paneActivityStore: an announced end (quiet false) or a quiet end (quiet true). */
+  | { kind: "announceEnd"; quiet: boolean }
+  /** the turn ended on screen, its result is owed. */
+  | { kind: "screenEnd" }
+  /** the result of a screen-ended turn: write its done line only. */
+  | { kind: "owedResult" }
+  /** the status the spinner row shows after the B252 / B394 filter (null = none). */
+  | { kind: "status"; status: PtyStatus | null };
+
+export interface Step {
+  state: SessionState;
+  effects: Effect[];
+}
+
+export function initialSessionState(): SessionState {
+  return {
+    inProgress: false,
+    startedAt: null,
+    parserArmed: false,
+    spinnerTurn: null,
+    parserClosedTurn: null,
+    lastDoneRow: null,
+    armDoneRow: null,
+    compactSeen: false,
+    compactCard: false,
+    interruptPending: false,
+    interruptSentAt: 0,
+    lastStreamAt: 0,
+    activityAt: 0,
+    lastEndAt: 0,
+    userInputAt: 0,
+    resumeSettleUntil: 0,
+    screenEndAt: 0,
+    resultsOwedAt: [],
+    liveAt: 0,
+    resumeUnconfirmed: false,
+    resumeConfirmAfter: 0,
+    resumeBeatAt: 0,
+    resumedEndAt: 0,
+    endSeq: 0,
+    waitingAgents: 0,
+    turnOpenedAt: 0,
+    clock: NO_SPINNER_CLOCK,
+  };
+}
+
+/** E27: the store's turn fields, by the store's names - what its one sink `applyMarks` writes. */
+export function turnMarks(s: SessionState) {
+  return {
+    lastActivityTs: s.activityAt,
+    lastEndTurnTs: s.lastEndAt,
+    lastUserInputTs: s.userInputAt,
+    lastLiveTs: s.liveAt,
+    resumeSettleUntil: s.resumeSettleUntil,
+    resumedEndTs: s.resumedEndAt,
+    resumeUnconfirmed: s.resumeUnconfirmed,
+    resumeConfirmAfter: s.resumeConfirmAfter,
+    resumeBeatTs: s.resumeBeatAt,
+    screenEndAt: s.screenEndAt,
+    resultsOwedAt: s.resultsOwedAt,
+    endSeq: s.endSeq,
+    waitingAgents: s.waitingAgents,
+    turnOpenedTs: s.turnOpenedAt,
+  };
+}
+export type TurnMarks = ReturnType<typeof turnMarks>;
+
+/** E27: `s` with the store's turn fields (seeding a pane; a field written outside the machine). */
+export function withMarks(s: SessionState, m: Partial<TurnMarks> | undefined): SessionState {
+  return {
+    ...s,
+    activityAt: m?.lastActivityTs ?? 0,
+    lastEndAt: m?.lastEndTurnTs ?? 0,
+    userInputAt: m?.lastUserInputTs ?? 0,
+    liveAt: m?.lastLiveTs ?? 0,
+    resumeSettleUntil: m?.resumeSettleUntil ?? 0,
+    resumedEndAt: m?.resumedEndTs ?? 0,
+    resumeUnconfirmed: m?.resumeUnconfirmed ?? false,
+    resumeConfirmAfter: m?.resumeConfirmAfter ?? 0,
+    resumeBeatAt: m?.resumeBeatTs ?? 0,
+    screenEndAt: m?.screenEndAt ?? 0,
+    resultsOwedAt: m?.resultsOwedAt ?? [],
+    endSeq: m?.endSeq ?? 0,
+    waitingAgents: m?.waitingAgents ?? 0,
+    turnOpenedAt: m?.turnOpenedTs ?? 0,
+  };
+}
+
+/** The store entry holds exactly these turn fields. */
+export function sameMarks(a: TurnMarks, b: Partial<TurnMarks> | undefined): boolean {
+  return (Object.keys(a) as (keyof TurnMarks)[]).every((k) => a[k] === b?.[k]);
+}
+
+/** The two fields the hold reads, which a pane's machine state and its store entry both carry. */
+type HoldFields = { screenEndAt?: number; resultsOwedAt?: readonly number[] } | undefined;
+
+/** B317: the screen ended the turn and the transcript has not caught up yet. */
+export function screenEndHeldAt(s: HoldFields, now: number): boolean {
+  const at = s?.screenEndAt ?? 0;
+  return at > 0 && now - at < SCREEN_END_HOLD_MS;
+}
+
+/** B317 review M1: the screen-ended turns whose `result` has not landed yet (unexpired stamps). */
+export function owedResultsAt(s: HoldFields, now: number): number[] {
+  return (s?.resultsOwedAt ?? []).filter((at) => now - at < SCREEN_END_HOLD_MS);
+}
+
+/** an announced end: the transcript's (or the launcher's) turn end. */
+function announced(s: SessionState, now: number): SessionState {
+  return { ...s, lastEndAt: now, activityAt: now, screenEndAt: 0, resumeUnconfirmed: false, endSeq: s.endSeq + 1, waitingAgents: 0 };
+}
+
+/** activity: held off by the screen-end hold (unless live) and by the resume settle. */
+function activity(s: SessionState, now: number, live: boolean): SessionState {
+  if (!live && screenEndHeldAt(s, now)) return s;
+  // B337: inside the settle window the activity is the repaint of a closed history
+  if (s.resumeSettleUntil && now < s.resumeSettleUntil) return s;
+  s = { ...s, activityAt: now, screenEndAt: 0, ...(live ? { liveAt: now } : {}) };
+  // B337: two heartbeats a second apart after the repaint confirm a running turn
+  if (!s.resumeUnconfirmed || now < s.resumeConfirmAfter) return s;
+  if (!s.resumeBeatAt) return { ...s, resumeBeatAt: now };
+  return now - s.resumeBeatAt >= RESUME_CONFIRM_GAP_MS ? { ...s, resumeUnconfirmed: false, resumeBeatAt: 0 } : s;
+}
+
+/** a quiet end: the activity goes back to the last end, nothing is announced. */
+function quietEnded(s: SessionState): SessionState {
+  return s.activityAt > 0 || s.lastEndAt > 0 ? { ...s, activityAt: s.lastEndAt, waitingAgents: 0 } : s;
+}
+
+/** B317 M1: a screen-ended turn's `result` has not landed yet. */
+export function resultOwedNow(s: HoldFields, now: number): boolean {
+  return owedResultsAt(s, now).length > 0;
+}
+
+function ended(s: SessionState): SessionState {
+  return { ...s, inProgress: false, startedAt: null };
+}
+
+export function reduce(prev: SessionState, signal: Signal): Step {
+  const effects: Effect[] = [];
+  let s = prev;
+  const endEffect = (how: EndHow) => {
+    if (prev.inProgress) effects.push({ kind: "turnEnded", how });
+  };
+
+  switch (signal.kind) {
+    case "localSend": {
+      const now = signal.now;
+      // a send into the running turn moves nothing, the watchdog clock included (B410 note)
+      if (signal.midTurn && s.inProgress) break;
+      s = { ...s, lastStreamAt: now, inProgress: true, startedAt: now, parserArmed: false, interruptPending: false };
+      effects.push({ kind: "turnStarted", at: now, how: "send" });
+      break;
+    }
+    case "userInput": {
+      // B250 B11: a message into the running turn keeps that turn's clock
+      const keep = signal.midTurn && s.userInputAt > s.lastEndAt;
+      s = { ...s, userInputAt: keep ? s.userInputAt : signal.now, resumeSettleUntil: 0, resumeUnconfirmed: false, screenEndAt: 0 };
+      break;
+    }
+    case "heartbeat":
+      s = activity(s, signal.now, false);
+      if (signal.stream) s = { ...s, lastStreamAt: signal.now };
+      break;
+    case "resumed": {
+      const now = signal.now;
+      // a late restore after his send does not re-arm the resume reading (B337 review N1)
+      if (s.userInputAt > 0) break;
+      // B337: either way the busy reading needs a live heartbeat until the resume is confirmed
+      s = { ...s, activityAt: now, resumeUnconfirmed: true, resumeConfirmAfter: now + RESUME_SETTLE_MS, resumeBeatAt: 0 };
+      s = signal.lastTurnClosed
+        ? { ...s, lastEndAt: now, resumedEndAt: now, resumeSettleUntil: now + RESUME_SETTLE_MS }
+        : { ...s, resumeSettleUntil: 0 };
+      break;
+    }
+    case "sendFailed": {
+      endEffect("sendFailed");
+      s = announced(ended(s), signal.now);
+      effects.push({ kind: "announceEnd", quiet: false });
+      break;
+    }
+    case "streamActivity":
+      s = { ...s, lastStreamAt: signal.now };
+      break;
+    case "transcriptRecord": {
+      const now = signal.now;
+      s = { ...s, lastStreamAt: now };
+      switch (signal.record) {
+        case "result": {
+          const owed = owedResultsAt(s, now);
+          if (owed.length > 0) {
+            const left = owed.slice(1);
+            s = {
+              ...s,
+              resultsOwedAt: left,
+              endSeq: s.endSeq + 1,
+              ...(left.length === 0 && screenEndHeldAt(s, now) ? { screenEndAt: 0 } : {}),
+            };
+            effects.push({ kind: "owedResult" });
+            break;
+          }
+          endEffect("result");
+          s = announced({ ...ended(s), interruptPending: false }, now);
+          effects.push({ kind: "announceEnd", quiet: false });
+          break;
+        }
+        case "assistant": {
+          s = { ...activity(s, now, false), compactCard: false };
+          if (!screenEndHeldAt(s, now) && !s.inProgress) {
+            s = { ...s, inProgress: true, startedAt: now };
+            effects.push({ kind: "turnStarted", at: now, how: "record" });
+          }
+          break;
+        }
+        case "user":
+          break;
+        case "localCommand":
+          endEffect("localCommand");
+          s = announced(ended(s), now);
+          effects.push({ kind: "announceEnd", quiet: false });
+          break;
+        case "compactBoundary": {
+          endEffect("compaction");
+          s = { ...ended(s), compactCard: true };
+          const quiet = signal.trigger === "idle" || signal.trigger === "auto";
+          s = quiet ? quietEnded(s) : announced(s, now);
+          effects.push({ kind: "announceEnd", quiet });
+          break;
+        }
+        case "promptRefused":
+          endEffect("refused");
+          s = announced(ended(s), now);
+          effects.push({ kind: "announceEnd", quiet: false });
+          break;
+      }
+      break;
+    }
+    case "screenLive":
+      s = { ...activity(s, signal.now, true), lastStreamAt: signal.now };
+      break;
+    case "screenStatus": {
+      const now = signal.now;
+      const raw = signal.status;
+      // B394: a spinner whose clock moves is live; B252: else a leftover (its clock started before
+      // the last turn end) is no status
+      const fed = stepSpinnerClock(s.clock, raw, now);
+      s = { ...s, clock: fed.clock };
+      const status = !fed.ticking && isStaleStatus(raw, now, s.lastEndAt) ? null : raw;
+      effects.push({ kind: "status", status });
+      if (status && !s.inProgress && signal.armsTurn !== false) {
+        const startedAt = now - (statusElapsedMs(status.detail) ?? 0);
+        s = { ...s, inProgress: true, startedAt, parserArmed: true, parserClosedTurn: null };
+        effects.push({ kind: "turnStarted", at: startedAt, how: "screen" });
+      }
+      if (status && s.inProgress) {
+        if (s.spinnerTurn !== s.startedAt) {
+          s = { ...s, spinnerTurn: s.startedAt, armDoneRow: s.lastDoneRow, compactSeen: false };
+        }
+        if (status.compact) s = { ...s, compactSeen: true };
+      }
+      if (!status && s.parserArmed) {
+        const wasIn = s.inProgress;
+        s = { ...ended(s), parserArmed: false, parserClosedTurn: s.startedAt };
+        if (wasIn) effects.push({ kind: "turnEnded", how: "spinnerGone" });
+      }
+      break;
+    }
+    case "screenDoneRow": {
+      const now = signal.now;
+      const doneRow = signal.doneRow;
+      const ends = screenEndsTurn({
+        doneRow,
+        turnInProgress: s.inProgress,
+        turnStartedAt: s.startedAt,
+        spinnerTurn: s.spinnerTurn,
+        parserClosedTurn: s.parserClosedTurn,
+        armDoneRow: s.armDoneRow,
+        compacting: s.compactSeen || s.compactCard || Boolean(signal.compacting),
+      });
+      if (doneRow) s = { ...s, lastDoneRow: doneRow };
+      if (!ends) break;
+      s = { ...s, spinnerTurn: null, parserClosedTurn: null };
+      if (s.inProgress) {
+        s = { ...ended(s), parserArmed: false };
+        effects.push({ kind: "turnEnded", how: "screen" });
+      }
+      // the screen end: only a turn the store reads as open (activity after its last end) owes its
+      // result; one its `result` already ended is not ended twice
+      if (s.activityAt > s.lastEndAt) {
+        s = {
+          ...s,
+          lastEndAt: now,
+          activityAt: now,
+          screenEndAt: now,
+          resumeUnconfirmed: false,
+          waitingAgents: 0,
+          resultsOwedAt: [...owedResultsAt(s, now), now],
+        };
+        effects.push({ kind: "screenEnd" });
+      }
+      break;
+    }
+    case "interrupt":
+      s = { ...s, interruptPending: true, interruptSentAt: signal.now };
+      break;
+    case "tick": {
+      const now = signal.now;
+      if (
+        s.interruptPending &&
+        s.inProgress &&
+        now - Math.max(s.lastStreamAt, s.interruptSentAt) > INTERRUPT_CONFIRM_MS
+      ) {
+        endEffect("interrupt");
+        s = announced({ ...ended(s), interruptPending: false }, now);
+        effects.push({ kind: "announceEnd", quiet: false });
+      }
+      break;
+    }
+    case "sessionEnd":
+      endEffect("sessionEnd");
+      s = { ...ended(s), interruptPending: false };
+      break;
+    case "externalEnd": {
+      if (signal.how === "stranded") {
+        // only a turn the transport opened (use-stranded-send)
+        if (!s.inProgress || s.parserArmed) break;
+        endEffect("stranded");
+        s = ended(s);
+        break;
+      }
+      if (signal.how === "agentsGone") {
+        endEffect("agentsGone");
+        s = quietEnded(ended(s));
+        effects.push({ kind: "announceEnd", quiet: true });
+        break;
+      }
+      endEffect("rewound");
+      s = announced({ ...ended(s), interruptPending: false }, signal.now);
+      effects.push({ kind: "announceEnd", quiet: false });
+      break;
+    }
+    case "waitingAgents": {
+      if (signal.n <= 0) break;
+      s = { ...s, waitingAgents: signal.n, activityAt: Math.max(signal.now, s.lastEndAt + 1) };
+      break;
+    }
+    case "turnOpened": {
+      // B491: only the first such record after a turn end - never one his send opened, nor a late
+      // record of the screen-end hold or the resume settle; it sets the clock (busy comes from work)
+      const now = signal.now;
+      if (s.lastEndAt <= 0 || s.userInputAt > s.lastEndAt || s.turnOpenedAt > s.lastEndAt) break;
+      if (screenEndHeldAt(s, now) || (s.resumeSettleUntil && now < s.resumeSettleUntil)) break;
+      s = { ...s, turnOpenedAt: Math.min(Math.max(signal.at, s.lastEndAt + 1), now) };
+      break;
+    }
+  }
+  return { state: s, effects };
+}

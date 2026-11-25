@@ -1,0 +1,10 @@
+# surface: agents-footer-done
+# parser: parseAgentsStrip (src/lib/pty-agents.ts) — the `doneOnly` branch
+# cc-version: 2.1.269
+# captured: s829 (#6) — NOT a screen capture: the footer chip's own `← ` + N + ` done` branch read out of the shipped 2.1.269 binary, placed into the s827 captured row shape
+# anchors: /tasks to see subagents
+# expect: `← 3 done` is attachable-looking but doneOnly, so the UI must refuse to send ← rather than open "Background this session?"
+---
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · /tasks to see subagents · ← 3 done
+  ● main
+  ◯ general-purpose  Run python3 sleep 90 and reply DONE-s827                                         31s · ↓ 26.0k tokens

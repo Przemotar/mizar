@@ -1,0 +1,21 @@
+# surface: auq-multiselect-2-1-284
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.284
+# captured: 2026-09-29, B9 parity sweep: a live Haiku session in a PTY driven from a script (pywinpty + pyte, 160x50), screen text as pyte rendered it; the probe folder's path neutralised
+# anchors: Enter to select | Type something | Chat about this
+# expect: a multi-select question on 2.1.284 with two boxes ticked: checked state per option, and the Submit row under the options is not option 4's description
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☒ Colour  ☒ Size  ☒ Extras  ✔ Submit  →
+
+Which extras do we add?
+
+  1. [✔] Icons
+❯ 2. [✔] Shadows
+  3. [ ] Animations
+  4. [ ] Type something
+     Submit
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel

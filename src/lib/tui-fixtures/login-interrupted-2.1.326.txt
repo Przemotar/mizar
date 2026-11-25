@@ -1,0 +1,52 @@
+# surface: login-interrupted
+# parser: parseLoginScreen (src/lib/cc-login.ts)
+# cc-version: 2.1.326
+# captured: B517 probe 2026-11-17 - a real claude 2.1.326 (haiku, throwaway folder) driven through node-pty: /login, Enter on method 1, a wrong code, Esc; read from @xterm/headless at 140x45; the OAuth client id, challenge and state replaced by mock values
+# anchors: Login interrupted
+# expect: after Esc on the browser step: the /login echo with "Login interrupted", no login screen
+---
+ ▐▛███▛█   Claude Code v2.1.326
+▝▜██████▀  Haiku 5.5 · Claude Max
+ ▝▝   ▝▝   C:\work\demo
+
+
+❯ /login                                                                                                                                    
+  ⎿  Login interrupted
+                                                                                                                                            
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ctx: ? | 5h: ? | 7d: 25%/43%✓ | msg 0s | haiku-5-5 @medium
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 9 agents
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

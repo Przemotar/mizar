@@ -1,0 +1,32 @@
+# surface: permission-subagent-rm-2-1-289
+# parser: parseAuqMenu (src/lib/pty-auq.ts) — Claude Code 2.1.289's permission prompt raised for a subagent's Bash call (no auto-deny countdown on this one)
+# cc-version: 2.1.289
+# captured: 2026-10-05, B55: a live Haiku session in bypass mode driven through @lydell/node-pty + @xterm/headless at 89x26, told to have a general-purpose agent run `rm -f /tmp_probe_b55b.txt; echo done`; the viewport as xterm translated it
+# anchors: Do you want to proceed? | Esc to cancel
+# expect: source permission, 2 options (Yes / No); the subagent as the asker, the description, the command between the ╌ rules, the reason; no countdown
+---
+  Thought for 1s (ctrl+o to expand)
+
+● Agent(Run a specific Bash command)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to expand)
+
+  Thought for 1s (ctrl+o to expand)
+
+● The agent is running that command in the background. You'll be notified when it        
+  completes.
+
+✻ Waiting for 1 background agent to finish
+
+─────────────────────────────────────────────────────────────────────────────────────────
+ Bash command · from the general-purpose agent
+ Remove file if it exists and echo done
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ rm -f /tmp_probe_b55b.txt; echo done
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Dangerous rm operation on critical path: /tmp_probe_b55b.txt
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No
+
+ Esc to cancel · Tab to amend

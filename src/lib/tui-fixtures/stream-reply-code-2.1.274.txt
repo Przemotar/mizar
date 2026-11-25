@@ -1,0 +1,57 @@
+# surface: stream-reply-code
+# parser: extractLiveReply (src/lib/pty-reply.ts)
+# cc-version: 2.1.274
+# captured: s845 2026-09-17 15:58-16:00 - the AUDIT instance (own bundle id, own port 1446), a live interactive `claude --model haiku` on the launcher's own 200x50 direct PTY (no -p/--print); the raw bytes were tapped with LC_PTY_RAW_DUMP, sliced into 200 ms frames and replayed through @xterm/headless at the same grid, rows taken with translateToString(true); the frame after CC's full-screen repaint: the prose line, a blank row, and the two code rows
+# anchors: Claude Code v
+# expect: a reply carrying a fenced code block parses with its blank line and its indented code rows kept (the fence itself never reaches the screen)
+---
+
+ ▐▛   ▛█   Claude Code v2.1.274
+▝▜██████▀  Haiku 4.5 · Claude Max
+  ▝▝ ▝▝    ~/.claude-launcher/accept-project-12781
+
+
+❯ say ok
+
+  Thought for 2s
+
+⏺ ok
+
+✻ Cooked for 2s · done 3:57 PM
+
+❯ e2e-resume-probe 1789653508686
+
+  Thought for 2s
+
+⏺ I see the probe identifier: e2e-resume-probe 1789653508686. What would you like me to do with this?
+
+✻ Crunched for 3s · done 3:58 PM
+
+❯ In four sentences, explain why the sea is salty. Plain prose, no lists, no code.
+
+  Thought for 2s
+
+⏺ The sea is salty because water continuously erodes rocks and minerals on land, dissolving salts like sodium and chloride that get carried to the ocean by rivers and streams. Once seawater reaches
+  the ocean, the salt remains dissolved in the water while pure water evaporates back into the atmosphere during the water cycle. Over millions of years, this process has concentrated the salts that
+  accumulate in the ocean, as each drop of water that evaporates leaves its dissolved minerals behind. The sun's heat drives this endless cycle, constantly removing fresh water while the salts stay in
+  the sea, making it increasingly salty over geological time.
+
+✻ Worked for 4s · done 3:59 PM
+
+❯ Write one short Python function that reverses a string, in a fenced python code block, plus one sentence before it. Do not use any tools.
+
+  Thought for 1s
+
+⏺ Here's a simple function that reverses a string using Python's slicing notation:
+
+  def reverse_string(s):
+      return s[::-1]
+
+✻ Brewed for 1s · done 4:00 PM
+
+
+❯ 
+
+                      0 59                    9           38s | haiku-4-5-20251 01
+
+                                                · ← for agents

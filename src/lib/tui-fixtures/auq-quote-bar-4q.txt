@@ -1,0 +1,58 @@
+# surface: auq-quote-bar-4q
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.274
+# captured: L15 s845 2026-09-17 09:4x - AUDIT instance (LC_HOOK_PORT=1447, own bundle id), session f3f86c83, a prompt asking for FOUR long questions in ONE AskUserQuestion call; raw PTY bytes captured with LC_PTY_RAW_DUMP and replayed through @xterm/headless at 200x50, rows via translateToString(true)
+# anonymised: 2026-10-06 (O14) - the owner's own words replaced by neutral English of the same width, line for line; every glyph, indent, column and wrap point is the capture's
+# anchors: Enter to select | Type something. | Chat about this
+# expect: question 2 of a 4-question AskUserQuestion. Claude Code draws the question row with a QUOTE BAR; the card printed that bar as part of the question text (a leading "| " on the owner's s845 screenshot). Option 3 is a row the TUI had not repainted yet (question 1's label), which is why the card must not treat a settled frame as gospel either.
+---
+
+ ▐▛███▛█   Claude Code v2.1.274
+▝▜██████▀  Haiku 4.5 · Claude Max
+  ▝▝ ▝▝    ~/.claude-launcher/l15-project-before
+
+
+❯ Use the AskUserQuestion tool and ask me FOUR questions in ONE call. Each question needs a long text (about 200 characters), in plain words, with no markup at all (keep it simple and readable), and  
+  3 options with descriptions. Do nothing else.                                                                                                                                                         
+
+  Thought for 2s 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☒ Role  ☐ Explain style  ☐ Ecosystem  ☐ Testing  ✔ Submit  →    
+
+│ How would you like Claude to explain complicated code or ideas to you by default?
+
+❯ 1. Short and direct     
+     Give me short, tight explanations without extra detail. I want to get the core of it fast, without long descriptions or examples. Tell me about a thing in one paragraph. 
+  2. Detailed, with examples     
+     Explain in depth with practical code examples, diagrams or scenarios. I prefer longer explanations that show the context and how a thing is used in real-world backend tools and services.     
+  3. Full-stack / Architect / Ops   
+     I work across the whole stack, designing systems, running the infrastructure, deployments and the overall architecture. My role covers many parts of software engineering work.         
+  4. Type something.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+ 
+                                                                                                                          
+
+
+
+  
+  ❯ Use the AskUserQuestion tool and ask me FOUR questions in ONE call. Each question needs a long text (about 200 characters), in plain words, with no markup at all (keep it simple and readable),  
+    and 3 options with descriptions. Do nothing else.    

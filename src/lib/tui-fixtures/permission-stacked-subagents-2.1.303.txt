@@ -1,0 +1,42 @@
+# surface: permission-stacked-subagents-2-1-303
+# parser: parseAuqMenu (src/lib/pty-auq.ts) - the first of two subagent Bash prompts on 2.1.303, caret moved to option 3; footer `Esc to cancel · ctrl+x ctrl+k twice to stop background agents` (B250 A1 / A2)
+# cc-version: 2.1.303
+# captured: 2026-10-19, B250 QA run (e2e/qa-run.mjs, case C06): a live Haiku session in default permission mode at 205x50, two general-purpose subagents each asked to run one Bash command; paths and session ids anonymised
+# anchors: Do you want to proceed? | Esc to cancel
+# expect: source permission, 4 options with the caret on 3; tool Bash command, agent general-purpose, stack 1 of 2; the footer hint is no option's description
+---
+
+ ▐▛███▛█   Claude Code v2.1.303
+▝▜██████▀  Haiku 5.5 · Claude Max
+ ▝▝   ▝▝   /mock/qa-run/C06 · /rc
+
+▎ Using Haiku 5.5 (from .claude\settings.json) · /model
+
+  /remote-control is active · Continue here, on your phone, or at https://claude.ai/code/session_mock
+
+❯ In ONE message, call the Agent tool twice in parallel to start two general-purpose subagents. The first subagent must run exactly this with the Bash tool: echo one > one.txt . The second must run
+  exactly: echo two > two.txt . Each subagent does nothing else.
+
+● 2 background agents launched (↓ to manage)
+   ├ Write one.txt
+   └ Write two.txt
+
+● I started two general-purpose subagents in parallel. One runs echo one > one.txt and the other runs echo two > two.txt, each with the Bash tool and nothing else. They're still running, and I'll
+  report back when both finish.
+
+✻ Waiting for 2 background agents to finish
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command · from the general-purpose agent                                                                                                                                                   1 of 2
+ Tip: auto mode handles these prompts for you — choose "switch to auto mode" below
+ Write one to one.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ echo one > one.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+   1. Yes
+   2. Yes, and always allow access to /mock/qa-run/C06 from this project
+ ❯ 3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+
+ Esc to cancel · ctrl+x ctrl+k twice to stop background agents

@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-window",
+  "description": "What only the main window does: its title and its taskbar / Dock attention (progress bar, overlay icon, badge count); the overlay's image comes from core:image:default in the shared capability",
+  "windows": ["main"],
+  "permissions": [
+    "core:window:allow-set-title",
+    "core:window:allow-set-progress-bar",
+    "core:window:allow-set-overlay-icon",
+    "core:window:allow-set-badge-count"
+  ]
+}

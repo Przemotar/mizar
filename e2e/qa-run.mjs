@@ -1,0 +1,686 @@
+#!/usr/bin/env node
+// B250 (owner 2026-10-19: "maybe you should test it yourself - cases, what Claude Code says, messages
+// - and look for bugs and rough edges, UI that works badly, weak UX, as preparation for the 0.2
+// polish"): an exploratory QA run against REAL Claude Code sessions in the audit instance.
+//
+// It never touches the owner's launcher (`e2e/audit-instance.mjs`: own identifier, own config dir,
+// own port, stops only the pid it started) and never the OS mouse or keyboard: clicks and keys go
+// through CDP into the audit instance's webview, whose window opens off screen.
+//
+//   node e2e/qa-run.mjs --catalog docs/qa/b250/CATALOG.json --out <dir> [--only C01,C02]
+//                       [--port 1446] [--cdp 9333] [--keep] [--budget-usd 5]
+//
+// For each case: a throwaway project folder (its `setup` files), one agent per case in the audit
+// instance's own agents-config.yaml (model haiku), a session opened from its sidebar row, the steps
+// run, and at every `shot` (and at the end) three records: the pane as rendered (PNG), the pane's
+// text (what Mizar says), and Claude Code's own screen from the hidden emulator (Ctrl+Shift+B).
+// The run stops before the budget: Claude Code's own cost line (`/cost`) is not readable for
+// subscription accounts, so the guard counts turns at a measured ceiling per turn (haiku, short).
+//
+// B255 (owner 2026-10-19, via another agent: "it must not break the rest when it tests"): the sessions
+// run on the owner's own Claude Code config, and a `/model` or `/effort` in a case is saved by Claude
+// Code as HIS user-wide default (C38 left it on Haiku; two sessions of other agents started on it).
+// The launcher now puts that default back itself; on top of that this run keeps the text of
+// `~/.claude/settings.json` from its start and writes it back after every case and on any exit.
+//
+// B303 - on macOS. WKWebView speaks no CDP, so there the run drives the app's own `/ui/*` channel
+// through `e2e/qa-driver.mjs` (a Playwright-shaped page over the verbs) and starts the signed audit
+// twin with `open -g -n <app> --env LC_AUDIT_DRIVER=1 --env LC_HOOK_PORT=<port>`:
+//
+//   node e2e/qa-run.mjs --only C01 --port 1447 [--app "<path>/Mizar Audit.app"] [--dry]
+//
+// `--dry` (both platforms) starts the instance and drives only what spends nothing: each case's
+// sidebar row is found (by selector and by its text), photographed and read, a harmless Escape is
+// pressed, and the steps are listed as not driven. No session is opened, no model turn spent, and
+// the audit instance's agent registry is put back as it was.
+
+import { chromium } from "playwright-core";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  AUDIT_IDENTIFIER,
+  auditBinaryPath,
+  auditConfigDir,
+  auditStateDir,
+  backgroundWindowEnv,
+  backgroundWindowHide,
+  mainLauncherPids,
+  stopByPid, scratchRoot } from "./audit-instance.mjs";
+import { ccProjectSlug } from "./cc-project-slug.mjs";
+import { tinyPngBase64 } from "./image-send.mjs";
+import {
+  CAPTURE_KEY,
+  OWNER_PORT,
+  UiPage,
+  auditBundleRefusal,
+  bundleIdentifier,
+  macOpenArgs,
+  macStopTwin,
+  mainCheckoutDir,
+  parseQaArgs,
+  pidOnPort,
+  qaKey,
+  resolveMacAuditApp,
+  twinPids,
+} from "./qa-driver.mjs";
+
+const LAUNCHER = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+let ARGS;
+try {
+  ARGS = parseQaArgs(process.argv.slice(2));
+} catch (e) {
+  console.error(`qa-run: ${e.message}`);
+  process.exit(2);
+}
+if (ARGS.port === OWNER_PORT) {
+  console.error(`qa-run: port ${OWNER_PORT} is the owner's own launcher - pass another --port`);
+  process.exit(2);
+}
+const flag = (name) => ARGS[name] === true;
+
+const PORT = ARGS.port;
+const CDP = ARGS.cdp;
+const OUT = resolve(ARGS.out);
+const CATALOG = JSON.parse(readFileSync(resolve(ARGS.catalog), "utf8"));
+const ONLY = ARGS.only;
+const BUDGET_USD = ARGS.budgetUsd;
+const DRY = ARGS.dry;
+/** A short haiku turn, measured from Claude Code's usage lines: well under a cent; the guard
+ *  assumes a generous 3 cents so it stops early rather than late. */
+const USD_PER_TURN = 0.03;
+const SCRATCH = join(scratchRoot(), `qa-run-${process.pid}`); // B359
+const CAPTURES = join(auditStateDir(), "captures");
+const CONFIG_DIR = auditConfigDir();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const USER_SETTINGS = join(homedir(), ".claude", "settings.json");
+const USER_SETTINGS_TEXT = existsSync(USER_SETTINGS) ? readFileSync(USER_SETTINGS, "utf8") : null;
+/** Put the owner's settings back if a case changed them; returns true when it had to. */
+const keepUserSettings = (when) => {
+  if (USER_SETTINGS_TEXT === null) return false;
+  const now = existsSync(USER_SETTINGS) ? readFileSync(USER_SETTINGS, "utf8") : null;
+  if (now === USER_SETTINGS_TEXT) return false;
+  writeFileSync(USER_SETTINGS, USER_SETTINGS_TEXT);
+  console.log(`qa-run: ~/.claude/settings.json had changed (${when}) - written back`);
+  return true;
+};
+process.on("exit", () => keepUserSettings("exit"));
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => process.exit(130));
+
+const cases = CATALOG.filter((c) => !ONLY || ONLY.includes(c.id));
+mkdirSync(OUT, { recursive: true });
+mkdirSync(SCRATCH, { recursive: true });
+const log = (s) => {
+  console.log(s);
+  writeFileSync(join(OUT, "run.log"), `${s}\n`, { flag: "a" });
+};
+
+// ---------------------------------------------------------------- projects and the agent registry
+// The catalogue's `setup` is prose (docs/qa/b250/README.md § Base folder); the files it names are
+// written here. The model comes from Claude Code's own settings (the launcher keeps none per project
+// since B26): haiku everywhere; the owner's global hooks are off except where a case tests hooks.
+const agentId = (c) => `qa-${c.id.toLowerCase()}`;
+const HOOK_BLOCK = `let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s||"{}");if(String(j.tool_input?.command??"").includes("forbidden")){process.stderr.write("Blocked by the QA hook: the word forbidden is not allowed");process.exit(2)}process.exit(0)});`;
+const HOOK_PROMPT = `let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s||"{}");if(String(j.prompt??"").includes("BLOCKME")){process.stderr.write(("QA prompt hook: this message was refused on purpose by the QA run. ").repeat(6).slice(0,400));process.exit(2)}process.exit(0)});`;
+const NOTEBOOK = JSON.stringify({ cells: [{ cell_type: "code", execution_count: null, metadata: {}, outputs: [], source: ["print(1)"] }], metadata: {}, nbformat: 4, nbformat_minor: 5 });
+function setupFiles(c) {
+  // defaultMode "default": the owner's own settings run in auto mode, which asks nothing (pilot C01)
+  const settings = { permissions: { allow: ["Bash(sleep:*)", "Bash(seq:*)", "Bash(node:*)"], defaultMode: "default" }, model: "haiku", disableAllHooks: true };
+  const files = [
+    { path: "README.md", text: "# QA project\nFirst line for subagents.\n" },
+    { path: "notes.txt", text: "alpha\nold value\ngamma\n" },
+  ];
+  const s = String(c.setup ?? "");
+  if (/multi\.txt/.test(s)) files.push({ path: "multi.txt", text: "one\ntwo\nthree\nfour\nfive\n" });
+  if (/nb\.ipynb/.test(s)) files.push({ path: "nb.ipynb", text: NOTEBOOK });
+  if (/img\.png/.test(s)) files.push({ path: "img.png", base64: tinyPngBase64(64, [220, 40, 40]) });
+  if (/img2\.png/.test(s)) files.push({ path: "img2.png", base64: tinyPngBase64(64, [40, 70, 220]) });
+  if (/block\.js/.test(s)) {
+    files.push({ path: ".claude/hooks/block.js", text: HOOK_BLOCK });
+    settings.disableAllHooks = false;
+    settings.hooks = { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/block.js"' }] }] };
+  }
+  if (/block-prompt\.js/.test(s)) {
+    files.push({ path: ".claude/hooks/block-prompt.js", text: HOOK_PROMPT });
+    settings.disableAllHooks = false;
+    settings.hooks = { UserPromptSubmit: [{ hooks: [{ type: "command", command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/block-prompt.js"' }] }] };
+  }
+  // B355: the statusline feed case keeps hooks on - disableAllHooks also turns Claude Code's
+  // statusLine off, and a project file cannot drop the user's own hooks while keeping it (they merge)
+  if (/statusline feed/.test(s)) settings.disableAllHooks = false;
+  if (/\.mcp\.json/.test(s)) files.push({ path: ".mcp.json", text: JSON.stringify({ mcpServers: { everything: { command: "npx", args: ["-y", "@modelcontextprotocol/server-everything"] } } }) });
+  files.push({ path: ".claude/settings.json", text: JSON.stringify(settings, null, 2) });
+  return files;
+}
+/** Cases that need earlier turns in the session before their own steps. */
+function warmup(c) {
+  const s = String(c.setup ?? "");
+  const m = /(\w+) (?:earlier |short )?turns?|one earlier turn/.exec(s);
+  if (!m) return [];
+  const n = /three/.test(s) ? 3 : /two or three|two/.test(s) ? 2 : 1;
+  return Array.from({ length: n }, (_, i) => ({ send: `Warm-up ${i + 1}: reply with the single word ok${i + 1}.` }));
+}
+for (const c of cases) {
+  const dir = join(SCRATCH, c.id);
+  mkdirSync(dir, { recursive: true });
+  for (const f of setupFiles(c)) {
+    mkdirSync(dirname(join(dir, f.path)), { recursive: true });
+    writeFileSync(join(dir, f.path), f.base64 ? Buffer.from(f.base64, "base64") : f.text ?? "");
+  }
+}
+mkdirSync(CONFIG_DIR, { recursive: true });
+// --dry leaves nothing behind, and B309 (c): a real run neither - the audit instance's own registry goes back as it was
+// (absent before = removed after). On exit the instance is stopped FIRST (macOS: synchronously,
+// waiting for the pid), so a twin still shutting down cannot write the registry after it.
+const REGISTRY = join(CONFIG_DIR, "agents-config.yaml");
+// B512: --keep leaves the instance up, so the case registry stays with it (put back, the kept panes
+// said "unknown agent"); the registry from before waits beside it and the next run puts it back.
+const REGISTRY_SIDE = `${REGISTRY}.qa-run-was`;
+const REGISTRY_WAS = existsSync(REGISTRY_SIDE)
+  ? JSON.parse(readFileSync(REGISTRY_SIDE, "utf8"))
+  : existsSync(REGISTRY)
+    ? readFileSync(REGISTRY, "utf8")
+    : false;
+let stopOnExit = () => {};
+process.on("exit", () => {
+  stopOnExit();
+  if (flag("keep")) {
+    writeFileSync(REGISTRY_SIDE, JSON.stringify(REGISTRY_WAS));
+    console.log(`qa-run: --keep: the case registry stays with the instance; the one from before is in ${REGISTRY_SIDE} (the next run puts it back)`);
+    return;
+  }
+  rmSync(REGISTRY_SIDE, { force: true });
+  if (REGISTRY_WAS === false) rmSync(join(CONFIG_DIR, "agents-config.yaml"), { force: true });
+  else if (REGISTRY_WAS !== null) writeFileSync(REGISTRY, REGISTRY_WAS);
+  // --dry opens no session, so its throwaway folders hold nothing: gone on an early exit too
+  if (DRY && !flag("keep")) rmSync(SCRATCH, { recursive: true, force: true });
+});
+writeFileSync(
+  join(CONFIG_DIR, "agents-config.yaml"),
+  [
+    "agents:",
+    ...cases.flatMap((c) => [
+      `  - id: ${agentId(c)}`,
+      `    label: ${c.id}`,
+      `    working_dir: ${join(SCRATCH, c.id)}`,
+      "    locked: false",
+      "    default_model: haiku",
+      `    default_permission: "${c.permission ?? "on"}"`,
+      "    default_effort: auto",
+    ]),
+    "",
+  ].join("\n"),
+);
+
+// ---------------------------------------------------------------- the audit instance, with CDP
+// the per-launch token lives in the AUDIT instance's config dir (control-token.mjs reads the main one)
+let token = null;
+const tokenFile = join(CONFIG_DIR, `control-token-${PORT}`);
+const readToken = async () => {
+  for (let i = 0; i < 30 && !token; i++) {
+    if (existsSync(tokenFile)) token = readFileSync(tokenFile, "utf8").trim();
+    else await sleep(500);
+  }
+};
+let browser = null;
+let page = null;
+let stop = () => {};
+let VIEWPORT = null;
+if (ARGS.driver === "cdp") {
+  const BIN = auditBinaryPath(LAUNCHER);
+  if (!existsSync(BIN)) {
+    console.error(`no audit binary at ${BIN} - run \`node e2e/accept.mjs --no-send\` once to build it`);
+    process.exit(2);
+  }
+  const PROTECTED = mainLauncherPids();
+  rmSync(join(CONFIG_DIR, `control-token-${PORT}`), { force: true });
+  const app = spawn(BIN, ["--audit-driver"], {
+    windowsHide: backgroundWindowHide(),
+    detached: true,
+    stdio: "ignore",
+    env: {
+      ...process.env,
+      ...backgroundWindowEnv(),
+      LC_HOOK_PORT: String(PORT),
+      LC_AUDIT_DRIVER: "1",
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP} --disable-backgrounding-occluded-windows --disable-renderer-backgrounding`,
+      WEBVIEW2_USER_DATA_FOLDER: join(process.env.TEMP ?? ".", `wv2-qa-${CDP}`),
+    },
+  });
+  app.unref();
+  log(`qa-run: audit instance pid ${app.pid}, port ${PORT}, cdp ${CDP}; out ${OUT}`);
+
+  stop = () => {
+    if (flag("keep")) return log(`--keep: the audit instance stays up (pid ${app.pid})`);
+    log(`stop: ${JSON.stringify(stopByPid(app.pid, { guardPids: PROTECTED }))}`);
+  };
+
+  for (let i = 0; i < 40 && !browser; i++) {
+    browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP}`).catch(() => null);
+    if (!browser) await sleep(1000);
+  }
+  if (!browser) {
+    stop();
+    console.error("qa-run: the audit webview never exposed CDP");
+    process.exit(2);
+  }
+  page = browser.contexts()[0].pages().find((p) => !/detached/.test(p.url())) ?? browser.contexts()[0].pages()[0];
+  await page.setViewportSize({ width: 1600, height: 1000 }).catch(() => {});
+  await readToken();
+} else {
+  // B303 - macOS: the signed audit twin (its own identifier, so its own config dir, token and
+  // single-instance lock), started by LaunchServices and driven over its `/ui/*` channel.
+  const APP = resolveMacAuditApp({ flag: ARGS.app, launcherDir: LAUNCHER, mainDir: mainCheckoutDir(LAUNCHER) });
+  if (!APP) {
+    console.error(`qa-run: no audit app${ARGS.app ? ` at ${ARGS.app}` : ""} - build it (CONTRIBUTING § Auditing a second instance) or pass --app`);
+    process.exit(2);
+  }
+  // only the audit identity is started: the owner's bundle with an armed driver would run on HIS
+  // config dir, registry and sessions
+  const refusal = auditBundleRefusal(APP, bundleIdentifier(APP));
+  if (refusal) {
+    console.error(`qa-run: ${refusal}`);
+    process.exit(2);
+  }
+  // A running twin would take this launch over (single instance per identifier) on ITS port.
+  const running = twinPids(APP);
+  if (running.length) {
+    console.error(`qa-run: the audit twin already runs (pid ${running.join(", ")}) - quit it first; this run stops only what it starts`);
+    process.exit(2);
+  }
+  const taken = pidOnPort(PORT);
+  if (taken) {
+    console.error(`qa-run: port ${PORT} is taken by pid ${taken} - pass another --port (never the owner's 1436)`);
+    process.exit(2);
+  }
+  rmSync(tokenFile, { force: true });
+  const opened = spawnSync("open", macOpenArgs(APP, PORT, { show: flag("show") }), { encoding: "utf8" });
+  if (opened.status !== 0) {
+    console.error(`qa-run: open failed (${opened.status}): ${(opened.stderr ?? "").trim()}`);
+    process.exit(2);
+  }
+  let pid = null;
+  for (let i = 0; i < 40 && !pid; i++) {
+    const p = pidOnPort(PORT);
+    // ours only if it runs the twin's binary; anything else on the port is not ours to drive
+    if (p && twinPids(APP).includes(p)) pid = p;
+    else await sleep(500);
+  }
+  let stopped = false;
+  stop = () => {
+    if (stopped) return;
+    stopped = true;
+    if (flag("keep")) return log(`--keep: the audit twin stays up (pid ${pid})`);
+    log(`stop: ${JSON.stringify(macStopTwin(pid, APP))}`);
+  };
+  stopOnExit = stop; // Ctrl+C, a throw, an early exit: the twin goes too
+  if (!pid) {
+    // `open` succeeded, so a twin may be up without serving the port: none ran before, so any
+    // twin running now is the one this run started
+    stopped = true;
+    for (const p of twinPids(APP)) log(`stop (never served ${PORT}): ${JSON.stringify(macStopTwin(p, APP))}`);
+    console.error(`qa-run: the audit twin never served port ${PORT} (${AUDIT_IDENTIFIER})`);
+    process.exit(2);
+  }
+  log(`qa-run: audit twin pid ${pid}, port ${PORT}, ui driver; app ${APP}; out ${OUT}`);
+  await readToken();
+  if (token) process.env.LC_CONTROL_TOKEN = token; // ui-driver-client reads the main copy's dir otherwise
+  page = new UiPage({ port: PORT, pid, log });
+  let health = null;
+  for (let i = 0; i < 40 && !health?.armed; i++) {
+    health = await page.drv.health();
+    if (!health.armed) await sleep(500);
+  }
+  if (!health?.armed) {
+    stop();
+    console.error(`qa-run: the twin's UI driver is not armed: ${health?.reason}`);
+    process.exit(2);
+  }
+  const shots = await page.drv.call("health");
+  log(`qa-run: ui driver armed, screen recording ${shots.screen_recording ?? "?"}`);
+  await page.setViewportSize({ width: 1600, height: 1000 }).catch(async (e) => {
+    // the screen is smaller than the run asks for: the size the cases really ran at goes into
+    // every result, so a judge does not read a narrow-pane defect into a clamped window
+    const view = await page.drv.query("html");
+    VIEWPORT = { asked: "1600x1000", got: view.ok ? `${view.clientWidth}x${view.clientHeight}` : "unknown" };
+    log(`  resize: ${e.message}; running at ${VIEWPORT.got}`);
+  });
+}
+const orch = async (route, body) => {
+  const r = await fetch(`http://127.0.0.1:${PORT}/orchestrator/${route}`, {
+    method: body ? "POST" : "GET",
+    headers: { "X-Launcher-Token": token ?? "", "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  }).catch(() => null);
+  return r ? r.json().catch(() => null) : null;
+};
+
+// ---------------------------------------------------------------- per case
+const newestCapture = () => {
+  if (!existsSync(CAPTURES)) return null;
+  const files = readdirSync(CAPTURES).map((f) => join(CAPTURES, f));
+  files.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+  return files[0] ?? null;
+};
+
+/** The session of the case running now (its capture is asked for by id). */
+let caseSid = null;
+
+/** Claude Code's own screen through the app's capture (Ctrl+Shift+B aimed at the case's pane). */
+async function ccScreen() {
+  const pane = page.locator(".lc-grid > .lc-pane").last();
+  const before = newestCapture();
+  if (caseSid && typeof page.evaluate === "function") {
+    // B493 review: the capture is asked for directly, for the case's session, with no `fromKey` -
+    // a key press here put a "Buffer saved" toast into every frame and into the pane's text.
+    await page
+      .evaluate((sid) => window.dispatchEvent(new CustomEvent("lc-capture-pty-buffer", { detail: { sessionId: sid } })), caseSid)
+      .catch(() => {});
+  } else {
+    // The UI driver (macOS): its keys are synthetic, untrusted, so the capture shows no toast either.
+    const header = pane.locator(".lc-pane-header-row1").first();
+    // B341: the capture key belongs to the pane it is pressed in (else the pane last pressed in), so
+    // press the pane first and aim the key at an element inside it - never at whatever holds focus.
+    await header.click({ position: { x: 4, y: 4 } }).catch(() => {});
+    await header.press(CAPTURE_KEY, { timeout: 2000 }).catch(() => {});
+  }
+  for (let i = 0; i < 20; i++) {
+    await sleep(200);
+    const now = newestCapture();
+    if (now && now !== before) {
+      const text = readFileSync(now, "utf8");
+      rmSync(now, { force: true });
+      return text;
+    }
+  }
+  return "";
+}
+
+async function record(c, dir, tag) {
+  const pane = page.locator(".lc-grid > .lc-pane").last();
+  await pane.screenshot({ path: join(dir, `${tag}.png`) }).catch((e) => log(`  shot ${tag}: ${e.message}`));
+  await page.screenshot({ path: join(dir, `${tag}-window.png`) }).catch(() => {});
+  const text = await pane.innerText().catch(() => "");
+  writeFileSync(join(dir, `${tag}-pane.txt`), text);
+  const sidebar = await page.locator(".lc-sidebar").first().innerText().catch(() => "");
+  writeFileSync(join(dir, `${tag}-sidebar.txt`), sidebar);
+  writeFileSync(join(dir, `${tag}-cc-screen.txt`), await ccScreen());
+  return text;
+}
+
+/** What the UI driver had to approximate (macOS) goes into the case's own steps. CDP: nothing. */
+const drainNotes = (res) => {
+  for (const n of page.takeNotes?.() ?? []) res.steps.push(`note (ui-driver): ${n}`);
+};
+
+/** --dry: what spends nothing - the case's sidebar row found two ways, shot and read; Escape. */
+async function dryCase(c, dir, res) {
+  const row = page.locator(`[data-agent-id="${agentId(c)}"]`).first();
+  let seen = false;
+  for (let i = 0; i < 20 && !seen; i++) {
+    seen = await row.isVisible().catch(() => false);
+    if (!seen) await sleep(500);
+  }
+  res.steps.push(`dry: sidebar row ${agentId(c)} by selector: ${seen ? "visible" : "NOT VISIBLE"}`);
+  const byText = await page.locator(".lc-sidebar").first().getByText(c.id).first().isVisible().catch(() => false);
+  res.steps.push(`dry: sidebar row by its text ${c.id}: ${byText ? "found" : "NOT FOUND"}`);
+  if (seen) await row.screenshot({ path: join(dir, "00-row.png") }).then(() => res.steps.push("dry: row shot"), (e) => log(`  shot row: ${e.message}`));
+  await page.screenshot({ path: join(dir, "00-window.png") }).then(() => res.steps.push("dry: window shot"), (e) => log(`  shot window: ${e.message}`));
+  const sidebar = await page.locator(".lc-sidebar").first().innerText().catch(() => "");
+  writeFileSync(join(dir, "00-sidebar.txt"), sidebar);
+  res.steps.push(`dry: sidebar text ${sidebar.length} chars`);
+  await page.keyboard.press(qaKey("esc")).then(() => res.steps.push("dry: key Escape sent"), (e) => res.steps.push(`dry: key Escape: ${e.message}`));
+  for (const s of [...warmup(c), ...(c.steps ?? [])]) res.steps.push(`not driven (--dry): ${JSON.stringify(s).slice(0, 100)}`);
+  log(`  ${c.id}: ${res.steps.slice(0, 5).join("; ")}`);
+}
+
+let turns = 0;
+const results = [];
+for (const c of cases) {
+  if (turns * USD_PER_TURN >= BUDGET_USD) {
+    log(`budget: stopping before ${c.id} (${turns} turns ~ $${(turns * USD_PER_TURN).toFixed(2)})`);
+    break;
+  }
+  const dir = join(OUT, c.id);
+  mkdirSync(dir, { recursive: true });
+  log(`\n== ${c.id} ${c.title}`);
+  const res = { id: c.id, title: c.title, steps: [], error: null, ...(VIEWPORT ? { viewport: VIEWPORT } : {}) };
+  page.resetNotes?.();
+  if (DRY) {
+    await dryCase(c, dir, res).catch((e) => (res.error = String(e?.message ?? e)));
+    drainNotes(res);
+    results.push(res);
+    writeFileSync(join(OUT, "results.json"), JSON.stringify(results, null, 2));
+    continue;
+  }
+  try {
+    const sel = `[data-agent-id="${agentId(c)}"]`;
+    const list = async () => { const r = await orch("sessions"); return Array.isArray(r) ? r : []; };
+    const before = new Set((await list()).map((s) => s.session_id));
+    let sid = null;
+    for (let i = 0; i < 45 && !sid; i++) {
+      if (i % 5 === 0) await page.locator(sel).first().click({ timeout: 2000 }).catch(() => {});
+      await sleep(1000);
+      const now = await list();
+      sid = now.map((s) => s.session_id).find((s) => !before.has(s)) ?? null;
+    }
+    if (!sid) throw new Error("no session spawned in 45 s");
+    res.sid = sid;
+    caseSid = sid;
+    // past Claude Code's start-up: a trust question is answered by the case or by the first option
+    const composer = page.locator(".lc-grid > .lc-pane").last().locator("[data-testid=composer]").first();
+    // Claude Code draws its trust question a few seconds AFTER the composer shows (measured in the
+    // pilot): ready = the composer visible and no trust card for 6 quiet seconds
+    let trusted = false;
+    let quiet = 0;
+    for (let i = 0; i < 90 && quiet < 6; i++) {
+      const card = page.locator("[data-testid=pty-auq-card]").last();
+      const cardText = (await card.isVisible().catch(() => false)) ? await card.innerText().catch(() => "") : "";
+      if (/trust this folder/i.test(cardText)) {
+        quiet = 0;
+        if (c.area === "session" && /trust/i.test(c.title)) break; // the trust case answers it itself
+        if (!trusted) await record(c, dir, "trust");
+        trusted = true;
+        await card.getByText(/I trust this folder/).first().click().catch(() => {});
+      } else if (await composer.isVisible().catch(() => false)) {
+        quiet++;
+      } else {
+        quiet = 0;
+      }
+      await sleep(1000);
+    }
+    await record(c, dir, "00-ready");
+    let n = 0;
+    for (const s of [...warmup(c).map((w) => ({ ...w, warm: true })), ...(c.steps ?? [])]) {
+      n++;
+      const tag = String(n).padStart(2, "0");
+      if (s.send !== undefined) {
+        await composer.click({ timeout: 5000 }).catch(() => {});
+        await composer.fill(s.send);
+        await page.keyboard.press("Enter");
+        turns++;
+        res.steps.push(`send: ${s.send.slice(0, 80)}`);
+      } else if (s.type !== undefined) {
+        await composer.click({ timeout: 5000 }).catch(() => {});
+        await composer.fill(s.type);
+        res.steps.push(`type: ${s.type.slice(0, 80)}`);
+      } else if (s.attach) {
+        const r = await fetch(`http://127.0.0.1:${PORT}/ui/paste`, {
+          method: "POST",
+          headers: { "X-Launcher-Token": token ?? "", "Content-Type": "application/json" },
+          body: JSON.stringify({ selector: "[data-testid=composer]", paths: [join(SCRATCH, c.id, s.attach)] }),
+        }).then((x) => x.json()).catch((e) => ({ error: String(e) }));
+        res.steps.push(`attach ${s.attach}: ${JSON.stringify(r).slice(0, 80)}`);
+      } else if (s.ui) {
+        res.steps.push(`MANUAL (not driven): ${s.ui}`);
+        log(`  ${c.id}: manual step left for a hand run - ${s.ui}`);
+      } else if (s.key) {
+        const k = qaKey(s.key);
+        await page.keyboard.press(k);
+        res.steps.push(`key: ${k}`);
+      } else if (s.wait_ms) {
+        await sleep(s.wait_ms);
+      } else if (s.wait_for) {
+        const re = new RegExp(s.wait_for, "i");
+        const pane = page.locator(".lc-grid > .lc-pane").last();
+        let hit = false;
+        for (let i = 0; i < (s.timeout_s ?? 90) && !hit; i++) {
+          hit = re.test(await pane.innerText().catch(() => ""));
+          if (!hit && i % 4 === 3) hit = re.test(await ccScreen());
+          if (!hit) await sleep(1000);
+        }
+        res.steps.push(`wait_for ${s.wait_for}: ${hit ? "seen" : "NOT SEEN"}`);
+        if (!hit) log(`  ${c.id}: wait_for /${s.wait_for}/ not seen in the pane`);
+        // B318: the moment a wait is met is the card the next step answers - the shots after a send
+        // or an answer never caught it (C01, C04's whole-file Write card).
+        if (hit) await record(c, dir, `${tag}-seen`);
+      } else if (s.answer) {
+        // "Type something: <text>" = pick the own-text row, type the text, Enter
+        const own = /^Type something:\s*(.*)$/s.exec(s.answer);
+        // the card draws "Type something" as its own text field (placeholder "Your own answer…")
+        // Audit 2026-11-20: `:text()` is a substring match and `.last()` took the LAST hit, so
+        // "Yes" clicked "Yes, and switch to auto mode" and the cases after it ran in auto mode.
+        // An option whose text IS the answer wins; the substring match only when none is.
+        const scopes = ["[data-testid=pty-auq-card]", "[data-testid=auq-modal]", "[role=dialog]"];
+        const exact = page.locator(scopes.map((sc) => `${sc} :text-is("${s.answer}")`).join(", ")).first();
+        const loose = page.locator(scopes.map((sc) => `${sc} :text("${s.answer}")`).join(", ")).last();
+        const opt = own
+          ? page.locator("[data-testid=pty-auq-card] input[placeholder^='Your own answer'], [data-testid=pty-auq-card] textarea[placeholder^='Your own answer']").last()
+          : (await exact.count().catch(() => 0)) > 0
+            ? exact
+            : loose;
+        let ok = false;
+        for (let i = 0; i < 15 && !ok; i++) {
+          ok = await opt.click({ timeout: 1000 }).then(() => true, () => false);
+          if (!ok) await sleep(1000);
+        }
+        if (ok && own) {
+          await opt.fill(own[1]);
+          await page.keyboard.press("Enter");
+        }
+        res.steps.push(`answer ${s.answer}: ${ok ? "clicked" : "NOT FOUND"}`);
+      } else if (s.answer_if_card) {
+        // B318: a card Claude Code may or may not show (C02: 2.1.309 asks again for the second
+        // command). Answered when it comes within `within_s`, recorded as absent otherwise.
+        // B585 (25, readers audit): the same substring trap as `answer` above - C02's "Yes" clicked
+        // "Yes, and switch to auto mode"; an option whose text IS the answer wins.
+        const exactIf = page.locator(`[data-testid=pty-auq-card] :text-is("${s.answer_if_card}")`).first();
+        const looseIf = page.locator(`[data-testid=pty-auq-card] :text("${s.answer_if_card}")`).last();
+        let ok = false;
+        for (let i = 0; i < (s.within_s ?? 20) && !ok; i++) {
+          const opt = (await exactIf.count().catch(() => 0)) > 0 ? exactIf : looseIf;
+          if (await opt.isVisible().catch(() => false)) {
+            await record(c, dir, `${tag}-seen`);
+            ok = await opt.click({ timeout: 1000 }).then(() => true, () => false);
+          }
+          if (!ok) await sleep(1000);
+        }
+        res.steps.push(`answer_if_card ${s.answer_if_card}: ${ok ? "clicked" : "no card"}`);
+      } else if (s.click) {
+        const ok = await page.locator(s.click).last().click({ timeout: 8000 }).then(() => true, () => false);
+        res.steps.push(`click ${s.click}: ${ok ? "ok" : "NOT FOUND"}`);
+      } else if (s.resume_copy) {
+        // B482 part 2 (owner 2026-11-08: "load old sessions and compare how Claude Code rendered them
+        // with how Mizar renders them"): a COPY of a transcript - never the original, which a
+        // resume would append to - goes into this case's project folder under a new id, its own id
+        // and folder rewritten, and is resumed through the orchestrator (no turn is spent).
+        const src = resolve(s.resume_copy);
+        const oldId = src.replace(/^.*[\\/]/, "").replace(/\.jsonl$/, "");
+        const newId = crypto.randomUUID();
+        const caseDir = join(SCRATCH, c.id);
+        const slugDir = join(homedir(), ".claude", "projects", ccProjectSlug(caseDir));
+        mkdirSync(slugDir, { recursive: true });
+        const text = readFileSync(src, "utf8");
+        const cwdOf = /"cwd":"((?:[^"\\]|\\.)*)"/.exec(text)?.[1];
+        let copy = text.split(oldId).join(newId);
+        if (cwdOf) copy = copy.split(`"cwd":"${cwdOf}"`).join(`"cwd":${JSON.stringify(caseDir)}`);
+        writeFileSync(join(slugDir, `${newId}.jsonl`), copy);
+        // resumed the way he does it - the /resume picker, its row - so the pane is a real one (an
+        // orchestrator spawn starts the session without a pane in this window)
+        await composer.click({ timeout: 5000 }).catch(() => {});
+        await composer.fill("/resume");
+        await page.keyboard.press("Enter");
+        const row = page.locator(`[data-testid=resume-modal-row][data-session-id="${newId}"] button.lc-resume-main`).first();
+        let ok = false;
+        for (let i = 0; i < 20 && !ok; i++) {
+          ok = await row.click({ timeout: 1000 }).then(() => true, () => false);
+          if (!ok) await sleep(500);
+        }
+        // B518: closing a pane asks End / Keep running in background; a case's session ENDS (a kept one
+    // would block the next spawn behind the dialog and outlive the run in Claude Code's background).
+    await page
+      .locator("[data-testid=confirm-choice-end], [data-testid=confirm-confirm]")
+      .first()
+      .click({ timeout: 2000 })
+      .catch(() => {});
+        res.steps.push(`resume_copy ${oldId.slice(0, 8)} as ${newId.slice(0, 8)} (${Math.round(text.length / 1024)} KB): ${ok ? "resumed from the picker" : "ROW NOT FOUND"}`);
+        await sleep(s.settle_ms ?? 8000);
+      } else if (s.frames) {
+        // B482 (owner 2026-11-08: "compare frame by frame what Mizar shows with what Claude Code
+        // shows"): a run of records - the pane, its text, Claude Code's own screen - every `every_ms`,
+        // each tagged with its time from the step's start, until `frames` are taken or `until`
+        // (a regex on the pane's text) is met.
+        const t0 = Date.now();
+        const until = s.until ? new RegExp(s.until, "i") : null;
+        let taken = 0;
+        for (; taken < s.frames; taken++) {
+          const at = Date.now();
+          const text = await record(c, dir, `${tag}-f${String(taken).padStart(3, "0")}-t${String(Math.round((at - t0) / 100) / 10).padStart(5, "0")}s`);
+          if (until && until.test(text)) {
+            taken++;
+            break;
+          }
+          await sleep(Math.max(0, (s.every_ms ?? 1000) - (Date.now() - at)));
+        }
+        res.steps.push(`frames: ${taken} in ${Math.round((Date.now() - t0) / 1000)} s`);
+      }
+      if (s.shot || s.send !== undefined || s.answer || s.answer_if_card) {
+        await sleep(s.settle_ms ?? 1500);
+        await record(c, dir, `${tag}-${s.shot ?? "after"}`);
+      }
+      drainNotes(res);
+    }
+    // the end state: wait for the turn to settle (no working word in the pane), then record
+    for (let i = 0; i < (c.end_timeout_s ?? 60); i++) {
+      const t = await page.locator(".lc-grid > .lc-pane").last().innerText().catch(() => "");
+      if (!/working \d|esc to interrupt/i.test(t)) break;
+      await sleep(1000);
+    }
+    await sleep(1500);
+    await record(c, dir, "99-end");
+    // close the pane so the next case starts on its own
+    await page.locator(".lc-grid > .lc-pane").last().locator("button[aria-label='Close session']").click().catch(() => {});
+    await sleep(800);
+    // B518: closing a pane asks End / Keep running in background; a case's session ENDS (a kept one
+    // would block the next spawn behind the dialog and outlive the run in Claude Code's background).
+    await page
+      .locator("[data-testid=confirm-choice-end], [data-testid=confirm-confirm]")
+      .first()
+      .click({ timeout: 2000 })
+      .catch(() => {});
+    await sleep(1200);
+  } catch (e) {
+    res.error = String(e?.message ?? e);
+    log(`  ${c.id}: ERROR ${res.error}`);
+    await record(c, dir, "error").catch(() => {});
+  }
+  if (keepUserSettings(`after ${c.id}`)) res.userSettingsRestored = true;
+  drainNotes(res);
+  results.push(res);
+  writeFileSync(join(OUT, "results.json"), JSON.stringify(results, null, 2));
+}
+
+log(`\nqa-run: ${results.length} case(s), ${turns} turn(s) (~$${(turns * USD_PER_TURN).toFixed(2)} by the guard's ceiling)`);
+await browser?.close().catch(() => {});
+stop();
+// the throwaway projects and their Claude Code transcript folders
+if (!flag("keep")) {
+  for (const c of cases) {
+    const slug = ccProjectSlug(join(SCRATCH, c.id));
+    rmSync(join(homedir(), ".claude", "projects", slug), { recursive: true, force: true });
+  }
+  rmSync(SCRATCH, { recursive: true, force: true });
+}

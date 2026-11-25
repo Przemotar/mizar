@@ -1,0 +1,57 @@
+# surface: auq-with-assistant-message
+# parser: parsePendingAssistantText + parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.273
+# captured: s842, audit instance on a throwaway project, direct PTY, 200x50 hidden buffer — the owner's obs-28 shape: a long assistant message and an AskUserQuestion in ONE turn
+# anchors: Enter to select | Esc to cancel | Type something | Chat about this
+# expect: the assistant message above the menu is recoverable from the screen — while the turn is paused Claude Code writes NOTHING to the session transcript, so this screen is its only copy
+---
+❯ In ONE single turn do BOTH of these, in this order. FIRST: write a markdown message of at least 1200 characters about a fictional project status - a level-2 heading, three bold lines and a numbered
+  list of four items. SECOND, in the SAME turn and right after that text: call the AskUserQuestion tool with exactly one question whose text is 'Where do we start?' and four options labelled Alpha,
+  Beta, Gamma, Delta. Use no other tool.
+
+  Thought for 11s
+
+⏺ Project Status Update
+
+  Current Phase: We've completed the discovery phase and identified three major blockers that need resolution before we can proceed with the full implementation. The team has spent the last two weeks
+  analyzing market feedback and conducting technical feasibility studies across all proposed solutions.
+
+  Key Metrics: Our baseline performance metrics show a 34% improvement in response time over the legacy system, but we're still 12% below our Q4 targets. The adoption rate among beta users has
+  exceeded expectations at 67%, which is significantly higher than our initial 45% projection.
+
+  Timeline Adjustments: Due to unexpected architectural constraints discovered during the database migration planning phase, we've had to revise our schedule. The original four-week implementation
+  window has been extended to six weeks to ensure stability and proper testing across all edge cases.
+
+  Over the past sprint, we've made significant strides in the core infrastructure work. The distributed caching system is now operational in the staging environment, and preliminary load testing shows
+  promising results with a 28% reduction in database query latency. However, we've uncovered some edge cases in concurrent write scenarios that our initial tests didn't surface. The security team has
+  requested additional documentation on our encryption key rotation strategy before they sign off on production deployment. We're also coordinating with the analytics team to instrument the new
+  telemetry collection pipeline, which will give us much better visibility into user behavior patterns once fully integrated.
+
+  Next Steps:
+  1. Security team approval for the authentication service refactor is required before advancing with deployment. We're scheduling a review meeting and expect sign-off by Friday of this week, which
+     keeps us on track for the revised timeline.
+  2. The frontend team will finalize the component library API contract once the backend team confirms the data structure specifications. This handoff is critical to unblock parallel development
+     across teams.
+  3. Infrastructure team needs to complete staging environment provisioning within the next three business days to allow adequate time for integration testing and performance validation.
+  4. Product stakeholders will review feature completeness against requirements and provide final sign-off on functionality scope. This gates our decision on whether we proceed with the planned
+     feature set or defer lower-priority items to a post-launch iteration.
+
+  ---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☐ Next Focus
+
+Where do we start?
+
+❯ 1. Alpha
+     Approach with focus on immediate deployment readiness
+  2. Beta
+     Approach emphasizing comprehensive testing and validation
+  3. Gamma
+     Approach prioritizing stakeholder alignment and documentation
+  4. Delta
+     Approach concentrating on technical debt and architecture cleanup
+  5. Type something.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  6. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel

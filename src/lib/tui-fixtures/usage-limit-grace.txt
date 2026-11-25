@@ -1,0 +1,8 @@
+# surface: usage-limit-grace
+# parser: parseUsageLimitBanner (src/lib/cc-usage-limit.ts)
+# cc-version: 2.1.269
+# captured: s828 — banner template from the shipped 2.1.269 binary, values filled in (see usage-limit-auto-at.txt)
+# anchors: Usage limit reached | a little extra on us, then your credits
+# expect: the credits banner lands in the `grace` phase — the launcher must not report a hard stop while CC is still working
+---
+  Usage limit reached · a little extra on us, then your credits

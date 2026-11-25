@@ -1,0 +1,53 @@
+# Mizar — UI defaults overlay (TEMPLATE)
+#
+# Copy this file to `agents-config.yaml` next to it (or into the app config directory the launcher
+# reports in Runtime diagnostics) and edit it. This template is NEVER loaded by the app: shipping a
+# file that silently injects agents which do not exist on your machine is the fresh-install bug the
+# empty-state was built to avoid (`src-tauri/src/agents.rs`, T223).
+#
+# This file IS the project list (the app writes it when you add, rename or remove a project).
+# No file -> an empty project list and the "Add project" empty state, not a hardcoded fallback.
+#
+# Schema:
+#   id: <required, unique>
+#   label: <optional, default = id>
+#   working_dir: <required; absolute, or relative to the Projects root in Settings>
+#   color: <optional; red | blue | green | cyan | orange | purple | #hex>
+#   quick_actions: [<optional slash commands offered in the pane menu>]
+#   locked: bool <optional; shown but cannot be launched>
+#   locked_reason: <optional; shown when locked>
+#   default_view_mode: <summarized | omitted>
+#
+# Model, effort and permission mode are NOT set here: a session runs with the project's Claude
+# Code settings (`.claude/settings.json`: "model", "effortLevel", "permissions.defaultMode"; then
+# your `~/.claude/settings.json`). The launcher passes a flag only for a choice you make for one
+# launch (the model / effort pickers, the skip chip). Old keys (default_model, default_effort,
+# default_permission, fallback_model, extra_cli_args, defaults) are ignored.
+#
+# Top level (not per agent):
+#   pty_host: <host | direct | tmux>  # where each session's `claude` runs. Unset = `host` on
+#       Windows (a detached session host: closing or updating the launcher keeps sessions
+#       running) and `direct` elsewhere (claude is the launcher's child and ends with it).
+#       `tmux` = macOS / Linux with tmux installed. Details: docs/PTY_TRANSPORT.md.
+#   remote_control: <true | false>  # start sessions with Claude Code's `--remote-control`, so
+#       they show in claude.ai/code and the Claude phone app. Unset = off.
+
+# pty_host: direct   # uncomment to turn the Windows session host off
+# remote_control: true   # uncomment to continue sessions from claude.ai/code or your phone
+
+agents:
+  # A plain entry: its model, effort and permissions come from projects/alpha/.claude/settings.json.
+  - id: alpha
+    label: Alpha
+    working_dir: projects/alpha
+    locked: false
+    default_view_mode: summarized
+
+  # A locked entry: the project shows in the sidebar but cannot be launched, and the UI explains
+  # why. Use this for a project that is not ready to run.
+  - id: beta
+    label: Beta
+    working_dir: projects/beta
+    locked: true
+    locked_reason: "Locked — experimental, not yet activated"
+    default_view_mode: summarized

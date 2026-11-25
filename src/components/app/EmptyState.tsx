@@ -1,0 +1,214 @@
+// The launcher with no pane open: the next click (add a project, or pick one), up to four project
+// cards, the last run's panes to restore, and the key hints. B83: moved out of App.tsx.
+
+import { useColorOverrides } from "@/stores/projectFileStore";
+import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
+import { restoreOverrides, useTabsStore } from "@/stores/tabsStore";
+import { uuidsWithTranscript } from "@/lib/restore-transcripts";
+import { listResumableSessions } from "@/lib/ipc/resume";
+import { useAgentsStore } from "@/stores/agentsStore";
+import { resolveProjectColor } from "@/lib/project-prefs";
+import { readAgentExtras, type AgentExtended } from "@/lib/agent-extras";
+import { Kbd } from "@/components/ui/Kbd";
+import { PRODUCT } from "@/lib/product";
+
+export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] } = {}) {
+  const openTab = useTabsStore((s) => s.openTab);
+  const readRecoverySnapshot = useTabsStore((s) => s.readRecoverySnapshot);
+  const clearRecoverySnapshot = useTabsStore((s) => s.clearRecoverySnapshot);
+  const agents = useAgentsStore((s) => s.agents);
+  const tabsLimit = useTabsStore((s) => s.tabsLimit);
+  const [snapshot, setSnapshot] = useState(() => readRecoverySnapshot());
+  const [restoring, setRestoring] = useState(false);
+  // B112 (owner 2026-10-12, the maintainer's pick "Steps"): the page says the three steps itself. B264 O9 removed
+  // the welcome dialog it used to open (the palette's "Show tutorial" was its only door).
+  // Audit L1 (s850): the cards carry the same identity dot as the sidebar row - one resolver
+  // (user override, then the project's colour, then the stable auto-palette).
+  // B148: a project's `.mizar.json` colour wins over this machine's pick.
+  const projectColors = useColorOverrides();
+  // B83: the shell already read the project extras and passes them in; read them here only when
+  // rendered on its own (it was a second identical IPC call on every empty launcher).
+  const [ownExt, setOwnExt] = useState<AgentExtended[]>([]);
+  useEffect(() => {
+    if (given) return;
+    void readAgentExtras().then(setOwnExt).catch(() => setOwnExt([]));
+  }, [given]);
+  const agentsExt = given ?? ownExt;
+  const identityColor = (id: string) =>
+    resolveProjectColor(id, agentsExt.find((a) => a.id === id)?.color, projectColors[id]);
+
+  const restore = async () => {
+    if (snapshot.length === 0 || restoring) return;
+    setRestoring(true);
+    // T1819 H5: under a host that outlives the launcher, each tab asks for its own session back.
+    // Unreadable status = the direct host's fresh spawn (no claim without evidence).
+    const sessionsSurvive = await invoke<{ detached: boolean }>("pty_host_status")
+      .then((s) => s.detached)
+      .catch(() => false);
+    // B116: without a surviving host, a pane whose conversation is on disk resumes it. A snapshot
+    // from before the folder was saved falls back to the agent's folder.
+    const onDisk = sessionsSurvive
+      ? new Set<string>()
+      : await uuidsWithTranscript(
+          snapshot.map((s) => ({
+            sessionUuid: s.sessionUuid,
+            workingDir: s.workingDir ?? agents.find((a) => a.id === s.agentId)?.working_dir ?? undefined,
+          })),
+          listResumableSessions,
+        );
+    try {
+      // B640: every pane is placed at once (openTab inserts its placeholder before its first await),
+      // so the grid takes its final shape in one step and a pane's history mounting later resizes no
+      // other pane; the spawns still run one after another (portable-pty must not race), each
+      // waiting for the previous one through `after`.
+      let previous: Promise<unknown> = Promise.resolve();
+      const spawns: Promise<unknown>[] = [];
+      for (const snap of snapshot) {
+        // s829 (backlog #4): carry a USER rename across the restore. `openTab` resolves void, so the
+        // new pane is identified by diffing the tab ids around its synchronous placement.
+        const before = new Set(useTabsStore.getState().tabs.map((t) => t.tabId));
+        const spawned = openTab(snap.agentId, snap.label, restoreOverrides(snap, sessionsSurvive, !!snap.sessionUuid && onDisk.has(snap.sessionUuid)), undefined, { after: previous })
+          .catch((err) => console.warn(`restore: openTab(${snap.agentId}) failed`, err));
+        spawns.push(spawned);
+        previous = spawned;
+        const created = useTabsStore
+          .getState()
+          .tabs.find((t) => !before.has(t.tabId) && t.agentId === snap.agentId);
+        if (created && snap.titleIsUserSet && snap.sessionTitle) {
+          useTabsStore.getState().renameTab(created.tabId, snap.sessionTitle);
+        }
+        // T1828: a pane he minimized comes back minimized, never into his grid.
+        if (created && snap.minimized) useTabsStore.getState().minimizeTab(created.tabId);
+      }
+      await Promise.all(spawns);
+    } finally {
+      setRestoring(false);
+      setSnapshot([]);
+    }
+  };
+
+  const dismiss = () => {
+    clearRecoverySnapshot();
+    setSnapshot([]);
+  };
+
+  // T355-sister session 185: quick-spawn grid -- the first 4 unlocked agents
+  // as clickable cards (an alternative to the left sidebar). Discoverability
+  // for first launch (the user does not know he can simply click in the sidebar).
+  const zero = agents.length === 0;
+  const quickPickAgents = zero ? [] : agents.filter((a) => !a.locked).slice(0, 4);
+  const addButtons = (
+    <div className="lc-empty-actions">
+      <button
+        type="button"
+        className="btn-primary"
+        data-testid="empty-add-project"
+        onClick={() => window.dispatchEvent(new CustomEvent("lc-open-add-project"))}
+        title="Add a folder, or clone a GitHub repository, as a project"
+      >
+        Add project…
+      </button>
+      <button
+        type="button"
+        className="btn-ghost"
+        data-testid="empty-new-project"
+        onClick={() => window.dispatchEvent(new CustomEvent("lc-open-new-project"))}
+      >
+        New empty project
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="lc-empty">
+      <div className="lc-empty-inner">
+        <div className="label-eyebrow">{PRODUCT}</div>
+        {/* V1-c variant 1 (s849, audit DECISIONS row 11): the empty state names the NEXT CLICK.
+            A stranger with no project gets the two ways to add one, here, not a pointer to the
+            sidebar; with projects it says what a click does. The pane limit is the store's own
+            number (it said 6 while the limit was 12). */}
+        {zero ? (
+          <div data-testid="first-run-steps">
+            <h1>Start with a folder</h1>
+            <p className="lead">Claude Code sessions side by side, each in its own pane. Three steps:</p>
+            <ol className="lc-first-steps">
+              <li>
+                <span className="n">1</span>
+                <span>
+                  <strong>Add a project</strong> - a folder on this computer, or a new empty one.
+                  {addButtons}
+                </span>
+              </li>
+              <li>
+                <span className="n">2</span>
+                <span>
+                  <strong>Click it in the sidebar</strong> - Claude Code starts in that folder, in its own pane.
+                </span>
+              </li>
+              <li>
+                <span className="n">3</span>
+                <span>
+                  <strong>Run more at once</strong> - up to {tabsLimit} side by side; the sidebar shows which one is
+                  waiting for you. <Kbd keys="?" /> lists the shortcuts.
+                </span>
+              </li>
+            </ol>
+          </div>
+        ) : (
+          <>
+            <h1>Pick a project to start</h1>
+            <p className="lead">
+              A click opens a Claude Code session in that folder, in its own pane; up to {tabsLimit}{" "}
+              run side by side. Recent sessions in the sidebar resume where you left off.
+            </p>
+          </>
+        )}
+
+        {quickPickAgents.length > 0 && (
+          <div className="lc-empty-grid">
+            {quickPickAgents.map((agent) => (
+              <button
+                key={agent.id}
+                type="button"
+                className="lc-empty-card"
+                onClick={() => void openTab(agent.id, agent.label)}
+                title={`Start a ${agent.label} session`}
+              >
+                <span className="dot" data-testid="empty-card-dot" style={{ background: identityColor(agent.id) }} />
+                <span className="flex-1 min-w-0">
+                  <span className="name block truncate">{agent.label}</span>
+                  <span className="path block">{agent.working_dir ?? agent.id}</span>
+                </span>
+                <Plus size={14} aria-hidden style={{ color: "var(--fg-muted)", flexShrink: 0 }} />
+              </button>
+            ))}
+          </div>
+        )}
+
+        {snapshot.length > 0 && (
+          <div className="lc-empty-recovery">
+            <span className="grow">
+              Last time you had {snapshot.length === 1 ? "1 tab" : `${snapshot.length} tabs`} open
+              {" "}({snapshot.map((s) => s.agentId).join(", ")}).
+            </span>
+            <button onClick={() => void restore()} disabled={restoring} className="btn-accent">
+              {restoring ? "Restoring…" : "Restore"}
+            </button>
+            <button onClick={dismiss} disabled={restoring} className="btn-ghost">Dismiss</button>
+          </div>
+        )}
+
+        <div className="lc-empty-hints">
+          <span><Kbd keys="Mod+K" /> palette</span>
+          <span><Kbd keys="Mod+B" /> sidebar</span>
+          <span><Kbd keys="Mod+1-9" /> switch pane</span>
+          <span><Kbd keys="Mod+M" /> solo pane</span>
+          <span><Kbd keys="?" /> all shortcuts</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+

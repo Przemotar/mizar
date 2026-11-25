@@ -1,0 +1,18 @@
+# surface: mcp-server-dialog-2-1-303
+# parser: parseMcpServerDialog (src/lib/pty-auq.ts) - the start-up question about a new MCP server named in the project's .mcp.json (B250 B2)
+# cc-version: 2.1.303
+# captured: 2026-10-19, B250 QA run (e2e/qa-run.mjs), case C43: a live Haiku session in a throwaway project whose .mcp.json names the "everything" server, after folder trust; the viewport as the audit instance's hidden terminal drew it
+# anchors: New MCP server found in this project | Use this and all future MCP servers in this project | Continue without using this MCP server
+# expect: source mcp-server-dialog, the three options in Claude Code's order with the caret on "Continue without using this MCP server", the server named in the header
+---
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  New MCP server found in this project: everything
+
+  MCP servers may execute code or access system resources. All tool calls require approval. Learn more in the MCP documentation.
+
+    Use this MCP server
+    Use this and all future MCP servers in this project
+  ❯ Continue without using this MCP server
+
+  Enter to confirm · Esc to cancel

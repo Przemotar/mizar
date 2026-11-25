@@ -1,0 +1,21 @@
+# surface: auq-ss-type-something-2-1-287
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.287
+# captured: 2026-10-01, B42 probe - a real claude 2.1.287 driven through node-pty into a one-question single-select AskUserQuestion, the screen read from @xterm/headless at 120x40; the probe folder is a throwaway one
+# anchors: Enter to select | Chat about this
+# expect: the caret on the Type something row of a single-select question, nothing typed (its field is already focused: an Enter here cancels the whole question)
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☐ Fruit
+
+Which fruit?
+
+  1. Apple
+     red
+  2. Pear
+     green
+❯ 3. Type something.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  4. Chat about this
+
+Enter to select · ↑/↓ to navigate · ctrl+g to edit in Notepad · Esc to cancel

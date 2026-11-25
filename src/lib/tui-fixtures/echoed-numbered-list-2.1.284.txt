@@ -1,0 +1,54 @@
+# surface: echoed-numbered-list-2-1-284
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.284
+# captured: 2026-09-29, B17: a live Haiku session in a PTY driven from a script (pywinpty + pyte, 160x50), screen text as pyte rendered it
+# anchors: paste again to expand
+# expect: a user message Claude Code echoes as a numbered list under a reply that asked a question is NOT a menu (B17)
+---
+● I can do A or B.
+
+  Which do you want - A, B, or both?
+
+✻ Brewed for 1s · done 15:00 · 1 shell still running
+
+❯ Use the Bash tool to run: sleep 25 ; then reply with one line that ends with a question: "Which do you want - A, B, or both?"
+
+  Thought for 1s (ctrl+o to expand)
+
+● Bash(sleep 25)
+  ⎿  Error: Blocked: standalone sleep 25. To wait for a condition, use Monitor with an until-loop (e.g. `until <check>; do sleep 2; done`). To wait for a
+     command you started, use run_in_background: true. Do not chain shorter sleeps to work around this block.
+
+  Thought for 1s (ctrl+o to expand)
+
+● Bash(sleep 25)
+  ⎿  Running in the background (↓ to manage)
+
+  Thought for 1s (ctrl+o to expand)
+
+● Command started. Waiting for it to complete...
+
+  Which do you want - A, B, or both?
+
+✻ Crunched for 8s · done 15:01 · 1 shell still running
+
+❯ 1. Why A? Explain it.
+  2. and B? is it hard?
+  3. Ok
+     4.ok, but write it down
+
+  Thinking for 2s… (ctrl+o to expand)
+  ⎿  The user has pasted some content that appears to be a list of questions/statements: 1. Why A? Explain it. 2. and B? is it hard? 3. Ok 4. ok, but write it
+     down This seems like they're asking me to respond to these items. However, without context about what A and B actually are (since I was just providing a
+     generic template with "A or B"), I should ask for clarification about what A and B refer to so I can properly explain A, discuss whether B is hard, and
+     write things down if needed. Let me ask the user to clarify what A and B represent so I can give meaningful answers.
+
+✽ Determining… (2s · ↓ 29 tokens · thinking)
+  ⎿  Tip: Use /memory to view and manage Claude memory
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ctx: 18% | 5h: 37% →0:08 | 7d: 48%/43%✗ | 1.2K cr | msg 0s | haiku-4-5-20251001
+  ⚠ 7d over budget: 48%/43% (+5%) day 3/7
+  paste again to expand

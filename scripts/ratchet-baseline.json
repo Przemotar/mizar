@@ -1,0 +1,46 @@
+{
+  "note": "B643: numbers that may only fall (scripts/ratchet.mjs)",
+  "lines": {
+    "src/App.tsx": 562,
+    "src/components/pane/PaneHeader.tsx": 631,
+    "src/components/pane/PaneShell.tsx": 785,
+    "src/components/settings/sections.tsx": 751,
+    "src/components/stream-view/handle-stream-event.ts": 556,
+    "src/components/stream-view/StreamView.tsx": 806,
+    "src/components/terminal/PtyLiveStatus.tsx": 871,
+    "src/shell.css": 3393,
+    "src/stores/tabsStore.ts": 700,
+    "src/styles.css": 2911,
+    "src-tauri/src/files.rs": 1927,
+    "src-tauri/src/host_client.rs": 2234,
+    "src-tauri/src/lib.rs": 672,
+    "src-tauri/src/pty.rs": 1624,
+    "src-tauri/src/pty_transcript.rs": 2058,
+    "src-tauri/src/sessions.rs": 1084,
+    "src-tauri/src/session_changes.rs": 2357,
+    "src-tauri/src/subagent.rs": 1558,
+    "src-tauri/src/tmux_host.rs": 1885
+  },
+  "metrics": {
+    "big-files": 9,
+    "eslint-warnings": 49,
+    "knip-dead-exports": 0,
+    "transcript-readers-without-classifier": 9,
+    "subagent-without-filter": 1,
+    "css-classes-in-both-sheets": 37,
+    "css-classes-unused": 17,
+    "test-only-exports": 482
+  },
+  "raised": [
+    {
+      "date": "2026-11-25",
+      "metric": "invariants",
+      "reason": "B643 part 1b: the outside audit's invariants I3, I8, I9, I10, I15 start at today (his word 2026-11-25)"
+    },
+    {
+      "date": "2026-11-25",
+      "metric": "test-only-exports",
+      "reason": "B647 (scroll consolidation): +1 is a counting artifact - Messages.tsx's comment named followAfterScroll, which counted as a production use; the comment went with the old wiring. The five sub-hooks that lost their production caller sit behind the __scrollParts seam instead of five new test-only exports."
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+# surface: plugin-tui
+# parser: parsePluginTui (src/lib/pty-plugin-tui.ts)
+# cc-version: 2.1.278
+# captured: s847 T1778, 2026-09-20, the AUDIT instance (own identity, port 1448, throwaway project) — /plugin typed into the launcher composer, raw PTY bytes via LC_PTY_RAW_DUMP, replayed through the same emulator the pane runs (scripts/pty-replay.mjs, 200x50)
+# note: the two absolute paths on the screen are neutralised (the owner's repo root -> C:epogent, the user name -> user); nothing Claude Code drew is otherwise changed
+# anchors: Esc to go back | Marketplaces | Discover plugins | Space to toggle
+# expect: the /plugin TUI parses into its tab row and the plugin rows, with the caret on the first row
+---
+ ▐▛███▛█   Claude Code v2.1.278
+▝▜██████▀  Haiku 4.5 · Claude Max
+  ▝▝ ▝▝    ~\.claude-launcher\accept-project-10112
+
+
+❯ /plugins
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plugins  Discover   Installed   Marketplaces   Errors   Stats
+  
+  Discover plugins (1/312)
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ⌕ Search…                                                                                                                                                                                        │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  ⚠ Warning: Failed to load marketplace 'ultrapowers-local': Failed to load marketplace "ultrapowers-local" from source (directory): Marketplace file not found at
+    C:\repo\agent\tools\ultrapowers\.claude-plugin\marketplace.json. Showing available plugins.
+
+  ❯ ◯ frontend-design · claude-plugins-official · 1.3M installs
+      Create distinctive, production-grade frontend interfaces wi…
+
+    ◯ superpowers · claude-plugins-official · 1.1M installs
+      Superpowers teaches Claude brainstorming, subagent driven d…
+
+    ◯ code-review · claude-plugins-official · 482.2K installs
+      Automated code review for pull requests using multiple spec…
+
+    ◯ context7 · claude-plugins-official [Community Managed] · 450.4K installs
+      Upstash Context7 MCP server for up-to-date documentation lo…
+
+    ◯ skill-creator · claude-plugins-official · 431.7K installs
+      Create new skills, improve existing skills, and measure ski…
+   ↓ more below
+
+  Type to search · Space to toggle · Enter to view · Esc to go back

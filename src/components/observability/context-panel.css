@@ -1,0 +1,99 @@
+/* T1838 SPEC v2 (s853) - the Context side panel in mockup D's layout. App tokens only (light + dark):
+   grey = cache (--border-strong), amber = new (--accent), red = a jump (--fg-danger). */
+
+/* L004 finding 3 ("all mono"): the panel is also `.lc-side-body`, whose mono 11 px won by source order,
+   so every label was monospaced. Two classes win: prose in the body face, figures stay mono
+   (.lc-ctx-meas / .lc-ctx-est), as in mockup D. */
+.lc-side-body.lc-ctx, .lc-ctx { font-family: var(--font-body); font-size: 12px; color: var(--fg-secondary); padding: 0; display: flex; flex-direction: column; }
+/* L004 finding 1 (audit s853): the panel scrolls as ONE column. With the default flex-shrink the list
+   was squeezed below its content height inside the scrolling body, its rows overflowed their box, and
+   the legend (.lc-ctx-foot) was drawn over them. Nothing shrinks now; the legend follows the list. */
+.lc-ctx > * { flex-shrink: 0; }
+.lc-ctx-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px 4px; }
+.lc-ctx-tools { display: flex; align-items: center; gap: 6px; padding: 0 8px 6px; font-size: 11px; color: var(--fg-muted); border-bottom: 1px solid var(--border); }
+.lc-ctx-tools label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer; }
+.lc-ctx-tools input[type="number"] { width: 38px; font: inherit; background: transparent; color: var(--fg-primary); border: 1px solid var(--border-strong); border-radius: 4px; padding: 0 2px; }
+.lc-ctx-btn { display: inline-flex; align-items: center; gap: 4px; background: transparent; border: 1px solid var(--border); border-radius: 5px; color: var(--fg-secondary); font: inherit; font-size: 11px; padding: 1px 7px; cursor: pointer; }
+.lc-ctx-btn:hover { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-ctx-btn[aria-pressed="true"] { background: var(--bg-active); color: var(--fg-primary); }
+.lc-ctx-empty { color: var(--fg-muted); padding: 10px 8px; }
+.lc-ctx-dim { color: var(--fg-muted); }
+.lc-ctx-meas { color: var(--fg-primary); font-weight: 590; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.lc-ctx-est { color: var(--fg-secondary); font-style: italic; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.lc-ctx-sec { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg-muted); font-weight: 590; margin: 0 0 6px; }
+.lc-ctx-sec .lc-ctx-meas, .lc-ctx-sec .lc-ctx-note { text-transform: none; letter-spacing: 0; }
+.lc-ctx-note { color: var(--fg-muted); font-size: 11px; margin-top: 4px; font-weight: 400; }
+.lc-ctx-foot { color: var(--fg-muted); font-size: 11px; padding: 8px; border-top: 1px solid var(--border); }
+.lc-ctx-link { background: none; border: none; padding: 0; color: var(--fg-secondary); font: inherit; text-transform: none; letter-spacing: 0; text-decoration: underline; cursor: pointer; }
+
+/* startup strip */
+.lc-ctx-start { display: block; width: 100%; text-align: left; background: transparent; border: none; border-bottom: 1px solid var(--border); padding: 8px; font: inherit; color: inherit; cursor: pointer; }
+.lc-ctx-start:hover { background: var(--bg-hover); }
+.lc-ctx-start > .lc-ctx-sec { display: block; }
+.lc-ctx-chev { color: var(--fg-secondary); vertical-align: -2px; }
+.lc-ctx-strip { display: flex; height: 12px; border-radius: 3px; overflow: hidden; gap: 1px; }
+.lc-ctx-strip i { display: block; min-width: 2px; opacity: 0.85; }
+.lc-ctx-hatch { background: repeating-linear-gradient(135deg, var(--border-strong) 0 3px, transparent 3px 7px); }
+.lc-ctx-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; color: var(--fg-muted); font-size: 11px; }
+.lc-ctx-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.lc-ctx-startdet { padding: 8px; border-bottom: 1px solid var(--border); background: var(--bg-surface); }
+
+/* item rows */
+.lc-ctx-items { display: flex; flex-direction: column; }
+/* L004 finding 3: the number column grows to its content (never narrower than 64 px) and the row keeps
+   4 px off the right edge, so a value like "1.1k ch ~427" is never clipped. */
+.lc-ctx-it { display: grid; grid-template-columns: 16px minmax(0, 1fr) minmax(64px, max-content); gap: 6px; align-items: center; width: 100%; padding: 2px 4px 2px 0; box-sizing: border-box; background: transparent; border: none; text-align: left; font: inherit; color: var(--fg-secondary); }
+button.lc-ctx-it:not(:disabled) { cursor: pointer; }
+button.lc-ctx-it:not(:disabled):hover { background: var(--bg-hover); }
+.is-wide .lc-ctx-it { grid-template-columns: 16px minmax(0, 1fr) 72px minmax(96px, max-content); gap: 8px; }
+.lc-ctx-lb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lc-ctx-lbw { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.lc-ctx-mid { display: inline-flex; white-space: pre; }
+.lc-ctx-mid > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lc-ctx-mid > b { flex-shrink: 0; color: var(--fg-primary); font-weight: 500; }
+.lc-ctx-tk { text-align: right; white-space: nowrap; font-size: 11px; }
+.lc-ctx-it.big .lc-ctx-tk .lc-ctx-est { color: var(--fg-danger); font-weight: 600; font-style: normal; }
+.lc-ctx-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.lc-ctx-bar i { display: block; height: 100%; background: var(--fg-muted); }
+.lc-ctx-it.big .lc-ctx-bar i { background: var(--fg-danger); }
+.lc-ctx-ic { display: inline-flex; width: 16px; justify-content: center; color: var(--fg-muted); }
+.lc-ctx-ic.k-own_output { color: var(--code-function); }
+.lc-ctx-ic.k-agent_result { color: var(--fg-ok); }
+.lc-ctx-ic.k-skill, .lc-ctx-ic.k-hook { color: var(--accent-text); }
+.lc-ctx-flag { font-size: 11px; border: 1px solid var(--border-strong); border-radius: 4px; padding: 0 4px; color: var(--fg-muted); white-space: nowrap; flex-shrink: 0; }
+.lc-ctx-flag.hot { color: var(--fg-danger); border-color: var(--fg-danger); }
+.lc-ctx-inline { margin: 2px 0 4px 22px; padding: 4px 8px; background: var(--bg-base); border: 1px solid var(--border); border-radius: 6px; white-space: pre-wrap; word-break: break-word; font-family: var(--font-mono); font-size: 11px; color: var(--fg-secondary); }
+
+/* big chart (expanded) */
+.lc-ctx-bigc { padding: 8px; border-bottom: 1px solid var(--border); }
+
+/* turn list */
+.lc-ctx-list { flex: 1 0 auto; }
+.lc-ctx-trow { display: grid; gap: 6px; align-items: center; width: 100%; padding: 4px 8px; background: transparent; border: none; border-top: 1px solid var(--border); text-align: left; font: inherit; color: var(--fg-secondary); cursor: pointer; }
+.lc-ctx-trow:hover { background: var(--bg-hover); }
+.is-wide .lc-ctx-trow { gap: 10px; padding: 5px 12px; }
+.lc-ctx-trow.th { position: sticky; top: 0; z-index: 1; background: var(--bg-base); color: var(--fg-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; cursor: default; border-top: 0; border-bottom: 1px solid var(--border); }
+.lc-ctx-trow .r { text-align: right; }
+.lc-ctx-trow .lc-ctx-meas { font-weight: 500; color: var(--fg-secondary); }
+.lc-ctx-trow.big .dc .lc-ctx-meas { color: var(--fg-danger); font-weight: 700; }
+.lc-ctx-trow.open { background: var(--bg-active); }
+.lc-ctx-trow sup { font-size: 11px; margin-left: 1px; }
+.lc-ctx-jn { font-size: 11px; color: var(--fg-danger); }
+.lc-ctx-tb { height: 5px; border-radius: 2px; overflow: hidden; }
+/* L004 (mockup D at 1200 px): a turn's growth bar is the chart's "new tokens" amber; a jump stays red. */
+.lc-ctx-tb i { display: block; height: 100%; background: var(--accent); }
+.lc-ctx-trow.big .lc-ctx-tb i { background: var(--fg-danger); }
+.lc-ctx-texp { padding: 6px 8px 10px; }
+.is-wide .lc-ctx-texp { padding: 8px 12px 12px 62px; }
+.lc-ctx-texp .lc-ctx-legend { margin: 0 0 6px; }
+.lc-ctx-texp > .lc-ctx-sec { margin-top: 10px; }
+.lc-ctx-heavy { padding: 8px; }
+
+/* B209: the Requests view - the last request as key / value rows, then the recent requests. */
+.lc-ctx-req { padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.lc-ctx-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 10px; margin: 0 0 4px; font-size: 12px; }
+.lc-ctx-kv dt { color: var(--fg-muted); }
+.lc-ctx-kv dd { margin: 0; color: var(--fg-secondary); min-width: 0; overflow-wrap: anywhere; }
+.lc-ctx-req-gap { margin-top: 8px; text-transform: none; letter-spacing: 0; }
+.lc-ctx-it.lc-ctx-reqrow { grid-template-columns: max-content minmax(0, 1fr) 0; font-size: 12px; }
+.lc-ctx-req .lc-ctx-foot { margin: 6px -8px -8px; }

@@ -1,0 +1,507 @@
+[1t[6n[c[?1004h[?9001h[1;1H]0;claude\Claude Code's fullscreen renderer didn't finish starting last time on this machine, so this launch is using the classic renderer. It will try fullscreen again next launch; /tui default keeps the classic renderer.
+7[r8[?25h[?25l[?2004h[?2031h[?1004h[?9001l[?9001h[>0q[?u[c[>4m[?1004l[?1004h[?2031l[?2004l[3;1H
+[3;1H[?2004h[?2031h[?1004h[?9001l[?9001h]0;✳ Claude Code\[38;2;215;119;87m ▐[48;2;0;0;0m▛███▛█[12G[39m[49m[1mClaude[19GCode[24G[22m[38;2;153;153;153mv2.1.281[39m
+[38;2;215;119;87m▝▜[48;2;0;0;0m█████[49m█▀[12G[38;2;153;153;153mHaiku[18G4.5[22G·[24GClaude[31GMax[39m
+[38;2;215;119;87m [3G▝▝[6G▝▝[12G[38;2;153;153;153m~\.claude-launcher\accept-project-inv1-59900[39m
+
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ [2mTry[7G"fix[12Glint[17Gerrors"[22m
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵[6Gbypass[13Gpermissions[25Gon[38;2;153;153;153m (shift+tab[39Gto[42Gcycle)[49G·[51G←[53Gfor[57Gagents[39m
+[2C[3A[?25h[?25l[2D[3B[162C[1A[38;2;255;193;7mauto mode unavailable for this model[39m
+[2C[3A[?25h[>0q[c[?25l[2D[3B[2C[3A[1A[J[48;2;55;55;55m❯ alpha: show the notes in /mock/alpha-0[49m
+
+[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[2K[6n[38;2;255;255;255m⏺[39m Reading [1m/mock/alpha-0/notes.md[22m
+  [2m⎿  Read 12 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3malpha-0[23m:
+  - item 0: [1mstep 0.0[22m 日本語の注記 [38;2;153;153;153m(0s)[39m
+  - item 1: [1mstep 0.1[22m café naïve [38;2;153;153;153m(1s)[39m
+  - item 2: [1mstep 0.2[22m [38;2;153;153;153m(2s)[39m
+  - item 3: [1mstep 0.3[22m 日本語の注記 [38;2;153;153;153m(3s)[39m
+  - item 4: [1mstep 0.4[22m café naïve [38;2;153;153;153m(4s)[39m
+  - item 5: [1mstep 0.5[22m [38;2;153;153;153m(5s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-0
+  [38;5;245mfootnote 0[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ beta: show the notes in /mock/beta-1[49m
+
+[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[?2026l[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/beta-1/notes.md[22m
+  [2m⎿  Read 13 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mbeta-1[23m:
+  - item 0: [1mstep 1.0[22m 日本語の注記 [38;2;153;153;153m(7s)[39m
+  - item 1: [1mstep 1.1[22m café naïve [38;2;153;153;153m(8s)[39m
+  - item 2: [1mstep 1.2[22m [38;2;153;153;153m(9s)[39m
+  - item 3: [1mstep 1.3[22m 日本語の注記 [38;2;153;153;153m(10s)[39m
+  - item 4: [1mstep 1.4[22m café naïve [38;2;153;153;153m(11s)[39m
+  - item 5: [1mstep 1.5[22m [38;2;153;153;153m(12s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-1
+  [38;5;245mfootnote 1[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ gamma: show the notes in /mock/gamma-2[49m
+
+[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/gamma-2/notes.md[22m
+  [2m⎿  Read 14 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mgamma-2[23m:
+  - item 0: [1mstep 2.0[22m 日本語の注記 [38;2;153;153;153m(14s)[39m
+  - item 1: [1mstep 2.1[22m café naïve [38;2;153;153;153m(15s)[39m
+  - item 2: [1mstep 2.2[22m [38;2;153;153;153m(16s)[39m
+  - item 3: [1mstep 2.3[22m 日本語の注記 [38;2;153;153;153m(17s)[39m
+  - item 4: [1mstep 2.4[22m café naïve [38;2;153;153;153m(18s)[39m
+  - item 5: [1mstep 2.5[22m [38;2;153;153;153m(19s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-2
+  [38;5;245mfootnote 2[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ alpha: show the notes in /mock/alpha-3[49m
+
+[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[?2026l[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/alpha-3/notes.md[22m
+  [2m⎿  Read 15 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3malpha-3[23m:
+  - item 0: [1mstep 3.0[22m 日本語の注記 [38;2;153;153;153m(21s)[39m
+  - item 1: [1mstep 3.1[22m café naïve [38;2;153;153;153m(22s)[39m
+  - item 2: [1mstep 3.2[22m [38;2;153;153;153m(23s)[39m
+  - item 3: [1mstep 3.3[22m 日本語の注記 [38;2;153;153;153m(24s)[39m
+  - item 4: [1mstep 3.4[22m café naïve [38;2;153;153;153m(25s)[39m
+  - item 5: [1mstep 3.5[22m [38;2;153;153;153m(26s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-3
+  [38;5;245mfootnote 3[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ beta: show the notes in /mock/beta-4[49m
+
+[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/beta-4/notes.md[22m
+  [2m⎿  Read 16 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mbeta-4[23m:
+  - item 0: [1mstep 4.0[22m 日本語の注記 [38;2;153;153;153m(28s)[39m
+  - item 1: [1mstep 4.1[22m café naïve [38;2;153;153;153m(29s)[39m
+  - item 2: [1mstep 4.2[22m [38;2;153;153;153m(30s)[39m
+  - item 3: [1mstep 4.3[22m 日本語の注記 [38;2;153;153;153m(31s)[39m
+  - item 4: [1mstep 4.4[22m café naïve [38;2;153;153;153m(32s)[39m
+  - item 5: [1mstep 4.5[22m [38;2;153;153;153m(33s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-4
+  [38;5;245mfootnote 4[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ gamma: show the notes in /mock/gamma-5[49m
+
+[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[?2026l[2K[6n[38;2;255;255;255m⏺[39m Reading [1m/mock/gamma-5/notes.md[22m
+  [2m⎿  Read 17 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mgamma-5[23m:
+  - item 0: [1mstep 5.0[22m 日本語の注記 [38;2;153;153;153m(35s)[39m
+  - item 1: [1mstep 5.1[22m café naïve [38;2;153;153;153m(36s)[39m
+  - item 2: [1mstep 5.2[22m [38;2;153;153;153m(37s)[39m
+  - item 3: [1mstep 5.3[22m 日本語の注記 [38;2;153;153;153m(38s)[39m
+  - item 4: [1mstep 5.4[22m café naïve [38;2;153;153;153m(39s)[39m
+  - item 5: [1mstep 5.5[22m [38;2;153;153;153m(40s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-5
+  [38;5;245mfootnote 5[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ alpha: show the notes in /mock/alpha-6[49m
+
+[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/alpha-6/notes.md[22m
+  [2m⎿  Read 18 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3malpha-6[23m:
+  - item 0: [1mstep 6.0[22m 日本語の注記 [38;2;153;153;153m(42s)[39m
+  - item 1: [1mstep 6.1[22m café naïve [38;2;153;153;153m(43s)[39m
+  - item 2: [1mstep 6.2[22m [38;2;153;153;153m(44s)[39m
+  - item 3: [1mstep 6.3[22m 日本語の注記 [38;2;153;153;153m(45s)[39m
+  - item 4: [1mstep 6.4[22m café naïve [38;2;153;153;153m(46s)[39m
+  - item 5: [1mstep 6.5[22m [38;2;153;153;153m(47s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-6
+  [38;5;245mfootnote 6[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ beta: show the notes in /mock/beta-7[49m
+
+[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[?2026l[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/beta-7/notes.md[22m
+  [2m⎿  Read 19 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mbeta-7[23m:
+  - item 0: [1mstep 7.0[22m 日本語の注記 [38;2;153;153;153m(49s)[39m
+  - item 1: [1mstep 7.1[22m café naïve [38;2;153;153;153m(50s)[39m
+  - item 2: [1mstep 7.2[22m [38;2;153;153;153m(51s)[39m
+  - item 3: [1mstep 7.3[22m 日本語の注記 [38;2;153;153;153m(52s)[39m
+  - item 4: [1mstep 7.4[22m café naïve [38;2;153;153;153m(53s)[39m
+  - item 5: [1mstep 7.5[22m [38;2;153;153;153m(54s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-7
+  [38;5;245mfootnote 7[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ gamma: show the notes in /mock/gamma-8[49m
+
+[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/gamma-8/notes.md[22m
+  [2m⎿  Read 20 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mgamma-8[23m:
+  - item 0: [1mstep 8.0[22m 日本語の注記 [38;2;153;153;153m(56s)[39m
+  - item 1: [1mstep 8.1[22m café naïve [38;2;153;153;153m(57s)[39m
+  - item 2: [1mstep 8.2[22m [38;2;153;153;153m(58s)[39m
+  - item 3: [1mstep 8.3[22m 日本語の注記 [38;2;153;153;153m(59s)[39m
+  - item 4: [1mstep 8.4[22m café naïve [38;2;153;153;153m(0s)[39m
+  - item 5: [1mstep 8.5[22m [38;2;153;153;153m(1s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-8
+  [38;5;245mfootnote 8[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ alpha: show the notes in /mock/alpha-9[49m
+
+[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[?2026l[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/alpha-9/notes.md[22m
+  [2m⎿  Read 21 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3malpha-9[23m:
+  - item 0: [1mstep 9.0[22m 日本語の注記 [38;2;153;153;153m(3s)[39m
+  - item 1: [1mstep 9.1[22m café naïve [38;2;153;153;153m(4s)[39m
+  - item 2: [1mstep 9.2[22m [38;2;153;153;153m(5s)[39m
+  - item 3: [1mstep 9.3[22m 日本語の注記 [38;2;153;153;153m(6s)[39m
+  - item 4: [1mstep 9.4[22m café naïve [38;2;153;153;153m(7s)[39m
+  - item 5: [1mstep 9.5[22m [38;2;153;153;153m(8s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-9
+  [38;5;245mfootnote 9[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ beta: show the notes in /mock/beta-10[49m
+
+[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[2K[6n[38;2;255;255;255m⏺[39m Reading [1m/mock/beta-10/notes.md[22m
+  [2m⎿  Read 22 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mbeta-10[23m:
+  - item 0: [1mstep 10.0[22m 日本語の注記 [38;2;153;153;153m(10s)[39m
+  - item 1: [1mstep 10.1[22m café naïve [38;2;153;153;153m(11s)[39m
+  - item 2: [1mstep 10.2[22m [38;2;153;153;153m(12s)[39m
+  - item 3: [1mstep 10.3[22m 日本語の注記 [38;2;153;153;153m(13s)[39m
+  - item 4: [1mstep 10.4[22m café naïve [38;2;153;153;153m(14s)[39m
+  - item 5: [1mstep 10.5[22m [38;2;153;153;153m(15s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-10
+  [38;5;245mfootnote 10[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ gamma: show the notes in /mock/gamma-11[49m
+
+[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[?2026l[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/gamma-11/notes.md[22m
+  [2m⎿  Read 23 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mgamma-11[23m:
+  - item 0: [1mstep 11.0[22m 日本語の注記 [38;2;153;153;153m(17s)[39m
+  - item 1: [1mstep 11.1[22m café naïve [38;2;153;153;153m(18s)[39m
+  - item 2: [1mstep 11.2[22m [38;2;153;153;153m(19s)[39m
+  - item 3: [1mstep 11.3[22m 日本語の注記 [38;2;153;153;153m(20s)[39m
+  - item 4: [1mstep 11.4[22m café naïve [38;2;153;153;153m(21s)[39m
+  - item 5: [1mstep 11.5[22m [38;2;153;153;153m(22s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-11
+  [38;5;245mfootnote 11[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ alpha: show the notes in /mock/alpha-12[49m
+
+[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/alpha-12/notes.md[22m
+  [2m⎿  Read 24 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3malpha-12[23m:
+  - item 0: [1mstep 12.0[22m 日本語の注記 [38;2;153;153;153m(24s)[39m
+  - item 1: [1mstep 12.1[22m café naïve [38;2;153;153;153m(25s)[39m
+  - item 2: [1mstep 12.2[22m [38;2;153;153;153m(26s)[39m
+  - item 3: [1mstep 12.3[22m 日本語の注記 [38;2;153;153;153m(27s)[39m
+  - item 4: [1mstep 12.4[22m café naïve [38;2;153;153;153m(28s)[39m
+  - item 5: [1mstep 12.5[22m [38;2;153;153;153m(29s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-12
+  [38;5;245mfootnote 12[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ beta: show the notes in /mock/beta-13[49m
+
+[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[?2026l[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/beta-13/notes.md[22m
+  [2m⎿  Read 25 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mbeta-13[23m:
+  - item 0: [1mstep 13.0[22m 日本語の注記 [38;2;153;153;153m(31s)[39m
+  - item 1: [1mstep 13.1[22m café naïve [38;2;153;153;153m(32s)[39m
+  - item 2: [1mstep 13.2[22m [38;2;153;153;153m(33s)[39m
+  - item 3: [1mstep 13.3[22m 日本語の注記 [38;2;153;153;153m(34s)[39m
+  - item 4: [1mstep 13.4[22m café naïve [38;2;153;153;153m(35s)[39m
+  - item 5: [1mstep 13.5[22m [38;2;153;153;153m(36s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-13
+  [38;5;245mfootnote 13[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ gamma: show the notes in /mock/gamma-14[49m
+
+[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/gamma-14/notes.md[22m
+  [2m⎿  Read 26 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mgamma-14[23m:
+  - item 0: [1mstep 14.0[22m 日本語の注記 [38;2;153;153;153m(38s)[39m
+  - item 1: [1mstep 14.1[22m café naïve [38;2;153;153;153m(39s)[39m
+  - item 2: [1mstep 14.2[22m [38;2;153;153;153m(40s)[39m
+  - item 3: [1mstep 14.3[22m 日本語の注記 [38;2;153;153;153m(41s)[39m
+  - item 4: [1mstep 14.4[22m café naïve [38;2;153;153;153m(42s)[39m
+  - item 5: [1mstep 14.5[22m [38;2;153;153;153m(43s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-14
+  [38;5;245mfootnote 14[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ alpha: show the notes in /mock/alpha-15[49m
+
+[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[?2026l[2K[6n[38;2;255;255;255m⏺[39m Reading [1m/mock/alpha-15/notes.md[22m
+  [2m⎿  Read 27 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3malpha-15[23m:
+  - item 0: [1mstep 15.0[22m 日本語の注記 [38;2;153;153;153m(45s)[39m
+  - item 1: [1mstep 15.1[22m café naïve [38;2;153;153;153m(46s)[39m
+  - item 2: [1mstep 15.2[22m [38;2;153;153;153m(47s)[39m
+  - item 3: [1mstep 15.3[22m 日本語の注記 [38;2;153;153;153m(48s)[39m
+  - item 4: [1mstep 15.4[22m café naïve [38;2;153;153;153m(49s)[39m
+  - item 5: [1mstep 15.5[22m [38;2;153;153;153m(50s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-15
+  [38;5;245mfootnote 15[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ beta: show the notes in /mock/beta-16[49m
+
+[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/beta-16/notes.md[22m
+  [2m⎿  Read 28 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mbeta-16[23m:
+  - item 0: [1mstep 16.0[22m 日本語の注記 [38;2;153;153;153m(52s)[39m
+  - item 1: [1mstep 16.1[22m café naïve [38;2;153;153;153m(53s)[39m
+  - item 2: [1mstep 16.2[22m [38;2;153;153;153m(54s)[39m
+  - item 3: [1mstep 16.3[22m 日本語の注記 [38;2;153;153;153m(55s)[39m
+  - item 4: [1mstep 16.4[22m café naïve [38;2;153;153;153m(56s)[39m
+  - item 5: [1mstep 16.5[22m [38;2;153;153;153m(57s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-16
+  [38;5;245mfootnote 16[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ gamma: show the notes in /mock/gamma-17[49m
+
+[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[?2026l[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/gamma-17/notes.md[22m
+  [2m⎿  Read 29 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mgamma-17[23m:
+  - item 0: [1mstep 17.0[22m 日本語の注記 [38;2;153;153;153m(59s)[39m
+  - item 1: [1mstep 17.1[22m café naïve [38;2;153;153;153m(0s)[39m
+  - item 2: [1mstep 17.2[22m [38;2;153;153;153m(1s)[39m
+  - item 3: [1mstep 17.3[22m 日本語の注記 [38;2;153;153;153m(2s)[39m
+  - item 4: [1mstep 17.4[22m café naïve [38;2;153;153;153m(3s)[39m
+  - item 5: [1mstep 17.5[22m [38;2;153;153;153m(4s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-17
+  [38;5;245mfootnote 17[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ alpha: show the notes in /mock/alpha-18[49m
+
+[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/alpha-18/notes.md[22m
+  [2m⎿  Read 30 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3malpha-18[23m:
+  - item 0: [1mstep 18.0[22m 日本語の注記 [38;2;153;153;153m(6s)[39m
+  - item 1: [1mstep 18.1[22m café naïve [38;2;153;153;153m(7s)[39m
+  - item 2: [1mstep 18.2[22m [38;2;153;153;153m(8s)[39m
+  - item 3: [1mstep 18.3[22m 日本語の注記 [38;2;153;153;153m(9s)[39m
+  - item 4: [1mstep 18.4[22m café naïve [38;2;153;153;153m(10s)[39m
+  - item 5: [1mstep 18.5[22m [38;2;153;153;153m(11s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-18
+  [38;5;245mfootnote 18[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ beta: show the notes in /mock/beta-19[49m
+
+[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[?2026l[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/beta-19/notes.md[22m
+  [2m⎿  Read 31 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mbeta-19[23m:
+  - item 0: [1mstep 19.0[22m 日本語の注記 [38;2;153;153;153m(13s)[39m
+  - item 1: [1mstep 19.1[22m café naïve [38;2;153;153;153m(14s)[39m
+  - item 2: [1mstep 19.2[22m [38;2;153;153;153m(15s)[39m
+  - item 3: [1mstep 19.3[22m 日本語の注記 [38;2;153;153;153m(16s)[39m
+  - item 4: [1mstep 19.4[22m café naïve [38;2;153;153;153m(17s)[39m
+  - item 5: [1mstep 19.5[22m [38;2;153;153;153m(18s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-19
+  [38;5;245mfootnote 19[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ gamma: show the notes in /mock/gamma-20[49m
+
+[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[2K[6n[38;2;255;255;255m⏺[39m Reading [1m/mock/gamma-20/notes.md[22m
+  [2m⎿  Read 32 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mgamma-20[23m:
+  - item 0: [1mstep 20.0[22m 日本語の注記 [38;2;153;153;153m(20s)[39m
+  - item 1: [1mstep 20.1[22m café naïve [38;2;153;153;153m(21s)[39m
+  - item 2: [1mstep 20.2[22m [38;2;153;153;153m(22s)[39m
+  - item 3: [1mstep 20.3[22m 日本語の注記 [38;2;153;153;153m(23s)[39m
+  - item 4: [1mstep 20.4[22m café naïve [38;2;153;153;153m(24s)[39m
+  - item 5: [1mstep 20.5[22m [38;2;153;153;153m(25s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-20
+  [38;5;245mfootnote 20[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ alpha: show the notes in /mock/alpha-21[49m
+
+[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[?2026l[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/alpha-21/notes.md[22m
+  [2m⎿  Read 33 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3malpha-21[23m:
+  - item 0: [1mstep 21.0[22m 日本語の注記 [38;2;153;153;153m(27s)[39m
+  - item 1: [1mstep 21.1[22m café naïve [38;2;153;153;153m(28s)[39m
+  - item 2: [1mstep 21.2[22m [38;2;153;153;153m(29s)[39m
+  - item 3: [1mstep 21.3[22m 日本語の注記 [38;2;153;153;153m(30s)[39m
+  - item 4: [1mstep 21.4[22m café naïve [38;2;153;153;153m(31s)[39m
+  - item 5: [1mstep 21.5[22m [38;2;153;153;153m(32s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-21
+  [38;5;245mfootnote 21[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ beta: show the notes in /mock/beta-22[49m
+
+[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/beta-22/notes.md[22m
+  [2m⎿  Read 34 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mbeta-22[23m:
+  - item 0: [1mstep 22.0[22m 日本語の注記 [38;2;153;153;153m(34s)[39m
+  - item 1: [1mstep 22.1[22m café naïve [38;2;153;153;153m(35s)[39m
+  - item 2: [1mstep 22.2[22m [38;2;153;153;153m(36s)[39m
+  - item 3: [1mstep 22.3[22m 日本語の注記 [38;2;153;153;153m(37s)[39m
+  - item 4: [1mstep 22.4[22m café naïve [38;2;153;153;153m(38s)[39m
+  - item 5: [1mstep 22.5[22m [38;2;153;153;153m(39s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-22
+  [38;5;245mfootnote 22[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ gamma: show the notes in /mock/gamma-23[49m
+
+[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[?2026l[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/gamma-23/notes.md[22m
+  [2m⎿  Read 35 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mgamma-23[23m:
+  - item 0: [1mstep 23.0[22m 日本語の注記 [38;2;153;153;153m(41s)[39m
+  - item 1: [1mstep 23.1[22m café naïve [38;2;153;153;153m(42s)[39m
+  - item 2: [1mstep 23.2[22m [38;2;153;153;153m(43s)[39m
+  - item 3: [1mstep 23.3[22m 日本語の注記 [38;2;153;153;153m(44s)[39m
+  - item 4: [1mstep 23.4[22m café naïve [38;2;153;153;153m(45s)[39m
+  - item 5: [1mstep 23.5[22m [38;2;153;153;153m(46s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-23
+  [38;5;245mfootnote 23[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ alpha: show the notes in /mock/alpha-24[49m
+
+[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[2K[38;2;255;255;255m⏺[39m Reading [1m/mock/alpha-24/notes.md[22m
+  [2m⎿  Read 36 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3malpha-24[23m:
+  - item 0: [1mstep 24.0[22m 日本語の注記 [38;2;153;153;153m(48s)[39m
+  - item 1: [1mstep 24.1[22m café naïve [38;2;153;153;153m(49s)[39m
+  - item 2: [1mstep 24.2[22m [38;2;153;153;153m(50s)[39m
+  - item 3: [1mstep 24.3[22m 日本語の注記 [38;2;153;153;153m(51s)[39m
+  - item 4: [1mstep 24.4[22m café naïve [38;2;153;153;153m(52s)[39m
+  - item 5: [1mstep 24.5[22m [38;2;153;153;153m(53s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-24
+  [38;5;245mfootnote 24[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A[1A[J[48;2;55;55;55m❯ beta: show the notes in /mock/beta-25[49m
+
+[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(1s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(2s · esc to interrupt)[39m[?2026l[?2026h[2K[38;2;215;119;87m✻[39m Working… [38;2;153;153;153m(3s · esc to interrupt)[39m[?2026l[2K[6n[38;2;255;255;255m⏺[39m Reading [1m/mock/beta-25/notes.md[22m
+  [2m⎿  Read 37 lines (ctrl+o to expand)[22m
+
+⏺ The notes for [3mbeta-25[23m:
+  - item 0: [1mstep 25.0[22m 日本語の注記 [38;2;153;153;153m(55s)[39m
+  - item 1: [1mstep 25.1[22m café naïve [38;2;153;153;153m(56s)[39m
+  - item 2: [1mstep 25.2[22m [38;2;153;153;153m(57s)[39m
+  - item 3: [1mstep 25.3[22m 日本語の注記 [38;2;153;153;153m(58s)[39m
+  - item 4: [1mstep 25.4[22m café naïve [38;2;153;153;153m(59s)[39m
+  - item 5: [1mstep 25.5[22m [38;2;153;153;153m(0s)[39m
+  alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma alpha beta gamma end-25
+  [38;5;245mfootnote 25[39m [7m inverse [27m
+
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+❯ 
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[39m
+[3G[38;2;255;107;128m⏵⏵ accept edits on[39m[38;2;153;153;153m (shift+tab to cycle)[39m
+[2C[3A

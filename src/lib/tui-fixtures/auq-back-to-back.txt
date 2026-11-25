@@ -1,0 +1,35 @@
+# surface: auq-back-to-back
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.273
+# captured: s843 2026-09-16 14:5x - live interactive `claude` on a 200x50 pty, prompt "ask me two questions, one per turn"; question 1 answered with Enter, the byte log replayed through @xterm/headless at the launcher's own grid, rows taken with translateToString(true)
+# anchors: Enter to select | Esc to cancel | Type something | Chat about this | User answered
+# expect: the SECOND question of a back-to-back AskUserQuestion pair parses on its own - 5 options, caret on 1 - and nothing from the ANSWERED first question (Claude Code's "User answered Claude's questions:" echo and its result row) reaches the card
+---
+
+ ▐▛███▛█   Claude Code v2.1.273
+▝▜██████▀  Opus 5 with high effort · Claude Max
+  ▝▝ ▝▝    ~/Bare
+
+
+❯ Ask me two questions, one per turn, using the AskUserQuestion tool. Call it now with exactly ONE question: header "Fruit", question "Which fruit?", options Apple, Banana, Cherry, each with a        
+  one-line description. As soon as I answer, call the tool again with exactly ONE question: header "Colour", question "Which colour?", options Red, Green, Blue, each with a one-line description.      
+  Write no other text and call no other tool.                                                                                                                                                           
+
+⏺ User answered Claude's questions:
+  ⎿  · Which fruit? → Apple
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☐ Colour 
+
+Which colour?
+
+❯ 1. Red
+     Warm and bold, high impact.
+  2. Green
+     Fresh and natural, easy on the eyes.
+  3. Blue
+     Cool and calm, steady and classic.
+  4. Type something.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel

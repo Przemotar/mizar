@@ -1,0 +1,24 @@
+# surface: permission-mcp-ruled-2-1-329
+# parser: parseAuqMenu (src/lib/pty-auq.ts) - an MCP tool's permission prompt on 2.1.329: the call between two `╌` rules, the server's "About the <name> Tool:" block with its `│` rail under the closing rule (B573 i)
+# cc-version: 2.1.329
+# captured: 2026-11-20, audit QA run (e2e/qa-run.mjs, case C43): a live Haiku session at 200x50 calling the echo tool of a project MCP server ("everything", the reference server); the folder path anonymised
+# anchors: Do you want to proceed? | Esc to cancel
+# expect: source permission, tool Tool use, the call as the command, the server's text as `about` without the rail, no reason
+---
+  Calling everything…
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Tool use
+ everything — Echo Tool: (MCP)
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ message: "qa echo"
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ About the everything — Echo Tool:
+ │ Echoes back the input string
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and don't ask again for everything — Echo commands in /mock/alpha
+   3. No
+
+ Esc to cancel · Tab to amend

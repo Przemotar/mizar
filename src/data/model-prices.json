@@ -1,0 +1,10 @@
+{
+  "$comment": "USD per million tokens. Claude Code's own catalog prices every model it describes (read live from the installed binary, see src/generated/cc-capabilities.ts: catalogPrice); this file is only for a model it does NOT describe. `overrides` pins a price for one model id (short form, e.g. the id without `claude-`) and beats the catalog; `byFamily` answers an unknown id by the first family name it contains; `defaultFamily` answers anything else.",
+  "overrides": {},
+  "byFamily": {
+    "haiku": { "input": 1, "output": 5 },
+    "sonnet": { "input": 3, "output": 15 },
+    "opus": { "input": 5, "output": 25 }
+  },
+  "defaultFamily": "opus"
+}

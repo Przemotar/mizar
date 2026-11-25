@@ -1,0 +1,70 @@
+[1B
+
+[>0q[>4m
+ ▐▛███▛█Claude Codev2.1.272
+▝▜██████▀Opus 5 with high effort · Claude Max
+  ▝▝ ▝▝  /private/tmp/claude-501/-Users-user-user-workspace-user/9c2078b8-b432-4982-859c-b9531023e5eb/scratchpad/cap/wd1
+● high · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "write a test for <filepath>"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+⚠ Transcript saving is off — inherited CLAUDE_CODE_CHILD_SESSION marker · restart with CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1 to keep future transcripts
+⏵⏵ bypass permissions on (shift+tab to cycle)[>0q
+ctx: ? | 5h: 73% | 7d: 19%/43%✓ | msg ? | opus-5 @high
+Use the AskUserQuestion tool to askmeTHREEquestionsinonecall,eachwith3options
+❯ Use the AskUserQuestion tool to ask me THREE questions in one call, each with 3 options                                                                                                               
+✻Misting… 
+❯ 
+✶Mt
+✳
+✢s
+·i
+M
+✢
+✳
+✶
+✻
+✽
+Metamorphosing… 
+⏺
+t
+I'llaskyouthreequestionsinonecall.
+(1s · ↓2 tokens)
+✻e4
+✶25
+4% | 5h: 45% | 7d: 10%/43%✓ | msg ? | opus-5 @high
+M30 tokens)
+✳49
+✢61
+·5
+90
+115 tokens)
+39
+✢48
+✳354
+79
+✶204
+✻29
+✽38
+44
+69
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☐ Focus ☐Autonomy☐Output✔Submit→
+What would you like to work on in this session?
+❯1.Write new code
+Build a new feature, script, or project from scratch in this working directory.
+2.Reviewexistingcode
+Audit, review, or refactor code that already exists somewhere on this machine.
+3.Debuganissue
+Track down and fix a specific bug or failing behavior.
+4. Type something.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+5.Chataboutthis
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel
+
+
+
+
+
+
+

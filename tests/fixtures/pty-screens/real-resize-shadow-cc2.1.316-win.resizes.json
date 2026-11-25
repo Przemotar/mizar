@@ -1,0 +1,23 @@
+[
+ {
+  "at": 17353,
+  "atAfterCall": 20287,
+  "cols": 120,
+  "rows": 40,
+  "phase": "busy-shrink"
+ },
+ {
+  "at": 20287,
+  "atAfterCall": 24095,
+  "cols": 200,
+  "rows": 50,
+  "phase": "busy-grow"
+ },
+ {
+  "at": 24095,
+  "atAfterCall": 27406,
+  "cols": 150,
+  "rows": 45,
+  "phase": "busy-shrink2"
+ }
+]

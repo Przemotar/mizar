@@ -1,0 +1,31 @@
+# surface: auq-single-2-1-291
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.291
+# captured: 2026-10-06, cc-update probe (.claude/skills/cc-update/probe.mjs): a live Haiku session in default permission mode driven through @lydell/node-pty + @xterm/headless at 120x40; the viewport as xterm translated it, the probe folder neutralised to C:\work\demo and the user's statusline row dropped
+# anchors: Enter to select | Chat about this
+# expect: a one-question AskUserQuestion on 2.1.291 parses into 4 options (2 own + Type something. + Chat about this), caret on 1, descriptions kept
+---
+
+ ▐▛███▛█   Claude Code v2.1.291
+▝▜██████▀  Haiku 4.5 · Claude Max
+ ▝▝   ▝▝   C:\work\demo
+
+
+❯ Call the AskUserQuestion tool exactly once with ONE question: question "Which fruit?", header "Fruit", multiSelect    
+  false, options "Apple" (description "red") and "Pear" (description "green"). Do nothing else.
+
+  Thought for 1s 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☐ Fruit 
+     
+Which fruit?
+
+❯ 1. Apple
+     red
+  2. Pear
+     green
+  3. Type something.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  4. Chat about this
+     
+Enter to select · ↑/↓ to navigate · Esc to cancel

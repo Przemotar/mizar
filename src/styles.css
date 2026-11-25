@@ -1,0 +1,2926 @@
+@import "tailwindcss";
+@import "./theme/tokens.css"; /* B191: every colour role, both themes */
+@import "./theme/flag-emoji.css"; /* B250 B23: bundled flag glyphs on Windows */
+/* T1849 item 8 (s850): Tailwind's preflight makes every <svg> `display: block`, so an icon placed
+   before its label in a container that is not flex took a line of its own (the Classic `Edit(...)`
+   row, the disclosure carets before it). Icons are inline by default; in a flex row this changes
+   nothing, and a utility class (`hidden`, `block`) still wins because this sits in the base layer. */
+@layer base {
+  svg.lucide {
+    display: inline-block;
+  }
+}
+/* T1761: katex.min.css used to be imported here, so every window paid for it at boot.
+   It now rides with the math chunk (`src/components/claude/Markdown.tsx`), loaded the
+   first time a message actually contains a formula. */
+
+/* ============================================================
+   Autonomous Manager — design tokens
+   Operations Control Room — editorial rigor + ops density
+   Phase 0 synthesis LOCK (2026-04-21)
+   ============================================================ */
+
+@theme {
+  /* --- Colour palette (stone, amber, semantic): src/theme/tokens.css (B191) --- */
+
+  /* --- Fonts — ecosystem standard (client-readiness-ux.md, T290 update 2026-05-02) --- */
+  --font-body: "Inter Variable", "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+  /* Optional brand chrome (non-data, sparse use): */
+  --font-display-brand: "Instrument Serif", serif;
+
+  /* --- Radii --- */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* --- Motion (T1851): two durations, two curves; the ceiling is 180 ms. Mirrored in src/lib/motion.ts. --- */
+  --motion-fast: 120ms; /* fades, dialog / card enter, chevrons, hover, scrim */
+  --motion-move: 180ms; /* anything that changes place or size: grid FLIP, slides, collapse, lightbox */
+  --motion-glide: 240ms; /* B103: a card arriving, a reply landing, a panel or a pane on its way to the dock */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1); /* every enter and every move */
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1); /* reserved: a symmetric on-screen move */
+
+  /* --- Shadows: src/theme/tokens.css (B191) --- */
+
+  /* --- Z-index scale v2 --- */
+  --z-base: 1;
+  --z-sticky: 10;
+  --z-dropdown: 20;
+  --z-popover: 30;
+  --z-sheet: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+  --z-tooltip: 70;
+
+  /* --- Typography scale v2 (does NOT conflict with Tailwind utility classes -- use the `text-[var(--text-X)]` syntax) --- */
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 28px;
+  --text-4xl: 32px;
+  --text-5xl: 36px;
+  --leading-tight: 1.1;
+  --leading-snug: 1.3;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+
+  /* --- Spacing scale v2 (8px grid + curated) --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* --- Focus ring v2 --- */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  /* B174 (DESIGN 3b: amber means only "needs you" - not focus rings): neutral, per theme. */
+  --focus-ring-color: var(--ring);
+}
+
+/* Semantic tokens (layer 2): src/theme/tokens.css (B191) - every colour role, both themes. */
+
+/* ============================================================
+   Base resets + body
+   ============================================================ */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: 14px;
+  /* B236 (F5): no "tnum" here. Inter's tabular set has a figure-wide hyphen, so every in-word
+     hyphen in prose drew as a spaced dash ("Per - process"). Numbers that must line up say
+     `font-variant-numeric: tabular-nums` where they are drawn (status line, gauges, counters). */
+  font-feature-settings: "ss01";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: var(--bg-base);
+  color: var(--fg-primary);
+  line-height: 1.5;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Paper grain overlay -- DISABLED in session 207 (a perf regression diagnosed empirically).
+   Root cause: `mix-blend-mode: overlay` on a `position: fixed` element forces the GPU
+   into full compositing per scroll frame. Z-index 9999 covering the viewport = paint cost
+   every frame. Combined with an un-virtualized Messages.tsx = massive scroll lag.
+
+   Detection: source grep `mix-blend-mode` + `position: fixed` w styles.css.
+   Sister I-364 (measure first), confirmed empirically by user reports in session 207.
+
+   Re-enable strategy (future T-NNN):
+   - Drop `position: fixed` → use `position: absolute` on the specific scrollable container
+   - OR drop `mix-blend-mode` (use lower opacity + a plain blend)
+   - OR inline grain in html.dark body without a blend mode
+   - Test scroll perf in Chrome DevTools Performance after every change. */
+/* html.dark body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("/grain.svg");
+  background-repeat: repeat;
+  opacity: 0.015;
+  mix-blend-mode: overlay;
+  z-index: 9999;
+} */
+
+/* ============================================================
+   Typography utilities
+   ============================================================ */
+
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+  font-feature-settings: "tnum", "zero";
+}
+
+.tracking-widest-serif {
+  font-family: var(--font-display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+/* ============================================================
+   Focus rings
+   ============================================================ */
+
+*:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+button,
+[role="button"] {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* ============================================================
+   Scrollbars (stone palette)
+   ============================================================ */
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 5px;
+  border: 2px solid var(--bg-base);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--fg-muted);
+}
+
+/* Visual audit r2 C10 (s852): where a vertical and a horizontal scrollbar meet, WebView2 painted
+   a white square in the dark theme. */
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ============================================================
+   Data-tauri drag regions — interactive children unaffected
+   ============================================================ */
+
+[data-tauri-drag-region] {
+  -webkit-app-region: drag;
+}
+
+[data-tauri-drag-region] button,
+[data-tauri-drag-region] input,
+[data-tauri-drag-region] a,
+/* B240: Windows WebView2 honours the region, so a control that is not a button belongs to the
+   window drag unless it says otherwise - the pane grip (a press never reached the pane) and the
+   session title (a double-click maximised the window instead of renaming). */
+[data-tauri-drag-region] [data-pane-grip],
+[data-tauri-drag-region] .session-title {
+  -webkit-app-region: no-drag;
+}
+/* B243: a control that FLOATS over a drag region (not inside it) is part of the drag too - WebView2
+   gives every point of a drag region's box to the OS unless the element there says no-drag, whatever
+   is stacked on top. The hidden sidebar's corner cluster sits over the top-left pane's header: its
+   toggle did nothing until the hover overlay slid in with a toggle of its own. */
+.lc-shell-cluster,
+.lc-shell-cluster * {
+  -webkit-app-region: no-drag;
+}
+
+/* ============================================================
+   Reduced motion
+   ============================================================ */
+
+/* T1851: the Settings switch "Motion: Off" (html[data-motion="off"]) gets the same body. JS-driven
+   motion (element.animate) is not reached by this rule; it asks motionEnabled() in src/lib/motion.ts. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* s398 (T757): rotating spinner for the resume-history loading hint (StreamView).
+   Reduced-motion is covered by the blanket rule above. */
+@keyframes lc-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ============================================================
+   Markdown preview (FileDrawer slice 6)
+   Minimal readable typography. Honors light + dark via tokens.
+   ============================================================ */
+
+.markdown-preview h1,
+.markdown-preview h2,
+.markdown-preview h3,
+.markdown-preview h4 {
+  font-family: var(--font-display);
+  /* Instrument Serif is loaded at 400 only; 600 synthesises an ugly faux-bold. */
+  font-weight: 400;
+  margin-top: 1.1em;
+  margin-bottom: 0.4em;
+  color: var(--fg-primary);
+}
+.markdown-preview h1 { font-size: 1.6em; }
+.markdown-preview h2 { font-size: 1.3em; }
+.markdown-preview h3 { font-size: 1.1em; }
+.markdown-preview p,
+.markdown-preview ul,
+.markdown-preview ol,
+.markdown-preview blockquote {
+  margin: 0.6em 0;
+}
+.markdown-preview ul,
+.markdown-preview ol { padding-left: 1.4em; }
+.markdown-preview li { margin: 0.2em 0; }
+.markdown-preview code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  padding: 1px 4px;
+  background: var(--bg-elevated);
+  border-radius: 3px;
+  color: var(--fg-primary);
+}
+.markdown-preview pre {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+.markdown-preview pre code {
+  background: transparent;
+  padding: 0;
+}
+.markdown-preview blockquote {
+  border-left: 3px solid var(--border);
+  padding-left: 12px;
+  color: var(--fg-secondary);
+}
+.markdown-preview a {
+  color: var(--fg-primary);
+  text-decoration: underline;
+  text-decoration: underline;
+}
+.markdown-preview hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1em 0;
+}
+.markdown-preview table {
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+.markdown-preview th,
+.markdown-preview td {
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+}
+
+/* ============================================================
+   T302a Faza 1 — Mizar v2 components
+   ============================================================ */
+
+/* Per-agent identity colors (HSL per design doc).
+   Applied to the agent name only, in 3 places: pane breadcrumb, sidebar, resume. */
+/* B191 exception: agent identity colours (one hue per agent, like project-prefs.ts), not theme roles. */
+.agent-color-alpha { color: hsl(0, 70%, 55%) !important; }       /* red */
+.agent-color-repo { color: hsl(220, 75%, 60%) !important; }      /* blue */
+.agent-color-beta { color: hsl(140, 60%, 45%) !important; }      /* green */
+.agent-color-aibl { color: hsl(190, 70%, 50%) !important; }        /* cyan */
+.agent-color-projects-aibl { color: hsl(190, 70%, 50%) !important; }
+.agent-color-chef { color: hsl(35, 80%, 55%) !important; }         /* orange */
+.agent-color-alto { color: hsl(280, 60%, 60%) !important; }        /* purple */
+
+/* Color value classes (per statusline.py thresholds) */
+.v-green { color: var(--fg-ok) !important; }
+.v-yellow { color: var(--fg-warn) !important; }
+.v-red { color: var(--fg-danger) !important; }
+/* s790 — "we could not measure this" is its own state and must never borrow the healthy colour.
+   The eye scans the colour channel, not the text, so a green "0%" or a green "—" reads as
+   "fine" when it actually means "unknown". Muted + dotted underline says: this is a gap. */
+.v-unknown {
+  color: var(--fg-muted) !important;
+  text-decoration: underline dotted var(--border-strong);
+  text-underline-offset: 3px;
+}
+.cache-miss {
+  background: var(--color-red-600);
+  color: white;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 590;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Pane shell (4-section layout) */
+.lc-pane {
+  /* T604 s249: uniform near-black window (Claude Desktop) — pane bg = page bg. */
+  background: var(--bg-base);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  height: 100%;
+}
+/* T604 s249: active-pane cue muted to neutral (was amber border + ring = "szum") —
+   keeps the active indicator for multi-pane without the orange noise. */
+.lc-pane.active { border-color: var(--border-strong); }
+/* T302b session 123: 3-state visual cues. Green ring + ping for ready, amber
+   for busy, dim for idle. State classes are mutually exclusive (set in
+   PaneShell). `.ready-state` kept as an alias for backward-compat (session 122).*/
+/* T1367 final (variant A, user-ratified): chrome-level COLOR is reserved for ONE signal --
+   "waiting for you" (.attention steady amber hairline). Ready/busy borders were a second and third
+   color system fighting it (green ring + amber ring on every pane); state now reads from
+   the header badge + status dot, hierarchy from luminance. Idle dims slightly. */
+.lc-pane.ready-state,
+.lc-pane.state-ready {
+  border-color: var(--border-strong);
+}
+.lc-pane.state-busy {
+  border-color: var(--border);
+}
+.lc-pane.state-idle {
+  border-color: var(--border);
+  opacity: 0.85;
+}
+/* Focus (active pane) = luminance, not hue: slightly elevated background. */
+.lc-pane.active {
+  background: var(--bg-surface, var(--bg-base));
+}
+/* B224: the drop affordances (ghost card in a gap, swap overlay) are in shell.css § B224; the
+   HTML5 drag-swap's drop-target outline went with it. */
+.lc-pane-header .drag-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  font-size: 11px;
+  font-weight: 590;
+  color: var(--fg-muted);
+  letter-spacing: -2px;
+  cursor: grab;
+  user-select: none;
+  opacity: 0.55;
+}
+.lc-pane { position: relative; }
+
+.lc-pane-split { flex: 1; display: flex; min-height: 0; }
+.lc-pane-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.lc-pane-body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+/* T1770 F3: the centred column. Everything under the pane header sits in it; with the cap off it
+   is a plain full-width flex column and nothing about today's layout changes. */
+/* T1783: the stream now takes the pane's `flex: 1`; this column holds only the surfaces under it
+   (menus, composer, bottom bar), so it sizes to its content instead of competing for the height. */
+.lc-content-col { flex: 0 0 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; width: 100%; }
+/* T1841 (owner s849 14:08: "align the agents panel, the input box and the status to the session's
+   width, it looks off"): ONE set of column edges for everything under the pane header. The stream's
+   inset is --lc-col-pad-l on both sides plus the scrollbar's reserved lane on the right; every
+   other block (subagent strip, composer, statusline) uses the same two tokens, so the four share
+   exactly the conversation's left and right edge, capped or not. */
+.lc-pane {
+  --lc-col-pad-l: 18px;
+  --lc-col-gutter: 10px; /* = ::-webkit-scrollbar width */
+  --lc-col-pad-r: calc(var(--lc-col-pad-l) + var(--lc-col-gutter));
+}
+.lc-content-col { box-sizing: border-box; padding-left: var(--lc-col-pad-l); padding-right: var(--lc-col-pad-r); }
+/* B28 (owner 2026-09-29): the bottom bar never wraps. It used to wrap in a capped column (T1770 F3)
+   because the collapse rules below keyed on the PANE's width, which the cap does not change; in a
+   4-pane grid it broke onto two lines. The column is now the container those rules measure. */
+.lc-content-col { container: lc-col / inline-size; }
+
+/* Pane header */
+.lc-pane-header {
+  flex-shrink: 0;
+  background: var(--bg-base);
+  border-bottom: 1px solid var(--border);
+  /* T1367 skin (mockup parity): chrome = SANS; mono is reserved for DATA
+     (statusline, counts, code). The mono header read as "hand-rolled dashboard". */
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  color: var(--fg-secondary);
+  display: flex;
+  flex-direction: column;
+}
+.lc-pane-header-row1 {
+  height: 28px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.lc-pane-header .crumb {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lc-pane-header .agent { color: var(--fg-primary); font-weight: 590; }
+.lc-pane-header .sep-slash { color: var(--fg-muted); margin: 0 5px; }
+.lc-pane-header .session-title { color: var(--fg-secondary); }
+.lc-pane-header .chevron { color: var(--fg-muted); }
+.lc-pane-header .ctrl {
+  color: var(--fg-muted);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+}
+.lc-pane-header .ctrl:hover { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-pane-header .ctrl.bell-off { opacity: 0.5; }
+
+/* Quick action chips */
+.lc-chip {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--fg-secondary);
+  padding: 3px 9px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.lc-chip:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+  color: var(--fg-primary);
+}
+
+
+/* Pane statusline */
+.lc-pane-status {
+  flex-shrink: 0;
+  height: 24px;
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--border);
+  padding: 0 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-secondary);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  /* Narrow-pane responsiveness (session 234): clip rather than overflow when
+     2-6 panes shrink each statusline. */
+  overflow: hidden;
+}
+.lc-pane-status .left, .lc-pane-status .right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1;
+  min-width: 0; /* allow shrink so children can truncate (long worktree branches / model names) */
+}
+.lc-pane-status .left { overflow: hidden; }
+.lc-pane-status .right { gap: 12px; }
+/* Short metrics (ctx / cr / msg) stay readable — never shrink them. */
+.lc-pane-status .right .field { flex-shrink: 0; }
+
+/* Narrow-pane statusline: COLLAPSE by priority instead of clipping (s792).
+   Measured on the live app at 3 panes: the secondary panes rendered `view: summariz` — the row
+   simply ran past the pane's right edge and `overflow:hidden` cut it mid-word. The s790 work
+   fixed this in the MOCKUP; the app never got it.
+   Order of sacrifice is by what an operator actually scans: `view` and `perms` are SETTINGS
+   (they change rarely and are visible in the dropdown anyway), `cr` is a slow-moving number,
+   while ctx% and the model are live state and never collapse. The wrappers use
+   `display: contents` so hiding one removes the control without disturbing the row's alignment. */
+.lc-pane { container-type: inline-size; }
+.lc-pane-status .psl-opt { display: contents; }
+/* B28 (owner 2026-09-29, his pick): ONE line, and the order of sacrifice is his - "N mod" folds to a
+   dot on the branch, the branch name ellipsizes (it is the only thing that shrinks), and effort / perms keep
+   only their values (B229: `msg` no longer goes); ctx and the model always stay. The `cr` seat is gone (its
+   figure is in the ctx tooltip). Widths are the content column's (`lc-col`), which is what the bar
+   actually gets - capped or not. */
+.lc-pane-status .left { flex: 0 1 auto; }
+.lc-pane-status .right { flex-shrink: 0; }
+.lc-pane-status .lc-branch .git-dot { display: none; width: 6px; height: 6px; border-radius: 50%; background: var(--fg-muted); flex-shrink: 0; }
+@container lc-col (max-width: 700px) { .lc-pane-status .f-view { display: none; } }
+@container lc-col (max-width: 640px) {
+  .lc-pane-status .lc-branch .git-status { display: none; }
+  .lc-pane-status .lc-branch .git-dot { display: inline-block; }
+}
+/* B229 (owner 2026-10-18): the msg age stays at every width - it replaces B28's "msg goes"; the
+   branch name ellipsizes instead (`.lc-branch .branch-name` below), down to its icon. */
+.lc-pane-status .f-msg { flex-shrink: 0; }
+/* B510: a plugin's status line takes what is left of the row and ellipsizes; nothing else shrinks for it. */
+.lc-pane-status .left .field.f-mod { flex: 0 1 auto; min-width: 0; display: inline-flex; gap: 4px; overflow: hidden; white-space: nowrap; }
+.lc-pane-status .f-mod .mod-name { color: var(--fg-warn); flex-shrink: 0; }
+.lc-pane-status .f-mod .mod-text { color: var(--fg-secondary); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+@container lc-col (max-width: 500px) { .lc-pane-status .psl-opt .lc-hdd-label { display: none; } }
+/* s829 (#5) — the 5h seat is NEVER in the sacrifice order: an invisible limit gauge is the exact
+   defect it was built for. Only its reset clock folds away, and only below the width where the
+   percentage itself would start to clip. */
+@container lc-col (max-width: 400px) { .lc-pane-status .right .f-5h .reset-at { display: none; } }
+/* Last resort, below the owner's order: a pane this narrow keeps ctx + the model. */
+@container lc-col (max-width: 320px) { .lc-pane-status .f-perms { display: none; } }
+@container lc-col (max-width: 270px) { .lc-pane-status .f-effort { display: none; } }
+/* D2 (s829 worker R) — the order stopped at 380 px and a pane can be narrower than that. Measured
+   in a 12 % pane on a 1440 px window (136 px wide): the right group wanted 165 px of a 98 px seat,
+   so `overflow:hidden` cut the last metric mid-glyph — a squeezed pane CLIPPED its chrome instead
+   of shortening it. Two further rungs, same principle as above (sacrifice the slowest-moving
+   information first; the 5h seat is never in the order):
+     · whitespace goes first — it carries no information, and at this width the 12 px inter-metric
+       gap is a third of the row;
+     · then `msg`, the age of the last message: the slowest-moving of the live trio and the one a
+       glance can do without. Below this the row is ctx + 5h + the model — the floor the s792
+       comment above already declares, and it fits. */
+@container lc-col (max-width: 360px) {
+  .lc-pane-status { gap: 6px; padding: 0 6px; }
+  .lc-pane-status .right { gap: 6px; }
+}
+.lc-pane-status .field { display: inline-flex; align-items: baseline; gap: 4px; }
+.lc-pane-status .label { color: var(--fg-muted); font-size: 11px; }
+.lc-pane-status .val { color: var(--fg-primary); font-size: 11px; }
+.lc-pane-status .sep { color: var(--border-strong); flex-shrink: 0; }
+/* s829 (#5) — the usage/limit seat. Same field geometry as ctx/cr/msg (label + `.val` + the same
+   `v-*` colour classes), so it reads as one of the metrics rather than a new kind of thing. The
+   reset clock is secondary information and takes the muted foreground the labels use. */
+.lc-pane-status .reset-at { color: var(--fg-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+/* The pill is the `.cache-miss` badge geometry (the app's existing "this is not fine" shape),
+   recoloured per phase from the palette's own tokens — no new colours are introduced. */
+.lc-pane-status .limit-pill {
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-weight: 590;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: white;
+  background: var(--color-red-600);
+}
+/* Grace = CC is still answering, so it must not wear the same red as a stopped session. */
+.lc-pane-status .limit-pill.p-grace { background: var(--color-amber-600); }
+/* The wait is over and a keypress is owed — good news, and an action. */
+.lc-pane-status .limit-pill.p-reset-pending { background: var(--color-emerald-600); }
+/* While a limit is live the whole seat gets a tinted ground, so the eye finds it without
+   reading: the operator's failure mode was not misreading the number, it was never looking. */
+.lc-pane-status .field.limit-on {
+  background: color-mix(in oklch, var(--color-red-600) 12%, transparent);
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin: -1px 0;
+}
+/* Model label is the longest, least-critical text (also shown in the banner) → truncate first. */
+.lc-pane-status .model-label {
+  color: var(--fg-secondary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lc-pane-status .effort-label { color: var(--fg-muted); margin-left: 2px; }
+/* Long worktree branch names truncate gracefully instead of pushing the bar. */
+.lc-pane-status .lc-branch { min-width: 0; overflow: hidden; display: inline-flex; align-items: center; gap: 4px; }
+.lc-pane-status .lc-branch .branch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.lc-pane-status .lc-branch .worktree-tag,
+.lc-pane-status .lc-branch .git-status { flex-shrink: 0; }
+
+/* Branch indicator */
+.lc-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--fg-secondary);
+  font-size: 11px;
+}
+.lc-branch .branch-name { font-weight: 500; }
+.lc-branch .worktree-tag {
+  color: var(--color-blue-500);
+  font-size: 11px;
+  margin-left: 3px;
+  background: var(--worktree-tag-bg);
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+/* B236 (F7): "main · 2 mod" in the bar's own secondary colour - amber is only a waiting pane's glow,
+   and the repo view carries the details (was a warn-coloured chip, L004 finding 15). */
+.lc-branch .git-status {
+  color: inherit;
+  font-size: 11px;
+}
+.lc-branch .git-status::before { content: "· "; }
+
+/* Pane input (compact 1-line) */
+.lc-pane-input {
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border);
+  /* T1841: no side padding - the input box sits on the column's edges. */
+  padding: 8px 0;
+}
+/* L12 point 5: the composer while a question is open. Same strip of the pane as the input box it
+   replaces (so nothing jumps), with the accent border that marks "this is waiting for you". */
+.lc-pane-input--question {
+  border-top-color: color-mix(in oklch, var(--accent-hover) 45%, var(--border));
+  background: color-mix(in oklch, var(--accent-hover) 5%, var(--bg-surface));
+}
+/* T1769 point 8: the jump-to-end control. Floats over the bottom-right of the stream (this strip
+   is pinned directly under it), muted until hovered - "delikatny", his word. */
+.lc-jump-to-end {
+  position: absolute;
+  /* B126: the column's right edge (StreamView wraps it in the content-width block). */
+  right: 0;
+  bottom: 100%;
+  margin-bottom: 8px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  /* L004 finding 21 (audit s853): 72 % opacity over a 88 % background let the text under it read
+     through and dropped the label's contrast (light theme). Opaque now, quiet by colour alone. */
+  background: var(--bg-elevated);
+  color: var(--fg-secondary);
+  font-size: 11px;
+  font-family: var(--font-body);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+.lc-jump-to-end:hover {
+  opacity: 1;
+  color: var(--fg-primary);
+  border-color: var(--border-strong);
+}
+.lc-jump-to-end .count {
+  color: var(--fg-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* B6 (owner request) — background commands still running: a chip bottom-left of the stream (the
+   jump-to-end chip's mirror, same pill language) and a popover above it with a live output tail.
+   Neutral colours: a running command is not something waiting for the operator (no amber). */
+/* B14: a row of the pinned strip, in the column (it floated over the spinner row). The anchor
+   stays positioned so the popover can open above it. */
+.lc-bg-anchor {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  padding: 6px 0 2px;
+  max-width: 100%;
+  min-width: 0;
+}
+.lc-bg-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--bg-elevated) 88%, transparent);
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-family: var(--font-body);
+  cursor: pointer;
+  /* B548: 0.85 left the elapsed time at 4.46:1 in the light theme */
+  opacity: 0.9;
+  white-space: nowrap;
+}
+.lc-bg-chip:hover,
+.lc-bg-chip[aria-expanded="true"] {
+  opacity: 1;
+  color: var(--fg-primary);
+  border-color: var(--border-strong);
+}
+.lc-bg-chip .count,
+.lc-bg-chip-elapsed,
+.lc-bg-chip > svg {
+  flex-shrink: 0;
+}
+.lc-bg-chip .count {
+  color: var(--fg-primary);
+  font-variant-numeric: tabular-nums;
+}
+.lc-bg-chip-elapsed {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+/* B536: the chip opens - a caret like the subagents header's; it points up at the open view */
+.lc-bg-chip-caret {
+  margin-left: -2px;
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+.lc-bg-chip-caret[data-open] { transform: rotate(-90deg); }
+/* B536: the done line's "1 shell still running" - plain words, a link while it still runs */
+.lc-done-bg {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  pointer-events: none;
+}
+.lc-pane[data-bg-running] .lc-done-bg {
+  pointer-events: auto;
+  cursor: pointer;
+  font-style: normal;
+  color: var(--fg-secondary);
+  border-bottom: 1px dotted var(--fg-muted);
+}
+.lc-pane[data-bg-running] .lc-done-bg:hover { color: var(--fg-primary); }
+.lc-bg-popover {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  margin-bottom: 4px;
+  width: min(560px, calc(100vw - 48px));
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-xl);
+  font-size: 12px;
+}
+.lc-bg-popover-head {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: 11px;
+}
+.lc-bg-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lc-bg-item {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.lc-bg-item:last-child {
+  border-bottom: none;
+}
+.lc-bg-item-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  color: var(--fg-primary);
+  font-weight: 510;
+}
+.lc-bg-desc {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lc-bg-elapsed {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+.lc-bg-cmd {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lc-bg-tail {
+  margin: 8px 0 0;
+  padding: 8px;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--bg-base);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--fg-primary);
+}
+
+/* T1829 (owner s849) — the subagents panel. The whole header row is the fold toggle (a real
+   button, >= 24 px, hover background, focus ring) with the words on the left and the counts as
+   chips; collapsed, the panel IS that row. The body sits in the conversation's width block. */
+.lc-subagents-collapsed,
+.lc-subagents-panel {
+  margin: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.lc-subagents-head {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px;
+  padding: 4px 10px; border: none; border-radius: 6px; background: transparent;
+  color: var(--fg-muted); font: inherit; font-size: 11px; text-align: left; cursor: pointer;
+}
+/* T1841 (owner s849 14:01): the folded strip is thinner - ~30 px with its margins instead of ~46
+   (the row keeps a 24 px target). It is not drawn at all at 0 subagents (T1831). */
+.lc-subagents-collapsed { margin: 3px 0; }
+.lc-subagents-collapsed .lc-subagents-head { min-height: 24px; padding-top: 2px; padding-bottom: 2px; }
+.lc-subagents-head:hover { background: var(--bg-hover); color: var(--fg-secondary); }
+.lc-subagents-head:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.lc-subagents-head-toggle { color: var(--fg-secondary); min-width: 6ch; display: inline-flex; align-items: center; gap: 4px; }
+.lc-subagents-head-title {
+  color: var(--fg-primary); font-weight: 590; letter-spacing: 0.04em; text-transform: uppercase;
+  font-size: 11px;
+}
+.lc-chip--count { padding: 0 8px; min-height: 20px; font-size: 11px; }
+.lc-chip--count.is-running { color: var(--fg-primary); }
+/* T1841 (owner s849 14:05: "the two chips look misaligned"): the generic `.lc-chip` further down
+   (24 px, 0 4 0 10 padding) won over the count chip by source order, and only the running chip had a
+   dot. ONE count-chip style in the strip's head, at a specificity nothing else overrides: the label
+   row's height, size and weight, symmetric padding, a dot slot in both, tabular figures. */
+/* L004 finding 7: these are the shared status Chip now; this rule only keeps them at the Chip's
+   own values against the generic `.lc-chip` further down. */
+.lc-subagents-head .lc-chip--count {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 18px; min-height: 18px; padding: 0 6px;
+  border-radius: 4px; border: 1px solid var(--border-strong);
+  background: transparent;
+  font-size: 11px; font-weight: 590; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.lc-subagents-head .lc-chip--count .lc-dot { width: 6px; height: 6px; }
+.lc-subagents-head .lc-chip--count .lc-dot--working { background: var(--chip-on); }
+.lc-subagents-head .lc-chip--count .lc-dot--done { background: var(--fg-muted); animation: none; }
+.lc-subagents-head .lc-subagents-head-toggle,
+.lc-subagents-head .lc-subagents-head-title { line-height: 18px; }
+/* T1873: the header row + its × (only while nothing runs). */
+.lc-subagents-headrow { display: flex; align-items: center; gap: 2px; padding-right: 4px; border-radius: 6px; }
+/* B592 (report 2026-11-21-0055): the hover is the whole row's - the head button, the "N done" toggle
+   beside it and the row's empty rest (which also folds) light as one, not the head alone. */
+.lc-subagents-headrow:hover { background: var(--bg-hover); }
+.lc-subagents-headrow .lc-subagents-head:hover { background: transparent; }
+/* B226: the header button ends after its chips, so the done toggle sits beside them; the row's
+   empty rest still folds the panel (its click handler), as the whole row did (T1829). */
+.lc-subagents-headrow .lc-subagents-head { flex: 0 1 auto; min-width: 0; }
+.lc-subagents-headrow > .lc-subagents-fill { flex: 1; align-self: stretch; cursor: pointer; }
+.lc-subagents-close {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0; border: none; border-radius: 4px;
+  background: transparent; color: var(--fg-muted); cursor: pointer;
+}
+.lc-subagents-close:hover { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-subagents-close:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+[data-testid="panel-agent-effort"].is-dim { opacity: 0.7; }
+.lc-subagents-body { padding: 0 10px 6px; }
+.lc-subagents-done-toggle {
+  flex: none; display: inline-flex; align-items: center; border: none; background: transparent; padding: 0 2px;
+  min-height: 24px; border-radius: 6px; font: inherit; cursor: pointer;
+}
+.lc-subagents-done-toggle .lc-chip--count { gap: 4px; }
+.lc-subagents-done-toggle:hover .lc-chip--count { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-subagents-done-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+/* Row actions: TEXT buttons, hidden until the row is hovered or holds keyboard focus. They overlay
+   the row's right end on the row's own background, so no column moves when they appear. */
+.lc-subagent-row:hover { background: var(--bg-hover); }
+.lc-subagent-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.lc-row-actions {
+  position: absolute; right: 0; top: 0; bottom: 0;
+  display: flex; align-items: center; gap: 4px; padding-left: 8px;
+  background: var(--bg-elevated); visibility: hidden;
+}
+.lc-subagent-row:hover .lc-row-actions,
+.lc-subagent-row:focus-within .lc-row-actions { visibility: visible; }
+.lc-row-action {
+  min-height: 24px; padding: 0 8px; border-radius: 4px;
+  border: 1px solid var(--border-strong); background: var(--bg-surface);
+  color: var(--fg-secondary); font: inherit; font-size: 11px; cursor: pointer;
+}
+.lc-row-action:hover:not(:disabled) { color: var(--fg-primary); border-color: var(--fg-muted); }
+.lc-row-action:focus-visible { outline: 2px solid var(--ring); }
+.lc-row-action:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.lc-input-line {
+  /* T1782: the `+` menu is absolutely positioned against this row. */
+  position: relative;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 4px 4px 10px;
+  background: var(--bg-base);
+  gap: 6px;
+}
+.lc-input-line:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--input-focus-halo);
+}
+.lc-tools-popover-btn {
+  /* B157: the icon sat on the text baseline, ~2 px under the box's centre; centre it as a box. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  padding: 4px 6px;
+  color: var(--fg-muted);
+  cursor: pointer;
+  font-size: 14px;
+  flex-shrink: 0;
+  border-radius: 5px;
+}
+.lc-tools-popover-btn:hover { background: var(--bg-hover); color: var(--fg-primary); }
+/* T1782 (owner s847 09:09): the `+` opens a small menu instead of doing nothing. It sits above
+   the composer, left-aligned with the button, on the house-style surface tokens. */
+.lc-plus-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-menu);
+}
+.lc-plus-menu > button {
+  all: unset;
+  padding: 6px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--fg-primary);
+  cursor: pointer;
+}
+.lc-plus-menu > button:hover { background: var(--bg-hover); }
+.lc-input-text {
+  flex: 1;
+  border: none;
+  background: transparent;
+  outline: none;
+  color: var(--fg-primary);
+  font-family: var(--font-body);
+  font-size: 13px;
+  resize: none;
+  overflow-y: auto;
+  padding: 2px 0;
+  min-height: 22px;
+  max-height: 200px;
+  line-height: 1.5;
+}
+/* D2 (s829): the hint is painted by `.lc-input-hint` below, which CAN ellipsise. The native
+   placeholder stays in the attribute (accessible name, existing selectors) but must not paint,
+   or the two would double up. */
+.lc-input-text::placeholder { color: transparent; }
+
+/* T1718 (s829): inline history autosuggest. The ghost layer mirrors the textarea's typography
+   EXACTLY (same family, size, line-height, padding) — any drift and the suggestion no longer
+   starts under the caret. The typed prefix is rendered invisible purely to take up the right
+   width; only the remainder is shown, in the muted foreground the rest of the app uses for
+   "not yours, not yet". No new colour token. */
+.lc-input-field {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+.lc-input-field > .lc-input-text { width: 100%; }
+.lc-input-ghost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 0;
+  white-space: pre;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+}
+/* D2 (s829 worker R) — the composer's half of the narrow-pane collapse order. Same geometry as
+   the ghost layer (so the hint sits exactly where the caret will be), plus the one thing a
+   textarea's own placeholder cannot do: shorten with an ellipsis instead of being cut mid-glyph
+   by the pane's `overflow:hidden`. Measured before the fix in a 12 % pane (136 px): the hint read
+   `Typ`; after it reads `Type / for c…`. */
+.lc-input-hint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 0;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lc-input-ghost-typed { color: transparent; }
+.lc-input-ghost-rest { color: var(--fg-muted); }
+/* The affordance, so the completion is not a mystery the first time it appears. */
+.lc-input-ghost-key {
+  margin-left: 8px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--fg-muted);
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+.lc-send-icon {
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 590;
+  min-width: 32px;
+  height: 30px;
+}
+.lc-send-icon.disabled {
+  background: transparent;
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  cursor: default;
+}
+.lc-send-icon:hover:not(.disabled) { filter: brightness(1.05); }
+
+/* D2 (s829 worker R) — the composer's rungs of the SAME narrow-pane collapse order the statusline
+   uses (container queries on `.lc-pane`), so there is one mechanism in this app and not two.
+   Measured at a 136 px pane: fixed furniture (the `+` menu, the send button, three paddings and
+   two gaps) left the hint 30 px, i.e. one letter. What is sacrificed, in order:
+     · padding and gaps — whitespace before information, as above;
+     · (B236 F23: the `+` menu no longer goes - every input box has it at every width, and the
+       hint gives way instead; it was the one composer drawn without it.)
+   The send button always stays: Enter sends, but a visible send affordance is the only thing in
+   this row that says the composer is live. */
+@container (max-width: 300px) {
+  .lc-pane-input { padding: 6px 0; }
+  .lc-input-line { padding: 3px 3px 3px 6px; gap: 4px; }
+  .lc-send-icon { min-width: 24px; padding: 6px 4px; }
+}
+
+/* Grid layout — T254 fix session 111: flat CSS Grid (was nested
+   react-resizable-panels which unmounted PaneShells on layout switch). */
+.lc-grid {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-base);
+  gap: 1px;
+  /* s829 (R3): the containing block for the splitter overlays. The off-screen SOLO siblings below
+     are absolute too and stay off-screen regardless of which ancestor positions them. */
+  position: relative;
+}
+
+/* Splitters (T1638 / R3, s829) — absolute overlays, never grid items, so the flat child list
+   React reconciles is unchanged (T254: a remount disposes a live xterm).
+   The strip is 9px of hit-target with a 1px visible line, because a 1px target is a target
+   nobody hits; it sits ON the gap, centred by the negative offset. */
+.lc-splitter {
+  position: absolute;
+  z-index: 5;
+  background: transparent;
+}
+.lc-splitter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  background: var(--border);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+.lc-splitter:hover::after,
+.lc-splitter:focus-visible::after {
+  opacity: 1;
+  background: var(--accent-amber, var(--border));
+}
+/* T1851 (item 11): the right-pane handle draws its hover line like the grid splitters (opacity on a
+   pseudo-element); the old all-properties Tailwind transition widened the handle, a layout property on every hover. */
+.lc-right-handle { position: relative; width: 4px; background: var(--border); }
+.lc-right-handle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--accent-amber, var(--border-strong));
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+.lc-right-handle:hover::after,
+.lc-right-handle:focus-visible::after { opacity: 1; }
+.lc-splitter:focus-visible {
+  outline: 1px solid var(--accent-amber, var(--border));
+  outline-offset: -1px;
+}
+.lc-splitter-v {
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  margin-left: -4px;
+  cursor: col-resize;
+}
+.lc-splitter-v::after { width: 1px; }
+.lc-splitter-h {
+  left: 0;
+  right: 0;
+  height: 9px;
+  margin-top: -4px;
+  cursor: row-resize;
+}
+.lc-splitter-h::after { height: 1px; }
+.lc-grid-1 { grid-template: 1fr / 1fr; padding: 6px; }
+.lc-grid-2 { grid-template: 1fr / 1fr 1fr; }
+/* s841 obs 16 (owner): three tiles = TWO columns of equal width, the RIGHT one split in half.
+   s839 obs 12 had replaced a 60/40 dominant-left layout with three equal columns; his correction
+   is that the defect was only the 60/40, not the shape. The slot order is still the tab order
+   (first tile left, then top-right, then bottom-right), which is what makes a dragged tile land
+   where it was dropped. */
+.lc-grid-3 {
+  grid-template: 1fr 1fr / 1fr 1fr;
+  grid-template-areas: "p1 p2" "p1 p3";
+}
+/* T1828: keyed on the pane's VISIBLE slot, not its DOM position - a minimized pane stays in the
+   child list (never unmounted), so nth-child would count it. */
+.lc-grid-3 > [data-slot="1"] { grid-area: p1; }
+.lc-grid-3 > [data-slot="2"] { grid-area: p2; }
+.lc-grid-3 > [data-slot="3"] { grid-area: p3; }
+.lc-grid-4 { grid-template: 1fr 1fr / 1fr 1fr; }
+.lc-grid-5,
+.lc-grid-6 { grid-template: 1fr 1fr / 1fr 1fr 1fr; }
+/* T1807: no empty cell - the first pane(s) take the full height of a two-row grid, or the last pane
+   the rest of its row (`fillSpans` in lib/pane-sizes.ts). Never while solo. */
+.lc-grid:not(.lc-grid-solo) > [data-span-rows="2"] { grid-row: span 2; }
+.lc-grid:not(.lc-grid-solo) > [data-span-cols="2"] { grid-column: span 2; }
+.lc-grid:not(.lc-grid-solo) > [data-span-cols="3"] { grid-column: span 3; }
+.lc-grid:not(.lc-grid-solo) > [data-span-cols="4"] { grid-column: span 4; }
+.lc-grid:not(.lc-grid-solo) > [data-span-cols="5"] { grid-column: span 5; }
+
+/* SOLO / zoom (s792) — one pane fills the window, siblings stay MOUNTED.
+   Two rules that look fussy and are not:
+   - the grid template is overridden rather than the class swapped, so React never sees a
+     different child arrangement (T254/s111: a remount disposes a live session's terminal);
+   - siblings are parked OFF-SCREEN at a real size, never `display:none` / zero-size. A pane with
+     no dimensions makes its hidden xterm buffer mis-measure, and the app's own WebView2 scar
+     (`tools/app-driver/README.md`) is the same shape: an unpainted surface reports nonsense. */
+.lc-grid-solo {
+  grid-template: 1fr / 1fr !important;
+  grid-template-areas: none !important;
+  padding: 6px;
+}
+.lc-grid-solo > [data-solo] {
+  grid-area: 1 / 1 / -1 / -1 !important;
+}
+/* T1828: a minimized pane is parked exactly like a solo sibling (same reasons: mounted, real size,
+   never display:none). */
+.lc-grid > [data-minimized],
+.lc-grid-solo > *:not([data-solo]) {
+  position: absolute;
+  left: -100000px;
+  top: 0;
+  /* B231: the size it had in the grid (GridLayout), so parking resizes nothing; 900 x 700 for a pane
+     that was never laid out */
+  width: var(--park-w, 900px);
+  height: var(--park-h, 700px);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+
+/* Side panel stack */
+.lc-side-stack {
+  width: 260px;
+  flex-shrink: 0;
+  background: var(--bg-base);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.lc-side-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  flex: 1;
+  min-height: 0;
+}
+.lc-side-panel:last-child { border-bottom: none; }
+/* B171 batch 3a: the header and body of a side panel live in shell.css (the B171 batch 3a block). */
+
+/* App bar */
+/* s672 (user): the app bar renders inside the sidebar footer - narrow, stacked
+   layout; grid panes keep the full window height. */
+.lc-sidebar-footer { border-top: 1px solid var(--border); }
+.lc-sidebar-footer .lc-app-bar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: none;
+  background: transparent;
+}
+.lc-sidebar-footer .lc-app-bar .group { flex-wrap: wrap; gap: 6px; column-gap: 4px; row-gap: 4px; } /* R46: 4 px keeps the five footer buttons on one row */
+.lc-sidebar-footer .lc-app-bar .kbd-hint { display: none; }
+.lc-sidebar-footer .lc-app-bar .bar-sep { display: none; }
+
+.lc-app-bar {
+  flex-shrink: 0;
+  background: var(--bg-base);
+  border-top: 1px solid var(--border);
+  padding: 8px 16px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-secondary);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.lc-app-bar .group { display: flex; gap: 12px; align-items: center; }
+.lc-app-bar .field { display: inline-flex; align-items: baseline; gap: 5px; }
+.lc-app-bar .label { color: var(--fg-muted); font-size: 11px; }
+.lc-app-bar .val { color: var(--fg-primary); font-weight: 500; }
+.lc-app-bar .bar-sep { color: var(--border-strong); }
+.lc-app-bar .over-icon {
+  color: var(--fg-danger);
+  font-weight: 590;
+  font-size: 13px;
+  margin-left: 4px;
+}
+/* T350 session 123: over-budget pill -- a wider warning when the delta is >5pp.
+   Replaces the bare ✗ icon, adding information about the scale. */
+.lc-app-bar .over-budget-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--over-budget-bg);
+  color: var(--fg-danger);
+  border: 1px solid var(--over-budget-border);
+  font-size: 11px;
+  font-weight: 590;
+  font-family: var(--font-mono);
+  cursor: help;
+}
+.lc-app-bar .over-budget-pill:hover {
+  background: var(--over-budget-bg-hover);
+}
+/* Audit L9 (s850): a newer build is NEWS, not an alarm - it had borrowed the red over-budget pill.
+   Its own info chip: the blue semantic hue as a tint, text on --fg-primary (AA on both themes). */
+.lc-app-bar .update-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--update-pill-bg);
+  color: var(--fg-primary);
+  border: 1px solid var(--update-pill-border);
+  font-size: 11px;
+  font-weight: 590;
+  font-family: var(--font-body);
+  cursor: pointer;
+}
+.lc-app-bar .update-pill:hover { background: var(--update-pill-bg-hover); }
+/* T1742 (s830): the stale-build chip opens a panel in place. Anchored to the chip rather than
+   centred as a modal — the operator is reading the app bar when he clicks, and a build transcript
+   that jumps to the middle of the screen loses its own context. */
+.lc-rebuild-anchor { position: relative; display: inline-flex; }
+.lc-rebuild-panel {
+  position: absolute;
+  /* UPWARD: `.lc-app-bar` is a BOTTOM bar (border-top, flex-shrink:0 at the end of the column), so
+     a panel opening downward lands below the window edge — found by `rebuild-shots-s830.mjs`, which
+     could not click a button it had already rendered. */
+  bottom: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  width: min(560px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  /* --bg-overlay, not --bg-surface: `.lc-app-bar-btn` paints itself --bg-surface, so on a surface
+     panel the two actions dissolved into the background and read as plain text (light theme shot,
+     first pass). A popover is a layer above; it should look like one. */
+  background: var(--bg-overlay);
+  box-shadow: var(--shadow-panel);
+  font-size: 11px;
+  color: var(--fg-secondary);
+  text-align: left;
+  cursor: default;
+}
+.lc-rebuild-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--fg-primary);
+  font-weight: 500;
+}
+.lc-rebuild-actions { display: flex; gap: 8px; margin-top: 10px; }
+/* B171: the panel's one primary action is `.btn-primary` (neutral: a rebuild never waits on him). */
+.lc-rebuild-note { margin: 8px 0 0; color: var(--fg-muted); line-height: 1.45; }
+.lc-rebuild-commits {
+  margin: 8px 0 0;
+  padding-left: 16px;
+  max-height: 140px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+.lc-rebuild-status { margin-top: 10px; color: var(--fg-primary); }
+.lc-rebuild-step { color: var(--fg-muted); font-family: var(--font-mono); font-size: 11px; }
+.lc-rebuild-log {
+  margin: 6px 0 0;
+  max-height: 220px;
+  overflow: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-base);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--fg-secondary);
+}
+/* The bar also renders inside the sidebar footer (a narrow column): anchored right there, the
+   panel would hang off the LEFT edge instead. */
+.lc-sidebar-footer .lc-rebuild-panel { left: 0; right: auto; }
+.lc-rebuild-failure { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.lc-rebuild-error {
+  flex: 1 1 100%;
+  color: var(--color-red-600);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.lc-app-bar-btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--fg-secondary);
+  padding: 3px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-body);
+}
+.lc-app-bar-btn:hover {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+  border-color: var(--border-strong);
+}
+.lc-app-bar-btn .kbd-hint { margin-left: 4px; }
+/* R46: an icon-only button needs less side padding than a labelled one; with the five footer
+   buttons (Search, Settings, Report, Display, theme) at 9 px each the row outgrew the 288 px sidebar. */
+.lc-app-bar-btn.is-icon { padding: 3px 6px; }
+
+.lc-app-bar .account { display: flex; align-items: center; gap: 6px; }
+.lc-app-bar .account .avatar {
+  width: 18px;
+  height: 18px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  /* s605 (T1248): white on the light amber accent measured 2.74:1 — below the WCAG hard floor (the
+     classic white-on-orange trap). Dark text on the light amber clears it (~6:1); standard accessible
+     pattern for a light-colored initials badge. */
+  color: var(--fg-primary);
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 590;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-body);
+}
+.lc-app-bar .account .plan { color: var(--fg-muted); font-size: 11px; }
+
+/* s605 (T1248 sibling): the "DEMO" budget badge used a fixed light-amber (oklch 0.74) — fine on the dark
+   default surface (~7:1) but 2.40:1 (illegible) in the opt-in LIGHT theme (light-on-light). A single
+   color can't serve both, so make it theme-aware: dark-amber text in light mode, light-amber in dark. */
+.demo-badge { color: var(--demo-badge-fg); }
+
+
+/* ============================================================
+   T328 Phase 1: claude TUI logical color tokens
+   Maps claude theme names → CSS vars for 1:1 visual parity.
+   ============================================================ */
+
+/* T328 session 117: enable text selection in the stream view (claude TUI parity).
+   Some parent component sets user-select: none -- explicitly override it for content.
+   Buttons keep default (override via .lc-tool-loader-blink, etc.). */
+.lc-stream-view,
+.lc-stream-view * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.lc-stream-view button,
+.lc-stream-view [role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* T1827 (measured): every conversation row is its own paint-containment box. Without it each
+   scroll step that mounts a row re-recorded and re-walked the paint of EVERY mounted row (~40):
+   a Chrome trace of a 120-step scroll of a 1 605-record transcript spent 311 ms in Paint and 359 ms
+   in PrePaint; with it 67 ms and 57 ms, and the share of frames over 32 ms fell from 18 % to 1 %.
+   `overflow-clip-margin` keeps what legitimately hangs out of a row (the hover timestamp under a
+   user message, focus rings) visible; where the engine cannot do that margin (WKWebView), the rows
+   are left as they were rather than clipped. A `position: fixed` child would be confined to its
+   row, which is why the image lightbox renders into <body>. */
+@supports (overflow-clip-margin: 1px) {
+  .lc-stream-view [data-index] {
+    contain: paint;
+    overflow-clip-margin: 24px;
+  }
+}
+
+/* T328 session 117: spinner asterisk pulse (claude TUI ✻ rotation effect) */
+.lc-spinner-asterisk {
+  animation: lc-pulse 1.4s ease-in-out infinite;
+}
+@keyframes lc-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.92); }
+}
+
+/* B499: the live row's dot blinks like Claude Code's (on / off, about once a second). */
+.lc-live-dot { animation: lc-live-blink 1s steps(2, jump-none) infinite; }
+@keyframes lc-live-blink { 0% { opacity: 1; } 100% { opacity: 0.15; } }
+@media (prefers-reduced-motion: reduce) { .lc-live-dot { animation: none; } }
+
+/* T328 session 119 iter 11 (Bug T): smooth expand/collapse animations for blocks.
+   The modern grid-template-rows 0fr→1fr trick -- animates height INDEPENDENTLY of inner content.
+   Works in the Tauri 2 Chromium webview without issues. User: "I miss the animation and polish
+   when these groups expand (Claude Desktop animates it, ours is all-or-nothing)". */
+.lc-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  /* T1851: the one written exception to transform/opacity-only (owner-asked height reveal, T328). */
+  transition: grid-template-rows var(--motion-move) var(--ease-out), opacity var(--motion-move) var(--ease-out);
+  opacity: 0;
+}
+.lc-collapse.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.lc-collapse > .lc-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* T328 / T603 / B231: the gloss on a running tool group's header and on the spinner's verb (Claude
+   Code parity), drawn by <Shimmer> (components/ui/Shimmer.tsx). The text is itself; a window 30 % as
+   wide slides across it (-100 % .. 333.3 % of its own width) holding a copy of the text in the
+   highlight colour, and the copy slides the other way (30 % .. -100 % of its width, which is the
+   text's), so the highlight moves while the letters stand still. Only transforms move: no repaint.
+   At rest (motion off, reduced motion) the window sits off the left edge, clipped.
+   B395: no `will-change: transform` here - the running animation composites the two spans by itself,
+   and the hint kept a layer per span in every pane whose gloss rests (B373 A), nine idle layers. */
+.lc-shim { position: relative; overflow: hidden; vertical-align: bottom; }
+span.lc-shim { display: inline-block; }
+.lc-shim-win {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 30%; overflow: hidden; pointer-events: none;
+  transform: translateX(-100%);
+  /* a mask is alpha, not a colour role (B191: exempt) */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
+  animation: lc-shim-win 2.4s linear infinite;
+}
+.lc-shim-copy {
+  position: absolute; top: 0; left: 0; width: 333.333%; height: 100%;
+  white-space: inherit; overflow: hidden; text-overflow: inherit;
+  color: var(--lc-shim-hl, var(--lc-shimmer-highlight));
+  transform: translateX(30%);
+  animation: lc-shim-copy 2.4s linear infinite;
+}
+.lc-shim-copy * { color: inherit !important; }
+@keyframes lc-shim-win { from { transform: translateX(-100%); } to { transform: translateX(333.333%); } }
+@keyframes lc-shim-copy { from { transform: translateX(30%); } to { transform: translateX(-100%); } }
+/* B373 (c) A (owner 2026-10-26): only the active pane's gloss moves; in the other panes it rests off
+   the left edge (the verb and the elapsed time still change), so nine busy panes run one animation. */
+.lc-pane:not(.active) .lc-shim-win, .lc-pane:not(.active) .lc-shim-copy { animation: none; }
+/* (--lc-shimmer-highlight lives in src/theme/tokens.css) */
+/* the verb's base colour is the phase colour, set inline (--lc-spin-color) */
+.lc-spinner-verb { color: var(--lc-spin-color, var(--fg-secondary)); }
+
+/* (the --lc-error / --lc-success / --lc-diff-* tokens live in src/theme/tokens.css) */
+
+/* ============================================================
+   Session 207 P2.6 — Copy-as-markdown button hover-reveal
+   ============================================================ */
+
+/* T1759: the s813 A/B experiments (terminal look, role spine + timestamp gutter, turn ledger)
+   were removed with their toggles - the two modes replace that axis. Their CSS went with them. */
+
+/* B164 (owner 2026-10-13): the reply runs to the column's edge. No reserved hover gutter (the copy
+   controls float over the last line, below) and no 82ch measure: the 800 px session column is the
+   reading width (assumption, rule 5 - he asked for text "to the end"; a cap would stop it ~210 px
+   short in a wide pane). Assistant text left-aligned with every other row (s827). */
+:root { --msg-font-size: 13px; }
+.lc-assistant-msg { max-width: 100%; }
+/* The copy controls: two icons on their own background over the end of the reply's last line,
+   inside the message box (never past the pane's edge - the bug the old gutter was fixing). */
+.lc-copy-md-btn {
+  position: absolute;
+  right: 4px;
+  bottom: -2px;
+  z-index: 2;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg-overlay);
+  box-shadow: var(--shadow-float-button);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-fast) ease;
+}
+.lc-copy-chip {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fg-secondary);
+  cursor: pointer;
+}
+.lc-copy-chip:hover { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-copy-chip[data-copied] { color: var(--fg-ok); }
+.lc-copy-chip:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.lc-assistant-msg:hover .lc-copy-md-btn,
+.lc-assistant-msg:focus-within .lc-copy-md-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* T604 #12: user-message on-hover timestamp ("X min temu"). */
+.lc-user-msg:hover .lc-user-time {
+  opacity: 0.85 !important;
+}
+
+/* ===== T1367 attention mechanics (s668, user-ratified: variant-D mechanics, grid-only) ===== */
+
+/* T1818: pending "wait until they finish" (neutral - amber is reserved for "waiting for you"). */
+.lc-idle-wait-chip {
+  display: inline-flex; align-items: center; gap: 8px; margin-left: 10px;
+  padding: 2px 4px 2px 10px; border-radius: 4px;
+  border: 1px solid var(--border-strong); background: var(--bg-elevated);
+  color: var(--fg-secondary); font-size: 11px; line-height: 1.6; white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+.lc-idle-wait-chip button {
+  border: none; background: transparent; color: var(--fg-muted); font-size: 11px;
+  padding: 0 6px; border-radius: 4px; cursor: pointer;
+}
+.lc-idle-wait-chip button:hover { color: var(--fg-primary); background: var(--bg-hover); }
+/* T1817: a session at a usage limit - a calm status row, not a question card (no amber). */
+.lc-usage-limit-notice {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 8px 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg-surface); color: var(--fg-secondary); font-size: 12px; line-height: 1.5;
+}
+/* T1818 / D-396: once-per-launch note on the direct PTY host. */
+/* T1841 (owner s849): the direct-host note is a top-bar chip; the note itself opens under it. */
+.lc-host-chip-anchor { position: relative; display: inline-flex; align-items: center; }
+.lc-host-chip {
+  height: 20px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px;
+  background: transparent; color: var(--fg-muted); font-size: 11px; white-space: nowrap; cursor: pointer;
+}
+.lc-host-chip:hover, .lc-host-chip[aria-expanded="true"] { color: var(--fg-primary); border-color: var(--fg-muted); }
+.lc-host-banner {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; width: 380px;
+  display: flex; flex-direction: column; gap: 8px;
+  /* B171: the shared overlay look (bg-overlay, 12 px, the pop-in), not a surface card of its own. */
+  padding: 12px; border: 1px solid var(--border-strong); border-radius: 12px;
+  background: var(--bg-overlay); color: var(--fg-secondary); font-size: 12px; line-height: 1.5;
+  box-shadow: var(--shadow-xl);
+  animation: lc-pop-in var(--motion-fast) var(--ease-out) backwards;
+}
+.lc-host-banner-actions { display: flex; gap: 8px; justify-content: flex-end; }
+/* T1856 row 4: one row under the top bar, shown once per installed Claude Code version. B171: the
+   plan-mode rows share it (they were an amber gradient bar; plan mode does not wait on him). */
+.lc-plan-banners { position: fixed; top: 0; left: 0; right: 0; z-index: 180; display: flex; flex-direction: column; pointer-events: none; }
+.lc-cc-version-banner, .lc-plan-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 32px; padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated); color: var(--fg-secondary); font-size: 12px; line-height: 1.4;
+}
+/* B207 (owner 2026-10-15): the version row runs along the window's top edge, where Windows'
+   caption buttons sit (fixed, top-right) and, with the sidebar hidden, the traffic lights / the
+   window cluster (top-left); its text and Dismiss keep clear of both. */
+.lc-shell[data-platform="other"] .lc-cc-version-banner { padding-right: calc(var(--shell-caption-w) + 8px); }
+.lc-shell[data-sidebar="hidden"] .lc-cc-version-banner { padding-left: var(--shell-corner-inset); }
+/* after the shared rule: same specificity, so the order decides (B171 2b review) */
+.lc-plan-banner { pointer-events: auto; box-shadow: var(--shadow-lg); color: var(--fg-primary); }
+.lc-attention-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+}
+@keyframes lc-attn-pulse { 50% { opacity: 0.35; } }
+
+/* T1367: quiet clickable controls in the statusline (variant A — controls out of the header). */
+.lc-pane-status .ctl-quiet {
+  cursor: pointer;
+  border-bottom: 1px dotted var(--border-strong);
+  padding-bottom: 1px;
+}
+.lc-pane-status .ctl-quiet:hover { color: var(--fg-primary); }
+.lc-menu-item[data-highlighted] { background: var(--bg-hover); color: var(--fg-primary); }
+
+/* T1367 skin: quota meter bars in the app bar (mockup parity — gauge reads at a glance). */
+.lc-app-bar .lc-quota-meter {
+  display: inline-block; width: 64px; height: 4px; border-radius: 2px;
+  background: var(--bg-elevated); overflow: hidden; vertical-align: middle;
+}
+.lc-app-bar .lc-quota-meter i {
+  display: block; height: 100%; border-radius: 2px; background: var(--fg-muted);
+}
+
+/* T1367 skin: statusline dropdown triggers = QUIET text-controls (mockup parity) —
+   no boxes; dotted underline signals clickability, hover brightens. */
+.lc-pane-status .lc-mode-trigger {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  font-family: var(--font-mono) !important;
+  font-size: 11px !important;
+  color: var(--fg-muted);
+  border-bottom: 1px dotted var(--border-strong) !important;
+  border-radius: 0 !important;
+  cursor: pointer;
+}
+.lc-pane-status .lc-mode-trigger:hover { color: var(--fg-primary); }
+
+
+/* T1419 #20 (s701) — orphaned-queue notice: prompts composed for a session this pane no longer
+   holds. Uses the accent (amber) rather than a danger red: nothing is broken, the text is simply
+   being handed back to the user instead of fired into the wrong conversation. */
+.lc-orphaned-queue {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--accent);
+  font-size: 12px;
+}
+.lc-orphaned-queue__title { color: var(--accent); font-weight: 590; }
+.lc-orphaned-queue__text {
+  font-family: var(--font-mono);
+  background: var(--bg-base);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 6px;
+  color: var(--fg-muted);
+  max-width: 100%;
+  overflow-x: auto;
+}
+.lc-orphaned-queue__btn {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  padding: 2px 8px;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.lc-orphaned-queue__btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* s830 (T1717 V3, second half): a folded run of machinery in an OLDER turn — one row, sibling of
+   the ActionGroup header (same left rule, same size); the failure count in the error color. */
+.lc-fold-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0;
+  padding: 3px 0 3px 10px;
+  background: transparent;
+  border: none;
+  border-left: 2px solid var(--border-subtle);
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--fg-secondary);
+  text-align: left;
+}
+.lc-fold-row:hover { color: var(--fg-primary); }
+.lc-fold-chevron { flex: 0 0 auto; color: var(--fg-muted); font-size: 11px; }
+.lc-fold-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* B493 (16): an opened background row shows its whole summary (a multi-line command), wrapped. */
+.lc-fold-label.lc-bg-turn-full { white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
+
+/* T1830 (owner s849): a turn started by a background notification, collapsed to one FoldRow-like row. */
+.lc-bg-turn-kind { flex: 0 0 auto; color: var(--fg-muted); font-size: 12px; }
+.lc-bg-turn-hidden { flex: 0 0 auto; color: var(--fg-muted); font-size: 12px; }
+.lc-bg-turn-time { flex: 0 0 auto; margin-left: auto; padding-right: 8px; color: var(--fg-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* s836 point 10 (owner): the subagent row's status dot. `◌` pulsing = it wrote within the last
+   30 s; a steady `●` means more than 30 s without a write. The dot replaced three phrasings of
+   the same fact ("started 31s ago", "writing", "last write 2s ago"). */
+/* s836 point N (owner, 22:02): the WHOLE subagent row is the door - only its first text used to
+   react to a click. The hover wash is what says so before the click. */
+.lc-subagent-row {
+  cursor: pointer;
+  border-radius: 3px;
+}
+.lc-subagent-row:hover {
+  background: color-mix(in oklch, var(--fg-muted) 10%, transparent);
+}
+
+.lc-dot-pulse {
+  animation: lc-attn-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-dot-pulse { animation: none; opacity: 0.85; }
+}
+html[data-motion="off"] .lc-dot-pulse { animation: none; opacity: 0.85; }
+
+/* ── s839 obs 14: debug perf HUD ──────────────────────────────────────────────
+   A control-room readout, not a chart: one column of rows, tabular numerals, no
+   animation (a pulsing profiler is the thing it is supposed to be diagnosing).
+   Docked under the top bar on the right so it never covers a composer. */
+.lc-perf-hud {
+  position: fixed;
+  top: 36px;
+  right: 8px;
+  z-index: 55;
+  width: 292px;
+  max-height: calc(100vh - 56px);
+  overflow-y: auto;
+  padding: 8px 12px 12px;
+  /* B171: the shared overlay look (bg-overlay, 12 px, shadow-xl); the readout itself stays compact. */
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-overlay);
+  color: var(--fg-primary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-xl);
+}
+.lc-perf-hud-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.lc-perf-hud-title {
+  font-weight: 590;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: var(--fg-secondary);
+}
+.lc-perf-hud-total {
+  margin-left: auto;
+  color: var(--fg-primary);
+  font-weight: 590;
+}
+.lc-perf-hud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 18px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-secondary);
+  cursor: pointer;
+}
+.lc-perf-hud-btn:hover {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+}
+.lc-perf-hud-section {
+  margin-top: 8px;
+  margin-bottom: 2px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.lc-perf-hud-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 0;
+  line-height: 1.5;
+}
+.lc-perf-hud-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-secondary);
+}
+.lc-perf-hud-num {
+  flex-shrink: 0;
+  text-align: right;
+  color: var(--fg-primary);
+}
+.lc-perf-hud-dim {
+  color: var(--fg-muted);
+}
+.lc-perf-hud-spark {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+.lc-perf-hud-empty,
+.lc-perf-hud-note,
+.lc-perf-hud-foot-note {
+  color: var(--fg-muted);
+  padding: 1px 0;
+  overflow-wrap: anywhere;
+}
+.lc-perf-hud-note {
+  color: var(--fg-secondary);
+}
+.lc-perf-hud-footer {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+  color: var(--fg-secondary);
+}
+
+/* T1755 - the AskUserQuestion card (`PtyAuqPrompt`). The owner's verdict on the previous one was
+   "brzydkie i zbugowane": a 3 px amber rail around the whole card, and every option drawn as its
+   own bordered box inside it (a card of cards, the webby tell). House style for a dense dev tool
+   is rows with 1 px dividers, ONE amber element, spacing on the 4 px scale
+   (`knowledge/dev-tool-layout-and-ux-patterns.md`). */
+.lc-auq {
+  margin: 8px 0;
+  /* B217 (SPEC § 5, replacing R49's amber spine): the ordinary 1 px border all round. */
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  /* T1881 (owner s851 10:49, supersedes the T1806 / T1840 caps): the question card sits at the END
+     of the conversation and takes the height it needs - one scroll, the conversation's own, and no
+     inner scrollbars. `clip` keeps the rounded corners without making the card a scroller. */
+  overflow: clip;
+  display: flex;
+  flex-direction: column;
+}
+.lc-auq > * {
+  flex-shrink: 0;
+}
+.lc-pane-input--question {
+  flex-shrink: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lc-auq-slot {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.lc-question-lock-hint {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.lc-auq-slot:not(:empty) + .lc-question-lock-hint {
+  display: none;
+}
+/* B440: the lock of a prompt this view cannot read carries the way to the terminal. */
+.lc-question-lock-hint:has(.lc-unread-screen-btn) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.lc-auq > .lc-auq-body {
+  /* T1849 item 6: the body never scrolls sideways - long rows wrap. T1881: no height cap, so it
+     never scrolls vertically either (it is as tall as its content). */
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+}
+.lc-auq-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  /* B171: the spine carries "needs you"; the eyebrow is quiet (a fact shown once). */
+  color: var(--fg-muted);
+}
+.lc-auq-fold {
+  margin-left: auto;
+  padding: 0 4px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg-muted);
+}
+.lc-auq-fold:hover { color: var(--fg-primary); }
+/* R49 layout A: a question's head is a quiet line (which question, its topic); the question below
+   it is the title. */
+.lc-auq-head--q {
+  align-items: center;
+  padding: 12px 16px 2px;
+  border-bottom: none;
+  background: transparent;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--fg-muted);
+}
+.lc-auq-head-meta + .lc-auq-fold { margin-left: 8px; }
+.lc-auq[data-collapsed="1"] .lc-auq-head { border-bottom: none; }
+.lc-auq-head-meta {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg-muted);
+}
+/* B585 (6): the file a permission card asks about, beside the tool; its own case, cut at the end. */
+.lc-auq-head-file {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--font-mono);
+  color: var(--fg-secondary);
+}
+/* B70: "1 of 3" when several permission prompts wait; one unit, never broken across lines. */
+.lc-auq-head-count {
+  margin-left: 10px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg-muted);
+}
+.lc-auq-head-count + .lc-auq-fold { margin-left: 8px; }
+.lc-auq-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  /* audit pick 3 (2026-11-20): neutral - amber means "needs you" only (DESIGN 3b) */
+  background: var(--fg-muted);
+  align-self: center;
+}
+.lc-auq-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lc-auq-question {
+  font-size: 16px;
+  line-height: 1.5;
+  max-width: 66ch;
+  color: var(--fg-primary);
+  /* L15: the TUI writes the question BOLD and nothing else in the block is - that is what makes it
+     readable at a glance in his screenshot of Claude Code. */
+  font-weight: 590;
+}
+/* L15 - the TUI's tab strip for a multi-question call: the question headers, then Submit. A map of
+   where the operator is, so it is text, not controls (Claude Code walks the questions itself). */
+.lc-auq-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+.lc-auq-tab {
+  border-bottom: 2px solid transparent;
+  padding-bottom: 2px;
+}
+.lc-auq-tab[data-current="1"] {
+  color: var(--fg-primary);
+  /* B171: a selected tab is not amber (DESIGN.md 3b). */
+  border-bottom-color: var(--fg-primary);
+}
+.lc-auq-tab[data-answered="1"]::before {
+  content: "✓ ";
+  color: var(--color-emerald-600);
+}
+.lc-auq-tab-submit {
+  margin-left: auto;
+}
+/* B250 A8: the review step's answers, question over its answer. */
+.lc-auq-review {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.lc-auq-review li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.lc-auq-review-q {
+  color: var(--fg-secondary);
+}
+.lc-auq-review-a {
+  color: var(--fg-primary);
+  font-weight: 590;
+  padding-left: 12px;
+}
+.lc-auq-note {
+  font-size: 12px;
+  line-height: 1.5;
+  max-width: 66ch;
+  color: var(--fg-muted);
+  /* rows read off the terminal keep their breaks (they were collapsed into one run, T1849 item 6) */
+  white-space: pre-line;
+}
+/* B585 (24a): the MCP start-up dialog's explanation runs the card's width, as Claude Code draws it. */
+.lc-auq-note[data-wide="1"] { max-width: none; }
+/* T1849 item 6 (s850): the file excerpt of a Write / Edit permission - a wrapped mono block. */
+.lc-auq-file {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--fg-secondary);
+  background: var(--bg-base);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+}
+/* B250 A12: an Edit excerpt's change rows, in the transcript diff's colours (the diff tokens; the
+   transcript's DiffView needs old/new text, which a screen excerpt does not carry). */
+.lc-auq-file-row {
+  display: block;
+}
+.lc-auq-file-row[data-diff="del"] {
+  color: var(--lc-diff-removed);
+  background: var(--lc-diff-removed-bg);
+}
+.lc-auq-file-row[data-diff="add"] {
+  color: var(--lc-diff-added);
+  background: var(--lc-diff-added-bg);
+}
+/* B250 A13: a Write card's whole file from the transcript - its title row ("Create file long.txt",
+   the line count muted), the folded block, and the quiet control that unfolds it. */
+.lc-auq-pending-file {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.lc-auq-file-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 590;
+  color: var(--fg-primary);
+}
+.lc-auq-file-title > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lc-auq-file-count {
+  flex: none;
+  font-weight: 400;
+  color: var(--fg-muted);
+}
+.lc-auq-file-more {
+  align-self: flex-start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--fg-secondary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.lc-auq-file-more:hover {
+  color: var(--fg-primary);
+}
+.lc-auq-file-more:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+/* T1853: the reason line Claude Code prints under a permission prompt ("Dangerous rm operation on
+   critical path: ..."). It is what the operator judges the prompt by, so it reads first. */
+.lc-auq-reason {
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 590;
+  color: var(--fg-primary);
+  border-left: 2px solid var(--color-red-600);
+  padding-left: 8px;
+  overflow-wrap: anywhere;
+}
+/* B375: an MCP tool's description under its permission prompt: neutral text with Claude Code's
+   grey quote bar, so it does not read as a warning. */
+.lc-auq-about {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fg-secondary);
+  border-left: 2px solid var(--border);
+  padding-left: 8px;
+  overflow-wrap: anywhere;
+}
+/* B250 A3: the trust screen's "This folder pre-approves N tool permissions" block. A security
+   caution, so it carries the reason line's red rail; the permissions it lists in mono, as drawn. */
+.lc-auq-warning {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--fg-primary);
+  border-left: 2px solid var(--color-red-600);
+  padding-left: 8px;
+  overflow-wrap: anywhere;
+}
+.lc-auq-warning-title {
+  font-weight: 590;
+}
+.lc-auq-warning-items {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-primary);
+}
+.lc-auq-warning-note {
+  font-size: 12px;
+  color: var(--fg-secondary);
+}
+/* B55: the auto-deny countdown under the reason - a fact about time, not a second alarm. */
+.lc-auq-autodeny {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fg-secondary);
+  border-left: 2px solid var(--border-strong);
+  padding-left: 8px;
+  overflow-wrap: anywhere;
+}
+.lc-auq-pending {
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 66ch;
+  white-space: pre-wrap;
+  color: var(--fg-secondary);
+  border-left: 2px solid var(--border-strong);
+  padding-left: 8px;
+}
+.lc-auq-screen {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  color: var(--fg-secondary);
+  background: var(--bg-base);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  overflow-x: auto;
+}
+.lc-auq-options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 8px 8px;
+}
+/* B236 (F14): a question card has ONE left inset, the head's and the footer's 16 px - the question
+   (body 12 px) and the option marks (8 + 10 px) started 4 px left and 2 px right of the eyebrow. */
+.lc-auq:has(.lc-auq-head--q) .lc-auq-body { padding-left: 16px; padding-right: 16px; }
+.lc-auq:has(.lc-auq-head--q) .lc-auq-options { padding-left: 6px; padding-right: 6px; }
+/* T1777 (owner s847 08:38) — a question whose options carry a `preview` is drawn the way Claude
+   Code's own TUI draws it: the list on the left, the schematic beside it. The panel is capped at
+   320px wide so a long option label still has room.
+   T1881 (owner s851): full height, no inner vertical scroll; the preview's prose wraps, and only a
+   code block inside it scrolls sideways. */
+.lc-auq-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  align-items: stretch;
+}
+.lc-auq-preview {
+  margin: 0;
+  padding: 12px;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.lc-auq-preview-code {
+  margin: 4px 0;
+  font: inherit;
+  white-space: pre;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+/* Under 900px the panel goes BELOW the options: a 320px monospace column next to a narrow list
+   wraps every line it exists to show. */
+@media (max-width: 900px) {
+  .lc-auq-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lc-auq-preview {
+    border-left: 0;
+  }
+}
+.lc-auq-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 14px;
+  padding: 10px;
+  cursor: pointer;
+}
+/* B250 A8: the pointer's row is a lighter step than the caret's, so only one row reads as chosen. */
+.lc-auq-option:hover {
+  background: color-mix(in srgb, var(--bg-hover) 45%, transparent);
+}
+/* The row Claude Code's cursor is on - a quiet step, not amber: amber means "needs you" only. */
+.lc-auq-option[data-live="1"] {
+  background: var(--bg-hover);
+}
+.lc-auq-option[data-focus="1"] {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.lc-auq-option:focus-visible {
+  /* B174 / B171: focus is neutral app-wide. */
+  outline: 1px solid var(--ring);
+  outline-offset: -1px;
+}
+.lc-auq-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.lc-auq-mark {
+  display: inline-flex;
+  align-self: center;
+  color: var(--fg-muted);
+}
+.lc-auq-mark[data-checked="1"] {
+  color: var(--chip-on);
+}
+.lc-auq-label {
+  min-width: 0;
+}
+.lc-auq-index {
+  margin-left: auto;
+  padding-left: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.lc-auq-desc {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  max-width: 66ch;
+  color: var(--fg-muted);
+}
+.lc-auq-option[data-mark="1"] .lc-auq-desc {
+  margin-left: 24px;
+}
+/* The own-answer row is its field (R49 layout A): no click to open it. */
+.lc-auq-option--text {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  cursor: text;
+}
+/* L15 - "Chat about this" is the TUI's own last row; layout A makes it a quiet link-like row, so it
+   never reads as one of the answers. */
+.lc-auq-option[data-exit="1"] {
+  margin-top: 4px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--fg-secondary);
+}
+.lc-auq-option[data-exit="1"] .lc-auq-label {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--border-strong);
+}
+/* L15 - THE hint line. One line, the TUI's own, and the only chrome under the options. */
+.lc-auq-keys {
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+.lc-auq-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+.lc-auq-foot .lc-auq-keys {
+  padding: 0;
+  border-top: 0;
+}
+/* B585 (13): the review step's honey commit and its quiet Cancel, one geometry (B193: 28 px). */
+.lc-auq-foot-acts {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.lc-auq-foot-acts > .lc-auq-btn {
+  height: 28px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+/* The card's keys move between these buttons as between option rows (Enter acts on the focused
+   one): the focused button wears the option row's focus edge, Claude Code's caret its quiet step. */
+.lc-auq-foot-acts > .lc-auq-btn[data-focus="1"] {
+  outline: 1px solid var(--border-strong);
+  outline-offset: 2px;
+}
+.lc-auq-foot-acts > .lc-auq-btn[data-variant][data-live="1"] {
+  background: var(--bg-hover);
+}
+.lc-auq-btn {
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 590;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.lc-auq-btn:hover {
+  background: var(--accent-hover);
+}
+/* B117: a secondary action on a card (Later, Discard, Close) - never the accent fill, which belongs
+   to the one action that answers the screen. */
+.lc-auq-btn[data-variant="ghost"] {
+  background: transparent;
+  border-color: var(--border-strong, var(--border));
+  color: var(--fg-secondary, var(--fg-primary));
+  font-weight: 500;
+}
+.lc-auq-btn[data-variant="ghost"]:hover {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+}
+.lc-auq-btn[data-variant="ghost"][data-armed="1"] {
+  border-color: var(--lc-error, var(--accent));
+  color: var(--lc-error, var(--fg-primary));
+}
+.lc-auq-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.lc-auq-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-base);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 7px 10px;
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+.lc-auq-hint {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg-secondary);
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 12px;
+}
+/* B250 A2: "Try again" after a stopped action - a small ghost button at the end of the notice. */
+.lc-auq-hint .lc-auq-btn {
+  margin-left: 8px;
+  padding: 1px 10px;
+  font-size: 12px;
+}
+/* B517: the login card's sign-in address (two rows, the whole of it on hover and in Copy) and its
+   code field with Submit. */
+.lc-login-url-row,
+.lc-login-code-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.lc-login-code-row { align-items: center; }
+.lc-login-url {
+  flex: 1;
+  min-width: 0;
+  user-select: all;
+}
+/* two rows of the address, cut by the text's own box (the frame's padding showed half a third row) */
+.lc-login-url-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.lc-auq-input:focus {
+  border-color: var(--fg-muted);
+}
+.lc-auq-option[data-live="1"] .lc-auq-index {
+  color: var(--fg-secondary);
+}
+
+/* ===== T1828 / T1829 (s849): pane chrome - ONE visual language for the dock strip and the
+   subagent panel: pill chips, 8 px status dots, targets >= 24 px. Dot colours follow the pane
+   header's state dots (working = muted pulse, waiting for you = amber with a halo, ready = emerald,
+   idle = quiet, usage limit = blue, error = red). ===== */
+.lc-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 24px;
+  padding: 0 4px 0 10px; border-radius: 4px;
+  border: 1px solid var(--border-strong); background: var(--bg-elevated);
+  color: var(--fg-secondary); font-size: 11px; line-height: 1; white-space: nowrap;
+}
+/* B217 (SPEC § 5): a waiting chip is neutral - the warm pane is the one place amber lives */
+.lc-chip.is-waiting { color: var(--fg-primary); }
+.lc-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--fg-muted); }
+.lc-dot--working { background: var(--fg-muted); animation: lc-attn-pulse 1.6s infinite; }
+.lc-dot--waiting { background: transparent; box-shadow: inset 0 0 0 1.5px var(--fg-secondary); }
+.lc-dot--ready { background: var(--color-emerald-600); }
+.lc-dot--idle, .lc-dot--ended, .lc-dot--starting { background: var(--border-strong); }
+.lc-dot--limit { background: var(--color-blue-500); }
+.lc-dot--error { background: var(--color-red-600); }
+@media (prefers-reduced-motion: reduce) { .lc-dot--working { animation: none; } }
+html[data-motion="off"] .lc-dot--working { animation: none; }
+
+.lc-pane-header .ctrl.ctrl-target {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 24px; min-height: 24px; padding: 0 4px;
+  border: none; background: transparent; font: inherit; font-size: 13px;
+}
+.lc-pane-header .ctrl.ctrl-target:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+.lc-dock {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; flex-shrink: 0;
+  min-height: 32px; padding: 4px 8px;
+  border-top: 1px solid var(--border); background: var(--bg-surface);
+}
+.lc-dock-label {
+  color: var(--fg-muted); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+  flex-shrink: 0;
+}
+.lc-dock-chip { padding: 0 2px 0 0; max-width: 100%; }
+.lc-dock-chip button {
+  border: none; background: transparent; color: inherit; font: inherit; cursor: pointer;
+  min-height: 24px; border-radius: 4px;
+}
+.lc-dock-chip button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.lc-dock-chip-main { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px 0 10px; min-width: 0; }
+.lc-dock-chip-main:hover { background: var(--bg-hover); }
+.lc-dock-chip-agent {
+  color: var(--fg-primary); font-weight: 590;
+  min-width: 0; max-width: 160px; overflow: hidden; text-overflow: ellipsis;
+}
+.lc-chip.is-waiting .lc-dock-chip-agent { color: inherit; }
+.lc-dock-chip-state { color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.lc-chip.is-waiting .lc-dock-chip-state { color: inherit; }
+.lc-dock-chip-close { min-width: 24px; color: var(--fg-muted); font-size: 11px; }
+.lc-dock-chip-close:hover { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-grid-0 { grid-template: 1fr / 1fr; }
+.lc-grid-all-minimized {
+  display: flex; align-items: center; justify-content: center;
+  color: var(--fg-muted); font-size: 12px;
+}
+
+/* T1831 (owner s849 09:36): a SHORT pane (PaneShell sets data-short below SHORT_PANE_PX) keeps its
+   height for the conversation - the composer is one tight line and its hint is not drawn (typing
+   still grows the box: the textarea's own autosize). */
+.lc-pane[data-short] .lc-pane-input { padding: 2px 0; }
+/* B28 (2026-09-29): the statusline is one 24 px line in every pane. A short pane's 20 px bar (and
+   the B3 rule that let a capped one grow to hold a wrapped line) is gone: the bar no longer wraps,
+   and in a mixed grid a 20 px bar next to a 24 px one put the composers of one row 4 px apart
+   (gate `52-b3-five-pane-mixed-footer`). */
+.lc-pane[data-short] .lc-pane-header-row1 { height: 28px; }
+/* L004 finding 17 (owner 2026-09-28, replacing T1831's "no hint"): the short hint, same tight line. */
+/* B155 (A4): one hint in every pane - the short twin is gone (shell.css keeps .lc-hint-long shown). */
+
+
+
+
+/* L004 finding 7 (owner 2026-09-28): ONE chip - components/Chip.tsx. 18 px, 4 px radius, 11 px / 590;
+   neutral (label / fact), status (live count + dot), attention (the one amber fill). */
+.lc-tag {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; vertical-align: middle;
+  height: 18px; padding: 0 6px; border-radius: 4px; box-sizing: border-box;
+  border: 1px solid var(--border-strong); background: transparent; color: var(--fg-muted);
+  font-family: var(--font-body); font-size: 11px; font-weight: 590; line-height: 1;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.lc-tag.is-caps { text-transform: uppercase; letter-spacing: 0.06em; }
+.lc-tag.is-mono { font-family: var(--font-mono); font-weight: 500; }
+.lc-tag--status { color: var(--fg-secondary); }
+.lc-tag--status.is-active { color: var(--fg-primary); }
+.lc-tag--attention { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+/* The class-based chips take the same shape. */
+
+/* B19 (owner pick 2026-09-30, layout A): the /usage card reads at a glance. Figures in tabular
+   digits, a bar per table row scaled to its share, one footer line; nothing amber but the dot
+   (amber = needs you - DESIGN.md). */
+.lc-usage .lc-usage-insights { display: flex; flex-direction: column; gap: 4px; }
+.lc-usage-insight { display: flex; align-items: baseline; gap: 10px; font-size: 13px; color: var(--fg-secondary); }
+.lc-usage-figure {
+  flex: 0 0 4ch; text-align: right; font-size: 15px; font-weight: 600;
+  font-variant-numeric: tabular-nums; color: var(--fg-primary);
+}
+/* B280 (2.1.308): Claude Code's own "What's contributing" heading, verbatim (the table titles are
+   the launcher's labels and go uppercase; this one is Claude Code's sentence), and its caveat. */
+.lc-usage-insights-title { font-size: 12px; font-weight: 500; color: var(--fg-secondary); margin-bottom: 2px; }
+.lc-usage-insights-note { font-size: 11px; color: var(--fg-muted); margin: -4px 0 2px; }
+.lc-usage-table { display: flex; flex-direction: column; gap: 3px; }
+.lc-usage-table-title { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg-muted); margin-bottom: 2px; }
+/* B315: the name column sizes to the card's longest table label (--lc-usage-label-chars, set by the
+   card; 0.6em is one JetBrains Mono advance), never under the old 16ch and capped at 48ch or 45% of
+   the row - past the cap the name truncates with an ellipsis, its full text in `title`. One width
+   for every table, so the bars start at one column.
+   B322: the plan-limit rows share that column (their bars started ~7 px left of the tables' at
+   1600 px, a fixed 24ch of their own). A card with limit rows raises the column's floor to 24ch, the
+   room the limit prose ("Current week (all models)") had; every row reads the same template. */
+.lc-usage-row {
+  display: grid; align-items: center; gap: 10px; font-size: 12px;
+  grid-template-columns: minmax(0, min(max(var(--lc-usage-name-floor, 16ch), calc(var(--lc-usage-label-chars, 0) * 0.6em + 1ch)), 48ch, 45%)) 1fr 5ch;
+}
+.lc-usage:has(.lc-usage-limits) { --lc-usage-name-floor: 24ch; }
+.lc-usage-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-primary); font-family: var(--font-mono); }
+.lc-usage-bar { height: 6px; border-radius: 3px; background: var(--bg-hover); overflow: hidden; }
+.lc-usage-bar > i { display: block; height: 100%; min-width: 2px; background: var(--chip-on); border-radius: 3px; }
+.lc-usage-value { text-align: right; font-variant-numeric: tabular-nums; color: var(--fg-secondary); }
+.lc-usage-foot { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--fg-muted); }
+.lc-usage-back {
+  border: 1px solid var(--border); border-radius: 5px; background: transparent;
+  color: var(--fg-secondary); font: inherit; font-size: 12px; padding: 2px 10px; cursor: pointer;
+}
+.lc-usage-back:hover { color: var(--fg-primary); border-color: var(--border-strong); }
+/* B250 B7: the /plugin card's row number sits BEFORE its label (the AUQ card's sits after) - it
+   needs a gap on its right, not its left. */
+.lc-auq-index--lead { padding-left: 0; margin-left: 0; margin-right: 10px; }
+/* B250 B7: the row the pane shows while Claude Code opens a full-screen view it was sent. Muted,
+   no spinner verb - nothing is thinking. */
+.lc-fullscreen-opening { margin-top: 10px; font-size: 12px; color: var(--fg-secondary); }
+.lc-fullscreen-opening-hint { margin-left: 8px; color: var(--fg-muted); }
+/* B425: a prompt the readers did not recognise on a newer Claude Code - one quiet row, the way out
+   beside it (wraps under the words in a narrow pane). */
+.lc-unread-screen { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--fg-secondary); }
+.lc-unread-screen-text { flex: 1 1 24ch; min-width: 0; }
+.lc-unread-screen-btn { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border-strong); background: transparent; color: var(--fg-primary); font: inherit; font-size: 12px; cursor: pointer; flex-shrink: 0; }
+.lc-unread-screen-btn:hover { background: var(--bg-hover); }
+.lc-unread-screen-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+/* B250 B3 (2.1.303): the plan-limit bars, the Session block's figures and Claude Code's own
+   scanning / unavailable lines. The limit label is prose, not a name: no mono, more room. */
+.lc-usage-limits { gap: 8px; }
+.lc-usage-row--limit .lc-usage-label { font-family: inherit; }
+.lc-usage-resets { font-size: 11px; color: var(--fg-muted); margin-top: 1px; }
+.lc-usage-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 46ch), 1fr)); gap: 2px 16px; font-size: 12px; }
+/* B585 (19): the block's own heading (Claude Code's "Session") spans the grid's row. */
+.lc-usage-stats > .lc-usage-insights-title { grid-column: 1 / -1; }
+.lc-usage-stat { display: flex; gap: 8px; min-width: 0; }
+.lc-usage-stat-label { color: var(--fg-muted); white-space: nowrap; }
+.lc-usage-stat-value { color: var(--fg-secondary); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* B61: the branch field is a button now (it opens the repo view) - no button chrome, a hover and a
+   focus ring, and the open state underlined so the bar says the panel belongs to it. */
+button.lc-branch { border: 0; background: transparent; padding: 0 2px; margin: 0; font: inherit; font-size: 11px; color: var(--fg-secondary); cursor: pointer; border-radius: 4px; }
+button.lc-branch:hover { color: var(--fg-primary); background: var(--bg-elevated); }
+button.lc-branch:focus-visible { outline: 2px solid var(--focus-ring-color, var(--ring)); outline-offset: 1px; }
+/* B236 (F7): open = the hover's ground kept, no amber underline on the text (a state mark never sits
+   on the text). */
+button.lc-branch[aria-pressed="true"] { color: var(--fg-primary); background: var(--bg-elevated); }
+
+/* ============================================================
+   B183 batch 2 - conversation and composer motion (docs/redesign/b183/SPEC.md items 5, 6, 7, 13,
+   16, 17, 18). Every rule is a one-shot enter (or a 120 ms fade where a running mark stops) that
+   the code attaches only on a LIVE change; the blanket Motion Off / reduced-motion rule above
+   shortens each to nothing, and the delays are zeroed there too.
+   ============================================================ */
+@keyframes lc-b183-sweep-out { from { opacity: 0.6; } to { opacity: 0; } }
+/* (5) his sent row rises in (6 px + fade, 180 ms - quicker than a reply's 240); the spinner row
+   fades in right after it; a send queued for after this turn rises into the tray the same way. */
+.lc-msg-enter-own { animation: lc-msg-in var(--motion-move) var(--ease-out) backwards; }
+.lc-spin-enter { animation: lc-fade var(--motion-fast) var(--ease-out) 90ms backwards; }
+.lc-tray-arrive { animation: lc-msg-in var(--motion-move) var(--ease-out) backwards; }
+/* (6) running marks stop without a cut: the spinner row, a finished group's gloss, a subagent
+   row's sweep fade out over 120 ms where they are. */
+.lc-spin-leave { animation: lc-fade-out var(--motion-fast) var(--ease-out) forwards; pointer-events: none; }
+.lc-shim.is-ending > .lc-shim-win {
+  animation: lc-shim-win 2.4s linear infinite, lc-fade-out var(--motion-fast) var(--ease-out) forwards;
+}
+/* (the band and its track: shell.css .lc-subagent-sweep, B373 - moved by transform) */
+.lc-subagent-row[data-sweep-end] .lc-subagent-sweep::after {
+  /* the sweep keeps moving where it is (the same clock as the working row's, lib/sweep-phase.ts:
+     the stopped row is a new <li> in the done fold) while it fades, as the gloss does */
+  animation: lc-sig-sweep 2s ease-in-out var(--lc-sweep-delay, 0s) infinite, lc-b183-sweep-out var(--motion-fast) var(--ease-out) forwards;
+}
+html[data-motion="off"] .lc-spin-enter { animation-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .lc-spin-enter { animation-delay: 0s; } }
+/* (18) an attachment pasted or dropped now pops in (scale .6 -> 1, 180 ms); never a draft put back. */
+.lc-att-land { animation: lc-swap-in var(--motion-move) var(--ease-out) backwards; }
+/* (17) popovers enter alike: the composer's slash / @ popover, its + menu and the background
+   commands popover take the shared pop-in (120 ms) on open. The + menu and the background popover
+   mount only on a press; the slash popover carries .lc-pop-open only when a key opened it, and its
+   element stays while he filters, so no keystroke replays it. The subagent viewer, the files
+   drawer and the mid-turn tray fade in (.lc-enter-fade, set by their components). */
+.lc-slash-popover.lc-pop-open,
+.lc-plus-menu,
+.lc-bg-popover { animation: lc-pop-in var(--motion-fast) var(--ease-out) backwards; }
+/* (7) an answer lands: the mark he picks pops (180 ms; the PTY card pops its row's mark or number
+   by a Web Animation, lib/answer-lands.ts, and holds 180 ms before the keys go), then the card goes
+   and the composer rises back in (4 px + fade, 120 ms) - transform and opacity only, so its
+   measured height and the reading position do not move. */
+.lc-auq-mark.lc-pick-pop { animation: lc-check-pop var(--motion-move) var(--ease-out) backwards; }
+.lc-pane-input.lc-b183-back { animation: lc-rise var(--motion-fast) var(--ease-out) backwards; }
+/* (13) a group's summary count that changed while it shows cross-fades (.lc-b183-fade, 120 ms) on
+   the wrapper around the phrases and their gloss (.lc-nc-ghfade: B395, one animation per change,
+   outside the gloss's transform layer); the wrapper ellipsizes like the gloss does, so the header's
+   one line still applies. The fold above the line he reads keeps his place in JS
+   (lib/use-layout-anchor.ts keepPlace) - no motion. */
+.lc-nc-ghtext > .lc-nc-ghfade { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (16) a multi-question card: the answer he picked gets a filled layer (no frame, no ring; 120 ms)
+   while the card holds for its mark's pop; the next question and its options enter from 12 px right
+   (180 ms; Back: from the left) and "Question 2 of 3" cross-fades (.lc-b183-fade). The card clips
+   (`overflow: clip`), so the 12 px never scrolls anything sideways. */
+.lc-auq-option.is-picked { position: relative; isolation: isolate; }
+.lc-auq-option.is-picked::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in oklch, var(--fg-primary) 9%, transparent);
+  pointer-events: none;
+  animation: lc-fade var(--motion-fast) var(--ease-out) backwards;
+}
+/* The question's enter is a Web Animation on the nodes already there (PtyAuqPrompt), not a class
+   on re-keyed ones: a remount dropped the focused option and the card's keys with it. */
+
+/* ============================================================
+   B183 batch 3: trays, meters, dialogs - finish moments
+   ============================================================ */
+/* Every effect here is one-shot, on transform / opacity, and attached only on a LIVE state change
+   (lib/use-live-change.ts: never on mount, a remount or history). The blanket reduced-motion /
+   Motion Off rule above zeroes all of it. This file loads before shell.css, so selectors that
+   override a shell.css rule carry one more class. Keyframes (lc-check-pop, lc-swap-in, lc-fade,
+   lc-pop-in, lc-card-in) live in shell.css. */
+/* shared: a mark that pops (240 ms), a count that cross-fades (120 ms), a badge that pops (180 ms) */
+.lc-b183-check { display: inline-flex; animation: lc-check-pop var(--motion-glide) var(--ease-out) backwards; }
+.lc-b183-fade, .lc-b183-fade-b { display: inline-block; animation: lc-fade var(--motion-fast) var(--ease-out) backwards; }
+/* B263: the twin a hot count alternates with (liveFadeClass): a restart with no remount */
+.lc-b183-fade-b { animation-name: lc-fade-b; }
+.lc-b183-pop { animation: lc-swap-in var(--motion-move) var(--ease-out) backwards; }
+
+/* (10) the 5h / 7d meters: the fill is full width and scaled from the left, the pace tick rides a
+   full-width track moved by translateX; both glide 240 ms once a reading changed since the first
+   paint (`data-glide`). The stale dim fades 120 ms. */
+.lc-sb-limits .lc-sb-bar i { right: 0; transform-origin: 0 50%; }
+.lc-sb-limits .lc-sb-bar .lc-sb-tick { position: absolute; inset: 0; pointer-events: none; }
+.lc-sb-limits .lc-sb-bar .lc-sb-tick s { left: 0; }
+.lc-sb-limits[data-glide] .lc-sb-bar i,
+.lc-sb-limits[data-glide] .lc-sb-bar .lc-sb-tick { transition: transform var(--motion-glide) var(--ease-out); }
+.lc-sb-limits .lc-sb-bar { transition: opacity var(--motion-fast) var(--ease-out); }
+
+/* (9) a subagent finishes live: the "N done" chip's mark pops, its count cross-fades. */
+.lc-chip--count.lc-b183-done-live .lc-dot.lc-dot--done { animation: lc-check-pop var(--motion-glide) var(--ease-out) backwards; }
+
+/* (11) the permission countdown: a neutral light along the card's bottom edge drains to nothing
+   over the whole countdown (AutoDenyDrain sets one linear scaleX transition from the deadline -
+   a measure of time, outside the 120 / 180 / 240 scale). Text colour, never amber or red. */
+.lc-perm-drain {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 14px;
+  pointer-events: none;
+  transform-origin: 0 50%;
+  background: linear-gradient(to top, color-mix(in oklch, var(--fg-primary) 14%, transparent), transparent);
+}
+html[data-motion="off"] .lc-perm-drain { display: none; }
+@media (prefers-reduced-motion: reduce) { .lc-perm-drain { display: none; } }
+/* Claude Code's own permission card (PTY) carries it (prompts/AutoDenyDrain.tsx). */
+.lc-auq:has(.lc-perm-drain) { position: relative; }
+
+/* (15) a checklist task ticks done: the check pops (.lc-b183-check), the strike - a drawn 1 px line
+   in the text's colour, so it can move - draws in from the left (scaleX, 240 ms), the count
+   cross-fades. At rest the line reads as the line-through it replaces. */
+.lc-task-check { display: inline-flex; vertical-align: -2px; }
+.lc-task-text { position: relative; }
+.lc-task-text.is-done::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 52%;
+  height: 1px;
+  background: currentColor;
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+.lc-task-text.is-ticking::after { animation: lc-b183-strike var(--motion-glide) var(--ease-out) backwards; }
+@keyframes lc-b183-strike { from { transform: scaleX(0); } to { transform: none; } }
+
+/* (12) a copy from a surface that closed (palette, menu): the pane's "Copied" chip - the composer
+   toast's surface, at the top of the conversation where no asking card or composer sits; pops in
+   (120 ms), its check pops (240 ms), leaves by itself after ~1.2 s; takes no focus, no clicks. */
+.lc-copied-chip {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-overlay);
+  box-shadow: var(--shadow-xl);
+  color: var(--fg-primary);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 510;
+  pointer-events: none;
+  animation: lc-pop-in var(--motion-fast) var(--ease-out) backwards;
+}
+.lc-copied-chip > svg { flex: none; color: var(--lc-success); animation: lc-check-pop var(--motion-glide) var(--ease-out) backwards; }
+
+/* ============================================================
+   B183 batch 3b - updates, failure, starting, dialog results
+   ============================================================ */
+/* Same rules as batch 3: transform / opacity, one-shot, only on a LIVE change (lib/use-live-change.ts
+   or a transition, which never runs on a first paint); the blanket Motion Off / reduced-motion rule
+   above zeroes all of it. Selectors that override shell.css carry one more class. */
+
+/* (20) every bar moves by transform: the update download and the /compact row are full width and
+   scaled from the left, 180 ms. The bar's own radius clips the fill's ends. */
+.lc-upd-progress .bar .fill.is-determinate {
+  width: 100%;
+  border-radius: 0;
+  transform-origin: 0 50%;
+  transition: transform var(--motion-move) var(--ease-out);
+}
+.lc-compact-fill { transition: transform var(--motion-move) var(--ease-out); }
+/* (20) a download lands while he watches: the "ready" line cross-fades in, its check pops. */
+.lc-upd-status.lc-b183-landed { animation: lc-fade var(--motion-fast) var(--ease-out) backwards; }
+.lc-upd-status.lc-b183-landed svg { animation: lc-check-pop var(--motion-glide) var(--ease-out) backwards; }
+
+/* (22) the starting overlay: a step that finishes while it shows pops its check; when the session
+   is up the overlay fades out (120 ms) and lets everything through from its first frame (the
+   element is pointer-events: none while leaving, see SpawningOverlay). */
+.lc-spawn-pop { display: inline-block; animation: lc-check-pop var(--motion-glide) var(--ease-out) backwards; }
+.lc-spawn-leaving { animation: lc-fade-out var(--motion-fast) var(--ease-out) forwards; }
+
+/* (23) a dialog that turns into its result: the result's icon (success colour) pops 240 ms on the
+   live change only (the shared .lc-b183-check); the body swap stays instant, an error has no icon. */
+.lc-dialog-head-icon .lc-result-icon { display: inline-flex; color: var(--lc-success); }
+
+/* B625: a highlighted block's tokens (HighlightedCode.tsx sets Prism's token classes, no inline
+   styles); every colour a --code-* role, as the per-token theme had them (T1843 H2). */
+.lc-hl .token.comment, .lc-hl .token.prolog, .lc-hl .token.doctype, .lc-hl .token.cdata { color: var(--code-comment); }
+.lc-hl .token.comment { font-style: italic; }
+.lc-hl .token.punctuation, .lc-hl .token.operator { color: var(--code-punct); }
+.lc-hl .token.keyword, .lc-hl .token.atrule, .lc-hl .token.important { color: var(--code-keyword); }
+.lc-hl .token.important, .lc-hl .token.bold { font-weight: 590; }
+.lc-hl .token.string, .lc-hl .token.char, .lc-hl .token.attr-value, .lc-hl .token.regex, .lc-hl .token.inserted { color: var(--code-string); }
+.lc-hl .token.number, .lc-hl .token.boolean, .lc-hl .token.constant, .lc-hl .token.symbol { color: var(--code-number); }
+.lc-hl .token.function, .lc-hl .token.url, .lc-hl .token.entity { color: var(--code-function); }
+.lc-hl .token.class-name, .lc-hl .token.builtin { color: var(--code-type); }
+.lc-hl .token.tag, .lc-hl .token.property, .lc-hl .token.attr-name, .lc-hl .token.selector, .lc-hl .token.deleted { color: var(--code-tag); }
+.lc-hl .token.variable { color: var(--code-fg); }
+.lc-hl .token.italic { font-style: italic; }

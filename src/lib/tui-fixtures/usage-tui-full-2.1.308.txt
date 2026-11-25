@@ -1,0 +1,56 @@
+# surface: usage-tui-full-2-1-308
+# parser: parseUsageTui (src/lib/pty-usage-tui.ts)
+# cc-version: 2.1.308
+# captured: 2026-10-22, cc-update QA run (case C37): a throwaway Haiku session, /cost (an alias of /usage) sent from the launcher composer, the screen read through the app's own buffer capture (200x49); the remote-control row above the report dropped, the time zone neutralised to Etc/UTC
+# note: skill / subagent / plugin / MCP NAMES neutralised (alpha, demo-skill, worker-one, worker-two, worker-ui, example-server; general-purpose and Explore are Claude Code's own); every percentage, column position and glyph is as Claude Code drew it. The full report is taller than the screen: its bottom row is the period switch with a scroll arrow, and `Esc to cancel` is below the fold.
+# anchors: Current session | Current week (all models) | What's contributing to your limits usage? | sessions on this machine only
+# expect: the full 2.1.308 /usage (= /cost) report, whose Esc hint fell below the screen, parses into its limit bars, session stats, period and tables, with the d / w period switch offered
+---
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+   Settings  Status   Config   Usage   Stats
+
+   Session
+
+   Total cost:            $0.0000
+   Total duration (API):  0s
+   Total duration (wall): 18s
+   Total code changes:    0 lines added, 0 lines removed
+   Usage:                 0 input, 0 output, 0 cache read, 0 cache write
+
+   Current session
+   ████                                               8% used
+   Resets 5pm (Etc/UTC)
+
+   Current week (all models)
+   ███▌                                               7% used
+   Resets Oct 24, 11pm (Etc/UTC)
+
+   What's contributing to your limits usage?
+   Approximate · sessions on this machine only
+
+   Last 24h · shares overlap
+
+   89%  Give "general-purpose" subagents a cheaper model
+   82%  Start fresh when you switch tasks · run /clear
+   51%  Run fewer sessions at once · up to 9 at once
+   19%  Review the "alpha" plugin
+   17%  Stop sessions you no longer need · some ran 8 hours or more
+
+   Skills                  % of usage
+   /alpha:close                    1%
+   /demo-skill                     1%
+
+   Subagents               % of usage
+   general-purpose                27%
+   worker-one                     10%
+   worker-two                      5%
+   Explore                         2%
+   worker-ui                       1%
+
+   Plugins                 % of usage
+   alpha                          19%
+
+   MCP servers             % of usage
+   example-server                  1%
+
+   d to day · w to week                                                                                                                                                                               ↓

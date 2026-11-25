@@ -1,0 +1,34 @@
+# surface: usage-tui-ratelimited-2-1-303
+# parser: parseUsageTui (src/lib/pty-usage-tui.ts)
+# cc-version: 2.1.303
+# captured: 2026-10-19, B250 QA run (case C37): a throwaway Haiku session, /usage sent from the launcher composer, the screen read through the app's own buffer capture (200x50); the remote-control row above the report dropped, the time zone neutralised to Etc/UTC
+# anchors: Current session | Current week (all models) | Per-model breakdown unavailable | Esc to cancel
+# expect: the 2.1.303 /usage report with no period switch (the per-model breakdown still scanning and rate-limited) parses into its two limit bars, its session stats and the scanning / unavailable lines, with r (retry) offered
+---
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ ◐ medium · /effort ▔
+   Settings  Status   Config   Usage   Stats
+
+   Session
+
+   Total cost:            $0.0000
+   Total duration (API):  0s
+   Total duration (wall): 14s
+   Total code changes:    0 lines added, 0 lines removed
+   Usage:                 0 input, 0 output, 0 cache read, 0 cache write
+
+   Current session
+   █████████████████                                  34% used
+   Resets 3:10pm (Etc/UTC)
+
+   Current week (all models)
+   █████████████████████████                          50% used
+   Resets Oct 24, 11pm (Etc/UTC)
+
+   What's contributing to your limits usage?
+   Approximate, based on local sessions on this machine — does not include other devices or claude.ai
+
+   Scanning local sessions…
+
+   Per-model breakdown unavailable (rate limited — try again in a moment)
+
+   r to retry · Esc to cancel

@@ -1,0 +1,102 @@
+# Mizar CI - the CONTRIBUTING.md commands, on machines that are not the author's.
+#
+# Runs on every push to main and on every pull request, on Windows (the daily-driver platform) and
+# macOS. This repository is the published export of the maintainer's working tree: every file here
+# is on the publish whitelist (PUBLISH-WHITELIST.md), so export-check scores it in `--exported` mode
+# (a deferred file that came along is the defect).
+#
+# Actions are pinned to a commit SHA (supply-chain: a tag can be moved, a SHA cannot).
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: gates (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+        with:
+          # No version here: package.json's `packageManager` field is the single source of truth.
+          run_install: false
+
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: pnpm install
+        run: pnpm install --frozen-lockfile
+
+      - name: export-check (the publish whitelist, plus its planted positives)
+        run: |
+          node scripts/export-check.mjs --self-test
+          node scripts/export-check.mjs --exported
+
+      - name: identity-check (no private names, owner paths or Polish in the tree)
+        run: |
+          node scripts/identity-check.mjs --self-test
+          node scripts/identity-check.mjs
+
+      - name: eslint
+        run: pnpm lint
+
+      - name: tsc
+        run: npx tsc --noEmit
+
+      - name: vitest
+        # --pool=vmThreads: the default forks pool hits worker-spawn timeouts on long checkout paths.
+        run: pnpm vitest run --pool=vmThreads
+
+      - name: cargo fmt --check
+        working-directory: src-tauri
+        run: cargo fmt --check
+
+      - name: cargo test
+        working-directory: src-tauri
+        run: cargo test
+
+      # `-D warnings`: clippy's findings are errors here, which is the only way a lint gate stays at
+      # zero.
+      - name: cargo clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+
+      # The gate serves `dist/`, so the build is a step, not an assumption.
+      - name: pnpm build
+        run: pnpm build
+
+      # `pnpm gate` renders every UX state headless in a browser the runner does not ship.
+      - name: pnpm gate (every UX state, both themes, plus its planted positives)
+        run: |
+          npx --yes playwright@1.61.1 install --with-deps chromium
+          pnpm gate --self-test
+          pnpm gate
+
+  # DELIBERATELY NOT HERE, so that nobody reads their absence as "they passed":
+  #   * e2e/smoke*.mjs + e2e/run-all.mjs - they drive a RUNNING app and can start a real, billed
+  #     `claude` session. CI has no app to drive and must not spend money.
+  #   * pnpm cc:drift - it reads the installed Claude Code binary; a runner has none.
+  #   * pnpm tauri:build - installers are built and signed on the maintainer's machines.

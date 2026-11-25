@@ -1,0 +1,31 @@
+0000|
+0001|
+0002|❯ Read the file sample.py with the Read tool and say what it prints, in one sentence.
+0003|
+0004|  Thought for 3s, read 1 file
+0005|
+0006|⏺ The script prints hello.
+0007|
+0008|✻ Crunched for 3s · done 10:40 PM
+0009|
+0010|❯ Call the AskUserQuestion tool ONCE with a single question 'Pick a build target' and options Debug, Release, Profile.
+0011|  Then wait.
+0012|
+0013|  Thought for 2s
+0014|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+0015| ☐ Build Target
+0016|
+0017|Pick a build target
+0018|
+0019|❯ 1. Debug
+0020|     Build with debug symbols and no optimizations for development
+0021|  2. Release
+0022|     Build with optimizations and stripped symbols for production
+0023|  3. Profile
+0024|     Build with profiling instrumentation enabled
+0025|  4. Type something.
+0026|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+0027|  5. Chat about this
+0028|
+0029|Enter to select · ↑/↓ to navigate · Esc to cancel
+0030|

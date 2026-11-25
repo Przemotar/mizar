@@ -1,0 +1,8 @@
+# surface: usage-limit-auto-at
+# parser: parseUsageLimitBanner (src/lib/cc-usage-limit.ts)
+# cc-version: 2.1.269
+# captured: s828 — NOT a screen capture: the banner template read out of the shipped 2.1.269 binary with its runtime values filled in, wrapped in the two leading spaces the TUI indents a notice with. `·` is U+00B7, exactly as CC emits it (\xB7 in the bundle).
+# anchors: Usage limit reached | continuing automatically at
+# expect: phase auto-continue with CC's own reset clock (8:49pm) read off the banner, never re-computed
+---
+  Usage limit reached · continuing automatically at 8:49pm · esc to cancel

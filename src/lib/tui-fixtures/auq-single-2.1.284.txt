@@ -1,0 +1,23 @@
+# surface: auq-single-2-1-284
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.284
+# captured: 2026-09-29, B9 parity sweep: a live Haiku session in a PTY driven from a script (pywinpty + pyte, 160x50), screen text as pyte rendered it; the probe folder's path neutralised
+# anchors: Enter to select | Type something | Chat about this
+# expect: a one-question AskUserQuestion on 2.1.284 (checkbox-glyph header, no tab arrows) parses into 5 options, caret on 1, descriptions kept
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☐ Fruit
+
+Which fruit should the demo use?
+
+❯ 1. Apple (Recommended)
+     Crisp and common
+  2. Banana
+     Soft and sweet
+  3. Cherry
+     Small and red
+  4. Type something.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel

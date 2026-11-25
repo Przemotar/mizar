@@ -1,0 +1,29 @@
+# surface: usage-tui-ratelimited-2-1-329
+# parser: parseUsageTui (src/lib/pty-usage-tui.ts)
+# cc-version: 2.1.329
+# captured: 2026-11-20, audit QA run (case C37): a throwaway Haiku session, /usage sent from the launcher composer, the screen read through the app's own buffer capture (200x50); the model notice row above the report dropped, the time zone neutralised to Etc/UTC
+# anchors: Current week (all models) | Per-model breakdown unavailable | Esc to close
+# expect: the 2.1.329 /usage report (its footer now says Esc to close, the breakdown rate-limited) parses into its limit bar, its session stats and the unavailable line, with r (retry) offered
+---
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Settings  Status   Config   Usage   Stats
+
+  Current week (all models)
+  ███████████████████████████████                    62% used
+  Resets Nov 21, 10pm (Etc/UTC)
+
+  What's contributing to your usage?
+  Approximate · sessions on this computer only
+
+  · Scanning local sessions…
+
+  Per-model breakdown unavailable (rate limited until 1:20am)
+
+  Session
+  Estimated cost:         $0.0000
+  Total duration (API):   0s
+  Total duration (wall):  9s
+  Total code changes:     0 lines added, 0 lines removed
+  Usage:                  0 input, 0 output, 0 cache read, 0 cache write
+
+  ←/→ to switch · r to retry · Esc to close

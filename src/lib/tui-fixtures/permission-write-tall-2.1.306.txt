@@ -1,0 +1,56 @@
+# surface: permission-write-tall-2-1-306
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.306
+# captured: 2026-10-21, QA re-run case C04 (audit build 0.1.65, a throwaway project, haiku) - Claude Code's own screen (the hidden emulator, 200x49) after the card moved the caret to option 2 of a Write prompt for a 120-row file; the excerpt pushed the `Create file` title and the top rule off the screen
+# anchors: Do you want to create | switch to accept edits
+# expect: a permission card (Create file), 3 options with the caret on 2, the long accept-edits label whole, no description on Yes / No
+---
+   78 row 78
+   79 row 79
+   80 row 80
+   81 row 81
+   82 row 82
+   83 row 83
+   84 row 84
+   85 row 85
+   86 row 86
+   87 row 87
+   88 row 88
+   89 row 89
+   90 row 90
+   91 row 91
+   92 row 92
+   93 row 93
+   94 row 94
+   95 row 95
+   96 row 96
+   97 row 97
+   98 row 98
+   99 row 99
+  100 row 100
+  101 row 101
+  102 row 102
+  103 row 103
+  104 row 104
+  105 row 105
+  106 row 106
+  107 row 107
+  108 row 108
+  109 row 109
+  110 row 110
+  111 row 111
+  112 row 112
+  113 row 113
+  114 row 114
+  115 row 115
+  116 row 116
+  117 row 117
+  118 row 118
+  119 row 119
+  120 row 120
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to create long.txt?
+   1. Yes
+ ❯ 2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)
+   3. No
+ Esc to cancel

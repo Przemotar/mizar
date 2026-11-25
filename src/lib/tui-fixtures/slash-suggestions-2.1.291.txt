@@ -1,0 +1,46 @@
+# surface: slash-suggestions-2-1-291
+# parser: parseAuqMenu (src/lib/pty-auq.ts) — must NOT recognise it
+# cc-version: 2.1.291
+# captured: 2026-10-06, cc-update probe (.claude/skills/cc-update/probe.mjs): a live Haiku session in default permission mode driven through @lydell/node-pty + @xterm/headless at 120x40; the viewport as xterm translated it, the probe folder neutralised to C:\work\demo and the user's statusline row dropped; `/` typed into an empty prompt
+# anchors: (none - the rows are the installed skills' own names)
+# expect: the `/` suggestion list, whose selected row starts with a ❯ pointer since 2.1.290, is never read as a question or permission menu
+---
+
+ ▐▛███▛█   Claude Code v2.1.291
+▝▜██████▀  Haiku 4.5 · Claude Max
+ ▝▝   ▝▝   C:\work\demo
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ❯ /claude-api                       Reference for the Claude API / Anthropic SDK — model ids, pricing, params,        
+                                      streaming, tool use, MCP, agents, caching, token counting, model migration. TRI…  
+    /dataviz                          Use this skill whenever you are about to create ANY chart, graph, plot,
+                                      dashboard, or data visualization, in ANY output medium — an HTML or React artif…  
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on

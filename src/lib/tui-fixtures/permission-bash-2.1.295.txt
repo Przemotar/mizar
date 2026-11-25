@@ -1,0 +1,47 @@
+# surface: permission-bash-2-1-295
+# parser: parseAuqMenu (src/lib/pty-auq.ts) — a plain Bash permission prompt on 2.1.295, with the auto-mode tip above the description and a fourth option "switch to auto mode"
+# cc-version: 2.1.295
+# captured: 2026-10-09, cc-update probe (.claude/skills/cc-update/probe.mjs): a live Haiku session in default permission mode driven through @lydell/node-pty + @xterm/headless at 120x40; the viewport as xterm translated it, the probe folder neutralised to C:\work\demo and the user's statusline row dropped
+# anchors: Do you want to proceed? | Esc to cancel
+# expect: source permission, 4 options (Yes / Yes, and always allow ... / Yes, and switch to auto mode / No) with option 3's hint as its description; the description without the "Tip:" row, the command between the two ╌ rules, no reason
+---
+ ▐▛███▛█   Claude Code v2.1.295
+▝▜██████▀  Haiku 5.5 · Claude Max
+ ▝▝   ▝▝   C:\work\demo
+
+
+❯ Call the AskUserQuestion tool exactly once with ONE question: question "Which fruit?", header "Fruit", multiSelect    
+  false, options "Apple" (description "red") and "Pear" (description "green"). Do nothing else.
+
+● User declined to answer questions
+  ⎿  · Which fruit? (Apple / Pear)
+
+✻ Baked for 1s · done 16:11
+
+❯ Run exactly this shell command with the Bash tool and nothing else: echo probe > probe-note.txt
+
+  Thought for 2s (ctrl+o to expand)
+
+● Bash(echo probe > probe-note.txt)
+  ⎿  Waiting…
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command
+ Tip: auto mode handles these prompts for you — choose "switch to auto mode" below
+ Write "probe" into probe-note.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ echo probe > probe-note.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and always allow access to C:\work\demo from this project
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+
+ Esc to cancel · Tab to amend
+
+
+
+
+
+

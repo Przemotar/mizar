@@ -1,0 +1,23 @@
+/* B250 B23 (QA run C25): flag emoji on Windows.
+   Segoe UI Emoji has no flag glyphs, so a regional-indicator pair (🇯🇵) drew as the two letters
+   "JP" in a reply, a table cell and the user bubble. The app bundles a flags-only colour font
+   (Twemoji COLRv0, regional indicators U+1F1E6-1F1FF and their pair ligatures, ~77 KB; licence in
+   `src/assets/fonts/LICENSE-twemoji-flags.md`). `unicode-range` keeps every other character - every
+   other emoji included (ZWJ sequences, skin tones) - on the system font, and the face is put first
+   in the stacks on Windows only: macOS draws its own Apple flags, which match its other emoji. */
+@font-face {
+  font-family: "Mizar Flags";
+  src: url("../assets/fonts/twemoji-flags.woff2") format("woff2");
+  unicode-range: U+1F1E6-1F1FF;
+  font-display: swap;
+  /* Twemoji draws a flag in 1 em; Segoe UI Emoji's glyphs next to it are ~1.23 em wide. */
+  size-adjust: 120%;
+}
+
+/* `data-platform` on <html> is set in main.tsx before the first render (same probe as
+   `isMacPlatform` / `isWindowsPlatform`). The selector outranks the `:root` tokens of `@theme`. */
+html[data-platform="win"] {
+  --font-body: "Mizar Flags", "Inter Variable", "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Mizar Flags", "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-mono: "Mizar Flags", "JetBrains Mono Variable", "JetBrains Mono", monospace;
+}

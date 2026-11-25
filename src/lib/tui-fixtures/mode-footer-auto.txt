@@ -1,0 +1,8 @@
+# surface: mode-footer-auto
+# parser: findPermissionMode (src/lib/cc-statusline.ts)
+# cc-version: unknown
+# captured: s829 worker AC — NOT a live capture, and the header says `unknown` for exactly that reason. The row is RECONSTRUCTED from the installed bundle's own literals: the footer label table `[{label:"default",…},{label:"accept edits on",symbol:FOe,…},{label:"plan mode on",…},{label:"auto mode on",symbol:FOe,color:"warning"}]` is a string literal in 2.1.263 AND 2.1.270 (chunked latin1 scan, no `claude` spawned — the owner was at a usage limit). `auto mode on` shares `accept edits on`'s symbol binding `FOe`, so the glyph prefix and the `(shift+tab to cycle)` tail are copied verbatim from the sibling live capture `mode-footer-bypass` rather than invented. The drift smoke therefore reports this fixture UNVERIFIABLE, which is the truthful verdict: the words are confirmed shipped, the SCREEN has not been photographed. Re-capture steps: photograph this footer live with `auto mode on` active, on a known `claude` version, and write that version into the `cc-version:` header.
+# anchors: auto mode on
+# expect: the permission mode reads as auto — CC's classifier-approval mode, which before s829 matched no branch and so read as `null`, i.e. indistinguishable from plain `default`/ask
+---
+  ⏵⏵ auto mode on (shift+tab to cycle)

@@ -1,0 +1,8 @@
+# surface: usage-limit-reset
+# parser: parseUsageLimitBanner (src/lib/cc-usage-limit.ts)
+# cc-version: 2.1.269
+# captured: s828 — banner template from the shipped 2.1.269 binary, values filled in (see usage-limit-auto-at.txt)
+# anchors: Your usage limit has reset | press enter to continue
+# expect: phase reset-pending — the state where the session is waiting for a keypress and the pane must say so rather than look idle
+---
+  Your usage limit has reset · press enter to continue

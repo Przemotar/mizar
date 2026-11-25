@@ -1,0 +1,26 @@
+# surface: auq-multi-question
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.272
+# captured: s839 2026-09-15 16:0x — live interactive `claude` on a 200x50 pty (no -p/--print), prompt "Use the AskUserQuestion tool to ask me THREE questions in one call, each with 3 options"; the raw byte log replayed through @xterm/headless at the launcher's own grid, rows taken with translateToString(true)
+# anchors: Enter to select | Esc to cancel | Type something | Chat about this
+# expect: the MULTI-QUESTION AskUserQuestion menu parses into 5 options with the caret on 1 AND carries all three tab titles, so the card can say how many questions are waiting
+---
+❯ Use the AskUserQuestion tool to ask me THREE questions in one call, each with 3 options
+
+⏺ I'll ask you three questions in one call.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☐ Focus  ☐ Autonomy  ☐ Output  ✔ Submit  →
+
+What would you like to work on in this session?
+
+❯ 1. Write new code
+     Build a new feature, script, or project from scratch in this working directory.
+  2. Review existing code
+     Audit, review, or refactor code that already exists somewhere on this machine.
+  3. Debug an issue
+     Track down and fix a specific bug or failing behavior.
+  4. Type something.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel

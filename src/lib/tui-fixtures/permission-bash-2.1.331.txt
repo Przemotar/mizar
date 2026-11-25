@@ -1,0 +1,47 @@
+# surface: permission-bash-2-1-331
+# parser: parseAuqMenu (src/lib/pty-auq.ts) - a plain Bash permission prompt on 2.1.331; the footer has `Tab to amend` back beside `Esc to cancel`, the auto-mode Tip line above the description
+# cc-version: 2.1.331
+# captured: 2026-11-24, cc-update probe (.claude/skills/cc-update/probe.mjs): a live Haiku session in default permission mode at 120x40, asked to write a file with the Bash tool; the work folder anonymised
+# anchors: Do you want to proceed? | Esc to cancel · Tab to amend
+# expect: source permission, 4 options (the caret on 1), the description of option 3 split off, tool Bash command, the command and the description as drawn, the Tip line dropped, amend true
+---
+ ▐▛███▛█   Claude Code v2.1.331
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /mock/probe
+
+
+❯ Call the AskUserQuestion tool exactly once with ONE question: question "Which fruit?", header "Fruit", multiSelect    
+  false, options "Apple" (description "red") and "Pear" (description "green"). Do nothing else.                         
+                                                                                                                        
+● Declined to answer Claude's questions:
+  ⎿  · Which fruit? (Apple / Pear)
+
+❯ Run exactly this shell command with the Bash tool and nothing else: echo probe > probe-note.txt                       
+
+  Thought for 2s (ctrl+o to expand)                                                                                     
+ 
+● Bash(echo probe > probe-note.txt)
+  ⎿  Waiting…
+                                                                                                                        
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command                                                                                                           
+ Tip: auto mode handles these prompts for you — choose "switch to auto mode" below
+ Write probe text into probe-note.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ echo probe > probe-note.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and always allow access to /mock/probe from this project
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+
+ Esc to cancel · Tab to amend
+
+
+
+
+
+
+
+

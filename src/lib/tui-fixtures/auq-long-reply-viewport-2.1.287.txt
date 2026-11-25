@@ -1,0 +1,47 @@
+# surface: auq-long-reply-viewport-2-1-287
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.287
+# captured: 2026-10-01, B40 probe - a real claude 2.1.287 driven through node-pty: one reply with a 30-row list, then an AskUserQuestion in the same turn; the viewport read from @xterm/headless at 120x40 while the question waits (the transcript then holds no assistant record); the probe folder is a throwaway one
+# anchors: Enter to select | Chat about this
+# expect: the menu reads from the viewport alone, but the reply above it starts in the scrollback - no message marker on screen, so no pendingText from the viewport
+---
+  5. Strawberry - Small red sweet juicy berries
+  6. Blueberry - Tiny blue antioxidant packed berries
+  7. Raspberry - Red delicate tart summer berries
+  8. Blackberry - Dark purple thorny bramble berries
+  9. Watermelon - Large green pink fleshed melon
+  10. Cantaloupe - Orange netted sweet summer melon
+  11. Honeydew - Pale green sweet smooth melon
+  12. Peach - Fuzzy orange stone fruit flavor
+  13. Pear - Green bell shaped sweet fruit
+  14. Plum - Purple sweet juicy stone fruit
+  15. Cherry - Small red tart stone fruit
+  16. Grape - Tiny clustered juicy round fruit
+  17. Kiwi - Fuzzy brown green seeded fruit
+  18. Pineapple - Spiky crown tropical sweet fruit
+  19. Coconut - Brown hairy white fleshed nut
+  20. Avocado - Green creamy buttery pear shaped
+  21. Lime - Small green tart citrus fruit
+  22. Lemon - Bright yellow sour citrus fruit
+  23. Grapefruit - Large pink bitter citrus fruit
+  24. Tangerine - Small orange sweet citrus fruit
+  25. Clementine - Tiny seedless sweet mandarin fruit
+  26. Papaya - Orange yellow tropical melon fruit
+  27. Guava - Pink fleshed tropical fragrant fruit
+  28. Pomegranate - Red seeded tart juicy fruit
+  29. Fig - Purple brown sweet dried fruit
+  30. Date - Brown sweet sticky palm fruit
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☐ Fruit
+
+Which fruit?
+
+❯ 1. Apple
+     Red sweet crisp fruit
+  2. Pear
+     Green bell shaped fruit
+  3. Type something.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  4. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel

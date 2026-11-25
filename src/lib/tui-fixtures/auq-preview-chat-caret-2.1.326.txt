@@ -1,0 +1,53 @@
+# surface: auq-preview-chat
+# parser: parseAuqMenu (src/lib/pty-auq/menu-screen.ts)
+# cc-version: 2.1.326
+# captured: B514 probe 2026-11-17 - a real claude 2.1.326 (haiku, throwaway folder) driven through node-pty into an AskUserQuestion whose three options carry previews, read from @xterm/headless at 140x45
+# anchors: Chat about this
+# note: cc-update 2.1.327 - the footer "Enter to select · ..." is composed at render time; 2.1.326 carried the words as a literal elsewhere (a tabbed dialog), 2.1.327 does not, and the probe screen reads the same footer. Not a parser anchor any more.
+# expect: after three Down presses - the caret on the unnumbered Chat row (option 3 keeps its own caret glyph); Chat is the selected 4th option
+---
+ ▐▛███▛█   Claude Code v2.1.326
+▝▜██████▀  Haiku 5.5 · Claude Max
+ ▝▝   ▝▝   C:\work\demo
+
+
+❯ Call the AskUserQuestion tool exactly once with ONE question: question "Which layout?", header "Layout", multiSelect false, options       
+  "Grid" (description "panes side by side", preview "+--+--+ grid") and "Stack" (description "one above another", preview "+--+ stack") and 
+  "Tabs" (description "one at a time", preview "[a][b] tabs"). Do nothing else.                                                             
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☐ Layout 
+
+Which layout?
+
+  1. Grid                         ┌──────────────────────────────────────────┐
+  2. Stack                        │ [a][b] tabs                              │
+❯ 3. Tabs                         └──────────────────────────────────────────┘
+
+                                  Notes: press n to add notes
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Chat about this
+
+Enter to select · ↑/↓ to navigate · n to add notes · Esc to cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
