@@ -189,7 +189,11 @@ export const MOCK = `
     // so the rate stays on the statusline path the B398 states feed.
     machine_usage_recent: () => window.__mockMachineUsage ?? null,
     read_resume_state: () => window.__mockResumeState ?? { last_turn_closed: true, last_entry_ts_ms: null, agent_reports: [], finished_tool_use_ids: [], effort: null, model: null, agents: [] },
-    read_resume_transcript: () => window.__mockResumeTranscript ?? [],
+    // B749: __mockResumeTranscriptDelayMs holds the read as a real disk read and IPC would
+    read_resume_transcript: () =>
+      window.__mockResumeTranscriptDelayMs
+        ? new Promise((res) => setTimeout(() => res(window.__mockResumeTranscript ?? []), window.__mockResumeTranscriptDelayMs))
+        : (window.__mockResumeTranscript ?? []),
     // B640: the restore asks whether sessions outlive the launcher (a state may say they do)
     pty_host_status: () => window.__mockPtyHostStatus ?? null,
     // B276: the /resume dialog's per-row stats (turns, model, size); none by default.

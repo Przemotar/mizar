@@ -24,6 +24,7 @@ export function HistoryControls({
           (pane was blank before → felt "clunky"). Only shown before any history renders. */}
       {resumeLoading && messageCount === 0 && (
         <div
+          data-testid="resume-loading"
           style={{
             display: "flex",
             alignItems: "center",

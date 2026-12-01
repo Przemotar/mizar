@@ -159,6 +159,21 @@ function useListWidth(scrollParent: HTMLElement | null | undefined): { width: nu
   return { width, ref };
 }
 
+/** B749: the longest the last screen stays over a list that has not drawn yet. */
+const BRIDGE_MAX_MS = 500;
+
+/** B749: the list in `root` shows at least one row (Virtuoso keeps its first rows hidden while it
+ *  measures them). */
+export function listShowsRows(root: HTMLElement | null): boolean {
+  const row = root?.querySelector<HTMLElement>("[data-testid='virtuoso-item-list'] > [data-index]");
+  if (!row) return false;
+  if (typeof row.checkVisibility === "function") return row.checkVisibility({ visibilityProperty: true });
+  for (let el: HTMLElement | null = row; el && el !== root; el = el.parentElement) {
+    if (getComputedStyle(el).visibility === "hidden") return false;
+  }
+  return true;
+}
+
 function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParent, footer, scrollToEndKey, onAway, turnInProgress = false, turnPaused = false, sessionId, isBackground = false, fadeReplies = true, staticScreen = false, onReach, rewindable = false }: Props) {
   // T1748: a finished worker's report is a `user` record with `<task-notification>` XML; its header
   // comes from the DISPATCH and notifications for one agent stack, so both derive from the whole list.
@@ -476,6 +491,32 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
 
   // B640 part 3 (2): his reach for a pane still drawn as its last screen mounts the list at once.
   const drawnStatic = Boolean(scrollParent && !isTranscriptMode && staticScreen && heightEstimates);
+  // B749 (found by the frame pass, B745): Virtuoso draws no row in its first frames, so the history
+  // vanished for ~170 ms between the last screen and the list. The last screen stays over the list
+  // until the list draws its first rows (at most BRIDGE_MAX_MS).
+  const staticRowsRef = useRef<ReactNode>(null);
+  const wasStaticRef = useRef(false);
+  const [bridging, setBridging] = useState(false);
+  useLayoutEffect(() => {
+    if (wasStaticRef.current && !drawnStatic && staticRowsRef.current) setBridging(true);
+    wasStaticRef.current = drawnStatic;
+  }, [drawnStatic]);
+  useEffect(() => {
+    if (!bridging) return;
+    // Virtuoso draws its first rows hidden while it measures them (itemsRendered fires then), so
+    // the bridge waits for a row that is really visible, frame by frame
+    const until = performance.now() + BRIDGE_MAX_MS;
+    let raf = 0;
+    const check = () => {
+      if (performance.now() >= until || listShowsRows(listRef.current)) {
+        setBridging(false);
+        return;
+      }
+      raf = requestAnimationFrame(check);
+    };
+    raf = requestAnimationFrame(check);
+    return () => cancelAnimationFrame(raf);
+  }, [bridging]);
   useEffect(() => {
     if (!drawnStatic || !scrollParent || !onReach) return;
     const reach = (e: Event) => {
@@ -502,21 +543,32 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
     // same box so what watches the box keeps watching it.
     if (drawnStatic && heightEstimates) {
       const start = lastScreenStart(heightEstimates, scrollParent.clientHeight);
+      const rows = displayRows.slice(start).map((row, k) => (
+        <div key={rowKey(row, start + k)} data-index={start + k}>
+          {renderDisplayRow(start + k, row)}
+        </div>
+      ));
+      staticRowsRef.current = rows;
       return (
         <div ref={listRef}>
           <div data-testid="transcript-last-screen">
-            {displayRows.slice(start).map((row, k) => (
-              <div key={rowKey(row, start + k)} data-index={start + k}>
-                {renderDisplayRow(start + k, row)}
-              </div>
-            ))}
+            {rows}
             <VirtuosoFooter context={{ footer }} />
           </div>
         </div>
       );
     }
     return (
-      <div ref={listRef}>
+      <div ref={listRef} style={bridging ? { position: "relative" } : undefined}>
+        {bridging && (
+          <div
+            aria-hidden
+            data-testid="transcript-last-screen-bridge"
+            style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 1, background: "var(--bg-base)", pointerEvents: "none" }}
+          >
+            {staticRowsRef.current}
+          </div>
+        )}
         <Virtuoso<ListRow, MessagesContext>
           ref={virtuosoRef}
           customScrollParent={scrollParent}

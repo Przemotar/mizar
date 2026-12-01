@@ -4,15 +4,18 @@
 //
 // - new session (B744): from the pane's first frame until its working folder shows, every frame has
 //   the 'Starting the session' overlay - no bare banner and composer in between. Asserted.
-// - resume from Recent (B749, found by this pass): the frames with neither the overlay nor any
-//   history are counted and logged; asserted once B749 is fixed.
+// - resume from Recent (B749, found by this pass), its history read in 300 ms: from the pane's first
+//   frame until its working folder shows, every frame has 'loading history', the history or the
+//   'Starting the session' overlay - the history never vanishes between its last screen and the list
+//   (it did for ~170 ms). Asserted.
 import { step, ensureSidebar, settle } from "../harness.mjs";
 import { bareFrames, framesSummary, startFrames, stopFrames } from "../frames.mjs";
 
 const PROBE = {
   pane: ".lc-pane",
   starting: "[data-testid='spawning-overlay']",
-  history: "[data-testid='virtuoso-item-list'] > *",
+  history: "text:two fixes",
+  loadingHistory: "[data-testid='resume-loading']",
   ready: "text:C:/mock/alpha",
 };
 const HELD = `window.__mockSpawnDelayMs = 1500;`;
@@ -35,7 +38,12 @@ await step("89-b744-new-session-frames-dark", {
   },
 });
 
-const RESUMABLE = `${HELD} window.__mockResumables = [
+// a real resume: its history comes off the disk in about 300 ms
+const RESUMABLE = `${HELD} window.__mockResumeTranscriptDelayMs = 300; window.__mockResumeTranscript = [
+  { role: "user", blocks: [{ kind: "text", text: "Audit the release notes" }], timestamp: null },
+  { role: "assistant", blocks: [{ kind: "text", text: "The notes miss the two fixes of this week. I will add them." }], timestamp: null },
+];
+window.__mockResumables = [
   { uuid: "b745-0001-4c1d-9e0a-aaaaaaaaaaaa", cwd: "projects/alpha", mtime: Math.floor(Date.now() / 1000) - 420, preview: "audit the release", ai_title: "Release audit", context_tokens: 41200, model: "claude-opus-5-5" },
 ];`;
 
@@ -51,8 +59,8 @@ await step("89-b749-resume-frames-dark", {
     await settle(p, 3300);
     const frames = await stopFrames(p);
     if (!frames.some((f) => f.pane)) throw new Error("b749: the resumed pane never appeared");
-    const bad = bareFrames(frames, { from: (f) => f.pane, until: (f) => f.ready, ok: (f) => f.starting || f.history });
-    // B749 open: logged, not failed (1.12: about 0.7 s bare before 'Starting'); assert once fixed
+    const bad = bareFrames(frames, { from: (f) => f.pane, until: (f) => f.ready, ok: (f) => f.starting || f.history || f.loadingHistory });
     console.log(`    b749 resume: ${framesSummary(frames, bad)}`);
+    if (bad.length) throw new Error(`b749: ${bad.length} frame(s) of the resumed pane with neither its history nor a loading state, first at +${bad[0].t} ms`);
   },
 });
