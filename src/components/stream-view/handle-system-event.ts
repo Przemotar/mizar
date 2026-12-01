@@ -1,6 +1,7 @@
 // T1825: the `system` and `attachment` records of the stream-json reducer, moved out of
 // StreamView.tsx unchanged. See handle-stream-event.ts for the dispatch.
 
+import { noteConversationFollowed } from "@/lib/ai-title";
 import { remoteControlLink, useRemoteControlStore } from "@/lib/remote-control";
 import { RECAP_TITLE } from "@/lib/recap";
 import { parseLocalCommandName, parseLocalCommandStdout } from "@/lib/slash-token";
@@ -348,6 +349,7 @@ ${String(anyEvt.content)}`);
   // new session id - on 2.1.287 `←` on an empty prompt moves it to Claude Code's background. The
   // tail already follows the new transcript; the operator has to know why the screen changed.
   if (subtype === "session_continued") {
+    if (sessionId) noteConversationFollowed(sessionId, String(anyEvt.continued_in ?? "")); // B755
     appendSystemMsg(sessionContinuedNotice(String(anyEvt.continued_in ?? "")));
     return;
   }
@@ -357,10 +359,12 @@ ${String(anyEvt.content)}`);
   // just did that and said so.
   // B736: `/branch` - the tail continues in the branch (the copied history skipped); nothing is cleared.
   if (subtype === "session_branched") {
+    if (sessionId) noteConversationFollowed(sessionId, String(anyEvt.now ?? "")); // B755
     appendSystemMsg(conversationBranchedNotice(String(anyEvt.was ?? ""), String(anyEvt.now ?? "")));
     return;
   }
   if (subtype === "session_cleared") {
+    if (sessionId) noteConversationFollowed(sessionId, String(anyEvt.now ?? "")); // B755
     if (sessionId && takeLocalClear(sessionId)) return;
     window.dispatchEvent(new CustomEvent("lc-clear-view", { detail: { sessionId } }));
     appendSystemMsg(conversationClearedNotice(String(anyEvt.was ?? ""), String(anyEvt.now ?? "")));
