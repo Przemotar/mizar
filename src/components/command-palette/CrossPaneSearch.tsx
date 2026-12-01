@@ -37,7 +37,8 @@ export function formatMtime(secs: number): string {
     return clockOf(d.getTime());
   }
   if (ageDays < 7) {
-    return d.toLocaleDateString("pl-PL", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    // B712: the app is English; the weekday was Polish ("pon., 14:20")
+    return `${d.toLocaleDateString("en-US", { weekday: "short" })} ${clockOf(d.getTime())}`;
   }
   return d.toLocaleDateString("pl-PL", { month: "2-digit", day: "2-digit" });
 }
