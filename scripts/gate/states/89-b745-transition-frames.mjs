@@ -64,3 +64,48 @@ await step("89-b749-resume-frames-dark", {
     if (bad.length) throw new Error(`b749: ${bad.length} frame(s) of the resumed pane with neither its history nor a loading state, first at +${bad[0].t} ms`);
   },
 });
+
+// B721 audit (part 4, 1.12): more core flows; both measured clean (0 bare), so asserted.
+// - a send: from the frame the composer empties until his message shows in the conversation, every
+//   frame is a gap (neither the text in the box nor the bubble).
+// - a minimize: from the frame the pane leaves the grid until its chip is in the dock.
+import { spawnAndStream as spawnFrames } from "../harness.mjs";
+import { sid as frameSid, convo as frameConvo } from "../fixtures.mjs";
+
+await step("89-b721-send-frames-dark", {
+  theme: "dark",
+  width: 1400,
+  drive: async (p) => {
+    await spawnFrames(frameConvo.slice(0, 4), frameSid)(p);
+    await settle(p, 500);
+    const box = p.locator("[data-testid='composer']").first();
+    await box.click({ force: true });
+    await box.fill("Frames probe: check the notes");
+    await startFrames(p, { probe: { empty: "[data-testid='composer']:placeholder-shown", bubble: "text:Frames probe: check the notes" }, ms: 2000 });
+    await p.keyboard.press("Enter");
+    await settle(p, 2300);
+    const frames = await stopFrames(p);
+    const bad = bareFrames(frames, { from: (f) => f.empty, until: (f) => f.bubble, ok: () => false });
+    console.log(`    b721 send: ${framesSummary(frames, bad)}; bubble seen: ${frames.some((f) => f.bubble)}`);
+    if (!frames.some((f) => f.bubble)) throw new Error("b721: the sent message never showed");
+    if (bad.length) throw new Error(`b721: ${bad.length} frame(s) with neither the text in the box nor the bubble, first at +${bad[0].t} ms`);
+  },
+});
+
+await step("89-b721-minimize-frames-dark", {
+  theme: "dark",
+  width: 1400,
+  drive: async (p) => {
+    await spawnFrames(frameConvo.slice(0, 4), frameSid)(p);
+    await p.keyboard.press("Control+Shift+T");
+    await settle(p, 800);
+    await startFrames(p, { probe: { panes: ".lc-grid > .lc-pane:not([data-minimized]) + .lc-pane:not([data-minimized])", chip: "[data-testid='dock-chip'], [data-minimized='1']" }, ms: 2000 });
+    await p.locator(".lc-grid > .lc-pane:not([data-minimized]) [data-testid='pane-minimize']").last().click({ force: true });
+    await settle(p, 2300);
+    const frames = await stopFrames(p);
+    const bad = bareFrames(frames, { from: (f) => !f.panes, until: (f) => f.chip, ok: () => false });
+    console.log(`    b721 minimize: ${framesSummary(frames, bad)}; chip seen: ${frames.some((f) => f.chip)}`);
+    if (!frames.some((f) => f.chip)) throw new Error("b721: the minimized pane never showed in the dock or the sidebar");
+    if (bad.length) throw new Error(`b721: ${bad.length} frame(s) with the pane in neither the grid nor the dock, first at +${bad[0].t} ms`);
+  },
+});
