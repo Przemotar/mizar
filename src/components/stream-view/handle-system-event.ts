@@ -12,7 +12,7 @@ import { openCompactCard, updateCompactCard, type StreamEventContext } from "./e
 import { useMessageDeliveryStore } from "@/stores/messageDeliveryStore";
 import { ptyClearInputLine } from "@/lib/pty-auto-write";
 import { NOT_READY_NOTICE } from "@/lib/startup-notice";
-import { conversationClearedNotice, takeLocalClear } from "@/lib/conversation-cleared";
+import { conversationClearedNotice, takeLocalClear, conversationBranchedNotice } from "@/lib/conversation-cleared";
 import { appendPluginNotice, parsePluginNotice } from "@/lib/plugin-notice";
 import { appendStartHook } from "@/lib/start-hooks";
 import { turnSignal } from "./pane-machine";
@@ -51,9 +51,41 @@ export function sessionContinuedNotice(newId: string): string {
 
 type SystemStreamEvent = Extract<StreamJsonEvent, { type: "system" }>;
 
+/** The fields the system records' subtypes carry, read loosely (Claude Code adds subtypes and fields). */
+interface LooseSystemEvent {
+  subtype?: string;
+  model?: string;
+  version?: unknown;
+  cwd?: string;
+  tools?: unknown[];
+  mcp_servers?: unknown[];
+  plugins?: unknown[];
+  description?: string;
+  task_type?: string;
+  status?: unknown;
+  summary?: string;
+  outcome?: string;
+  exit_code?: unknown;
+  hook_name?: string;
+  hook_event?: string;
+  stderr?: unknown;
+  content?: unknown;
+  originalModel?: string;
+  fallbackModel?: string;
+  persistedAsDefault?: boolean;
+  error?: { message?: unknown };
+  message?: unknown;
+  retryAttempt?: unknown;
+  maxRetries?: unknown;
+  continued_in?: unknown;
+  was?: unknown;
+  now?: unknown;
+  name?: string;
+}
+
 export function handleSystemEvent(ctx: StreamEventContext, evt: SystemStreamEvent): void {
   const { tab, sessionId, setInitInfo, setPtyActivity, setStuckTurn, dispatchAuq, appendSystemMsg } = ctx;
-  const anyEvt = evt as any;
+  const anyEvt = evt as LooseSystemEvent;
   const subtype = anyEvt.subtype ?? "unknown";
   if (subtype === "init") {
     setInitInfo({
@@ -323,6 +355,11 @@ ${String(anyEvt.content)}`);
   // B483: `/clear` (a plugin's, or one typed in Raw terminal) started a new conversation; the tail
   // follows it. The pane clears as Claude Code's screen does - unless the composer's own `/clear`
   // just did that and said so.
+  // B736: `/branch` - the tail continues in the branch (the copied history skipped); nothing is cleared.
+  if (subtype === "session_branched") {
+    appendSystemMsg(conversationBranchedNotice(String(anyEvt.was ?? ""), String(anyEvt.now ?? "")));
+    return;
+  }
   if (subtype === "session_cleared") {
     if (sessionId && takeLocalClear(sessionId)) return;
     window.dispatchEvent(new CustomEvent("lc-clear-view", { detail: { sessionId } }));

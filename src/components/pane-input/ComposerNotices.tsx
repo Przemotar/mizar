@@ -9,7 +9,9 @@ import { popStash, stashCount } from "@/lib/draft-store";
 import { formatShortcut } from "@/lib/platform-keys";
 import { useComposerStore } from "@/stores/composerStore";
 import type { Tab } from "@/stores/tabsStore";
-import { SquareTerminal } from "lucide-react";
+import { Snowflake, SquareTerminal } from "lucide-react";
+import type { ColdSendLine } from "@/lib/cold-send";
+import "./cold-send.css";
 import { openSessionTerminal } from "@/lib/open-session-terminal";
 
 export interface StashChipArgs {
@@ -246,6 +248,24 @@ export function renderQuestionLock({
           OWN hint line ("Enter to select · ↑↓ navigate · Esc to cancel"). This line said the same
           thing a third time and is gone; the park button above stays, and only while there is
           unsent text to park. */}
+    </div>
+  );
+}
+
+/** B635 (his pick V3): the first Enter on a big session whose prompt cache is gone - one line above
+ *  the field with the re-read and its cost; the next Enter sends, Esc takes it down (the draft stays). */
+export function renderColdSendLine(line: ColdSendLine | undefined) {
+  if (!line) return null;
+  return (
+    <div className="lc-cold-send" role="status" data-testid="cold-send-line">
+      <Snowflake size={13} aria-hidden className="ic" />
+      <span className="fill">
+        {line.idle ? `Cold for ${line.idle}: ` : "Prompt cache cold: "}this send re-reads <b>{line.tokens}</b> tokens,{" "}
+        <b>{line.credits}</b> ({line.usd} at API prices).
+      </span>
+      <span className="keys">
+        <kbd className="lc-kbd">↵</kbd> send · <kbd className="lc-kbd">Esc</kbd> keep draft
+      </span>
     </div>
   );
 }

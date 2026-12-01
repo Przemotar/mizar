@@ -41,61 +41,6 @@ export function hunksToTexts(hunks: unknown): { oldText: string; newText: string
   return { oldText: oldLines.join("\n"), newText: newLines.join("\n"), added, removed };
 }
 
-export interface AppliedPatch {
-  oldText: string;
-  newText: string;
-  added: number;
-  removed: number;
-  /** true when `originalFile` supplied the left side (the whole file, not just the hunks). */
-  fromOriginalFile: boolean;
-}
-
-/**
- * The patch that was ACTUALLY APPLIED, from the result.
- *
- * Until now the Edit widget diffed `old_string` against `new_string` from the tool INPUT — what the
- * agent ASKED for. When CC normalises whitespace or the edit lands at a different offset, the input
- * and the applied change are not the same thing, and the result is the one that is true.
- */
-export function parseAppliedPatch(meta: Record<string, unknown> | undefined): AppliedPatch | null {
-  if (!meta) return null;
-  const patch = meta.structuredPatch;
-  if (!Array.isArray(patch) || patch.length === 0) return null;
-  const { oldText, newText, added, removed } = hunksToTexts(patch);
-  if (added === 0 && removed === 0) return null;
-  return { oldText, newText, added, removed, fromOriginalFile: false };
-}
-
-/** `userModified` — CC's flag for "the file changed on disk after the agent edited it". */
-export function userModifiedAfterEdit(meta: Record<string, unknown> | undefined): boolean {
-  return meta?.userModified === true;
-}
-
-export interface BashRunNotes {
-  /** "timed out after 120s -> moved to background" */
-  timeout: string | null;
-  /** CC's own words for what the exit code meant, e.g. "No matches found". */
-  returnCode: string | null;
-  backgroundTaskId: string | null;
-}
-
-/** Null when the command finished normally — which is the overwhelmingly common case. */
-export function bashRunNotes(meta: Record<string, unknown> | undefined): BashRunNotes | null {
-  if (!meta) return null;
-  const ms = typeof meta.timedOutAfterMs === "number" ? meta.timedOutAfterMs : null;
-  const backgroundTaskId = typeof meta.backgroundTaskId === "string" ? meta.backgroundTaskId : null;
-  const returnCode =
-    typeof meta.returnCodeInterpretation === "string" && meta.returnCodeInterpretation.trim()
-      ? meta.returnCodeInterpretation.trim()
-      : null;
-  const timeout =
-    ms === null
-      ? null
-      : `timed out after ${Math.round(ms / 1000)}s${backgroundTaskId ? " -> moved to background" : ""}`;
-  if (!timeout && !returnCode && !backgroundTaskId) return null;
-  return { timeout, returnCode, backgroundTaskId };
-}
-
 export interface AgentDispatchResult {
   agentId: string | null;
   /** true when this call RESUMED an existing worker rather than starting a new one. */

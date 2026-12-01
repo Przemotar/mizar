@@ -15,15 +15,9 @@ import { groupActions, computeUnitKeys } from "@/lib/action-grouping";
 import { buildDisplayRows, collapseBackgroundTurns, findBackgroundTurns } from "@/lib/background-turns";
 import { taskNotificationGroups } from "@/lib/task-notification-groups";
 import { isAgentNotification, monitorNoticeOf, monitorPayloadsLine, parseTaskNotification } from "@/lib/task-notification";
-import {
-  backgroundCountLabel,
-  isExpired,
-  runningBackgroundCommands,
-  startedInThisProcess,
-} from "@/lib/background-commands";
+import { startedInThisProcess } from "@/lib/background-commands";
 import { rowStat, rowTitle } from "@/lib/conversation-new";
 import { deriveActiveSubagents } from "@/lib/subagent-list";
-import { formatTokensBare } from "@/lib/subagent-row";
 import { extractLiveReply } from "@/lib/pty-reply";
 
 const T0 = Date.parse("2026-11-08T10:00:00Z");
@@ -55,21 +49,6 @@ function monitorUse(at: number): RenderedMessage {
   );
 }
 
-function shellUse(at: number, id = "bsh00001"): RenderedMessage {
-  return msg(
-    "assistant",
-    [
-      {
-        type: "tool_use",
-        toolUseId: `toolu_${id}`,
-        toolName: "Bash",
-        input: { command: "sleep 75", description: "Sleep 75 seconds", run_in_background: true },
-        result: { isError: false, content: `Command running in background with ID: ${id}. Output is being written to: /mock/tasks/${id}.output.` },
-      } as RenderedBlock,
-    ],
-    at,
-  );
-}
 
 function event(n: number, at: number): RenderedMessage {
   const text = `<task-notification>\n<task-id>${MON}</task-id>\n<summary>Monitor event: "${DESC}"</summary>\n<event>tick ${n}</event>\n</task-notification>`;
@@ -140,15 +119,6 @@ describe("B492 finding 2 - the Monitor tool row is the monitor's start, with its
   });
 });
 
-describe("B492 finding 3 - shells and monitors are counted apart, in Claude Code's words", () => {
-  it("a monitor runs until its end, not until its first event", () => {
-    seq = 0;
-    const started = [shellUse(T0), monitorUse(T0 + 500)];
-    expect(backgroundCountLabel(runningBackgroundCommands([...started, event(1, T0 + 2000), event(2, T0 + 4000)]))).toBe("1 shell, 1 monitor");
-    expect(backgroundCountLabel(runningBackgroundCommands([...started, event(1, T0 + 2000), streamEnded(T0 + 9000)]))).toBe("1 shell");
-    expect(backgroundCountLabel([{ kind: "shell" }, { kind: "shell" }])).toBe("2 shells");
-  });
-});
 
 describe("B492 finding 4 - the tray lists a background agent as soon as its call returns", () => {
   it("an ack in an ARRAY of text blocks is a launch, not a finish", () => {
@@ -167,11 +137,6 @@ describe("B492 finding 4 - the tray lists a background agent as soon as its call
       T0,
     );
     expect(deriveActiveSubagents([m]).map((s) => s.title)).toEqual(["Run a mock sleep"]);
-  });
-
-  it("an agent with no usage read yet shows no bare 0", () => {
-    expect(formatTokensBare(0)).toBe("");
-    expect(formatTokensBare(31_800)).toBe("31.8k");
   });
 });
 
@@ -241,21 +206,3 @@ describe("B492 review - the live mirror and Monitor rows", () => {
   });
 });
 
-describe("B492 review - background ends per envelope, monitors expire", () => {
-  it("one block holding a monitor event and a shell completion ends only the shell", () => {
-    seq = 0;
-    const text =
-      `<task-notification>\n<task-id>${MON}</task-id>\n<summary>Monitor event: "${DESC}"</summary>\n<event>tick 3</event>\n</task-notification>\n` +
-      `<task-notification>\n<task-id>bsh00001</task-id>\n<status>completed</status>\n<summary>Background command "Sleep 75 seconds" completed (exit code 0)</summary>\n</task-notification>`;
-    const both = msg("user", [{ type: "text", text }], T0 + 3000, "notification");
-    expect(backgroundCountLabel(runningBackgroundCommands([shellUse(T0), monitorUse(T0 + 500), both]))).toBe("1 monitor");
-  });
-
-  it("a non-persistent monitor is over at its start + timeout; a persistent one never", () => {
-    const [mon] = runningBackgroundCommands([monitorUse(T0)]);
-    expect(mon!.timeoutMs).toBe(120000);
-    expect(isExpired(mon!, T0 + 119_000)).toBe(false);
-    expect(isExpired(mon!, T0 + 120_000)).toBe(true);
-    expect(isExpired({ startedAt: T0, timeoutMs: null }, T0 + 9e9)).toBe(false);
-  });
-});

@@ -350,7 +350,7 @@ fn handle_orchestrator_request(mut request: tiny_http::Request, app: tauri::AppH
         }
         "/orchestrator/sessions" => {
             let registry = app.state::<crate::SessionRegistry>();
-            let list = crate::sessions::list_active_sessions(registry);
+            let list = crate::sessions::active_sessions(&registry);
             respond_json(
                 request,
                 200,
@@ -464,9 +464,11 @@ fn handle_orchestrator_request(mut request: tiny_http::Request, app: tauri::AppH
                 .lock()
                 .get(&parsed.session_id)
                 .map(|h| h.lock().bypass);
+            // SEC F: and a session that shows a question or a permission prompt, by its screen state.
             if let Some((code, body)) = outside_write_refusal_reply(
                 &parsed.text,
                 session_bypass,
+                crate::status_api::session_asks(&parsed.session_id),
                 crate::spawn_policy::external_bypass_allowed(&app),
             ) {
                 log::warn!("orchestrator write into {} refused: {body}", parsed.session_id);
@@ -509,16 +511,22 @@ pub(crate) fn spawn_error_reply(error: &str) -> (u16, String) {
 }
 
 /// B419: whether `/orchestrator/write` refuses, and its answer. The text first (round 2: a `!` shell
-/// line or a control character, 400, whatever the session), then the session's mode (403 while the
-/// setting is off and it skips, or may skip, permission prompts). `session_bypass` is `None` for a
-/// session that is not in the registry (the write then fails on its own, as before).
+/// line or a control character, 400, whatever the session), then SEC F the screen (409 while the
+/// setting is off and the session's pane shows a question or a permission prompt: `asking`, from
+/// [`crate::status_api::session_asks`]), then the session's mode (403 while the setting is off and
+/// it skips, or may skip, permission prompts). `session_bypass` is `None` for a session that is not
+/// in the registry (the write then fails on its own, as before).
 pub(crate) fn outside_write_refusal_reply(
     text: &str,
     session_bypass: Option<Option<bool>>,
+    asking: bool,
     allowed: bool,
 ) -> Option<(u16, String)> {
     if let Some(reason) = crate::spawn_policy::outside_write_text_refusal(text) {
         return Some((400, crate::spawn_policy::text_refusal_json(&reason)));
+    }
+    if let Some(reason) = crate::spawn_policy::outside_write_asking_refusal(asking, allowed) {
+        return Some((409, crate::spawn_policy::asking_refusal_json(&reason)));
     }
     let reason = crate::spawn_policy::outside_write_refusal(session_bypass?, allowed)?;
     Some((403, crate::spawn_policy::refusal_json(&reason)))
@@ -1132,7 +1140,7 @@ mod b419_spawn_reply_tests {
     #[test]
     fn an_outside_write_is_refused_for_shell_lines_keys_and_bypass_sessions() {
         let code = |text: &str, bypass: Option<Option<bool>>, allowed: bool| {
-            outside_write_refusal_reply(text, bypass, allowed).map(|(c, _)| c)
+            outside_write_refusal_reply(text, bypass, false, allowed).map(|(c, _)| c)
         };
         assert_eq!(code("next step", Some(Some(false)), false), None);
         assert_eq!(code("!curl x", Some(Some(false)), true), Some(400));
@@ -1145,8 +1153,55 @@ mod b419_spawn_reply_tests {
             None,
             "an unknown session fails on its own"
         );
-        let (_, body) = outside_write_refusal_reply("next", Some(Some(true)), false).unwrap();
+        let (_, body) = outside_write_refusal_reply("next", Some(Some(true)), false, false).unwrap();
         assert!(body.contains("BYPASS_PERMISSIONS_REFUSED"));
+    }
+
+    // SEC F (security review 27.11, D0028): a session whose pane shows a question or a permission
+    // prompt (the screen state, not the text) takes no text from outside unless the setting is on.
+    #[test]
+    fn sec_f_an_outside_write_into_a_session_that_asks_is_refused_unless_the_setting_is_on() {
+        use crate::status_api::record_asking;
+        let mut map = Default::default();
+        // s1 asks in a detached window and in the main one; s2 asked and was answered.
+        record_asking(&mut map, "s1", "detached_alpha/t1", true);
+        record_asking(&mut map, "s1", "main/t2", true);
+        record_asking(&mut map, "s2", "main/t3", true);
+        record_asking(&mut map, "s2", "main/t3", false);
+        let slots_ask = crate::status_api::asks_in;
+        assert!(slots_ask(&map, "s1"));
+        assert!(!slots_ask(&map, "s2"), "an answered prompt asks nothing");
+        assert!(
+            !slots_ask(&map, "s3"),
+            "a session with no pane is not known to ask"
+        );
+        record_asking(&mut map, "s1", "main/t2", false);
+        assert!(slots_ask(&map, "s1"), "the other pane still shows the prompt");
+        let shown = map;
+
+        let reply = |asking: bool, allowed: bool| {
+            outside_write_refusal_reply("yes", Some(Some(false)), asking, allowed)
+        };
+        let (code, body) = reply(slots_ask(&shown, "s1"), false).expect("a session that asks refuses");
+        assert_eq!(code, 409);
+        let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(v["error"], "SESSION_ASKS");
+        assert_eq!(v["setting"], "allowExternalBypass");
+        assert_eq!(
+            reply(slots_ask(&shown, "s1"), true),
+            None,
+            "the setting on lets it through"
+        );
+        assert_eq!(
+            reply(slots_ask(&shown, "s2"), false),
+            None,
+            "a working session takes it"
+        );
+        // A refused text stays a 400 whatever the screen shows.
+        assert_eq!(
+            outside_write_refusal_reply("!rm x", Some(Some(false)), true, false).map(|(c, _)| c),
+            Some(400)
+        );
     }
 
     // B419 review 5: a refusal from the outside gate (or from inside the spawn, an outside resume

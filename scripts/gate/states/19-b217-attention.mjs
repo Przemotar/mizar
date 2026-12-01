@@ -16,7 +16,7 @@
 // under the hidden panel's corner.
 import { sid, convo, B30_SCREENS, B14_BG_START, sandboxSubagent } from "../fixtures.mjs";
 import { step, spawnAgent, spawnAndStream, settle } from "../harness.mjs";
-import { emit } from "../helpers.mjs";
+import { emit, sessionRowOf } from "../helpers.mjs";
 
 // the app's clock, movable: a pane "works" for 25 s without the gate waiting 25 s (as B88_CLOCK)
 const CLOCK = `(() => { const real = Date.now.bind(Date); Date.now = () => real() + (window.__clockOffset || 0); })();`;
@@ -29,7 +29,7 @@ const pressIn = async (p, i) => {
 };
 // make pane i the active one (a press in its conversation only marks it seen): its Open sessions row
 const goTo = async (p, i) => {
-  await p.locator("[data-testid='sidebar-session-row']").nth(i).click({ force: true });
+  await (await sessionRowOf(p, i)).click({ force: true });
   await settle(p, 300);
 };
 const send = async (p, i, text) => {
@@ -301,6 +301,12 @@ for (const theme of ["dark", "light"]) {
       // B250 B21: the seen pane says a quiet "idle" (owner pick 2026-10-19), still with no warmth.
       must(re && re.attn === "quiet" && !re.warm && (re.text ?? "") === "idle", "b217-grid", "the seen your-turn pane is plain", re);
       // B241: the rows carry the panes' light - alpha's warm (and dipping, a question), beta's band
+      // (B628: beta works, so its row sits in the "1 working" fold - opened to read it)
+      const fold = p.locator("[data-testid='inbox-fold-working'][aria-expanded='false']");
+      if ((await fold.count()) > 0) {
+        await fold.first().click();
+        await settle(p, 200);
+      }
       const rs = await rows(p);
       const rowOf = (name) => rs.find((r) => r.text.includes(name));
       must(/gradient/.test(rowOf("alpha")?.image ?? "") && rowOf("alpha")?.anim === "lc-b241-dip", "b217-grid", "the question row is warm and dips", rowOf("alpha"));

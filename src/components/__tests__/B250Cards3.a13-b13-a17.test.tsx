@@ -22,7 +22,7 @@ import { bannerModel, useLiveModelStore } from "@/stores/liveModelStore";
 import { handleUserEvent } from "@/components/stream-view/handle-user-event";
 import { handleSystemEvent } from "@/components/stream-view/handle-system-event";
 import type { StreamEventContext } from "@/components/stream-view/event-context";
-import { withTurnOwner } from "@/test-utils/turn-owner";
+import { withTurnOwner } from "@/__tests__/helpers/turn-owner";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
 
 afterEach(cleanup);

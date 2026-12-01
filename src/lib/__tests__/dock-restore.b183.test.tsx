@@ -9,7 +9,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, cleanup, act } from "@testing-library/react";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import { restoreFromDock } from "@/lib/dock-flight";
-import { SessionRowList, joinedSessions, type SessionRow } from "@/components/sidebar/SidebarSessions";
+import { joinedSessions, type SessionRow } from "@/components/sidebar/SidebarSessions";
+import { SessionInbox } from "@/components/sidebar/SessionInbox";
 import { settleAfterJump, JUMP_SETTLE_PX } from "@/components/claude/messages/transcript-scroll";
 
 const tab = (tabId: string, minimized = false): Tab => ({ tabId, agentId: "alpha", label: "alpha", status: "ready", overrides: {}, session: null, minimized });
@@ -96,11 +97,11 @@ describe("B183 (19) - a new Open sessions row rises in", () => {
       const a = tab("r-a");
       useTabsStore.setState({ tabs: [a] });
       vi.setSystemTime(Date.now() + 5000); // a has been open a while
-      const { rerender, container } = render(<SessionRowList rows={rows([a])} color={() => "var(--fg-muted)"} />);
+      const { rerender, container } = render(<SessionInbox rows={rows([a])} color={() => "var(--fg-muted)"} />);
       expect(container.querySelector(".lc-sb-session")!.classList.contains("lc-enter-rise")).toBe(false);
       const b = tab("r-b");
       act(() => useTabsStore.setState({ tabs: [a, b] }));
-      rerender(<SessionRowList rows={rows([a, b])} color={() => "var(--fg-muted)"} />);
+      rerender(<SessionInbox rows={rows([a, b])} color={() => "var(--fg-muted)"} />);
       const [ra, rb] = [...container.querySelectorAll(".lc-sb-session")];
       expect(ra!.classList.contains("lc-enter-rise")).toBe(false);
       expect(rb!.classList.contains("lc-enter-rise")).toBe(true);

@@ -395,11 +395,31 @@ for (const theme of ["light", "dark"]) {
 
 // B614: the last install did not land (the first check after the restart says so, under the offer)
 await step("165-b143-settings-updates-dark", {
-  extraInit: b143Init('window.__mockDownloadHangs = true; window.__mockUpdateCheck.failed_install = "0.2.0";'),
+  extraInit: b143Init('window.__mockDownloadHangs = true; window.__mockUpdateCheck.failed_install = "0.2.0"; window.__mockCcUpdate = { installed: "2.1.332", channel: "latest", available: "2.1.340", error: null }; window.__mockBetaCheck = { kind: "available", current: "0.1.52", version: "0.2.1-beta.2", notes: "A beta fix", date: "2026-11-26T09:00:00Z" };'),
   drive: async (p) => {
     await b143Check(p);
     await mustSee(p, "[data-testid='release-update-panel'] [data-testid='update-notes']", "what's new on the Updates page");
     await mustSee(p, "[data-testid='release-update-panel'] [data-testid='release-update-failed-install']", "the update that did not install");
+    // B627: Claude Code's own row under it: a newer version on its channel, updated by claude update
+    // B630: the opt-in beta channel - picking Beta asks the feed again, with the channel
+    await p.locator("[data-testid='update-channel'] [role='radio']", { hasText: "Beta" }).click();
+    await settle(p, 500);
+    const asked = await p.evaluate(() => window.__updateChecks ?? []);
+    const head630 = (await p.locator("[data-testid='release-update-status']").textContent()) ?? "";
+    if (asked.at(-1) !== "beta" || !/0\.2\.1-beta\.2 is available/.test(head630)) throw new Error(`b630: Beta did not ask the beta feed: ${JSON.stringify({ asked, head630 })}`);
+    await p.evaluate(() => window.localStorage.getItem("lc-update-channel")).then((v) => {
+      if (v !== '"beta"') throw new Error(`b630: the channel is not kept: ${v}`);
+    });
+    await mustSee(p, "[data-testid='cc-update-run']", "Update Claude Code");
+    const head = (await p.locator("[data-testid='cc-update-status']").textContent()) ?? "";
+    if (head !== "Claude Code 2.1.340 is available") throw new Error(`b627: the Claude Code row says "${head}"`);
+    await p.locator("[data-testid='cc-update-run']").click();
+    await settle(p, 500);
+    const after = (await p.locator("[data-testid='cc-update-status']").textContent()) ?? "";
+    const runs = await p.evaluate(() => window.__ccUpdateRuns ?? 0);
+    if (runs !== 1 || after !== "Up to date") throw new Error(`b627: after the update: runs ${runs}, "${after}"`);
+    await mustSee(p, "[data-testid='cc-update-result']", "what claude update said");
+    await p.locator("[data-testid='cc-update-panel']").scrollIntoViewIfNeeded();
   },
 });
 

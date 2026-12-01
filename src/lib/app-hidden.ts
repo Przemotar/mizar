@@ -106,8 +106,10 @@ export function setWindowMinimized(next: boolean): void {
   update();
 }
 
-/** Called with the new value each time `isAppHidden()` changes. Returns the unsubscribe. */
+/** Called with the new value each time `isAppHidden()` changes. Returns the unsubscribe. I0048: the
+ *  page's own visibility is followed from the first subscriber on (a window without App's watch). */
 export function subscribeAppHidden(l: (hidden: boolean) => void): () => void {
+  if (listeners.size === 0 && typeof document !== "undefined") document.addEventListener("visibilitychange", update);
   listeners.add(l);
   return () => {
     listeners.delete(l);

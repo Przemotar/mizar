@@ -137,6 +137,9 @@ type LimitKey = "five_hour" | "seven_day";
  * one window usage only grows: the latest window wins, then the highest figure, then the newest
  * write. A window whose reset has passed holds no current figure and is skipped; so is a figure
  * without a reset in a stale reading (nothing would ever expire it).
+ * mizar-7d-stale (his report 27.11): a live reading beats a stale one first. "Usage only grows" does
+ * not hold across a reset Anthropic grants inside the window: a closed session's day-old 98 % beat
+ * a live session's 37 % in the same 7-day window and the gauge showed the old figure as current.
  */
 function bestFor(readings: StatuslineReading[], key: LimitKey, nowMs: number): StatuslineReading | null {
   let best: StatuslineReading | null = null;
@@ -147,6 +150,12 @@ function bestFor(readings: StatuslineReading[], key: LimitKey, nowMs: number): S
     const parsed = w.resets_at ? Date.parse(w.resets_at) : NaN;
     const reset = Number.isFinite(parsed) ? parsed : -Infinity;
     if (reset === -Infinity ? r.stale : reset <= nowMs) continue;
+    if (best && Boolean(r.stale) !== Boolean(best.stale)) {
+      if (r.stale) continue; // a live figure is never replaced by a closed session's
+      best = r;
+      bestReset = reset;
+      continue;
+    }
     if (best) {
       const bestPct = best.rate_limits[key].pct as number;
       const same =

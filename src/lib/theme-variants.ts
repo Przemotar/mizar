@@ -3,6 +3,8 @@
 // named variants (Solarized Dark, Nord, Dracula, Gruvbox Dark, Claude Code) are gone. A stored id
 // from an older version is mapped to dark or light by `migrateStoredVariant` and written back once.
 
+import { emitEvent, listenEvent } from "@/lib/tauri";
+
 export type ThemeVariant = "dark-stone" | "light-stone";
 
 const STORAGE_KEY = "cl-theme-variant-v1";
@@ -81,9 +83,7 @@ export function applyVariant(variant: ThemeVariant, persist = true): void {
   window.dispatchEvent(new CustomEvent("lc-theme-variant-changed", { detail: { variant } }));
   // Audit M12 (s850): tell the OTHER windows (detached subagent / session windows).
   if (persist) {
-    void import("@tauri-apps/api/event")
-      .then(({ emit }) => emit(THEME_BROADCAST, variant))
-      .catch(() => {});
+    emitEvent(THEME_BROADCAST, variant).catch(() => {});
   }
 }
 
@@ -105,19 +105,10 @@ export function followThemeAcrossWindows(): () => void {
     if (e.key === STORAGE_KEY) apply(e.newValue);
   };
   window.addEventListener("storage", onStorage);
-  let unlisten: (() => void) | null = null;
-  let disposed = false;
-  void import("@tauri-apps/api/event")
-    .then(({ listen }) => listen<string>(THEME_BROADCAST, (e) => apply(e.payload)))
-    .then((u) => {
-      if (disposed) u();
-      else unlisten = u;
-    })
-    .catch(() => {});
+  const unlisten = listenEvent<string>(THEME_BROADCAST, apply, () => {});
   return () => {
-    disposed = true;
     window.removeEventListener("storage", onStorage);
-    unlisten?.();
+    unlisten();
   };
 }
 

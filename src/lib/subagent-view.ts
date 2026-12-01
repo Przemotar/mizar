@@ -157,20 +157,6 @@ export function subagentStateEvent(agentId: string): string {
   return `subagent-state:${agentId}`;
 }
 
-/**
- * Classify a subagent from the PARENT's record of the dispatch (a `tool_result` = returned, `isError`
- * = failed) and whether the child has written anything. NOT from the child's silence: a stopped
- * transcript looks like a long tool call (measured max gap 417 s).
- */
-export function classifySubagent(args: {
-  /** the dispatch's `tool_result`, if the parent transcript has one yet. */
-  result?: { isError: boolean } | null;
-  hasTranscript: boolean;
-}): SubagentState {
-  if (args.result) return args.result.isError ? "failed" : "finished";
-  return args.hasTranscript ? "running" : "no-transcript";
-}
-
 /** Human label per state — one home, so the strip and the viewer header cannot drift apart. */
 export const SUBAGENT_STATE_LABEL: Record<SubagentState, string> = {
   running: "running",
@@ -180,22 +166,3 @@ export const SUBAGENT_STATE_LABEL: Record<SubagentState, string> = {
   "no-transcript": "no transcript yet",
 };
 
-/**
- * Match a row of CC's OWN agents strip (type + activity text, no id) to a subagent file. `null`
- * unless unambiguous: a wrong match would open someone else's transcript; the row stays inert.
- */
-export function matchTuiRowToEntry(
-  row: { type: string; activity: string },
-  entries: SubagentEntry[],
-): SubagentEntry | null {
-  const activity = row.activity.trim();
-  if (!activity) return null;
-  // CC truncates the description to the strip's width: compare by prefix in both directions.
-  const candidates = entries.filter((e) => {
-    if (e.agent_type && e.agent_type !== row.type) return false;
-    const d = (e.description ?? "").trim();
-    if (!d) return false;
-    return d.startsWith(activity) || activity.startsWith(d);
-  });
-  return candidates.length === 1 ? candidates[0]! : null;
-}

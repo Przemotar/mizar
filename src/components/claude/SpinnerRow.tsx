@@ -12,6 +12,7 @@ import { useAppHidden } from "@/lib/app-hidden";
 import { useSharedNow } from "@/lib/shared-clock";
 import { TEARDROP_ASTERISK } from "@/lib/claude-figures";
 import { ccDetailOrder, type PtyCompactProgress } from "@/lib/pty-activity";
+import { formatTokensCompact } from "@/lib/statusline-bridge";
 
 interface Props {
   startedAt: number;
@@ -200,10 +201,10 @@ export function SpinnerRow({ startedAt, inputTokens, outputTokens, effort, phase
           <>
             ({formatDuration(elapsed)}
             {inputTokens !== undefined && inputTokens > 0 && (
-              <> · ↑ {formatTokens(inputTokens)}</>
+              <> · ↑ {formatTokensCompact(inputTokens)}</>
             )}
             {outputTokens !== undefined && outputTokens > 0 && (
-              <> ↓ {formatTokens(outputTokens)}</>
+              <> ↓ {formatTokensCompact(outputTokens)}</>
             )}
             {isThinking && effort && effort !== "auto" ? (
               <> · thinking with {effort} effort</>
@@ -308,11 +309,6 @@ export function CompactProgressRow({ progress }: { progress: PtyCompactProgress 
       </div>
     </div>
   );
-}
-
-function formatTokens(n: number): string {
-  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
-  return String(n);
 }
 
 // T617: claude's TUI emits raw "Ns" even past a minute (e.g. "166s"). Format to m/h.

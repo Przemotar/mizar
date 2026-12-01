@@ -1,5 +1,5 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { paneWatched, useCcFocusReport } from "@/lib/cc-focus";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { focusReportTarget, paneWatched, useCcFocusReport } from "@/lib/cc-focus";
 import { useAppHidden } from "@/lib/app-hidden";
 import { openSessionTerminal } from "@/lib/open-session-terminal";
 import { paneEnterProps } from "@/lib/pane-enter";
@@ -8,14 +8,6 @@ import { useActivityLineStore } from "@/stores/activityLineStore";
 import { REPO_STACK_PX, sameSidePanelModes, sidePanelMode } from "@/lib/narrow-layout";
 import { isShortPane } from "@/lib/pane-density";
 import { closeTabWithConfirm } from "@/lib/close-guard";
-import { crossedQuotaThreshold, isAnnouncedTurnEnd, isNewWorkerReport, loadAttentionSettings, shouldNotify, type AttentionEvent, type AttentionSettings } from "@/lib/attention";
-import { createToastFolder } from "@/lib/toast-fold";
-import { currentAskText } from "@/lib/ask-text";
-import { quietSilences, useQuietRulesStore } from "@/lib/quiet-rules";
-import { tabAgentName } from "@/lib/agent-initials";
-import { useWorkerReportStore } from "@/stores/workerReportStore";
-import { useUsageQuota } from "@/lib/use-usage-quota";
-import { attentionSound } from "@/lib/sound-feedback";
 import { useWindowFocusStore } from "@/stores/windowFocusStore";
 import { ContentWidthColumn } from "./ContentWidthColumn";
 import { useSubagentViewStore, subagentViewTarget } from "@/stores/subagentViewStore";
@@ -24,14 +16,12 @@ import { PaneInput } from "../pane-input/PaneInput";
 import { PaneStatusline } from "./PaneStatusline";
 import { StreamView } from "../stream-view/StreamView";
 import { GRID_TAB_ATTR, usePaneDrag } from "@/lib/use-pane-drag";
-import { lastReplyAt, seenAt, setWarmTrack, usePaneSignalStore, useSeenVersionStore, warmTrack } from "@/stores/paneSignalStore";
+import { lastReplyAt, seenAt, usePaneSignalStore, useSeenVersionStore } from "@/stores/paneSignalStore";
 import { paneSignal } from "@/lib/pane-signal";
 import { useSharedNow } from "@/lib/shared-clock";
 import { installSeenTracking } from "@/lib/seen-tracking";
 import { attentionState } from "@/lib/attention-state";
-import { stepWarmTrack, warmAttrs, warmth } from "@/lib/pane-warmth";
-import { usePaneWarmthStore } from "@/stores/paneWarmthStore";
-import { MOTION_FAST_MS, motionEnabled } from "@/lib/motion";
+import { MOTION_FAST_MS } from "@/lib/motion";
 import { usePresence } from "@/lib/use-presence";
 import { useCcStatusStore } from "@/stores/ccStatusStore";
 import { useLoginStore } from "@/stores/loginStore";
@@ -44,8 +34,10 @@ import { useChangesViewStore } from "@/stores/changesViewStore";
 import { ArtifactsPanel } from "./ArtifactsPanel";
 import { useArtifactsStore } from "@/stores/artifactsStore";
 import { minimizeToDock } from "@/lib/dock-flight";
-import { usePaneMoments } from "./use-pane-moments";
+import { usePaneAttention, BELL_KEY_PREFIX, loadBellEnabled } from "./use-pane-attention";
+import { usePaneWarmth } from "./use-pane-warmth";
 import { SpawningOverlay } from "./SpawningOverlay";
+import { chooseSetup } from "@/lib/worktree-setup";
 import { RecoveryToast, useRecoveryArrival } from "./RecoveryToast";
 import { CopiedChip } from "./CopiedChip";
 import { CopySwap } from "../ui/CopySwap";
@@ -56,29 +48,18 @@ import type { AgentExtended } from "@/lib/agent-extras";
 import type { ClaudeCliOptions } from "@/lib/claude-cli-help";
 import { usePaneActivityStore, derivePaneState, asksDecision } from "@/stores/paneActivityStore";
 import { owedResultsAt } from "@/lib/session-machine";
-import { turnSignal } from "@/components/stream-view/pane-machine";
-import { useQueueStore } from "@/stores/queueStore";
-import { detachTabToWindow, notifyPaneReady, removeProject, updateProject } from "@/lib/tauri";
-import { sendOrReattach } from "@/lib/lost-terminal";
+import { detachTabToWindow, listenEvent, removeProject, updateProject } from "@/lib/tauri";
+import { useHeldDrain } from "./use-held-drain";
 import { removeProjectTitle } from "@/lib/remove-project";
 import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";
 import { confirmInApp } from "@/stores/confirmStore";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { useProjectColorResolver } from "@/lib/use-project-color";
+import { spawnOverlayShown } from "@/lib/spawn-overlay";
 
 // B220: seen is marked in subscriptions, installed once per window before any pane renders.
 installSeenTracking();
 
-// T302b session 123: the per-pane bell toggle persists in localStorage.
-const BELL_KEY_PREFIX = "claude-launcher:notify-pane:";
-function loadBellEnabled(tabId: string): boolean {
-  try {
-    const v = window.localStorage.getItem(BELL_KEY_PREFIX + tabId);
-    return v === null ? true : v === "true";
-  } catch {
-    return true;
-  }
-}
 function saveBellEnabled(tabId: string, enabled: boolean): void {
   try {
     window.localStorage.setItem(BELL_KEY_PREFIX + tabId, String(enabled));
@@ -87,19 +68,6 @@ function saveBellEnabled(tabId: string, enabled: boolean): void {
   }
 }
 
-// T1850: ONE folder for the window, so events of several panes inside the fold window become one
-// toast ("3 sessions need you") and a quota crossing every pane reports is said once.
-const toastFolder = createToastFolder({
-  isFocused: () => useWindowFocusStore.getState().focused,
-  // B433 review: the card's words as they stand when the toast goes, not only when it opened.
-  resolveAsk: currentAskText,
-  send: (t) => {
-    void notifyPaneReady(t.title, t.body, t.tabId, t.sub, t.project).catch((err) => console.warn("[notify_pane_ready] failed", err));
-    void import("@tauri-apps/api/window")
-      .then(({ getCurrentWindow, UserAttentionType }) => getCurrentWindow().requestUserAttention(UserAttentionType.Informational))
-      .catch(() => { /* outside Tauri */ });
-  },
-});
 
 // T1368 F6: no auto-restart (a persistent spawn error looped every 1.5 s); RecoveryToast's manual
 // Restart stays.
@@ -141,6 +109,9 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
   // T350: the recovery toast, shown when the session errors or ends until dismissed or acted on.
   const [recoveryDismissed, setRecoveryDismissed] = useState(false);
 
+  // the label the raw terminal tile opens with is read when it opens: a rename must not re-listen
+  const labelRef = useRef(tab.label);
+  labelRef.current = tab.label;
   useEffect(() => {
     const sid = tab.session?.session_id;
     if (!sid) return;
@@ -149,30 +120,23 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
     // session in one step; the separate window is the tile's pop-out button (B72).
     const onOpenDebug = (e: Event) => {
       if ((e as CustomEvent<{ sessionId?: string }>).detail?.sessionId !== sid) return;
-      useTabsStore.getState().openTerminalTile(sid, tab.label);
+      useTabsStore.getState().openTerminalTile(sid, labelRef.current);
     };
     window.addEventListener("lc-open-debug-terminal", onOpenDebug);
     // s835: the raw terminal docks back from its own WINDOW over the Tauri event bus (a DOM event
     // cannot cross webviews).
-    let unlistenDock: (() => void) | null = null;
-    let dockCancelled = false;
-    void import("@tauri-apps/api/event")
-      .then(({ listen }) =>
-        listen<{ sessionId?: string }>("lc-dock-raw-terminal", (evt) => {
-          if (evt.payload?.sessionId !== sid) return;
-          // s836 point 11: the dock target is a NEW GRID TILE (one form of docking).
-          useTabsStore.getState().openTerminalTile(sid, tab.label);
-        }),
-      )
-      .then((un) => {
-        if (dockCancelled) un();
-        else unlistenDock = un;
-      })
-      .catch((err) => console.warn("dock listener failed", err));
+    const stopDock = listenEvent<{ sessionId?: string }>(
+      "lc-dock-raw-terminal",
+      (payload) => {
+        if (payload?.sessionId !== sid) return;
+        // s836 point 11: the dock target is a NEW GRID TILE (one form of docking).
+        useTabsStore.getState().openTerminalTile(sid, labelRef.current);
+      },
+      (err) => console.warn("dock listener failed", err),
+    );
     return () => {
       window.removeEventListener("lc-open-debug-terminal", onOpenDebug);
-      dockCancelled = true;
-      unlistenDock?.();
+      stopDock();
     };
   }, [tab.session?.session_id, tab.tabId]);
   const showRecoveryToast =
@@ -200,12 +164,13 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
   const asks = usePaneActivityStore((s) => asksDecision(s, tab.tabId));
   // B220: the shared clock (lib/shared-clock), the same tick the left panel's rows and the dock read.
   const now = useSharedNow();
-  // A worktree spawn blocks at once; a plain spawn (usually under a second) only after a short grace
-  // period, so a restart does not flash. B183 (22): the overlay fades out over 120 ms when it ends,
-  // blocking nothing while it fades (Motion Off: gone in one frame).
-  const spawnBlocking =
-    tab.status === "spawning" &&
-    (tab.spawnPhase !== undefined || now - (tab.spawnStartedAt ?? now) > 600);
+  // A worktree spawn and a new session block at once (B744: no bare frame before 'Starting'); a
+  // resume only after a short grace, so a restored pane does not flash. B183 (22): the overlay fades
+  // out over 120 ms when it ends, blocking nothing while it fades (Motion Off: gone in one frame).
+  const spawnBlocking = spawnOverlayShown(
+    { status: tab.status, spawnPhase: tab.spawnPhase, spawnStartedAt: tab.spawnStartedAt, resumeUuid: tab.overrides?.resume_uuid },
+    now,
+  );
   const spawnOverlay = usePresence(spawnBlocking, MOTION_FAST_MS);
   // B430: this pane's Changes view is open (the chip, the end-of-turn link).
   const changesOpen = useChangesViewStore((s) => Boolean(s.byTab[tab.tabId]?.open));
@@ -250,64 +215,7 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
   // drained now would sit above them (A's answer read as the reply to B). `now` ticks, so an owed
   // result that never comes expires here too.
   const resultsOwed = owedResultsAt(activity, now).length;
-  // T302b: auto-send a queued prompt when the pane goes busy -> ready, one per turn.
-  useEffect(() => {
-    if (paneState !== "ready") return;
-    if (resultsOwed > 0) return;
-    // s813: NEVER drain into a pane showing a TUI menu (the CR would answer it; the resume dialog
-    // once became /compact). menuOpen is reactive, so held messages send once it clears.
-    if (menuOpen) return;
-    const sessionId = tab.session?.session_id;
-    if (!sessionId) return;
-    // T1419 #20: the queue is keyed by tabId and survives a session restart, so yesterday's line
-    // fired into a new TUI (the ghost "C"). Items composed for another session are dropped here and
-    // shown, never swallowed.
-    const orphaned = useQueueStore.getState().dropForeign(tab.tabId, sessionId);
-    if (orphaned.length > 0) {
-      setOrphanedQueue((prev) => [...prev, ...orphaned.map((q) => q.text)]);
-    }
-    const queue = useQueueStore.getState().byTab[tab.tabId] ?? [];
-    if (queue.length === 0) return;
-    // 200 ms lets the ready badge render first. shift() is INSIDE the timeout, so an item leaves the
-    // queue only when sent (s545 lost-prompt).
-    const t = window.setTimeout(() => {
-      const head = useQueueStore.getState().shift(tab.tabId);
-      if (!head) return;
-      window.dispatchEvent(
-        // s836 point O: the item's own echo id - a redelivery, not a new message.
-        new CustomEvent("lc-local-user-msg", {
-          detail: {
-            sessionId,
-            text: head.text,
-            msgId: head.echoId ?? head.id,
-            // s837 point 25: the bubble shows what he typed, never the attachment path.
-            attachmentPaths: head.attachmentPaths ?? [],
-          },
-        }),
-      );
-      // E3: a lost terminal re-attaches the pane and the message goes from the new pane's tray.
-      sendOrReattach(tab.tabId, sessionId, head, (err) => {
-        // s813: on another failed write the words go BACK to the queue head and the failure reaches
-        // the SCREEN (the bubble already looks sent).
-        console.warn("[auto-send queue] writeSession failed", err);
-        useQueueStore.getState().unshift(tab.tabId, head);
-        window.dispatchEvent(
-          new CustomEvent("lc-system-msg", {
-            detail: {
-              sessionId,
-              // s836 point A: the backend's own words (a booting TUI vs a dead PTY).
-              text:
-                "⚠ Queued message NOT delivered — it is back in the queue and will retry when the session is ready. " +
-                `Reason: ${String(err)} — message: ` +
-                `"${head.text.length > 80 ? head.text.slice(0, 80) + "…" : head.text}"`,
-            },
-          }),
-        );
-      });
-      turnSignal(tab.tabId, { kind: "userInput", now: Date.now() });
-    }, 200);
-    return () => window.clearTimeout(t);
-  }, [paneState, menuOpen, resultsOwed, tab.session?.session_id, tab.tabId]);
+  useHeldDrain({ tab, paneState, menuOpen, resultsOwed, setOrphanedQueue }); // T302b + B621: use-held-drain.ts
 
   const onManualRestart = () => {
     const overrides = { ...tab.overrides };
@@ -357,139 +265,19 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
   // s825 attention (`lib/attention.ts`), ONE decision for sound + desktop, on two events: a real turn
   // end (`lastEndTurnTs` advances only on a `result`; busy -> ready flickers mid-turn, T604) and a
   // TUI menu opening (the agent is BLOCKED on the operator). The window's focus is considered too.
-  const prevEndTurnTs = useRef<number>(activity?.lastEndTurnTs ?? 0);
-  const prevMenuOpen = useRef<boolean>(asks);
-  const lastDesktopTs = useRef<number>(0);
   const windowFocused = useWindowFocusStore((s) => s.focused);
   // B537: Claude Code hears whether he can see this pane (its recap waits for "blurred")
   const appHidden = useAppHidden();
   const soloTabId = useTabsStore((s) => s.soloTabId);
   useCcFocusReport(
-    tab.session?.session_id,
+    focusReportTarget(tab), // B747: never into a shared or ended pane's gone terminal
     paneWatched({ windowFocused, appHidden, minimized: Boolean(tab.minimized), soloTabId, tabId: tab.tabId }),
     tab.session?.process_started_at ?? null,
   );
-  // B217 (SPEC § 3): warm = something new waits for him. The track (working stretch, the wait, the
-  // last arrival) advances on this pane's clock and lives per tab outside React; the result goes on
-  // the pane root as data-warm / data-warm-kind / --warm-settle for shell.css.
-  const track = stepWarmTrack(warmTrack(tab.tabId), {
-    attention,
-    active: isActive,
-    windowFocused,
-    motion: motionEnabled(),
-    now,
-  });
-  // B234: the step is computed from the stored track during render (pure: a render React throws
-  // away, or StrictMode's second one, steps from the same point), and stored only once committed.
-  useLayoutEffect(() => {
-    setWarmTrack(tab.tabId, track);
-  });
-  const warmNow = warmth({ attention, active: isActive, windowFocused, arrivalAt: track.arrivalAt, arrivalMs: track.arrivalMs, now });
-  const warm = warmAttrs(warmNow);
-  // B183 batch 1: the landing light, the turn end's cross-fade, the glow's melt on a pick-up
-  const moments = usePaneMoments({ tabId: tab.tabId, sessionId: tab.session?.session_id, attnKind: attention.kind, warm: warmNow, active: isActive, windowFocused, now });
-  // B220: the arrival CONTINUES across a remount (a move between windows, a re-keyed grid): the CSS
-  // animation starts when the element first carries data-warm="arrive", so it gets a negative delay
-  // of the time already played - fixed per arrival from the moment this element first saw it
-  // (changing it later would shift a running animation). A new arrival starts at ~0.
-  const arriveKey = warmNow.phase === "arrive" ? track.arrivalAt : 0;
-  const [arriveSeen, setArriveSeen] = useState(() => ({ key: arriveKey, at: now }));
-  if (arriveSeen.key !== arriveKey) setArriveSeen({ key: arriveKey, at: now });
-  const arriveDelayMs = arriveKey > 0 ? Math.max(0, (arriveSeen.key === arriveKey ? arriveSeen.at : now) - arriveKey) : 0;
-  // B217 review: the taskbar / Dock count reads what this pane draws (paneWarmthStore)
-  useEffect(() => {
-    usePaneWarmthStore.getState().setLevel(tab.tabId, warmNow.level);
-  }, [tab.tabId, warmNow.level]);
-  useEffect(() => () => usePaneWarmthStore.getState().clear(tab.tabId), [tab.tabId]);
-  const [attentionSettings, setAttentionSettings] = useState<AttentionSettings>(() => loadAttentionSettings());
-  useEffect(() => {
-    const onChange = () => setAttentionSettings(loadAttentionSettings());
-    window.addEventListener("lc-attention-settings", onChange);
-    return () => window.removeEventListener("lc-attention-settings", onChange);
-  }, []);
-  const fireAttention = (event: AttentionEvent) => {
-    const now = Date.now();
-    const policy = shouldNotify({
-      event,
-      settings: attentionSettings,
-      windowFocused,
-      paneActive: isActive,
-      paneMuted: !notifyEnabled,
-      lastDesktopTs: lastDesktopTs.current,
-      now,
-    });
-    // B433: the project's quiet rule stops the toast and the sound; the glow and the row's warmth stay.
-    const quiet = quietSilences(useQuietRulesStore.getState().byProject[tab.agentId], event, now);
-    const verdict = quiet ? { sound: false, desktop: false } : policy;
-    const sessionLabel = tab.sessionTitle ?? tab.label;
-    // Instrument: the app-driver audit listens here (audio + toasts are invisible to CDP).
-    window.dispatchEvent(new CustomEvent("lc-attention", { detail: { tabId: tab.tabId, event, ...verdict, quiet, windowFocused, paneActive: isActive } }));
-      // T1850: one sound per event (set A).
-    if (verdict.sound) attentionSound.play(event);
-    if (verdict.desktop) {
-      lastDesktopTs.current = now;
-      // B433: the project names the toast; the card's words ride along unless he turned them off.
-      const words = event === "decision" && attentionSettings.toastWords !== false;
-      const ask = words ? currentAskText(tab.tabId) : null;
-      toastFolder.push({
-        tabId: event === "quota" ? null : tab.tabId,
-        session: sessionLabel,
-        project: tabAgentName(tab),
-        projectId: tab.agentId,
-        event,
-        ask,
-        words,
-      });
-    }
-  };
-  // T1850: the session stopped with an error. Edge only: a pane already in error at mount is not news.
-  const prevStatus = useRef(tab.status);
-  useEffect(() => {
-    const was = prevStatus.current;
-    prevStatus.current = tab.status;
-    if (tab.status === "error" && was !== "error") fireAttention("error");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab.status]);
-  // T1850: a subagent filed its report; only reports newer than this pane's mount count.
-  const mountedAt = useRef(Date.now());
-  const workerReportAt = useWorkerReportStore((s) => (tab.session ? s.latestBySession[tab.session.session_id] ?? 0 : 0));
-  const prevWorkerReportAt = useRef(0);
-  useEffect(() => {
-    const isNew = isNewWorkerReport(prevWorkerReportAt.current, workerReportAt, mountedAt.current);
-    prevWorkerReportAt.current = Math.max(prevWorkerReportAt.current, workerReportAt);
-    if (isNew) fireAttention("worker_done");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workerReportAt]);
-  useEffect(() => {
-    const endTs = activity?.lastEndTurnTs ?? 0;
-    // only a genuine turn completion (B640: not the end a resume wrote for an old history)
-    const announce = isAnnouncedTurnEnd(endTs, prevEndTurnTs.current, activity?.resumedEndTs);
-    prevEndTurnTs.current = endTs;
-    if (!announce) return;
-    if (asks) return; // a menu is up: the decision event already spoke for this turn
-    fireAttention("turn_done");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activity?.lastEndTurnTs]);
-  useEffect(() => {
-    const rising = asks && !prevMenuOpen.current;
-    prevMenuOpen.current = asks;
-    if (rising) fireAttention("decision");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asks]);
-
-  // s829: the third attention event, the 5-hour usage window crossing its warning line, from the
-  // launcher's usage-API reader (s835). Edge-triggered (`crossedQuotaThreshold`); an UNKNOWN reading
-  // keeps the previous one, so the crossing is still seen when the number returns.
-  const usage = useUsageQuota();
-  const fiveHourPct = usage?.five_hour_pct ?? null;
-  const prevFiveHourPct = useRef<number | null>(null);
-  useEffect(() => {
-    if (fiveHourPct === null) return; // unknown: keep the last real reading to compare against
-    const crossed = crossedQuotaThreshold(prevFiveHourPct.current, fiveHourPct);
-    prevFiveHourPct.current = fiveHourPct;
-    if (crossed) fireAttention("quota");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fiveHourPct]);
+  // B217: the warm glow and its moments (use-pane-warmth.ts)
+  const { warm, moments, arriveDelayMs } = usePaneWarmth({ tab, attention, isActive, windowFocused, now });
+  // s825 / T1850: sound, desktop toast and the lc-attention event on a pane's four edges and the quota line
+  usePaneAttention({ tab, activity, asks, isActive, windowFocused, notifyEnabled });
 
   const onDetach = () => {
     // s668 M7: the Rust command takes (session_id, label). s691 detach = MOVE: on success RELEASE the
@@ -694,6 +482,8 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
               startedAt={tab.spawnStartedAt}
               now={now}
               leaving={spawnOverlay.leaving ? (tab.status === "ready" ? "ready" : "failed") : undefined}
+              setup={tab.spawnSetup}
+              onSetupChoice={(c) => chooseSetup(tab.tabId, c)}
             />
           )}
           {/* T1783: the stream is OUTSIDE the centred column, so its scrollbar sits at the pane's edge;

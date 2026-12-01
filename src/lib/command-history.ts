@@ -52,31 +52,3 @@ export function getHistoryAt(tabId: string, offset: number): string | null {
   return history[history.length - 1 - offset] ?? null;
 }
 
-/**
- * Full history clear for a tabId -- e.g. on an explicit user clear / new session.
- */
-export function clearHistory(tabId: string): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.removeItem(STORAGE_PREFIX + tabId);
-  } catch {
-    /* silent */
-  }
-}
-
-/**
- * Global clear of every tab history -- the settings nuke option.
- */
-export function clearAllHistories(): void {
-  if (typeof window === "undefined") return;
-  try {
-    const keys: string[] = [];
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const key = window.localStorage.key(i);
-      if (key?.startsWith(STORAGE_PREFIX)) keys.push(key);
-    }
-    keys.forEach((k) => window.localStorage.removeItem(k));
-  } catch {
-    /* silent */
-  }
-}

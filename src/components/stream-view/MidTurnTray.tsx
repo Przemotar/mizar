@@ -10,6 +10,7 @@ import { ArrowDownToLine, Hourglass } from "lucide-react";
 import type { RenderedMessage } from "@/lib/claude-session";
 import { CC_QUEUED_LABEL, CC_SEND_NOW_TITLE, HELD_LABEL, STARTUP_HELD_LABEL, messageText } from "@/lib/mid-turn-queue";
 import { useQueueStore } from "@/stores/queueStore";
+import { COMMAND_HELD_LABEL, slashWaitsForTurnEnd } from "@/lib/send-mode";
 import { turnSignal } from "./pane-machine";
 import { sendOrReattach } from "@/lib/lost-terminal";
 import { useLiveArrivals } from "@/lib/use-live-arrivals";
@@ -203,9 +204,10 @@ export function MidTurnTray({ tabId, sessionId, ccItems, ccQueueOnScreen, onCcSe
         </Row>
       ))}
       {held.map((q) => (
-        <Row key={q.id} kind="held" text={q.text} label={q.waitsForStart ? STARTUP_HELD_LABEL : HELD_LABEL} testId="tray-held-item" arrived={arrived(`held:${q.id}`)}>
-          {/* B250 M2: no Send now while the start-up question is up - the Enter would answer it. */}
-          {!q.waitsForStart && <button
+        <Row key={q.id} kind="held" text={q.text} label={q.waitsForStart ? STARTUP_HELD_LABEL : slashWaitsForTurnEnd(q.text) ? COMMAND_HELD_LABEL : HELD_LABEL} testId="tray-held-item" arrived={arrived(`held:${q.id}`)}>
+          {/* B250 M2: no Send now while the start-up question is up - the Enter would answer it. B621: nor
+              for a command - it waits for the turn's end. */}
+          {!q.waitsForStart && !slashWaitsForTurnEnd(q.text) && <button
             type="button"
             style={{ ...btn, opacity: sessionId ? 1 : 0.45 }}
             disabled={!sessionId}

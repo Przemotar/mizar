@@ -221,7 +221,7 @@ fn initials_from(display: Option<&str>, email: Option<&str>) -> Option<String> {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn claude_account() -> Option<ClaudeAccount> {
     let home = dirs::home_dir()?;
     let raw = std::fs::read_to_string(home.join(".claude.json")).ok()?;

@@ -4,27 +4,30 @@
 // `export-check.mjs` decides WHICH files ship. This decides what may be INSIDE them. The launcher
 // grew up inside one private monorepo, so its source carried that monorepo's vocabulary: the names
 // of the owner's agents, the owner's home directory, and Polish comments written for an audience of
-// one. None of it is secret; all of it is noise to a stranger, and a repo that says `alpha` in 88
-// files is not a portable tool, it is a personal tree with the serial numbers left on.
+// one. None of it is secret; all of it is noise to a stranger, and a repo that names a private agent
+// in 88 files is not a portable tool, it is a personal tree with the serial numbers left on.
 //
 // WHAT IT SCANS. Exactly the paths `PUBLISH-WHITELIST.md` allows — the published tree, nothing else.
 // A file that is deferred (does not ship) is not this gate's business: the owner's own
 // `agents-config.yaml` may stay as Polish and as personal as he likes.
 //
 // WHAT IT REFUSES.
-//   * identity tokens — the names of agents and repositories private to the author's setup;
-//   * owner paths — a real home directory in a fixture is both a leak and an unrunnable test;
+//   * private names — the maintainer's agents, repositories, home folder and own name, read from a
+//     roster that lives OUTSIDE the repository (`../.launcher-roster`, see rosterRule): a gate that
+//     ships the list it guards publishes exactly what it exists to keep in (stranger test
+//     2026-11-27). Without that file (any machine but the maintainer's) the rule does not exist.
+//     A real home directory in a fixture is caught by the same rule (the roster's user name, in
+//     every slash form): both a leak and an unrunnable test;
 //   * Polish — any Cyrillic-free Latin word carrying a Polish diacritic. Not a language preference:
 //     the published source is read by people who do not speak it, and half-Polish sentences in
 //     comments are the single most common defect this pass found.
 //
 // WHAT IT DELIBERATELY ALLOWS, so that nobody reads the silence as an oversight:
-//   * the bundle identifiers (`com.ptarkowski.mizar` since B590, `com.ptarkowski.coorbit` since B279, and the one
-//     before it, which the start-up migration names): lowercase, so the case-sensitive owner rule
-//     never matches them and they need no `allow` entry (an `allow` skips the WHOLE line, so one
-//     for the identifier would also let the owner's name or path through beside it); and
-//     `authors = ["Przemek Tarkowski"]` — the copyright line. Attribution is not a leak; a published tool is SUPPOSED to
-//     name its author. Removing them would be the actual defect.
+//   * the bundle identifiers (reverse-DNS `com.<vendor>.<app>`: the current one and the older ones
+//     the start-up migration names): cut out of the line before the roster rule runs (allowSpans),
+//     so a name or path elsewhere on the same line is still caught; and the attribution lines, the
+//     `authors = [...]` line and the licence's copyright line. Attribution is not a leak; a
+//     published tool is SUPPOSED to name its author. Removing them would be the actual defect.
 //   * `Fable` — a Claude model name (`claude-fable-5[1m]`, "Fable 5.1"), public product vocabulary
 //     in the same class as Opus and Sonnet. The model picker and the transcript parser match on it;
 //     renaming it would break the feature, not depersonalise the repo.
@@ -42,35 +45,14 @@ const WHITELIST = join(ROOT, "PUBLISH-WHITELIST.md");
 /** Where the scanned list came from — printed, because a silent fallback is an unverified gate. */
 let PATH_SOURCE = "unknown";
 
+/** s841 (D-399): the MIT licence's copyright line - a licence names its holder or it grants nothing. */
+const COPYRIGHT_LINE = /^Copyright \(c\) 20\d\d [^\s<>@]+(?: [^\s<>@]+){0,3}$/;
+
 /**
  * One rule per class of leak. `allow` lines are the exceptions argued for in the header — each one
  * is a decision, so it carries its reason here rather than being quietly folded into the pattern.
  */
 export const RULES = [
-  {
-    name: "identity",
-    why: "an agent or repository name private to the author's own setup",
-    // B555: `gamma\b` never matched `gamma2` (a digit is a word character), so a test path with
-    // that folder name shipped; the name now matches with any suffix.
-    re: /\b(alpha|beta|[Jj]arvis\w*|delta|delta|epsilon)\b/g,
-    allow: [],
-  },
-  {
-    name: "owner-path",
-    why: "a real home directory — a leak, and an unrunnable path for everyone else",
-    // T1856 row 1: any run of `/` or `\` between the segments, so the Windows forms are caught too -
-    // a raw `C:\Users\<name>` and the doubled backslashes a string literal carries. The slash-only
-    // pattern let five files through (test fixtures' Desktop paths, an installed-exe test path).
-    re: /([\\/]+Users[\\/]+jdoe|Przemys[lł]aw|Tarkowski)/g,
-    allow: [
-      // Attribution, not a leak: the author line. (The bundle identifiers are lowercase and never
-      // match this rule; see the header.)
-      /authors\s*=\s*\["Przemek Tarkowski"\]/,
-      // s841 (D-399): the MIT copyright line. A licence names its holder or it grants nothing -
-      // this is the same class as the author line above, matched exactly so nothing else rides in.
-      /^Copyright \(c\) 20\d\d Przemek Tarkowski$/,
-    ],
-  },
   {
     // s842 — the class the gate had no rule for, and it shipped: the owner's real gmail address sat
     // in an e2e mock (`e2e/state-shots-s829.mjs`) through every green run, because an owner PATH is
@@ -109,7 +91,7 @@ export const RULES = [
     why: "Polish text in source published for readers who do not speak it",
     re: /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g,
     // The one exception is a NAME, not prose: the MIT copyright holder (s841, D-399).
-    allow: [/^Copyright \(c\) 20\d\d Przemek Tarkowski$/],
+    allow: [COPYRIGHT_LINE],
   },
   {
     // The diacritic rule above has a blind spot that was not theoretical: `Kopiuj` and `Anuluj`
@@ -151,6 +133,9 @@ export const RULES = [
           "nowe", "mozliwosci", "segmenty",
           // B335: index.html's theme bootstrap said "Respektuje localStorage" past every word above.
           "respektuje",
+          // SEC B (security review 2026-11-27): a Polish option label in a test ("Serwis podpinany przy
+          // starcie", "jeden serwis, rejestrowany raz") passed every word above.
+          "serwis", "podpinany", "przy", "starcie", "rejestrowany",
           // `jak` ("how") is left out: the backlog quotes the owner's words with it and a test names
           // it as typed operator input (`/Jak`), so it would cry over deliberate quotes.
         ].join("|") +
@@ -186,7 +171,10 @@ export function rosterRule(text) {
     name: "private-roster",
     why: "a name from the maintainer's private roster (../.launcher-roster)",
     re: new RegExp(`\\b(${pats.join("|")})\\b`, "gi"),
-    allow: [],
+    // Attribution (see the header): the Cargo/package author line and the licence's copyright line.
+    allow: [/^\s*authors\s*=\s*\["[^"]+"\]\s*$/, COPYRIGHT_LINE],
+    // A bundle identifier is cut out of the line, not the line skipped, so a path beside it is caught.
+    allowSpans: [/\bcom\.[a-z0-9-]+\.[a-z0-9.-]+/g],
   };
 }
 {
@@ -248,7 +236,9 @@ const SKIP = [
   // byte runs in it match the Polish-letter class by chance.
   "**/*.dll",
   "**/*.exe",
-  "scripts/identity-check.mjs", // this file names every token it forbids
+  // This file carries the Polish words and planted positives it forbids; since 2026-11-27 it is still
+  // scanned by the roster rule alone (run(): SELF_SCANNED_BY_ROSTER), since no private name lives here.
+  "scripts/identity-check.mjs",
   // A Polish detector whose planted positive is not Polish proves nothing (gate item 11).
   "src/__tests__/ui-english-only.test.ts",
 ].map(globToRegExp);
@@ -286,11 +276,11 @@ function markerAllows(rule, lines, i) {
 }
 
 /** Every rule violation in one file's text, as `{rule, line, col, text}`. */
-export function scanText(path, text) {
+export function scanText(path, text, rules = RULES) {
   const hits = [];
   const isCapture = VERBATIM_CAPTURES.some((re) => re.test(path));
   const lines = text.split("\n");
-  for (const rule of RULES) {
+  for (const rule of rules) {
     if (isCapture) continue;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
@@ -322,6 +312,23 @@ function run() {
     const hits = scanText(p, text);
     if (hits.length) {
       byFile.set(p, hits);
+      total += hits.length;
+    }
+  }
+  // The gate's own file is skipped for the rules whose words it must name, but never for the roster:
+  // the private names may not ride out inside the tool that guards them (stranger test 2026-11-27).
+  const roster = RULES.find((r) => r.name === "private-roster");
+  const self = "scripts/identity-check.mjs";
+  if (roster && paths.length) {
+    let text = null;
+    try {
+      text = readFileSync(join(ROOT, self), "utf8");
+    } catch {
+      // not in this tree
+    }
+    const hits = text === null ? [] : scanText(self, text, [roster]);
+    if (hits.length) {
+      byFile.set(self, hits);
       total += hits.length;
     }
   }
@@ -359,15 +366,6 @@ function run() {
 
 function selfTest() {
   const planted = [
-    { path: "src/planted.ts", text: 'const owner = "alpha";', rule: "identity" },
-    { path: "src/planted.ts", text: String.raw`const cwd = "C:\Bare\gamma2";`, rule: "identity" },
-    { path: "src/planted.ts", text: 'const home = "/Users/jdoe/gamma";', rule: "owner-path" },
-    // T1856 row 1: the Windows forms - escaped inside a string literal, and raw.
-    { path: "src/planted.ts", text: String.raw`const p = "C:\\Users\\jdoe\\Desktop\\report.pdf";`, rule: "owner-path" },
-    { path: "src-tauri/src/planted.rs", text: String.raw`const P: &str = r"C:\Users\jdoe\AppData";`, rule: "owner-path" },
-    // B279 review: a bundle identifier on a line never carries the owner's path or name past the gate.
-    { path: "src-tauri/src/planted.rs", text: String.raw`const P: &str = r"C:\Users\jdoe\AppData\Local\com.ptarkowski.coorbit";`, rule: "owner-path" },
-    { path: "src/planted.ts", text: "// com.tarkowski.claude-launcher, by Przemek Tarkowski", rule: "owner-path" },
     { path: "src/planted.ts", text: "// to jest komentarz po polsku, żeby gate zapłakał", rule: "polish" },
     // The diacritic-free half: this is the exact shape that shipped `Kopiuj` and `Anuluj` to users.
     { path: "src/planted.tsx", text: '<button>Anuluj</button>', rule: "polish-word" },
@@ -389,8 +387,8 @@ function selfTest() {
   // A negative control for the negative control: the allowed exceptions must NOT fire, or the gate
   // is merely loud rather than correct.
   const attribution = [
-    ...scanText("src-tauri/tauri.conf.json", '"identifier": "com.ptarkowski.mizar"'),
-    ...scanText("src-tauri/src/identifier_migration.rs", 'const OLD_IDENTIFIER: &str = "com.tarkowski.claude-launcher";'),
+    ...scanText("src-tauri/tauri.conf.json", '"identifier": "com.acme.alpha"'),
+    ...scanText("src-tauri/src/identifier_migration.rs", 'const OLD_IDENTIFIER: &str = "com.acme.old-alpha";'),
   ];
   const model = scanText("src/lib/models.ts", 'display: "Fable 5.1"');
   // B144: git remotes are not addresses - the forms the Add project field parses stay quiet.
@@ -427,11 +425,34 @@ function selfTest() {
   console.log(`self-test: retired fixture exemptions are gone → ${retiredFixtures.every((r) => r.length > 0) ? "YES" : "NO"}`);
   console.log(`self-test: retired pty-buffers exemption is gone → ${retired.length > 0 ? "YES" : "NO"}`);
   console.log(`self-test: line marker silences just that line  → ${marked.length === 0 ? "YES" : "NO"}`);
-  // B555: the roster rule is built from a private file, so its positive is planted from a fake one.
-  const fakeRoster = rosterRule("# a comment\nmock-agent\n\nother-agent\n");
-  fakeRoster.re.lastIndex = 0;
-  const rosterCaught = fakeRoster.re.test("// see the Mock-Agent pane") && rosterRule("# only a comment\n") === null;
-  console.log(`self-test: a roster name is caught, an empty roster adds no rule → ${rosterCaught ? "YES" : "NO"}`);
+  // B555: the roster rule is built from a private file, so its positives are planted from a made-up
+  // one (an agent, a suffixed agent, a home-folder user, an author name), never the real names.
+  const fake = [rosterRule("# a comment\nmock-agent\n\nzeta\\w*\njdoe\njane\nroe\n")];
+  const rosterPlanted = [
+    'const owner = "mock-agent";',
+    // B555: a suffixed name (`zeta\w*` catches `zeta2`, a digit being a word character).
+    String.raw`const cwd = "C:\Bare\zeta2";`,
+    'const home = "/Users/jdoe/Zeta";',
+    // T1856 row 1: the Windows forms - escaped inside a string literal, and raw.
+    String.raw`const p = "C:\\Users\\jdoe\\Desktop\\report.pdf";`,
+    String.raw`const P: &str = r"C:\Users\jdoe\AppData";`,
+    // B279 review: a bundle identifier on a line never carries a path or a name past the gate.
+    String.raw`const P: &str = r"C:\Users\jdoe\AppData\Local\com.jroe.alpha";`,
+    "// com.roe.alpha, by Jane Roe",
+  ];
+  for (const text of rosterPlanted) {
+    const caught = scanText("src/planted.ts", text, fake).length > 0;
+    console.log(`self-test: planted private-roster caught → ${caught ? "YES" : "NO"}`);
+    ok &&= caught;
+  }
+  const rosterQuiet = [
+    '"identifier": "com.roe.alpha"',
+    'authors = ["Jane Roe"]',
+    "Copyright (c) 2026 Jane Roe",
+  ].every((text) => scanText("src-tauri/Cargo.toml", text, fake).length === 0);
+  console.log(`self-test: an identifier and the attribution lines stay quiet → ${rosterQuiet ? "YES" : "NO"}`);
+  const rosterCaught = rosterQuiet && rosterRule("# only a comment\n") === null;
+  console.log(`self-test: an empty roster adds no rule → ${rosterRule("# only a comment\n") === null ? "YES" : "NO"}`);
   ok &&= rosterCaught;
   ok &&=
     attribution.length === 0 &&

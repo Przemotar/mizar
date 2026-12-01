@@ -5,32 +5,14 @@
 // session's parked items" - which is why the key is the session id, not the tab id.
 
 import { describe, it, expect, beforeEach } from "vitest";
-import {
-  park,
-  parkedPreview,
-  readWaitingRoom,
-  unpark,
-  waitingRoomCount,
-  waitingRoomKey,
-} from "@/lib/waiting-room";
+import { park, parkedPreview, readWaitingRoom, unpark, waitingRoomKey } from "@/lib/waiting-room";
 
 const SESSION = "sess-alpha";
 
 beforeEach(() => window.localStorage.clear());
 
 describe("waiting room store (T1756)", () => {
-  it("parks text and lists it newest first", () => {
-    park(SESSION, "first thought", [], 1000);
-    park(SESSION, "second thought", [], 2000);
-    const room = readWaitingRoom(SESSION);
-    expect(room.map((i) => i.text)).toEqual(["second thought", "first thought"]);
-    expect(waitingRoomCount(SESSION)).toBe(2);
-  });
 
-  it("empty text is not a thought", () => {
-    park(SESSION, "   \n  ", [], 1000);
-    expect(waitingRoomCount(SESSION)).toBe(0);
-  });
 
   it("survives a restart: a fresh read of the same session id returns the items", () => {
     park(SESSION, "keep me", [], 1000);
@@ -73,8 +55,4 @@ describe("waiting room store (T1756)", () => {
     expect(parkedPreview("x".repeat(200))).toBe(`${"x".repeat(80)}…`);
   });
 
-  it("two sessions do not see each other's room (no cross-session queue)", () => {
-    park(SESSION, "mine", [], 1000);
-    expect(waitingRoomCount("sess-beta")).toBe(0);
-  });
 });

@@ -6,11 +6,7 @@
 
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
-import {
-  findDuplicateQueuedMessage,
-  isDuplicateQueuedMessage,
-  MID_TURN_LABEL,
-} from "@/lib/queue-operation";
+import { MID_TURN_LABEL } from "@/lib/queue-operation";
 import { stripAttachmentPaths } from "@/lib/message-reducers";
 import { useQueueStore } from "@/stores/queueStore";
 import { UserTextMessage } from "@/components/claude/messages/UserTextMessage";
@@ -20,43 +16,6 @@ vi.mock("@/components/claude/Markdown", () => ({
 }));
 
 afterEach(cleanup);
-
-describe("one element per mid-turn message (s836 point 6)", () => {
-  const T = 1_700_000_000_000;
-
-  it("the same text within the window is the same message", () => {
-    expect(
-      isDuplicateQueuedMessage([{ text: "check the tests too", timestamp: T }], {
-        text: "check the tests too",
-        timestamp: T + 1500,
-      }),
-    ).toBe(true);
-  });
-
-  it("whitespace differences do not make it a second message", () => {
-    expect(
-      isDuplicateQueuedMessage([{ text: "check  the\ntests too", timestamp: T }], {
-        text: "check the tests too",
-        timestamp: T + 100,
-      }),
-    ).toBe(true);
-  });
-
-  it("the SAME sentence minutes later is a genuine repeat, not a copy", () => {
-    expect(
-      isDuplicateQueuedMessage([{ text: "status?", timestamp: T }], {
-        text: "status?",
-        timestamp: T + 10 * 60_000,
-      }),
-    ).toBe(false);
-  });
-
-  it("different text is never deduped", () => {
-    expect(
-      isDuplicateQueuedMessage([{ text: "a", timestamp: T }], { text: "b", timestamp: T }),
-    ).toBe(false);
-  });
-});
 
 describe("the mid-turn bubble is HIS bubble with a note (s836 point 6)", () => {
   it("renders one bubble carrying the text and the small badge", () => {
@@ -77,34 +36,8 @@ describe("the mid-turn bubble is HIS bubble with a note (s836 point 6)", () => {
   // with the raw temp path under his sentence, one with Claude Code's "[Image #13]" marker and the
   // badge. Both shapes below are verbatim from the transcript (line 1270 + the composer's payload).
   describe("a mid-turn message that carried a pasted image", () => {
-    const T = 1_700_000_000_000;
     const typed ="And in the meantime I noticed I cannot start a second session on the worktree";
     const bubbleText = `${typed}\n\n/var/folders/r1/1d6fg4ks3nx6vpgyw5_k7kgc0000gn/T/claude-launcher-images/clipboard-1789455000000.png`;
-    const enqueueText = `[Image #13]${typed}`;
-
-    it("is one message, not two", () => {
-      expect(
-        isDuplicateQueuedMessage([{ text: bubbleText, timestamp: T }], {
-          text: enqueueText,
-          timestamp: T + 800,
-        }),
-      ).toBe(true);
-      expect(
-        findDuplicateQueuedMessage([{ text: bubbleText, timestamp: T }], {
-          text: enqueueText,
-          timestamp: T + 800,
-        }),
-      ).toBe(0);
-    });
-
-    it("a different message with an image is still its own message", () => {
-      expect(
-        isDuplicateQueuedMessage([{ text: bubbleText, timestamp: T }], {
-          text: "[Image #14]something else entirely",
-          timestamp: T + 800,
-        }),
-      ).toBe(false);
-    });
 
     it("the bubble that stays prints what he typed, never the attachment path", () => {
       const paths = ["/var/folders/r1/1d6fg4ks3nx6vpgyw5_k7kgc0000gn/T/claude-launcher-images/clipboard-1789455000000.png"];

@@ -147,6 +147,8 @@ describe("AppBar and the corner: which form the gauge draws", () => {
   };
   const ULTRA = { ...API, five_hour_pct: null, five_hour_resets_at: null };
   beforeEach(() => {
+  // B598: these cases are the usage request turned on (Settings); off is use-usage-quota.b598.test
+  window.localStorage.setItem("cl-usage-api-v1", "true");
     __resetUsageQuotaForTests();
     useSpendRateStore.setState({ marks: {}, usageSeen: {}, minutes: {}, longSteps: {}, hours: [], info: {}, alert: ALERT_IDLE, lastAlert: null, saved: { atMs: 0, hourMs: 0 } });
   });

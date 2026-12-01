@@ -53,6 +53,7 @@ export const SHORTCUTS: readonly ShortcutDescriptor[] = [
   { id: "nav.cross-pane-search", combo: ["Ctrl", "Shift", "F"], label: "Search session history", notes: "Searches what every session said, across projects", category: "Navigation" },
   { id: "nav.open-settings", combo: ["Ctrl", ","], label: "Open settings", notes: "Attention, appearance, new sessions, tool approval, updates", category: "Navigation" },
   { id: "nav.mute-sounds", combo: ["Ctrl", "Alt", "M"], label: "Mute / unmute all sounds", notes: "The speaker button at the bottom of the sidebar; the same switch as Settings > Attention > Mute all sounds", category: "Navigation" },
+  { id: "nav.profiler", combo: ["Ctrl", "Alt", "P"], label: "Open the profiler", notes: "Its own window: processes, IPC, the main thread and memory, with what looks wrong marked and a Report button", category: "Navigation" },
   { id: "nav.perf-hud", combo: ["Ctrl", "Shift", "P"], label: "Toggle the performance HUD", notes: "Per-process CPU/RSS, mounted cards in the active pane, scroll frame time, PTY rates", category: "Navigation" },
   { id: "nav.help", combo: ["?"], label: "Show this help", category: "Navigation" },
   { id: "nav.close-overlays", combo: ["Esc"], label: "Close open overlays", category: "Navigation" },
@@ -98,11 +99,6 @@ export const CATEGORY_ORDER: readonly CommandCategory[] = [
   "Sessions",
   "File drawer",
 ];
-
-/** Normalize a combo for collision checks (case-insensitive, order-sensitive). */
-export function normalizeCombo(combo: string[]): string {
-  return combo.map((k) => k.trim().toLowerCase()).join("+");
-}
 
 /** Shortcuts grouped + ordered for the help overlay (derived from the registry). */
 export function groupedShortcuts(): Array<{ group: CommandCategory; items: ShortcutDescriptor[] }> {

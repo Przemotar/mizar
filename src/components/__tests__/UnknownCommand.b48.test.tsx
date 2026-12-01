@@ -19,7 +19,7 @@ vi.mock("@/lib/pty-auto-write", () => ({
 
 import { handleSystemEvent, parseUnknownCommand } from "@/components/stream-view/handle-system-event";
 import type { StreamEventContext } from "@/components/stream-view/event-context";
-import { withTurnOwner } from "@/test-utils/turn-owner";
+import { withTurnOwner } from "@/__tests__/helpers/turn-owner";
 import { useMessageDeliveryStore, __resetDeliveryStoreForTests } from "@/stores/messageDeliveryStore";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { UserTextMessage } from "@/components/claude/messages/UserTextMessage";

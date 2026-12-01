@@ -31,6 +31,29 @@ const MAX_BUFFER = 2000;
 
 type Note = Record<string, unknown> & { k: string };
 
+// I0057: the one IPC timing observer, on while someone listens (the recorder, the profiler's feed)
+const ipcListeners = new Set<(cmd: string, ms: number) => void>();
+let ipcObserver: PerformanceObserver | null = null;
+export function subscribeIpcTimings(listener: (cmd: string, ms: number) => void): () => void {
+  if (!ipcObserver) {
+    ipcObserver = new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        const cmd = ipcCommand(e.name);
+        if (cmd) for (const l of ipcListeners) l(cmd, e.duration);
+      }
+      performance.clearResourceTimings(); // the engine's buffer holds 250; the listeners have them
+    });
+    ipcObserver.observe({ type: "resource", buffered: false });
+  }
+  ipcListeners.add(listener);
+  return () => {
+    ipcListeners.delete(listener);
+    if (ipcListeners.size > 0) return;
+    ipcObserver?.disconnect();
+    ipcObserver = null;
+  };
+}
+
 /** Start the probes; returns their stop. Nothing at all where the recorder is not compiled in, and
  *  a probe the engine refuses is left out: the recorder never stops the page from starting. */
 export function startFlightRecorder(): () => void {
@@ -51,19 +74,11 @@ export function startFlightRecorder(): () => void {
 
   // IPC, from the engine's resource timing; the recorder's own batch is not counted
   const counts = new Map<string, number>();
-  probe("ipc", () => {
-    const obs = new PerformanceObserver((list) => {
-      for (const e of list.getEntries()) {
-        const cmd = ipcCommand(e.name);
-        if (!cmd || cmd === "flight_notes") continue;
-        counts.set(cmd, (counts.get(cmd) ?? 0) + 1);
-        if (e.duration >= SLOW_IPC_MS) push({ k: "ipc-slow", cmd, ms: Math.round(e.duration) });
-      }
-      performance.clearResourceTimings();
-    });
-    obs.observe({ type: "resource", buffered: false });
-    return () => obs.disconnect();
-  });
+  probe("ipc", () => subscribeIpcTimings((cmd, ms) => {
+    if (cmd === "flight_notes") return;
+    counts.set(cmd, (counts.get(cmd) ?? 0) + 1);
+    if (ms >= SLOW_IPC_MS) push({ k: "ipc-slow", cmd, ms: Math.round(ms) });
+  }));
 
   // stalls: Long Animation Frames (Chromium 123+), else long tasks
   probe("stalls", () => {
@@ -71,12 +86,17 @@ export function startFlightRecorder(): () => void {
     const obs = new PerformanceObserver((list) => {
       for (const e of list.getEntries()) {
         if (e.duration < STALL_MS) continue;
-        const scripts = (e as unknown as { scripts?: Array<{ duration: number; sourceURL?: string; invoker?: string }> }).scripts ?? [];
+        const frame = e as unknown as { scripts?: Array<{ duration: number; sourceURL?: string; invoker?: string }>; firstUIEventTimestamp?: number };
+        const scripts = frame.scripts ?? [];
         const top = [...scripts].sort((a, b) => b.duration - a.duration)[0];
+        // B691.4: a frame that handled his click or key: its end after that input (the profiler's
+        // "long frame after input" flag)
+        const input = frame.firstUIEventTimestamp ?? 0;
         push({
           k: loaf ? "long-frame" : "long-task",
           ms: Math.round(e.duration),
           ...(top ? { script: `${top.invoker ?? ""} ${(top.sourceURL ?? "").split("/").pop() ?? ""}`.trim(), script_ms: Math.round(top.duration) } : {}),
+          ...(input > 0 ? { input_ms: Math.round(e.startTime + e.duration - input) } : {}),
           hidden: document.hidden,
         });
       }
@@ -95,14 +115,14 @@ export function startFlightRecorder(): () => void {
   // the 30 s sample, and the flush; both rest while the window is hidden (B273) - what happens then
   // waits in the buffer, and the backend's own samples go on
   probe("timers", () => {
+    // O0147 (his pick 2026-11-30): the page's JS heap has one reader, the profiler's DevTools sampler in Rust
+    // (its 'page-mem' lines: the heap's low point per period); this sample no longer reads it.
     const stopSample = pollWhileVisible(() => {
-      const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
       const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
       const total = [...counts.values()].reduce((a, b) => a + b, 0);
       counts.clear();
       push({
         k: "web",
-        heap_kb: mem ? Math.round(mem.usedJSHeapSize / 1024) : null,
         elements: document.getElementsByTagName("*").length,
         panes: useTabsStore.getState().tabs.length,
         ipc_total: total,

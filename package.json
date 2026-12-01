@@ -1,5 +1,5 @@
 {
-  "name": "claude-launcher",
+  "name": "mizar",
   "version": "0.2.0-rc.3",
   "description": "Desktop app that runs several Claude Code sessions side by side",
   "license": "MIT",
@@ -23,6 +23,7 @@
     "test:imports": "node scripts/test-types-check.mjs",
     "clean:target": "node scripts/clean-target.mjs",
     "build:exe": "node scripts/build-exe.mjs",
+    "lag": "node scripts/lag-report.mjs",
     "release:cut": "node scripts/release-cut.mjs",
     "wt": "node scripts/wt.mjs",
     "check:changed": "node scripts/check-changed.mjs",
@@ -30,6 +31,7 @@
     "release-check": "node scripts/release-check.mjs",
     "knip": "knip --no-progress",
     "perf-check": "node scripts/perf-check.mjs",
+    "send-check": "node scripts/send-check.mjs",
     "release:bundle": "node scripts/release-bundle.mjs",
     "e2e": "node e2e/run-all.mjs",
     "cc:capabilities": "node scripts/cc-capabilities.mjs",

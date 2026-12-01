@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { spawnSession, closeSession, type MachineSession, type SessionInfo, type SessionOverrides } from "@/lib/tauri";
 import { useQueueStore } from "@/stores/queueStore";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
-import { forgetPaneSignals } from "@/stores/paneSignalStore";
+import { bindSeenToTabs, forgetPaneSignals } from "@/stores/paneSignalStore";
 import { useObservabilityStore } from "@/stores/observabilityStore";
 import { forgetPaneExpand } from "@/stores/paneExpandStore";
 import { forgetActivityLine } from "@/stores/activityLineStore";
@@ -60,7 +60,9 @@ export interface Tab {
   titleIsUserSet?: boolean;
   /** s804: which step of a `status: "spawning"` pane runs, so the pane says what it waits FOR: a
    *  worktree spawn is `git worktree add` then the launch. Absent = a plain spawn. */
-  spawnPhase?: "worktree" | "session";
+  spawnPhase?: "worktree" | "setup" | "session";
+  /** B634: the worktree setup command's last output lines, and why it failed (then it waits for him). */
+  spawnSetup?: { lines: string[]; failure: string | null };
   /** s804: when this spawn started (ms), for the overlay's elapsed counter (a wait with no number
    *  looks like a hang). */
   spawnStartedAt?: number;
@@ -91,6 +93,7 @@ export interface TabSnapshot {
   workingDir?: string;
   /** T1828: the pane was minimized — a restore puts it back in the dock, not in the grid. */
   minimized?: boolean;
+  tabId?: string; // B724: a restore carries the pane's unsent draft by it
 }
 
 /**
@@ -141,6 +144,7 @@ function saveSnapshot(tabs: Tab[]): void {
         ...(t.session?.session_id ? { sessionUuid: t.session.session_id } : {}),
         ...(t.session?.working_dir ? { workingDir: t.session.working_dir } : {}),
         ...(t.minimized ? { minimized: true } : {}),
+        tabId: t.tabId,
       }));
     if (snap.length === 0) {
       window.localStorage.removeItem(STORAGE_KEY);
@@ -246,6 +250,9 @@ function loadSidebarCollapsed(): boolean {
 }
 
 let tabSeq = 0;
+/** B724: ids carry this run's mark; counted from 1 they reused a previous run's ids and drafts. */
+const RUN_MARK = Date.now().toString(36);
+export const newTabId = (): string => `tab-${RUN_MARK}-${++tabSeq}`;
 
 /** B585 review (6): Claude Code exited - what its screen said (the permission mode, which the plan
  *  banner keeps while a dialog hides the footer) is no longer true; the screen read may publish
@@ -267,7 +274,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     if (tabs.length >= tabsLimit) {
       throw new Error(`Tabs limit reached (${tabsLimit}). Close an existing tab first.`);
     }
-    const tabId = `tab-${++tabSeq}`;
+    const tabId = newTabId();
     // The launch defaults: only the project's last pick (B38, below); caller overrides still win.
     // T1877 / 2026-09-28 / B264: no model, effort, permission or view mode is seeded from localStorage.
     const persistedDefaults: SessionOverrides = {};
@@ -470,16 +477,20 @@ export const useTabsStore = create<TabsState>((set, get) => ({
         // T1368 F5: a failed close is surfaced (OS notification - the pane is gone); the child
         // could survive as an orphan.
         console.error("closeSession failed", err);
-        void import("@/lib/tauri").then(({ notifyPaneReady }) =>
-          notifyPaneReady(
-            "Failed to close the session process",
-            `${tab.label}: the claude process may still be running (${String(err).slice(0, 120)})`,
-          ),
-        ).catch(() => {});
+        void import("@/components/pane/use-pane-attention").then(({ notifyNotice }) =>
+          notifyNotice({
+            event: "error",
+            title: "Failed to close the session process",
+            body: `${tab.label}: the claude process may still be running (${String(err).slice(0, 120)})`,
+            projectId: tab.agentId,
+          }),
+        );
       } finally {
         // B552: read the background list again now that the process is gone (or kept).
         endingDone(tab.session.session_id);
       }
+      // B634: a worktree whose session ended goes, when its project asks for that (never forced)
+      if (!opts?.keep) void import("@/lib/worktree-setup").then((m) => m.cleanupAfterEnd(tab.agentId, tab.label, tab.session?.working_dir));
     }
   },
   setActive: (tabId) => set({ activeTabId: tabId }),
@@ -551,7 +562,8 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     forgetCcStatus(get().tabs, tabId);
     set((state) => ({
       tabs: state.tabs.map((t) =>
-        t.tabId !== tabId ? t : away ? { ...t, status: "ready", sharedSince: Date.now() } : { ...t, status: "ended", endedOutside: true, endedWhere: where },
+        // B747: a repeat while the session is already shared keeps the first moment (the chip's clock)
+        t.tabId !== tabId ? t : away ? { ...t, status: "ready", sharedSince: t.sharedSince ?? Date.now() } : { ...t, status: "ended", endedOutside: true, endedWhere: where },
       ),
     }));
   },
@@ -706,6 +718,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     }
   },
 }));
+bindSeenToTabs(() => useTabsStore.getState().tabs); // O0120: a pane's seen time is its session's
 
 // Persist the tabs metadata after every set().
 useTabsStore.subscribe((state) => {

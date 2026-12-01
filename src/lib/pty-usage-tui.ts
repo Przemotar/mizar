@@ -32,7 +32,7 @@
 //     are the ones printed on the screen (`d to day · w to week`, `Esc to cancel`), so those —
 //     and only those — are what the card drives.
 
-import { stripQuoteBar } from "@/lib/pty-auq";
+import { optionRow, stripQuoteBar } from "@/lib/pty-auq";
 import type { AuqKeyStep } from "@/lib/pty-auq";
 
 /** `d to day · w to week` — the screen's own period switch; one of the two markers (B250 B3: the other is the tab row plus a `% used` bar, since 2.1.303 draws no switch while the breakdown loads). */
@@ -49,9 +49,6 @@ const STAT_ROW_RE = /^([A-Z][\w ()]{1,40}):\s+(\S.*)$/;
 
 /** B250 B3: Claude Code's own state lines under the bars (scanning, unavailable, rate limited). */
 const NOTE_RE = /^(?:Scanning|Loading)\b|\b(?:unavailable|rate limited)\b/i;
-
-/** B278: a numbered menu option row (`❯ 1. Yes`, `  2. No`) - the report itself draws none. */
-const MENU_OPTION_RE = /^\s*(?:❯\s*)?\d+\.\s+\S/;
 
 /** `Esc to cancel` — Claude Code's own way out, printed at the bottom of the report. */
 // B572 (QA run 2026-11-20): Claude Code 2.1.329 ends the report with "Esc to close"; the parser knew
@@ -207,7 +204,7 @@ export function parseUsageTui(lines: string[]): UsageTuiScreen | null {
   clean.forEach((l, i) => {
     if (PERIOD_SWITCH_RE.test(l) || LIMIT_USED_RE.test(l)) lastMarker = i;
   });
-  if (escapeHint && clean.slice(lastMarker + 1).some((l) => MENU_OPTION_RE.test(l))) return null;
+  if (escapeHint && clean.slice(lastMarker + 1).some((l) => optionRow(l) !== null)) return null; // B278: a menu's numbered row - the report draws none
 
   let period: string | null = null;
   let credits: string | null = null;

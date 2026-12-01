@@ -15,8 +15,12 @@
 //
 // Rule 3 — open OR focus, never duplicate: the label is derived from the entity's id, so a second
 // click on the same subagent/session focuses the window that is already showing it.
+//
+// Rule 4 (B691 / B686) — Rust builds the window (`open_aux_window`), never the page: WebView2 refuses a
+// webview whose browser arguments differ from the main window's, and the page's WebviewWindow
+// cannot pass them (the main window carries cdp_switch::BROWSER_ARGS since c6b392ce).
 
-import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { openAuxWindow } from "@/lib/tauri";
 
 /** The window-label prefix the capabilities file allows. */
 export const DETACHED_PREFIX = "detached_";
@@ -46,21 +50,5 @@ export interface DetachedWindowSpec {
 /** Open the window, or focus it if it is already open. Resolves to the label used. */
 export async function openDetachedWindow(spec: DetachedWindowSpec): Promise<string> {
   const label = detachedWindowLabel(spec.kind, spec.id);
-  const existing = await WebviewWindow.getByLabel(label);
-  if (existing) {
-    await existing.setFocus();
-    return label;
-  }
-  const win = new WebviewWindow(label, {
-    url: detachedWindowUrl(spec.params),
-    title: spec.title,
-    width: spec.width,
-    height: spec.height,
-    center: true,
-  });
-  await new Promise<void>((resolve, reject) => {
-    void win.once("tauri://created", () => resolve());
-    void win.once("tauri://error", (e) => reject(new Error(String(e.payload))));
-  });
-  return label;
+  return openAuxWindow(label, detachedWindowUrl(spec.params), spec.title, spec.width, spec.height);
 }

@@ -69,7 +69,7 @@ export function useStrandedSend({
       if (still === bubbleId) markUnsent(bubbleId);
     }, STRANDED_ENTER_WAIT_MS);
     return () => window.clearTimeout(timer);
-  }, [strandedBubbleId, strandedSessionId]);
+  }, [strandedBubbleId, strandedSessionId, setStuckTurn, tab.tabId]);
   const unsentInInput = useMessageDeliveryStore((st) =>
     strandedSessionId
       ? Object.values(st.byBubble).some(

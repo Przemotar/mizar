@@ -12,6 +12,7 @@
 // spawning/error/ended map through tab.status by default -- this store
 // only covers active "ready" sessions in the PTY+SDK sense.
 
+import type { TurnEndReason } from "@/lib/session-machine";
 import { create } from "zustand";
 import type { TurnMarks } from "@/lib/session-machine";
 
@@ -84,6 +85,8 @@ export interface PaneActivity {
    *  message: its user record), ms epoch - the header's "working" clock for a turn he did not send.
    *  Only the first such record after a turn end counts; 0 / absent = none. */
   turnOpenedTs?: number;
+  /** B618: how the last turn ended (Mizar's mod; null = not said). */
+  endReason?: TurnEndReason | null;
   /**
    * B491 (coordinator's decision 2026-11-08): Claude Code waits for this many background agents
    * inside the turn (a sub-turn ended with `pendingBackgroundAgentCount` > 0; its screen shows the

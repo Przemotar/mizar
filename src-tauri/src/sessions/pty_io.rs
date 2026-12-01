@@ -100,6 +100,7 @@ pub(super) struct PtyReader {
     pub bracketed_resp: Arc<std::sync::atomic::AtomicBool>,
     pub backlog_resp: Arc<parking_lot::Mutex<Vec<u8>>>,
     pub seq_resp: Arc<std::sync::atomic::AtomicU64>,
+    pub bytes_resp: Arc<std::sync::atomic::AtomicU64>,
     pub last_out_resp: Arc<std::sync::atomic::AtomicU64>,
     pub cc_ready_resp: Arc<std::sync::atomic::AtomicBool>,
     pub pty_exited_reader: Arc<std::sync::atomic::AtomicBool>,
@@ -122,6 +123,7 @@ pub(super) fn spawn_pty_reader(r: PtyReader) {
         bracketed_resp,
         backlog_resp,
         seq_resp,
+        bytes_resp,
         last_out_resp,
         cc_ready_resp,
         pty_exited_reader,
@@ -192,6 +194,7 @@ pub(super) fn spawn_pty_reader(r: PtyReader) {
                     {
                         let mut b = backlog_resp.lock();
                         append_capped(&mut b, &buf[..n], PTY_BACKLOG_CAP);
+                        bytes_resp.fetch_add(n as u64, std::sync::atomic::Ordering::Relaxed);
                         seq = seq_resp.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
                         last_out_resp.store(now_epoch_ms(), std::sync::atomic::Ordering::Relaxed);
                     }
@@ -236,11 +239,9 @@ pub(super) fn spawn_pty_reader(r: PtyReader) {
                     // the start-up DA reply: Claude Code ends its probe batch with a DA query, and a
                     // question still open when the DA reply lands counts as unsupported (an answer
                     // from xterm.js would always arrive too late). Direct path only (tmux swallows
-                    // the OSC). Unix only for now (B94): whether ConPTY passes the query out and our
-                    // reply in cleanly is unmeasured, and a reply it turned into keys would land as
-                    // stray text in Claude Code's input; Windows waits for that measurement (the
-                    // session host does not answer either).
-                    let osc7501_asked = if cfg!(unix) && pty_host == PtyHost::Direct {
+                    // the OSC). B620: Windows too - MEASURED on 2.1.332, ConPTY passes the query out and
+                    // the reply in cleanly; the session host answers in its own reader.
+                    let osc7501_asked = if pty_host == PtyHost::Direct {
                         program_status.observe(&buf[..n])
                     } else {
                         0
@@ -538,7 +539,17 @@ pub(super) fn spawn_transcript_tail(t: TranscriptTail) -> tokio::task::JoinHandl
                             "session {emit_uuid}: Claude Code's process now holds conversation {new_id} \
                              (was {tailing}; /clear starts a new one) - the tail follows it"
                         );
-                        tail.switch_to(&new_id);
+                        // B736: a /branch copies the conversation into the new session - continue
+                        // there with the copies skipped (B49's way), not a /clear's fresh start
+                        let branched = crate::transcript_follow::branched_from(
+                            &tail.path().with_file_name(format!("{new_id}.jsonl")),
+                            &tailing,
+                        );
+                        if branched {
+                            tail.continue_in(&new_id);
+                        } else {
+                            tail.switch_to(&new_id);
+                        }
                         crate::transcript_follow::set(&emit_uuid, &new_id);
                         empty_reads = 0;
                         let _ = app_emit.emit(
@@ -547,7 +558,7 @@ pub(super) fn spawn_transcript_tail(t: TranscriptTail) -> tokio::task::JoinHandl
                                 "type": "stdout",
                                 "line": serde_json::json!({
                                     "type": "system",
-                                    "subtype": "session_cleared",
+                                    "subtype": if branched { "session_branched" } else { "session_cleared" },
                                     "session_id": emit_uuid,
                                     "was": tailing,
                                     "now": new_id,

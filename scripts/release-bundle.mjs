@@ -108,3 +108,7 @@ const feed = mergeFeed(existsSync(feedPath) ? JSON.parse(readFileSync(feedPath, 
 });
 writeFileSync(feedPath, JSON.stringify(feed, null, 2) + "\n");
 console.log(`release-bundle: latest.json lists ${Object.keys(feed.platforms).join(", ")}`);
+// B630: a beta's feed is the moving `beta` release (a prerelease, so releases/latest stays stable)
+if (/-beta\.\d+$/.test(version)) {
+  console.log(`release-bundle: a beta - upload the files to the v${version} prerelease AND latest.json to the "beta" release (replacing its latest.json): the Beta channel reads releases/download/beta/latest.json`);
+}

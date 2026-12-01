@@ -29,6 +29,18 @@
 // Esc on the browser step ends the login ("Login interrupted" under the /login echo); it does not go
 // back to the methods. 2.1.326's changelog adds "Finishing sign-in…" after a submitted code and
 // "Login successful" at the end.
+//
+// THE SIGN-IN HOSTS (SEC E, security review 27.11, D0028; MEASURED on 2.1.332, live probe at 140x45, and
+// read from its OAuth config): the card opens or copies only an Anthropic sign-in address, so a screen
+// that draws a look-alike "Login" block cannot hand him a phishing page.
+//   1. Claude account with subscription -> https://claude.ai/oauth/authorize?<packed>  (2.1.332's short
+//      link; CLAUDE_CODE_FULL_SIGN_IN_LINK gives https://claude.com/cai/oauth/authorize?code=true&...)
+//   2. Anthropic Console account, both "Sign in with your Console account" and "Create an API key"
+//      -> https://platform.claude.com/oauth/authorize?<packed>
+//   3. 3rd-party platform -> no sign-in address (Bedrock / Vertex set up in the terminal, Foundry a docs link)
+//   CLAUDE_CODE_CUSTOM_OAUTH_URL may only name Claude Code's own approved list (claude.fedstart.com,
+//   claude-staging.fedstart.com, beacon.claude-ai.staging.ant.dev), each with /oauth/authorize.
+//   A Cloud gateway's sign-in names the company's own host: the card says so and leaves it to the terminal.
 
 import type { AuqMenu, AuqOption } from "@/lib/pty-auq/types";
 
@@ -53,10 +65,42 @@ export type LoginStep = "method" | "browser" | "finishing" | "success";
 
 export interface LoginScreenData {
   step: LoginStep;
-  /** The sign-in address Claude Code prints on the browser step. */
+  /** The sign-in address Claude Code prints on the browser step, only when it is an Anthropic one. */
   url?: string;
+  /** SEC E: the host of a printed sign-in address that is NOT an Anthropic sign-in address (never opened). */
+  foreignHost?: string;
   /** Claude Code's reason under the field after a refused code ("✘ ..." without the mark). */
   error?: string;
+}
+
+/** SEC E: the sign-in hosts and their authorize paths (see the header: measured on 2.1.332). */
+const SIGN_IN_PATHS: Record<string, readonly string[]> = {
+  "claude.ai": ["/oauth/authorize"],
+  "claude.com": ["/cai/oauth/authorize"],
+  "platform.claude.com": ["/oauth/authorize"],
+  "claude.fedstart.com": ["/oauth/authorize"],
+  "claude-staging.fedstart.com": ["/oauth/authorize"],
+  "beacon.claude-ai.staging.ant.dev": ["/oauth/authorize"],
+};
+
+/** SEC E: is this an Anthropic sign-in address (https, a listed host and path, no user, no port)? */
+export function isAnthropicSignInUrl(url: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== "https:" || u.username || u.password || u.port) return false;
+  return !!Object.prototype.hasOwnProperty.call(SIGN_IN_PATHS, u.hostname) && SIGN_IN_PATHS[u.hostname]!.includes(u.pathname);
+}
+
+function hostOf(url: string): string | undefined {
+  try {
+    return new URL(url).hostname || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const TITLE_RE = /^\s*Login\s*$/;
@@ -67,6 +111,41 @@ const BROWSER_RE = /Browser didn't open\? Use the URL below to sign in/i;
 const ERROR_RE = /^\s*✘\s+(.+?)\s*$/;
 const FINISHING_RE = /^\s*Finishing sign-in…?\s*$/;
 const FOOTER_RE = /^\s*Esc to cancel\s*$/;
+
+function submenu(block: string[], footer: number): AuqMenu | null {
+  if (footer < 0) return null;
+  const first = block.findIndex((l) => METHOD_ROW_RE.test(l));
+  if (first < 1) return null;
+  const lead = (l: string) => l.length - l.trimStart().length;
+  const rowLead = lead(block[first]!.replace(/❯\s*/, "  "));
+  const rows: Array<{ index: number; selected: boolean; text: string }> = [];
+  const after: string[] = [];
+  for (const raw of block.slice(first)) {
+    const m = METHOD_ROW_RE.exec(raw);
+    if (m) rows.push({ index: Number(m[2]), selected: !!m[1], text: m[3]! });
+    else if (!raw.trim()) continue;
+    else if (lead(raw) >= rowLead && rows.length && !after.length) rows[rows.length - 1]!.text += ` ${raw.trim()}`;
+    else after.push(raw.trim());
+  }
+  const options: AuqOption[] = rows.map((r) => {
+    const [label, ...rest] = r.text.split(" · ");
+    return { index: r.index, label: label!.trim(), desc: rest.join(" · ").trim() || undefined, selected: r.selected };
+  });
+  if (options.length < 2 || !options.every((o, i) => o.index === i + 1) || options.filter((o) => o.selected).length !== 1) return null;
+  const before = block.slice(0, first).map((l) => l.trim()).filter(Boolean);
+  if (!before.length) return null;
+  const header = before[before.length - 1]!;
+  const preamble = [...before.slice(0, -1), ...after].join(" ");
+  return {
+    header,
+    options,
+    tabTitles: null,
+    multiSelect: false,
+    preamble: preamble || undefined,
+    source: "login",
+    login: { step: "method" },
+  };
+}
 
 /** The Login block on screen as a card's menu (`source: "login"`), or null when none is open. */
 export function parseLoginScreen(lines: string[]): AuqMenu | null {
@@ -116,6 +195,15 @@ export function parseLoginScreen(lines: string[]): AuqMenu | null {
     };
   }
 
+  // B698 (MEASURED on 2.1.332, a live probe that only opened and closed them): the methods' second
+  // level - "Anthropic Console account / How do you want to sign in?" (1. Sign in with your Console
+  // account (recommended), 2. Create an API key (legacy) · ..., 3. Go back) and "Using 3rd-party
+  // platforms" (1. Amazon Bedrock · interactive setup, 2. Microsoft Foundry · opens docs, 3. Google
+  // Vertex AI · interactive setup, 4. Go back, then "Foundry: <docs link>"). The same card, its own
+  // question; the rows under the list go into its note.
+  const sub = submenu(block, footer);
+  if (sub) return sub;
+
   // The browser step, read across wrapped rows: the sentence may break anywhere in a narrow pane.
   const joined = block.map((l) => l.trim()).join(" ");
   if (BROWSER_RE.test(joined.replace(/\s+/g, " "))) {
@@ -130,14 +218,21 @@ export function parseLoginScreen(lines: string[]): AuqMenu | null {
         ? [ERROR_RE.exec(block[errAt]!)![1]!, ...block.slice(errAt + 1).map((l) => l.trim()).filter((l) => l && !/^[╭╰│─]/.test(l))].join(" ")
         : undefined;
     const finishing = block.some((l) => FINISHING_RE.test(l));
-    if (!/^https:\/\//.test(url) && !finishing) return null;
+    const printed = /^https:\/\//.test(url);
+    if (!printed && !finishing) return null;
+    const trusted = printed && isAnthropicSignInUrl(url);
     return {
       header: "Finish signing in in your browser",
       options: [],
       tabTitles: null,
       multiSelect: false,
       source: "login",
-      login: { step: finishing ? "finishing" : "browser", url: /^https:\/\//.test(url) ? url : undefined, error },
+      login: {
+        step: finishing ? "finishing" : "browser",
+        url: trusted ? url : undefined,
+        foreignHost: printed && !trusted ? (hostOf(url) ?? "an unknown address") : undefined,
+        error,
+      },
     };
   }
   if (block.some((l) => FINISHING_RE.test(l))) {

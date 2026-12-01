@@ -11,6 +11,7 @@ let dialogOpen = false;
 vi.mock("@/components/ui/Dialog", () => ({ anyDialogOpen: () => dialogOpen }));
 
 import { handleGlobalShortcut, type ShortcutContext } from "../global-shortcuts";
+import { useInboxStore } from "@/stores/inboxStore";
 
 const ctx = (over: Partial<ShortcutContext> = {}): ShortcutContext => ({
   overlayOpen: false,
@@ -43,6 +44,30 @@ describe("E12 B639: keys typed with the focus nowhere go to the active pane", ()
     expect(document.activeElement).toBe(document.body);
     handleGlobalShortcut(key("h"), ctx());
     expect(document.activeElement).toBe(boxB);
+  });
+
+  // B628 (E20): E on an Inbox row settles it and the row leaves with the focus - the key was the
+  // row's, not typing, so the focus stays out of the composer (the row's Ctrl+Z Undo needs it)
+  it("a key something already handled does not pull the focus into a composer", () => {
+    const e = key("e", { cancelable: true });
+    e.preventDefault();
+    handleGlobalShortcut(e, ctx());
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  // B628 (E20): Ctrl+Z takes an Inbox row action back while its Undo shows; a text field keeps its own
+  it("Ctrl+Z runs the Inbox's Undo outside a text field, never inside one", () => {
+    const revert = vi.fn();
+    useInboxStore.setState({ undo: { id: 1, verb: "Settled", name: "alpha", revert } });
+    boxA.focus();
+    handleGlobalShortcut(key("z", { ctrlKey: true, cancelable: true }), ctx());
+    expect(revert).not.toHaveBeenCalled();
+    boxA.blur();
+    const e = key("z", { ctrlKey: true, cancelable: true });
+    handleGlobalShortcut(e, ctx());
+    expect(revert).toHaveBeenCalledTimes(1);
+    expect(e.defaultPrevented).toBe(true);
+    expect(useInboxStore.getState().undo).toBeNull();
   });
 
   it("a focused field keeps its keys", () => {

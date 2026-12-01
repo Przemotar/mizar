@@ -36,7 +36,7 @@ import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { usePaneWarmthStore } from "@/stores/paneWarmthStore";
 import { usePaneSizesStore } from "@/stores/paneSizesStore";
 import { waitingTabs } from "@/lib/attention";
-import { dockChipState, formatElapsed } from "@/lib/pane-dock";
+import { dockChipState } from "@/lib/pane-dock";
 
 function session(i: number): Tab {
   return {
@@ -186,8 +186,5 @@ describe("T1828 minimize a pane to the dock", () => {
     expect(dockChipState({ status: "ended" }, busy, true, true, 200)).toBe("ended");
     expect(dockChipState({ status: "spawning" }, undefined, false, false, 0)).toBe("starting");
     expect(dockChipState({ status: "ready" }, undefined, false, false, 0)).toBe("ready");
-    expect(formatElapsed(42_000)).toBe("42s");
-    expect(formatElapsed(7 * 60_000)).toBe("7m");
-    expect(formatElapsed(125 * 60_000)).toBe("2h 05m");
   });
 });

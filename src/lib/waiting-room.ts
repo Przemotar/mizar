@@ -124,10 +124,6 @@ export function unpark(key: string, id: string): ParkedMessage[] {
   );
 }
 
-export function waitingRoomCount(key: string): number {
-  return readWaitingRoom(key).length;
-}
-
 /**
  * L16 point 1 + owner ruling 09:38 ("a parked message must not show the thumbnail of the image
  * attached to it"): the row states WHAT rides along, and no more. "1 image" / "2 images" when they

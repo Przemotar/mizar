@@ -8,7 +8,7 @@ import { registerScreenReader } from "../pty-screen-registry";
 import { handleStreamEvent } from "@/components/stream-view/handle-stream-event";
 import type { StreamEventContext, TurnState } from "@/components/stream-view/event-context";
 import { turnSignal } from "@/components/stream-view/pane-machine";
-import { withTurnOwner } from "@/test-utils/turn-owner";
+import { withTurnOwner } from "@/__tests__/helpers/turn-owner";
 import { derivePaneState, usePaneActivityStore, waitingForAgents } from "@/stores/paneActivityStore";
 import { agentsWaitScreen, screenHeldElsewhere, useTurnWatchdog } from "@/components/stream-view/use-turn-watchdog";
 import { renderHook } from "@testing-library/react";

@@ -3,7 +3,7 @@
 // jsdom is required by the merged `isDark` test (s702, #30): it reads the `.dark` class off <html>,
 // which does not exist in the node environment this file used to run in.
 import { afterEach, describe, it, expect } from "vitest";
-import { colorFor, bgColorFor, isDark, type ClaudeColor } from "../claude-theme";
+import { colorFor, isDark, type ClaudeColor } from "../claude-theme";
 
 const ALL_COLORS: ClaudeColor[] = [
   "error", "success", "warning", "text", "dim", "secondaryText", "suggestion",
@@ -31,24 +31,6 @@ describe("colorFor", () => {
   });
 });
 
-describe("bgColorFor", () => {
-  it("returns undefined for undefined input", () => {
-    expect(bgColorFor(undefined)).toBeUndefined();
-  });
-
-  it("uses dedicated background tokens for diff + actions-background", () => {
-    expect(bgColorFor("diffAdded")).toContain("--lc-diff-added-bg");
-    expect(bgColorFor("diffRemoved")).toContain("--lc-diff-removed-bg");
-    expect(bgColorFor("messageActionsBackground")).toBe("var(--bg-elevated)");
-    // these intentionally differ from the foreground mapping
-    expect(bgColorFor("diffAdded")).not.toBe(colorFor("diffAdded"));
-  });
-
-  it("falls back to colorFor for non-special colors", () => {
-    expect(bgColorFor("error")).toBe(colorFor("error"));
-    expect(bgColorFor("text")).toBe(colorFor("text"));
-  });
-});
 
 // Merged from the duplicate flat copy (s702, #30). The colour maps above were pinned twice over;
 // `isDark` — the switch every one of those colours actually hangs off — was pinned in the copy about

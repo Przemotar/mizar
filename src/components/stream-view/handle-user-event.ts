@@ -1,8 +1,9 @@
 // T1825: the `user` record of the stream-json reducer (tool results, images, pastes, the operator's
 // echo). See handle-stream-event.ts.
 
+import { noAnswerNote } from "@/lib/no-answer-note";
 import { userContentBlocks, type UserEvent } from "@/lib/stream-json";
-import type { RenderedBlock } from "@/lib/claude-session";
+import type { RenderedBlock, RawContentBlock } from "@/lib/claude-session";
 import { classifyUserTurn } from "@/lib/user-turn-origin";
 import { claimPeerPartner, findPeerPartner } from "@/lib/cross-session-message";
 import { dedupeImages, imageBlockToRef, imageKey, isImageDimsNote, parseImageRefs } from "@/lib/image-record";
@@ -93,11 +94,14 @@ export function handleUserEvent(ctx: StreamEventContext, evt: UserEvent): void {
     const contentStr = typeof tr.content === "string"
       ? tr.content
       : Array.isArray(tr.content)
-        ? tr.content.map((c: any) => (typeof c?.text === "string" ? c.text : "")).join("")
+        ? (tr.content as (RawContentBlock | null)[]).map((c) => (typeof c?.text === "string" ? c.text : "")).join("")
         : "";
     if (contentStr.trimStart().startsWith("Launching skill:")) {
       pendingSkillBodyRef.current = tr.tool_use_id;
     }
+    // B664: a refusal because nobody could answer (a background session) - say what and how
+    const refused = noAnswerNote(contentStr);
+    if (refused) ctx.appendSystemMsg(refused);
     const rawTs = (evt as { timestamp?: unknown }).timestamp;
     const parsedTs = typeof rawTs === "string" ? Date.parse(rawTs) : NaN;
     setMessages((prev) => attachToolResult(prev, tr.tool_use_id, {

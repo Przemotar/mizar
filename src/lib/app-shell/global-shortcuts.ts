@@ -16,8 +16,10 @@ import { exportConversation, jumpUserMessage } from "@/lib/pane-actions";
 import { openReportForCurrentPane } from "@/lib/report-events";
 import { toggleSoundsMuted } from "@/lib/attention";
 import { useTabsStore } from "@/stores/tabsStore";
+import { useInboxStore } from "@/stores/inboxStore";
 import { minimizeToDock, restoreFromDock } from "@/lib/dock-flight";
 import { usePerfHudStore } from "@/stores/perfHudStore";
+import { openProfilerWindow } from "@/lib/profiler-window";
 import { useAgentsStore } from "@/stores/agentsStore";
 
 export interface ShortcutContext {
@@ -43,6 +45,9 @@ function inTextField(): boolean {
 /** B639: a character key (no Ctrl / Cmd / Alt, not mid-composition) while no element has the focus. */
 function typedWithFocusNowhere(e: KeyboardEvent): boolean {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.key.length !== 1) return false;
+  // B628: a key something already handled is not typing - E on an Inbox row settles it, the row
+  // leaves (the focus with it), and the key must not then pull the focus into a composer
+  if (e.defaultPrevented) return false;
   const el = document.activeElement;
   return el === null || el === document.body || el === document.documentElement;
 }
@@ -87,6 +92,17 @@ export function handleGlobalShortcut(e: KeyboardEvent, ctx: ShortcutContext): vo
   // a composer while the grid still moves lands in its pane but beside the box - the pane is the active
   // one (its ring, B575), the focus is nowhere and the keys went nowhere. A character typed with the
   // focus nowhere goes to the active pane's composer (the key's own insert follows the focus).
+  // B628 (his pick 2026-11-24, Inbox): Ctrl+Z / Cmd+Z while a row action's Undo shows takes the
+  // action back - never inside a text field or a terminal (their own undo keeps the key)
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z" && !inTextField()) {
+    const inbox = useInboxStore.getState();
+    if (inbox.undo) {
+      e.preventDefault();
+      inbox.runUndo();
+      return;
+    }
+  }
+
   if (typedWithFocusNowhere(e)) {
     const box = document.querySelector<HTMLTextAreaElement>(".lc-grid > .lc-pane.active textarea.lc-input-text");
     if (box && !box.disabled) box.focus();
@@ -126,6 +142,12 @@ export function handleGlobalShortcut(e: KeyboardEvent, ctx: ShortcutContext): vo
   if (e.altKey && !e.shiftKey && !altGr && e.code === "KeyR") {
     e.preventDefault();
     openReportForCurrentPane();
+    return;
+  }
+  // B691: Ctrl/Cmd+Alt+P → the profiler window (`code`: macOS turns Alt+P into a symbol)
+  if (e.altKey && !e.shiftKey && !altGr && e.code === "KeyP") {
+    e.preventDefault();
+    void openProfilerWindow().catch((err) => console.warn("profiler window:", err));
     return;
   }
   // T1886: Ctrl/Cmd+Alt+M → mute / unmute every sound (the top bar's speaker button). `code`

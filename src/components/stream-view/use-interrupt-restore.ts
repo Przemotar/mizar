@@ -63,6 +63,8 @@ export function useInterruptRestore(a: Args): void {
         if (!typed || !typed.trim()) sawEmptyAfterEsc = true;
         const back = restoredAfterInterrupt(typed, sentText);
         if (!back) return;
+        // B621: the tray's Stop rule already put this message back into the box (use-stop-draft.ts)
+        if (!latest.current.messages.some((m) => m.id === sent.id)) return stop();
         // B250 B6: our own text waiting for its Enter is not a rewind; a reply means no rewind at all.
         const replied = repliedAfter(latest.current.messages, sent.id);
         if (replied) return stop();

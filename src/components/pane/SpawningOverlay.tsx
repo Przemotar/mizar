@@ -15,7 +15,7 @@ import { useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import { useLiveChange } from "@/lib/use-live-change";
 
-type Phase = "worktree" | "session";
+type Phase = "worktree" | "setup" | "session";
 
 interface Props {
   /** Which step is running. `undefined` = a plain spawn with no worktree stage to narrate. */
@@ -27,6 +27,11 @@ interface Props {
   /** B183 (22): the overlay is fading out - "ready" (every step done) or "failed" (as it stood). It
    *  keeps the last phase and start it showed, and blocks nothing. */
   leaving?: "ready" | "failed";
+  /** B634: the project's worktree setup command: its output so far, and why it failed. Present = the
+   *  setup is one of the steps. */
+  setup?: { lines: string[]; failure: string | null };
+  /** B634: his choice on a failed setup. */
+  onSetupChoice?: (choice: "start" | "remove") => void;
 }
 
 /** The last phase and start shown while open, so a fading overlay keeps its words. */
@@ -36,24 +41,28 @@ function useHeld(phase: Phase | undefined, startedAt: number | undefined, leavin
   return leaving ? held : { phase, startedAt };
 }
 
-const STEPS: { key: "worktree" | "session"; label: string; note: string }[] = [
+const STEPS: { key: Phase; label: string; note: string }[] = [
   {
     key: "worktree",
     label: "Creating the worktree",
     note: "git worktree add — a large checkout takes a while",
   },
+  // B634: only when the project has a setup command
+  { key: "setup", label: "Running the setup command", note: "this project's worktree setup" },
   { key: "session", label: "Starting the session", note: "launching claude in the new directory" },
 ];
 
-export function SpawningOverlay({ phase: livePhase, startedAt: liveStart, now, leaving }: Props) {
+export function SpawningOverlay({ phase: livePhase, startedAt: liveStart, now, leaving, setup, onSetupChoice }: Props) {
   const { phase, startedAt } = useHeld(livePhase, liveStart, !!leaving);
+  const steps = setup || phase === "setup" ? STEPS : STEPS.filter((st) => st.key !== "setup");
+  const failed = phase === "setup" ? setup?.failure ?? null : null;
   const elapsed = startedAt ? Math.max(0, Math.round((now - startedAt) / 1000)) : null;
   // With no phase there is only one honest thing to say: it is starting. Ready: every step is done.
-  const activeIndex = !phase ? -1 : leaving === "ready" ? STEPS.length : STEPS.findIndex((s) => s.key === phase);
+  const activeIndex = !phase ? -1 : leaving === "ready" ? steps.length : steps.findIndex((s) => s.key === phase);
   // B183 (22): a step finished while shown - its check (the one before the active step) pops.
   const finished = useLiveChange(activeIndex, (prev, next) => prev >= 0 && next > prev);
   const popIndex = finished.live ? activeIndex - 1 : -1;
-  const title = phase ? STEPS[Math.min(activeIndex, STEPS.length - 1)]?.label : "Starting the session";
+  const title = failed ? "The setup command failed" : phase ? steps[Math.min(activeIndex, steps.length - 1)]?.label : "Starting the session";
 
   return (
     <div
@@ -79,6 +88,7 @@ export function SpawningOverlay({ phase: livePhase, startedAt: liveStart, now, l
       aria-hidden={leaving ? true : undefined}
       aria-live="polite"
     >
+      {!failed && (
       <div
         style={{
           width: 22,
@@ -89,19 +99,20 @@ export function SpawningOverlay({ phase: livePhase, startedAt: liveStart, now, l
           animation: "lc-spin 800ms linear infinite",
         }}
       />
+      )}
       <div style={{ textAlign: "center" }}>
         <div style={{ fontSize: 14, color: "var(--fg-primary)", fontWeight: 590 }}>
           {title}
         </div>
         <div style={{ fontSize: 12, color: "var(--fg-muted)", marginTop: 4 }}>
-          This pane is locked until it is ready — anything typed now would be lost.
-          {elapsed !== null && ` · ${elapsed}s`}
+          {failed ?? "This pane is locked until it is ready — anything typed now would be lost."}
+          {!failed && elapsed !== null && ` · ${elapsed}s`}
         </div>
       </div>
 
       {phase && (
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 4, minWidth: 260 }}>
-          {STEPS.map((step, i) => {
+          {steps.map((step, i) => {
             const done = i < activeIndex;
             const active = i === activeIndex;
             return (
@@ -143,6 +154,29 @@ export function SpawningOverlay({ phase: livePhase, startedAt: liveStart, now, l
               </div>
             );
           })}
+        </div>
+      )}
+      {/* B634: the setup command's latest output; when it failed, his choice */}
+      {phase === "setup" && setup && setup.lines.length > 0 && (
+        <pre
+          data-testid="spawn-setup-lines"
+          style={{
+            margin: 0, width: "min(560px, 90%)", maxHeight: 160, overflow: "hidden", padding: "8px 10px",
+            border: "1px solid var(--border)", borderRadius: 6, background: "var(--bg-surface)",
+            font: "11px/1.5 var(--font-mono)", color: "var(--fg-secondary)", whiteSpace: "pre-wrap", overflowWrap: "anywhere",
+          }}
+        >
+          {setup.lines.join("\n")}
+        </pre>
+      )}
+      {failed && onSetupChoice && (
+        <div style={{ display: "flex", gap: 8, cursor: "auto" }}>
+          <button type="button" className="btn-ghost" data-testid="spawn-setup-remove" onClick={() => onSetupChoice("remove")}>
+            Remove the worktree
+          </button>
+          <button type="button" className="btn-primary" data-testid="spawn-setup-start" onClick={() => onSetupChoice("start")}>
+            Start the session anyway
+          </button>
         </div>
       )}
     </div>

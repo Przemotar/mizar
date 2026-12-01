@@ -6,44 +6,20 @@
 // visible; a hidden document skips the ticks, and becoming visible again runs `fn` at once, so
 // nothing on screen is ever older than it was before.
 //
-// `sharedByKey` lets panes that ask the same question at the same moment share one answer (four
-// panes in one repository started four `git status` processes per tick).
+// Perf A: git status, the subagents and the wakeup chip left the clock for change events
+// (`lib/session-change`); panes in one repository share their git status in `lib/git-status-feed`.
+// I0048: "hidden" is app-hidden's (a minimized WebView2 window counts, its page never hides).
+
+import { isAppHidden, subscribeAppHidden } from "@/lib/app-hidden";
 
 export function pollWhileVisible(fn: () => void, ms: number): () => void {
-  const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
   fn();
   const id = setInterval(() => {
-    if (!hidden()) fn();
+    if (!isAppHidden()) fn();
   }, ms);
-  const onVisibility = () => {
-    if (!hidden()) fn();
-  };
-  if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
+  const off = subscribeAppHidden((hidden) => hidden || fn());
   return () => {
     clearInterval(id);
-    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
+    off();
   };
-}
-
-const inFlight = new Map<string, { at: number; promise: Promise<unknown> }>();
-
-/**
- * One call per `key` within `windowMs`: a second caller in that window gets the first caller's
- * promise (resolved or still pending). A rejected call is forgotten at once, so the next caller
- * asks again.
- */
-export function sharedByKey<T>(key: string, windowMs: number, call: () => Promise<T>): Promise<T> {
-  const now = Date.now();
-  const hit = inFlight.get(key);
-  if (hit && now - hit.at < windowMs) return hit.promise as Promise<T>;
-  const promise = call();
-  inFlight.set(key, { at: now, promise });
-  promise.catch(() => {
-    if (inFlight.get(key)?.promise === promise) inFlight.delete(key);
-  });
-  return promise;
-}
-
-export function __resetSharedByKeyForTests(): void {
-  inFlight.clear();
 }

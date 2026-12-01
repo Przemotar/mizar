@@ -5,18 +5,26 @@
 // history; and a history is not urgent while he types (a list's mount is hundreds of small row
 // measurements, 70-160 ms of frames at x1), so a turn waits for a pause in his typing, at most
 // MAX_WAIT_MS. A lone resume with no typing draws at once.
+//
+// B640 part 3 (2): a restored pane first draws its last screen as plain rows (cheap: a screen of
+// rows, no list measuring them), and mounts its list LATER: a later turn runs only once every first
+// paint is drawn, waits for a pause in his typing up to LATER_MAX_WAIT_MS, and is moved to the front
+// by the pane itself when he reaches for it (a wheel, a press).
 
-type Job = { draw: () => void; live: boolean };
+type Job = { draw: () => void; live: boolean; maxWaitMs: number; headSince: number | null };
 
 import { msSinceInput } from "@/lib/last-input";
 
-const queue: Job[] = [];
+const first: Job[] = [];
+const later: Job[] = [];
 let busy = false;
 
 /** A pause in his input this long lets a history draw. */
 const QUIET_MS = 300;
 /** A turn never waits longer than this for a pause. */
 const MAX_WAIT_MS = 2000;
+/** A later turn (a list mounted behind its first paint) waits this long at most. */
+const LATER_MAX_WAIT_MS = 8000;
 
 // The next history waits for the frame the last one drew, and one more: the list measures its rows
 // in the frame after it mounts. A hidden window gives no frames; the timer moves the queue then.
@@ -36,34 +44,45 @@ function afterTwoFrames(next: () => void): void {
   );
 }
 
-function pump(turnStart = performance.now()): void {
-  while (queue.length > 0 && !queue[0]!.live) queue.shift();
-  const job = queue[0];
-  if (!job) {
+function head(): { job: Job; from: Job[] } | null {
+  for (const q of [first, later]) {
+    while (q.length > 0 && !q[0]!.live) q.shift();
+    if (q[0]) return { job: q[0], from: q };
+  }
+  return null;
+}
+
+function pump(): void {
+  const next = head();
+  if (!next) {
     busy = false;
     return;
   }
   busy = true;
+  const { job, from } = next;
   const now = performance.now();
+  job.headSince ??= now;
+  const waited = now - job.headSince;
   const sinceInput = msSinceInput();
-  if (sinceInput < QUIET_MS && now - turnStart < MAX_WAIT_MS) {
-    setTimeout(() => pump(turnStart), Math.min(QUIET_MS - sinceInput, MAX_WAIT_MS - (now - turnStart)) + 1);
+  if (sinceInput < QUIET_MS && waited < job.maxWaitMs) {
+    setTimeout(pump, Math.min(QUIET_MS - sinceInput, job.maxWaitMs - waited) + 1);
     return;
   }
-  queue.shift();
+  from.shift();
   job.live = false;
   try {
     job.draw();
   } finally {
-    afterTwoFrames(() => pump());
+    afterTwoFrames(pump);
   }
 }
 
-/** Draws `draw` in its turn; returns the cancel (a pane closed before its turn draws nothing). */
-export function drawHistoryInTurn(draw: () => void): () => void {
+/** Draws `draw` in its turn; returns the cancel (a pane closed before its turn draws nothing).
+ *  `later`: it waits behind every first paint, and longer for a pause in his typing. */
+export function drawHistoryInTurn(draw: () => void, opts: { later?: boolean } = {}): () => void {
   msSinceInput(); // starts listening for his typing
-  const job: Job = { draw, live: true };
-  queue.push(job);
+  const job: Job = { draw, live: true, maxWaitMs: opts.later ? LATER_MAX_WAIT_MS : MAX_WAIT_MS, headSince: null };
+  (opts.later ? later : first).push(job);
   if (!busy) pump();
   return () => {
     job.live = false;

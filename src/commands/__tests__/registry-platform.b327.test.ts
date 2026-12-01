@@ -16,9 +16,11 @@ vi.mock("@/lib/platform-keys", async (orig) => ({
 const closeTabWithConfirm = vi.fn();
 const openReportForCurrentPane = vi.fn();
 const toggleSoundsMuted = vi.fn();
+const openProfilerWindow = vi.fn(async () => "detached_profiler_main");
 const jumpUserMessage = vi.fn();
 const exportConversation = vi.fn();
 vi.mock("@/lib/close-guard", () => ({ closeTabWithConfirm: (id: string) => closeTabWithConfirm(id) }));
+vi.mock("@/lib/profiler-window", () => ({ openProfilerWindow: () => openProfilerWindow() }));
 vi.mock("@/lib/report-events", () => ({ openReportForCurrentPane: () => openReportForCurrentPane() }));
 vi.mock("@/lib/attention", () => ({ toggleSoundsMuted: () => toggleSoundsMuted(), waitingTabs: () => [] }));
 vi.mock("@/lib/pane-actions", () => ({
@@ -114,6 +116,7 @@ const GLOBAL: Record<string, (c: ShortcutContext) => unknown> = {
   "nav.cross-pane-search": (c) => c.toggleSearch,
   "nav.open-settings": (c) => c.toggleSettings,
   "nav.mute-sounds": () => toggleSoundsMuted,
+  "nav.profiler": () => openProfilerWindow,
   "nav.perf-hud": () => perfToggle,
   "nav.help": (c) => c.toggleShortcuts,
   "session.solo-pane": () => store.toggleSolo,

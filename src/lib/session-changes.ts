@@ -9,6 +9,7 @@
 import type { RenderedMessage } from "./claude-session";
 import type { ChangeFileDiff, ChangesScope, SessionChanges } from "./ipc/changes";
 import { fileDiffOf, fileDiffFromUnified, type FileDiff } from "./new-diff";
+import { normPath } from "./background-sessions";
 
 /** B608: the line under the head row when the folder changed in ways the list cannot see (files Bash,
  *  git, a subagent or another app wrote). Null = nothing to say. */
@@ -34,15 +35,11 @@ export interface ChangesSummary {
 
 export const EMPTY_SUMMARY: ChangesSummary = { files: 0, added: 0, removed: 0 };
 
-function norm(p: string): string {
-  return p.replace(/\\/g, "/").toLowerCase();
-}
-
 /** Inside the working dir (an agent writing elsewhere is not this view's business). */
 function inside(path: string, cwd: string | undefined): boolean {
   if (!cwd) return true;
-  const c = norm(cwd).replace(/\/$/, "");
-  const p = norm(path);
+  const c = normPath(cwd);
+  const p = normPath(path);
   if (!/^([a-z]:)?\//.test(p)) return !p.split("/").includes("..");
   return p.startsWith(c + "/");
 }
@@ -72,7 +69,7 @@ export function touchedSummary(messages: readonly RenderedMessage[], cwd: string
       if (!b.result || b.result.isError) continue;
       const path = typeof b.input.file_path === "string" ? b.input.file_path : typeof b.input.notebook_path === "string" ? b.input.notebook_path : "";
       if (!path || !inside(path, cwd)) continue;
-      all.add(norm(path));
+      all.add(normPath(path));
       const c = countsOf(b);
       added += c.added;
       removed += c.removed;
@@ -117,10 +114,10 @@ export function splitPath(path: string): { dir: string; name: string } {
   return i < 0 ? { dir: "", name: path } : { dir: path.slice(0, i + 1), name: path.slice(i + 1) };
 }
 
-/** "14:20" from an ISO time; "" when unknown. */
-export function clockOf(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
+/** "14:20" (local wall clock) from an ISO time or epoch ms; "" when unknown. */
+export function clockOf(at: string | number | null | undefined): string {
+  if (at === null || at === undefined || at === "") return "";
+  const d = new Date(at);
   if (Number.isNaN(d.getTime())) return "";
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }

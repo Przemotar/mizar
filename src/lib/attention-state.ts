@@ -14,7 +14,7 @@
 // `lib/pane-warmth.ts`. Pure, built on paneSignal / isUnseen (the sources the header already used),
 // so every case is a unit test.
 
-import { paneSignal, isUnseen, formatAge, formatClock, DEFAULT_CACHE_TTL_MS } from "@/lib/pane-signal";
+import { paneSignal, isUnseen, formatClock, DEFAULT_CACHE_TTL_MS, compactDuration } from "@/lib/pane-signal";
 import type { PaneActivity } from "@/stores/paneActivityStore";
 
 export type AttentionKind = "needs-you" | "working" | "background" | "error" | "limit" | "starting" | "ended" | "quiet";
@@ -61,11 +61,11 @@ export interface AttentionInput {
 export const IDLE = "idle";
 
 function yourTurn(age: number | null): string {
-  return age === null ? "your turn" : `your turn · ${formatAge(age)}`;
+  return age === null ? "your turn" : `your turn · ${compactDuration(age)}`;
 }
 
 function yourTurnTitle(age: number | null): string {
-  return `Claude finished - your turn${age === null ? "" : ` (${formatAge(age)} ago)`}.`;
+  return `Claude finished - your turn${age === null ? "" : ` (${compactDuration(age)} ago)`}.`;
 }
 
 export function attentionState(i: AttentionInput): AttentionState {
@@ -85,8 +85,8 @@ export function attentionState(i: AttentionInput): AttentionState {
       kind: "needs-you",
       why: "decision",
       ageMs: age,
-      label: `${i.asksPermission ? "permission" : "question"}${age === null ? "" : ` · ${formatAge(age)}`}`,
-      title: `Claude is waiting for your decision (a question or a permission)${age === null ? "" : ` - for ${formatAge(age)}`}`,
+      label: `${i.asksPermission ? "permission" : "question"}${age === null ? "" : ` · ${compactDuration(age)}`}`,
+      title: `Claude is waiting for your decision (a question or a permission)${age === null ? "" : ` - for ${compactDuration(age)}`}`,
     };
   }
   if (sig.kind === "waiting") {

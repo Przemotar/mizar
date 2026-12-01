@@ -7,6 +7,11 @@
 // notice reads `&&` / `2>&1` on one line (the rest opens with the row), and the pane starts idle.
 // Real surroundings: the banner, the footer, the sidebar rows. Dark Windows wide (1440) and light
 // Mac narrow (760).
+// B640 part 3 (2), E11: the history's first paint is its last screen of plain rows, held while he
+// types; the list that replaces it after his pause puts the newest row where the first paint had it
+// (no jump), at the end. The first paint's own shot: <name>.first-paint.png beside the state's.
+import { join } from "node:path";
+import { OUT } from "../env.mjs";
 import { step, ensureSidebar, settle } from "../harness.mjs";
 
 const UUID = "b493-0001-4c1d-9e0a-aaaaaaaaaaaa";
@@ -61,8 +66,30 @@ for (const [theme, width, platform] of [["dark", 1440, "win"], ["light", 760, "m
     extraInit: INIT,
     drive: async (p) => {
       await ensureSidebar(p);
+      // his typing (input events) holds the list back behind the first paint
+      await p.evaluate(() => { window.__typing = setInterval(() => window.dispatchEvent(new Event("input")), 100); });
       await p.locator(".lc-sb-recent [data-testid='resume-row']").first().click({ force: true });
+      const lastRowBottom = () =>
+        p.evaluate(() => {
+          const pane = document.querySelector(".lc-grid > .lc-pane:not([data-minimized])");
+          const rows = [...(pane?.querySelectorAll("[data-testid='transcript'] [data-index]") ?? [])];
+          const last = rows.sort((a, b) => Number(a.getAttribute("data-index")) - Number(b.getAttribute("data-index"))).pop();
+          const sc = pane?.querySelector("[data-testid='transcript']");
+          return { bottom: last ? Math.round(last.getBoundingClientRect().bottom) : null, text: (last?.textContent ?? "").slice(0, 60), fromEnd: sc ? Math.round(sc.scrollHeight - sc.scrollTop - sc.clientHeight) : null, list: Boolean(pane?.querySelector("[data-testid='virtuoso-item-list']")), firstPaint: Boolean(pane?.querySelector("[data-testid='transcript-last-screen']")) };
+        });
+      await p.locator(".lc-grid > .lc-pane [data-testid='transcript-last-screen']").first().waitFor({ timeout: 5000 });
+      await settle(p, 600);
+      const firstPaint = await lastRowBottom();
+      await p.screenshot({ path: join(OUT, `493-b493-resumed-history-${theme}.first-paint.png`) });
+      await p.evaluate(() => clearInterval(window.__typing));
+      await p.locator(".lc-grid > .lc-pane [data-testid='virtuoso-item-list']").first().waitFor({ timeout: 10000 });
       await settle(p, 1200);
+      const listed = await lastRowBottom();
+      console.log(`    b640 first paint ${theme}: ${JSON.stringify({ firstPaint, listed })}`);
+      if (firstPaint.list || !firstPaint.firstPaint) throw new Error(`b640: while he types the pane is not its first paint: ${JSON.stringify(firstPaint)}`);
+      if (listed.firstPaint || !listed.list) throw new Error(`b640: after his pause the list did not replace the first paint: ${JSON.stringify(listed)}`);
+      if (firstPaint.text !== listed.text || Math.abs((firstPaint.bottom ?? 0) - (listed.bottom ?? 0)) > 2) throw new Error(`b640: the newest row moved when the list replaced the first paint: ${JSON.stringify({ firstPaint, listed })}`);
+      if ((firstPaint.fromEnd ?? 99) > 1 || (listed.fromEnd ?? 99) > 1) throw new Error(`b640: the pane is not at its end: ${JSON.stringify({ firstPaint, listed })}`);
       const r = await read(p);
       console.log(`    b493 ${theme}: ${JSON.stringify({ ...r, text: undefined })}`);
       if (!r.answers.some((a) => a.includes("gamma"))) throw new Error(`b493: the answered question reads ${JSON.stringify(r.answers)}, not its answer`);

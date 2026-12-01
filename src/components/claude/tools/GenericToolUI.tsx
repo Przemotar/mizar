@@ -12,6 +12,7 @@ import { FallbackToolUseErrorMessage } from "./FallbackToolUseErrorMessage";
 import { toolReferenceNames } from "@/lib/tool-result-content";
 import { imagesStat, resultImages } from "@/lib/tool-result-images";
 import { ImageStrip, stripOf } from "./ToolResultImages";
+import type { RawContentBlock } from "@/lib/claude-session";
 
 interface Props {
   toolName: string;
@@ -65,9 +66,9 @@ function GenericResult({ result }: { result: { content: string | unknown[] } }) 
   const content = typeof result.content === "string"
     ? result.content
     : Array.isArray(result.content)
-    ? result.content
-        .filter((c: any) => c?.type !== "tool_reference" && c?.type !== "image")
-        .map((c: any) => c?.text ?? JSON.stringify(c))
+    ? (result.content as (RawContentBlock | null)[])
+        .filter((c) => c?.type !== "tool_reference" && c?.type !== "image")
+        .map((c) => c?.text ?? JSON.stringify(c))
         .join("\n")
     : JSON.stringify(result.content, null, 2);
   // T1876 item 1: an image part is drawn as the picture (an MCP screenshot), never as its JSON.

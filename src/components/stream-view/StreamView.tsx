@@ -1,7 +1,7 @@
 // T320: the pane's conversation. Listens to `claude-stream:<uuid>`, parses stream-json NDJSON and
 // renders the messages with React; tool widgets dispatch via ToolWidget.tsx.
 
-import { registerPaneTurn, turnSignal, endedBy, shownStatus } from "./pane-machine";
+import { screenTurnSignals, usePaneTurn } from "./use-pane-turn";
 import { useSessionFactsStore } from "@/stores/sessionFactsStore";
 import { ArrowDown } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -21,7 +21,7 @@ import { useStreamListeners } from "./use-stream-listeners";
 import { useTurnWatchdog } from "./use-turn-watchdog";
 import { useFullScreenView } from "./use-fullscreen-view";
 import { useStartupCardSeen } from "./use-startup-card-seen";
-import { spinnerArmsTurn, withoutCardPromiseNotes } from "@/lib/slash-fullscreen";
+import { withoutCardPromiseNotes } from "@/lib/slash-fullscreen";
 import { useStrandedSend } from "./use-stranded-send";
 import { buildTuiCards, useAuqHoldRelease } from "./TuiCards";
 import { assistantTextSinceLastPrompt } from "@/lib/pending-text-shown";
@@ -40,7 +40,7 @@ import { createPortal } from "react-dom";
 import { visibleSelectionText } from "@/lib/visible-selection";
 import { selectionPlainText, visibleSelectionHtml } from "@/lib/selection-text";
 import type { PtyStatus } from "@/lib/pty-activity";
-import { mergeStatusFrame, shellCommandsOfTurn, withoutFinishedCommand } from "@/lib/pty-activity";
+import { shellCommandsOfTurn, withoutFinishedCommand } from "@/lib/pty-activity";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { compactPending } from "@/lib/compact-card";
 import { useAgentsStore } from "@/stores/agentsStore";
@@ -53,19 +53,9 @@ import { ContentWidthBlock } from "../pane/ContentWidthColumn";
 import { transcriptToRenderedMessages } from "@/lib/message-reducers";
 import { ptySendKeys } from "@/lib/tauri";
 import type { CcQueueScreen } from "@/lib/pty-queue";
-import {
-  conversationMessages,
-  ledgerHas,
-  ledgerRemove,
-  messageText,
-  releaseQueued,
-  strandedNeedsEnter,
-  strandedQueuedIndex,
-} from "@/lib/mid-turn-queue";
-import { STRANDED_ENTER_WAIT_MS } from "@/lib/stranded-send";
+import { conversationMessages, ledgerHas, messageText } from "@/lib/mid-turn-queue";
 import { withoutNotReadyNotice } from "@/lib/startup-notice";
 import { useComposerStore } from "@/stores/composerStore";
-import { useMessageDeliveryStore } from "@/stores/messageDeliveryStore";
 import { MidTurnTray } from "./MidTurnTray";
 import { RecapAwayCard } from "./RecapAwayCard";
 import { latestOpenRecap } from "@/lib/recap";
@@ -73,12 +63,15 @@ import { SessionSurveyRow } from "./SessionSurveyRow";
 import type { SessionSurvey } from "@/lib/pty-survey";
 import type { FeedbackTuiScreen } from "@/lib/pty-feedback-tui";
 import { useInterruptRestore } from "./use-interrupt-restore";
+import { useRewindDone } from "./use-rewind-done";
 import { useEscConfirmStore } from "@/lib/esc-confirm";
 import { useCcTray } from "./use-cc-tray";
+import { useStopDraft, useTrayStranded } from "./use-stop-draft";
 import { useChangesSummary } from "../changes/ChangesChip";
 import { useLoginStore } from "@/stores/loginStore";
 import type { StopHookOutput, TurnHooks } from "@/lib/turn-hooks";
-import { PendingApprovalContext, pendingWriteFile, permissionCardText } from "../conversation/pending-approval";
+import { modWriteFile, PendingApprovalCallContext, PendingApprovalContext, pendingWriteFile, permissionCardText } from "../conversation/pending-approval";
+import { useModEvents } from "./use-mod-events";
 import { BackgroundOutcomesContext, useBackgroundOutcomes } from "../conversation/background-outcomes";
 
 interface Props {
@@ -110,6 +103,8 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
     parseCapped,
     loadingFull,
     resumeLoading,
+    staticScreen,
+    mountList,
     showOlderHistoric,
     loadFullHistory,
     cutFull,
@@ -166,6 +161,8 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
     setUsageTui,
     feedbackTui,
     setFeedbackTui,
+    dialogTui,
+    setDialogTui,
     dispatchAuq,
     screenMenuRef,
     auqDrivingRef,
@@ -179,7 +176,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
     handleComposer,
   } = useTuiScreenState({ tab });
   // B117: the `/feedback` card takes the plugin card's place in every slot (one CC-owned screen at a time).
-  const pluginTui = rawPluginTui ?? feedbackTui;
+  const pluginTui = rawPluginTui ?? feedbackTui ?? dialogTui; // B726: and any CC dialog
 
   // T1875: CC's own mid-turn queue. Waiting bubbles live in the tray above the composer; the screen
   // says whether CC has drawn its queue.
@@ -204,59 +201,16 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
   const [captureToast, setCaptureToast] = useState<string | null>(null);
   // The turn's read surface for the event handlers (a useState value would be captured in the
   // closure, s117). Only the pane's turn owner writes them (pane-machine.ts, B410 stage 2).
-  const turnInProgressRef = useRef(false);
-  const turnStartedAtRef = useRef<number | null>(null);
+  const { turnInProgressRef, turnStartedAtRef } = usePaneTurn(tab.tabId, { setTurnState, setSpinnerPhase, setStuckTurn, setPtyActivity, dispatchAuq });
   /** B573 (g): the screen-only notices this pane already showed - each once. */
   const shownNoticesRef = useRef<Set<string>>(new Set());
   // T1811: the Esc handler reads this at keypress time (see lib/interrupt-target.ts).
   const isActiveRef = useRef(isActive);
   isActiveRef.current = isActive;
-  // Registered before the listeners' effect, so the machine applies their first signal here.
-  useEffect(
-    () => registerPaneTurn(tab.tabId, { turnInProgressRef, turnStartedAtRef, setTurnState, setSpinnerPhase, setStuckTurn, setPtyActivity, dispatchAuq }),
-    [tab.tabId, dispatchAuq],
-  );
   const unsentInInput = useStrandedSend({ tab, tuiComposer, setStuckTurn });
-  // T1875: the turn is over and a tray message still sits in CC's input line - it did not go in; it
-  // leaves the tray for the T1855 unsent card. B147: mid-turn too, a send CC never queued gets ONE
-  // more Enter (T1855); still there after STRANDED_ENTER_WAIT_MS, it leaves the same way. A 1 s tick
-  // re-reads while a turn runs with something in the tray.
-  const [strandTick, setStrandTick] = useState(0);
-  const trayHasQueued = ccQueued.length > 0;
-  useEffect(() => {
-    // B600: after the turn too - the Enter sent then is judged STRANDED_ENTER_WAIT_MS later.
-    if (!trayHasQueued) return;
-    const t = window.setInterval(() => setStrandTick((n) => n + 1), 1000);
-    return () => window.clearInterval(t);
-  }, [trayHasQueued]);
-  const midTurnEnterAtRef = useRef<Map<string, number>>(new Map());
-  useEffect(() => {
-    const sid = tab.session?.session_id;
-    const now = Date.now();
-    const idx = strandedQueuedIndex(
-      messages,
-      tuiComposer,
-      turnState.inProgress,
-      sid ? { enqueued: (text) => ledgerHas(sid, text), now } : undefined,
-    );
-    if (idx < 0) return;
-    const bubble = messages[idx]!;
-    // B600: a send whose Enter was lost as the turn ended (Claude Code never queued it) gets the
-    // same ONE Enter once the turn is over; only words Claude Code had queued and handed back stay
-    // unsent at once (his Esc must not be undone by an Enter).
-    if (sid && strandedNeedsEnter(turnState.inProgress, ledgerHas(sid, messageText(bubble)))) {
-      const enterAt = midTurnEnterAtRef.current.get(bubble.id);
-      if (enterAt === undefined) {
-        midTurnEnterAtRef.current.set(bubble.id, now);
-        void ptyAutoWrite(sid, "\r", "stranded-enter").catch((err) => console.warn("[stranded-enter] failed", err));
-        return;
-      }
-      if (now - enterAt < STRANDED_ENTER_WAIT_MS) return;
-    }
-    if (sid) ledgerRemove(sid, messageText(bubble));
-    useMessageDeliveryStore.getState().markUnsent(bubble.id, { afterQueue: true });
-    setMessages((prev) => releaseQueued(prev, prev.indexOf(bubble), false));
-  }, [messages, tuiComposer, turnState.inProgress, tab.session?.session_id, strandTick]);
+  // T1875 / B147 / B600: a tray message stranded in CC's input line; B621: what his Stop left unread (use-stop-draft.ts)
+  useTrayStranded({ tabId: tab.tabId, sessionId: tab.session?.session_id, messages, setMessages, tuiComposer, turnInProgress: turnState.inProgress, trayHasQueued: ccQueued.length > 0 });
+  useStopDraft({ tabId: tab.tabId, sessionId: tab.session?.session_id, messages, setMessages, turnInProgress: turnState.inProgress, turnStartedAt: turnState.startedAt });
   const partialBuffer = useRef<Map<string, string>>(new Map());
   // T569: after a Skill tool_result ("Launching skill: X") the NEXT user-text event is the injected
   // SKILL.md body; it attaches to the Skill widget instead of rendering inline.
@@ -267,6 +221,8 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
   // B537: Claude Code writes one only after he was away (the pane reports his focus, cc-focus.ts).
   const openRecap = latestOpenRecap(messages);
   const sessionId = tab.session?.session_id;
+  // B618: Mizar's own mod - the turn's end with its reason, the call a permission prompt asks about
+  const modPermission = useModEvents(tab.tabId, sessionId);
   // B250 B7 / B8: a full-screen slash view the composer sent - opening (no card yet) or open.
   const { fullScreenView, fullScreenViewRef } = useFullScreenView({
     sessionId,
@@ -290,6 +246,8 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
     setPtyActivity,
     setStuckTurn,
   });
+  // B633: a Rewind to here that went through - the rows from his message go, his words come back.
+  useRewindDone({ tabId: tab.tabId, sessionId, messages, setMessages, appendSystemMsg });
   // B125: the render gate's seam (E2E only, like `lc-probe-live-reply`): no PTY in Chromium.
   useEffect(() => {
     const onProbe = (e: Event) => {
@@ -305,13 +263,16 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
       if ((window as unknown as { __LC_E2E__?: boolean }).__LC_E2E__ !== true) return;
       setFeedbackTui(d.screen);
     };
+    const onProbeDialog = (e: Event) => (window as unknown as { __LC_E2E__?: boolean }).__LC_E2E__ === true && (e as CustomEvent).detail?.sessionId === sessionId && setDialogTui((e as CustomEvent).detail.screen);
     window.addEventListener("lc-probe-survey", onProbe);
     window.addEventListener("lc-probe-feedback-tui", onProbeFeedback);
+    window.addEventListener("lc-probe-dialog-tui", onProbeDialog);
     return () => {
       window.removeEventListener("lc-probe-survey", onProbe);
       window.removeEventListener("lc-probe-feedback-tui", onProbeFeedback);
+      window.removeEventListener("lc-probe-dialog-tui", onProbeDialog);
     };
-  }, [sessionId, setFeedbackTui]);
+  }, [sessionId, setFeedbackTui, setDialogTui]);
   // s792: CC's own statusline already knows the running model; the banner reads the same.
 
   // T1769 point 8: "away from the end" and the End button come from the transcript scroll's owner
@@ -450,13 +411,14 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
   useAuqHoldRelease(sessionId);
   // B517: the pane's sign-in card while its session is signed out.
   const signedOut = useLoginStore((s) => s.signedOutByTab[tab.tabId] ?? null);
-  const { auqCard, usageCard, pluginCard: pluginOnlyCard, feedbackCard } = buildTuiCards({
+  const { auqCard, usageCard, pluginCard: pluginOnlyCard, feedbackCard, dialogCard } = buildTuiCards({
     sessionId,
     auq,
     ptyMenu,
     pluginTui: rawPluginTui,
     usageTui,
     feedbackTui,
+    dialogTui,
     auqDriving,
     auqNotice,
     setAuqDriving,
@@ -465,10 +427,10 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
     screenMenuRef,
     transcriptText: ptyMenu?.pendingText ? assistantTextSinceLastPrompt(messages) : "",
     // B250 A13: a Write card shows the whole file from the transcript, not the screen's tail of it.
-    pendingFile: ptyMenu?.source === "permission" ? pendingWriteFile(ptyMenu, messages) : null,
+    pendingFile: ptyMenu?.source === "permission" ? (modWriteFile(ptyMenu, modPermission) ?? pendingWriteFile(ptyMenu, messages)) : null,
     signedOut,
   });
-  const pluginCard = rawPluginTui ? pluginOnlyCard : feedbackCard;
+  const pluginCard = rawPluginTui ? pluginOnlyCard : feedbackTui ? feedbackCard : dialogCard;
   // B147: the composer's send waits while the amber "Unsent text" row is up (send-message.ts).
   const ccInputHeld = Boolean(tuiComposer) && !ptyMenu;
   useEffect(() => {
@@ -484,6 +446,8 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
     usePaneActivityStore.getState().setCompacting(tab.tabId, compacting);
   }, [tab.tabId, compacting]);
 
+  // the hidden screen reader's turn signals (use-pane-turn.ts)
+  const screenTurn = screenTurnSignals(tab.tabId, fullScreenViewRef, setPtyActivity, setStuckTurn);
   return (
     <>
     {/* L12 point 5: the card lives where the input box was - a portal, not a second card. */}
@@ -577,20 +541,8 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
         <PtyLiveStatus
           sessionId={sessionId}
           ready={tab.status === "ready"}
-          onStatus={(raw) => {
-            // The pane's turn machine filters the row (B252: a finished turn's leftover spinner is no
-            // status, B394: unless its clock still moves) and arms or closes the turn from it (s837
-            // point 29; B250 B7: not while a full-screen view opens); T1884: two stable slots.
-            const step = turnSignal(tab.tabId, { kind: "screenStatus", status: raw, now: Date.now(), armsTurn: spinnerArmsTurn(fullScreenViewRef.current) });
-            setPtyActivity((prev) => mergeStatusFrame(prev, shownStatus(step), Date.now()));
-          }}
-          onTurnDoneRow={(doneRow) => {
-            // B317: Claude Code is idle with its done line drawn; the transcript's turn end lands
-            // seconds later. The machine ends the turn now (B181: not a compaction's); the `result`
-            // adds the done line when it comes, with Claude Code's own duration.
-            const compacting = Boolean(usePaneActivityStore.getState().byTab[tab.tabId]?.compacting);
-            if (endedBy(turnSignal(tab.tabId, { kind: "screenDoneRow", doneRow, now: Date.now(), compacting }))) setPtyActivity(null);
-          }}
+          onStatus={screenTurn.onStatus}
+          onTurnDoneRow={screenTurn.onTurnDoneRow}
           onScreenNotice={({ key, text }) => {
             // B573 (g) (QA C43): Claude Code's notice that MCP choices hold for this session only
             // reaches no transcript; it joins the conversation once, as its other notices do. Once
@@ -599,18 +551,14 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
             shownNoticesRef.current.add(key);
             appendSystemMsg(`${CC_NOTICE_PREFIX}${text}`);
           }}
-          onActive={() => {
-            // B317: a moving spinner is a running turn, whatever the screen's last turn end said;
-            // T617: Claude Code IS working (even with no JSONL events) - the stuck-turn clock resets
-            turnSignal(tab.tabId, { kind: "screenLive", now: Date.now() });
-            setStuckTurn(false); // React bails out if already false (no re-render churn)
-          }}
+          onActive={screenTurn.onActive}
           onMenu={(menu) => {
             screenMenuRef.current = menu;
             dispatchAuq({ kind: "buffer-menu", menu });
           }}
           onPluginTui={setPluginTui}
           onFeedbackTui={setFeedbackTui}
+          onDialogTui={setDialogTui}
           onUsageTui={setUsageTui}
           onComposer={handleComposer}
           onReply={onScreenReply}
@@ -643,6 +591,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
       />
       {/* B250 A4: the row of the call a permission card asks about says it waits for approval. */}
       <PendingApprovalContext.Provider value={permissionCardText(ptyMenu)}>
+      <PendingApprovalCallContext.Provider value={ptyMenu?.source === "permission" ? (modPermission?.useId ?? null) : null}>
       <BackgroundOutcomesContext.Provider value={backgroundOutcomes}>
       <Messages
         messages={conversation}
@@ -650,10 +599,14 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
         isTranscriptMode={false}
         scrollParent={scrollContainerEl}
         scrollToEndKey={resumeScrollKey}
+        staticScreen={staticScreen}
+        onReach={mountList}
         onAway={setAway}
         turnInProgress={turnState.inProgress}
         // B415: a card asking him (question, permission) pauses the turn; its groups stay open
         turnPaused={Boolean(ptyMenu)}
+        // B633: Rewind to here, between turns only (no card, no full-screen view of Claude Code open)
+        rewindable={Boolean(sessionId) && !turnState.inProgress && !ptyMenu && !pluginTui && !usageTui}
         sessionId={sessionId}
         cwd={tab.session?.working_dir}
         isBackground={!isActive}
@@ -691,6 +644,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
         }
       />
       </BackgroundOutcomesContext.Provider>
+      </PendingApprovalCallContext.Provider>
       </PendingApprovalContext.Provider>
       {/* Audit 2026-11-20: the tip pointed at "the field below" while a question, a menu or a live
           reply read off the screen held the pane (the field is replaced then, and the transcript

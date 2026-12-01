@@ -41,6 +41,20 @@ export type RenderedBlock =
   // summary it wrote - assembled from several transcript records (see lib/compact-card.ts).
   | { type: "compact"; data: CompactCardData };
 
+/** A content block as Claude Code writes it, before it is read: every field may be missing, and a
+ *  block of a kind nobody knows yet carries others. */
+export interface RawContentBlock {
+  type?: string;
+  id?: string;
+  name?: string;
+  text?: string;
+  thinking?: string;
+  signature?: unknown;
+  input?: unknown;
+  content?: unknown;
+  [field: string]: unknown;
+}
+
 export interface RenderedMessage {
   id: string;
   role: "user" | "assistant" | "system";
@@ -60,6 +74,10 @@ export interface RenderedMessage {
    *  B573 (d): Claude Code took it as its next turn, its own row not written yet (out of the tray,
    *  drawn after the finishing turn's last records). */
   midTurn?: "queued" | "inserted" | "dequeued";
+  /** B621: an `inserted` message the model never answered before his Stop - its words went back to the box. */
+  unreadAtStop?: boolean;
+  /** B622: an assistant record of a request Claude Code gave up on - what its end lets him do. */
+  apiError?: import("@/lib/api-error-record").ApiErrorInfo;
   /** B45, painted bubbles only: the paths the composer appended to the payload. Claude Code's
    *  queue records carry them; the bubble's words do not. */
   attachmentPaths?: string[];

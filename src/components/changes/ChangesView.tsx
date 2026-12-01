@@ -31,6 +31,7 @@ import { useReviewStore, useSessionReview } from "@/stores/reviewStore";
 import { composeReview } from "@/lib/review-comments";
 import { formatShortcut } from "@/lib/platform-keys";
 import { changesViewTakesEscape } from "@/lib/changes-escape";
+import { normPath } from "@/lib/background-sessions";
 import "./changes-view.css";
 
 /** Below this view width the file list folds into a picker row above the diff. */
@@ -58,8 +59,6 @@ function headline(scope: ChangesScope, a: SessionChanges | null, subagent = fals
   const at = clockOf(a.since);
   return `${files} changed${at ? ` since ${scope === "turn" ? "your message at " : ""}${at}` : ""}`;
 }
-
-const normDir = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 
 function rowTitle(f: ChangedFile): string {
   const parts = [f.path, STATUS_WORD[f.status] ?? f.status];
@@ -216,7 +215,7 @@ export function ChangesView({ tab }: { tab: Tab }) {
   const [readAt, setReadAt] = useState<number>(0);
   // B479: the folder Rust read the subagent's files in (it may refuse the sidecar's worktree and
   // fall back): a worktree's paths are sent whole
-  const worktree = agentId && answer?.cwd && cwd && normDir(answer.cwd) !== normDir(cwd) ? answer.cwd : undefined;
+  const worktree = agentId && answer?.cwd && cwd && normPath(answer.cwd) !== normPath(cwd) ? answer.cwd : undefined;
   const answerRef = useRef<SessionChanges | null>(null);
   answerRef.current = answer;
   const [reads, setReads] = useState(0);

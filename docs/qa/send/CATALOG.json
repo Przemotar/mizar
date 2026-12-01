@@ -1,0 +1,248 @@
+[
+  {
+    "id": "S1",
+    "area": "send",
+    "title": "The first message to a new session, then one sent mid-turn",
+    "why": "B656: a new session is a fresh claude attach, its first send goes the echo path (Claude Code 2.1.332 keeps a paste sent while it starts and draws it late, or drops it); B655 / E3: a mid-turn send. Each message must reach Claude Code once and show one bubble.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Run `sleep 12` with the Bash tool, then reply with the single word slept."
+      },
+      {
+        "wait_for": "sleep 12"
+      },
+      {
+        "send": "After that, reply with the single word queued-one."
+      },
+      {
+        "wait_for": "queued-one"
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "wait_ms": 6000
+      }
+    ],
+    "cost": "S"
+  },
+  {
+    "id": "S2",
+    "area": "send",
+    "title": "A pane closed with Keep running, opened again from Running in background, then a send",
+    "why": "B645 wake / B49 resume: a fresh claude attach to a running background session; the first send after it goes the echo path (B655, B656). The same as QA C47.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Reply with exactly one word: alpha"
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "click": ".lc-grid > .lc-pane [aria-label=\"Close session\"]"
+      },
+      {
+        "wait_ms": 1500
+      },
+      {
+        "click": "[data-testid=confirm-choice-keep]"
+      },
+      {
+        "wait_ms": 5000
+      },
+      {
+        "click": "[data-testid=background-session-row]:has-text(\"Alpha\")"
+      },
+      {
+        "click": "[data-testid=background-session-row]:has-text(\"Alpha\") [data-testid=background-session-open]"
+      },
+      {
+        "wait_ms": 10000
+      },
+      {
+        "send": "Reply with exactly one word: mango"
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "wait_ms": 5000
+      }
+    ],
+    "cost": "S"
+  },
+  {
+    "id": "S3",
+    "area": "send",
+    "title": "A long conversation resumed (its history repainted into a fresh attach), then a send",
+    "why": "B655: a session's output ring at its 2 MB cap made the echo check blind and every message went in 13 times. The transcript is a synthetic long one (scripts/send-check.mjs writes it, mock words only).",
+    "setup": "base",
+    "steps": [
+      {
+        "resume_copy": "$LONG_TRANSCRIPT",
+        "settle_ms": 15000
+      },
+      {
+        "send": "Reply with exactly one word: kiwi"
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "wait_ms": 5000
+      }
+    ],
+    "cost": "S"
+  },
+  {
+    "id": "S4",
+    "area": "send",
+    "title": "A slash command sent mid-turn waits for the turn's end",
+    "why": "B621: a slash command never steers a running turn. Mizar holds it (its own tray row, no Send now) and at the turn's end sends it through the composer's own path. MEASURED on 2.1.332: Claude Code itself runs a mid-turn /context after the turn.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Run `sleep 12` with the Bash tool, then reply with the single word napped."
+      },
+      {
+        "wait_for": "sleep 12"
+      },
+      {
+        "send": "/context",
+        "expect": {
+          "bubbles": "any"
+        }
+      },
+      {
+        "wait_for": "a command - runs when this turn ends",
+        "timeout_s": 10,
+        "must": true
+      },
+      {
+        "wait_for": "napped"
+      },
+      {
+        "wait_for": "Context Usage|Estimated usage",
+        "timeout_s": 60,
+        "must": true
+      },
+      {
+        "wait_ms": 4000
+      }
+    ],
+    "cost": "S"
+  },
+  {
+    "id": "S5",
+    "area": "send",
+    "title": "His Stop right after a mid-turn message went into the turn: never read, it comes back to the box",
+    "why": "B621: MEASURED on 2.1.332, a message queued behind a running tool is absorbed into the tool's result at its end and, stopped before the model answers, stays unread. It comes back into the box and its bubble says so. Timing-bound: the Stop must land between the absorb and the model's first record (1-3 s). A loaded machine stretches the turn (51 s for a 10 s sleep seen 2026-11-26): the wait for the absorb is 90 s.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Run `sleep 10` with the Bash tool, then reply with the single word slept."
+      },
+      {
+        "wait_for": "sleep 10"
+      },
+      {
+        "wait_ms": 1500
+      },
+      {
+        "send": "After that, also reply with the single word pear.",
+        "expect": {
+          "transcript": "any",
+          "bubbles": "any"
+        }
+      },
+      {
+        "wait_for": "inserted during the turn",
+        "poll_ms": 150,
+        "timeout_s": 90,
+        "must": true
+      },
+      {
+        "key": "Escape"
+      },
+      {
+        "wait_ms": 250
+      },
+      {
+        "key": "Escape"
+      },
+      {
+        "wait_for": "not read before you stopped it",
+        "timeout_s": 20,
+        "must": true
+      },
+      {
+        "expect_box": "single word pear"
+      },
+      {
+        "wait_ms": 3000
+      }
+    ],
+    "cost": "S"
+  },
+  {
+    "id": "S6",
+    "area": "send",
+    "title": "Retry under a turn that ended on a 529",
+    "why": "B622: Claude Code cannot be made to give up on a request on demand (with no API reachable it ends the session at start), so the case appends its measured API-error record (529, isApiErrorMessage) to the session transcript between turns; Mizar reads it through its real transcript reader, offers Retry, and the click sends his last message again once, through the composer, to real Claude Code.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Reply with exactly one word: kiwi",
+        "expect": {
+          "transcript": 2,
+          "bubbles": 2
+        }
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "wait_ms": 3000
+      },
+      {
+        "append_transcript": {
+          "type": "assistant",
+          "isApiErrorMessage": true,
+          "error": "server_error",
+          "apiErrorStatus": "529",
+          "uuid": "b622-probe-0001",
+          "sessionId": "$SID",
+          "timestamp": "$NOW",
+          "message": {
+            "id": "msg_b622_probe",
+            "role": "assistant",
+            "model": "<synthetic>",
+            "content": [
+              {
+                "type": "text",
+                "text": "API Error: 529 Overloaded. This is a server-side issue, usually temporary - try again in a moment."
+              }
+            ]
+          }
+        }
+      },
+      {
+        "wait_for": "529 Overloaded",
+        "timeout_s": 20,
+        "must": true
+      },
+      {
+        "wait_ms": 1500
+      },
+      {
+        "click": "[data-testid=api-error-retry]"
+      },
+      {
+        "wait_ms": 15000
+      }
+    ],
+    "cost": "S"
+  }
+]

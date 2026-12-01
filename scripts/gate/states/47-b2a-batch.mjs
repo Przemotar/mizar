@@ -105,7 +105,7 @@ for (const [theme, platform, width] of [["dark", "win", 1512], ["light", "mac", 
 }
 
 // --- B378 ----------------------------------------------------------------------------------------
-// Owner 2026-10-26 ("as you recommend"): a background session idle past the set hours (default 24)
+// Owner 2026-10-26 ("as you recommend"): a background session idle past the set hours (default 4, owner 2026-11-30)
 // gets /exit typed into it, never a kill; a pin keeps one alive. The sidebar's "Running in
 // background": three sessions - idle 30 h, idle 2 h, idle 8 days but pinned -
 // each row saying how long it has been idle, the pin lit on the kept one. Then the setting.
@@ -116,6 +116,10 @@ const BG = `(() => {
   window.__mockBackgroundSessions = [row(1, 30 * H), { ...row(2, 2 * H), host_pid: 0, memory_bytes: null, in_cc_background: true, title: "Brief delivery for the PC" }, row(3, 8 * 24 * H)];
   window.localStorage.setItem("lc.bgIdlePins", JSON.stringify(["aaaaaaaa-0000-4000-8000-000000000003"]));
 })();`;
+// mizar-running-list (his pick 2026-11-27, C): the background rows live in the Inbox now (two lines:
+// the name, then "in background" and the last message); B551's one-line rows gave way to his pick's
+// last-message line. Kept from B378 / B523 / B540: the idle time (Close? past 6 h, never on a pinned
+// one), the pin, where it runs, the session's own name.
 for (const [theme, platform, width] of [["dark", "win", 1512], ["light", "mac", 1100]]) {
   await step(`378-idle-background-exit-${platform}-${theme}`, {
     width, height: 900, theme, platform,
@@ -123,41 +127,53 @@ for (const [theme, platform, width] of [["dark", "win", 1512], ["light", "mac", 
     drive: async (p) => {
       await ensureSidebar(p);
       await settle(p, 1200);
-      await mustSee(p, "[data-testid='background-sessions']", "the Running in background list");
-      const g = await p.evaluate(() => ({
-        calls: window.__mockExitCalls ?? [],
-        idle: [...document.querySelectorAll("[data-testid='background-session-idle']")].map((e) => e.textContent?.trim()),
-        pins: [...document.querySelectorAll("[data-testid='background-session-pin']")].map((e) => e.getAttribute("aria-pressed")),
-        metas: [...document.querySelectorAll("[data-testid='background-session-row'] .meta")].map((e) => e.textContent?.trim()),
-      }));
+      await mustSee(p, "[data-testid='background-session-row']", "the background rows in the Inbox");
+      const g = await p.evaluate(() => [...document.querySelectorAll("[data-testid='background-session-row']")].map((r) => ({
+        id: r.getAttribute("data-session-id")?.slice(-1),
+        close: r.querySelector("[data-testid='detached-row-close']")?.textContent?.trim() ?? null,
+        pin: r.querySelector("[data-testid='background-session-pin']")?.getAttribute("aria-pressed") ?? null,
+        where: r.querySelector(".lc-detached-l2 .where")?.textContent ?? null,
+        title: r.querySelector(".lc-sb-session-title")?.textContent ?? "",
+        over: r.scrollWidth > r.clientWidth + 1,
+      })));
       console.log(`    b378 ${platform}: ${JSON.stringify(g)}`);
-      // (the /exit itself runs app-wide a minute after start - lib/idle-background.ts, unit-tested)
-      if (g.idle.length !== 3 || !/idle 30 h/.test(g.idle[0] ?? "") || !/idle 8 d/.test(g.idle[2] ?? "")) throw new Error(`b378: the idle ages: ${JSON.stringify(g.idle)}`);
-      if (JSON.stringify(g.pins) !== JSON.stringify(["false", "false", "true"])) throw new Error(`b378: the pins: ${JSON.stringify(g.pins)}`);
-      if (!/in Claude Code's background/.test(g.metas[1] ?? "")) throw new Error(`b523: the background row does not say where it runs: ${JSON.stringify(g.metas)}`);
-      // B540: a session with a name is found by it - the name leads, the project follows, muted
-      const names = await p.evaluate(() => [...document.querySelectorAll("[data-testid='background-session-title']")].map((e) => e.textContent?.trim()));
-      if (names[1] !== "Brief delivery for the PC" || !/^alpha · /.test(g.metas[1] ?? "") || names[0] !== "alpha") throw new Error(`b540: the rows read ${JSON.stringify({ names, metas: g.metas })}`);
-      // the rows fit the sidebar: nothing spills past its edge
-      const over = await p.evaluate(() => [...document.querySelectorAll("[data-testid='background-session-row']")].some((r) => r.scrollWidth > r.clientWidth + 1));
-      if (over) throw new Error("b378: a background row overflows the sidebar");
-      // B551 (owner 2026-11-19: the rows took too much height): one line each, the actions only on
-      // hover / focus, laid over the line's end inside the row
-      const look = () => p.evaluate(() => [...document.querySelectorAll("[data-testid='background-session-row']")].map((r) => {
-        const b = r.getBoundingClientRect(), a = r.querySelector(".acts"), ab = a?.getBoundingClientRect();
-        return { h: Math.round(b.height), shown: a ? getComputedStyle(a).opacity === "1" : null, inside: !!ab && ab.right <= b.right + 0.5 && ab.top >= b.top - 0.5 && ab.bottom <= b.bottom + 0.5 };
-      }));
-      const rest = await look();
-      if (rest.some((r) => r.h > 30)) throw new Error(`b551: a row is taller than one line: ${JSON.stringify(rest)}`);
-      if (rest.some((r) => r.shown)) throw new Error(`b551: the actions show without hover: ${JSON.stringify(rest)}`);
-      await p.locator("[data-testid='background-session-row']").nth(1).hover();
-      await settle(p, 200);
-      const hov = await look();
-      console.log(`    b551 ${platform}: rest ${JSON.stringify(rest)} hover ${JSON.stringify(hov[1])}`);
-      if (!hov[1]?.shown || !hov[1]?.inside || hov[1].h !== rest[1].h) throw new Error(`b551: the hovered row's actions: ${JSON.stringify(hov[1])}`);
+      const by = Object.fromEntries(g.map((r) => [r.id, r]));
+      // I0034: compactAge spells 30 h as 1d
+      if (by["1"]?.close !== "Close? 1d") throw new Error(`b378: the 30 h idle row: ${JSON.stringify(by["1"])}`);
+      if (by["2"]?.close !== null) throw new Error(`b378: the 2 h row offers Close?: ${JSON.stringify(by["2"])}`);
+      if (by["3"]?.close !== null || by["3"]?.pin !== "true") throw new Error(`b378: the pinned 8 d row: ${JSON.stringify(by["3"])}`);
+      if (g.some((r) => r.where !== "in background")) throw new Error(`b523: a row does not say where it runs: ${JSON.stringify(g)}`);
+      if (by["2"]?.title !== "Brief delivery for the PC") throw new Error(`b540: the named row reads ${JSON.stringify(by["2"])}`);
+      if (g.some((r) => r.over)) throw new Error("b378: a background row overflows the sidebar");
     },
   });
 }
+// B659 (his screenshots 2026-11-26): a background session in a folder no project holds (gamma is
+// not in the mock sidebar) still opens with one click - the row's click adds the folder and attaches
+// (its tooltip says so); the project's row attaches.
+await step("659-background-folder-not-project-dark", {
+  width: 1512, height: 900,
+  extraInit: `(() => {
+    const now = Date.now();
+    window.__mockBackgroundSessions = [
+      { session_uuid: "aaaaaaaa-0000-4000-8000-000000000001", cwd: "C:/mock/projects/alpha", started_at: now - 3600000, claude_pid: 101, host_pid: 0, memory_bytes: null, exited: false, last_activity_ms: now - 60000, in_cc_background: true },
+      { session_uuid: "aaaaaaaa-0000-4000-8000-000000000009", cwd: "C:/mock/gamma", started_at: now - 3600000, claude_pid: 109, host_pid: 0, memory_bytes: null, exited: false, last_activity_ms: now - 60000, in_cc_background: true, title: "gamma foundations" },
+    ];
+  })();`,
+  drive: async (p) => {
+    await ensureSidebar(p);
+    await settle(p, 1200);
+    await mustSee(p, "[data-testid='background-session-open']", "the background rows");
+    const rows = await p.evaluate(() => [...document.querySelectorAll("[data-testid='background-session-open']")].map((b) => ({ disabled: b.disabled, title: b.getAttribute("title") ?? "" })));
+    console.log(`    b659: ${JSON.stringify(rows.map((r) => ({ ...r, title: r.title.split("\n").find((l) => l.startsWith("Not attached")) })))}`);
+    const gamma = rows.find((r) => /gamma foundations/.test(r.title));
+    const alpha = rows.find((r) => !/gamma/.test(r.title));
+    if (!gamma || gamma.disabled || !/add gamma to your projects/.test(gamma.title)) throw new Error(`b659: the folder's row: ${JSON.stringify(gamma)}`);
+    if (!alpha || alpha.disabled || !/attach it in a pane/.test(alpha.title)) throw new Error(`b659: a project's row: ${JSON.stringify(alpha)}`);
+    const over = await p.evaluate(() => [...document.querySelectorAll("[data-testid='background-session-row']")].some((r) => r.scrollWidth > r.clientWidth + 1));
+    if (over) throw new Error("b659: a background row overflows the sidebar");
+  },
+});
 await step("378-idle-background-setting-dark", {
   width: 1512, height: 900,
   drive: async (p) => {
@@ -170,7 +186,7 @@ await step("378-idle-background-setting-dark", {
     const opts = await p.locator("[data-testid='settings-idle-exit'] [role='radio']").allInnerTexts();
     const on = await p.locator("[data-testid='settings-idle-exit'] [role='radio'][aria-checked='true']").innerText();
     console.log(`    b378 setting: ${JSON.stringify({ opts, on })}`);
-    if (JSON.stringify(opts) !== JSON.stringify(["Never", "8 h", "24 h", "3 days"]) || on !== "24 h") throw new Error(`b378: the setting's choices: ${JSON.stringify({ opts, on })}`);
+    if (JSON.stringify(opts) !== JSON.stringify(["Never", "4 h", "8 h", "24 h", "3 days"]) || on !== "4 h") throw new Error(`b378: the setting's choices: ${JSON.stringify({ opts, on })}`);
     // B546 (owner 2026-11-19): how long away before Claude Code's recap, above it; 15 min by default
     const recap = await p.evaluate(() => ({
       opts: [...document.querySelectorAll("[data-testid='settings-recap-away'] [role='radio']")].map((e) => e.textContent.trim()),

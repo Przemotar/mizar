@@ -11,9 +11,7 @@
 
 import { describe, it, expect, afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
-import { buildSemanticHeader, aggregateGroupDiffStats, type GroupItem } from "@/lib/action-grouping";
 import { summarizeBashEditDiff } from "@/lib/bash-edit-diff";
-import type { RenderedBlock } from "@/lib/claude-session";
 
 /** Trimmed from the real record: 4 files, one hunk each, one line changed per file. */
 const BASH_EDIT_DIFF = {
@@ -38,28 +36,6 @@ const BASH_EDIT_DIFF = {
   moreFiles: 0,
 };
 
-const bashBlock = (): Extract<RenderedBlock, { type: "tool_use" }> => ({
-  type: "tool_use",
-  toolUseId: "toolu_bash",
-  toolName: "Bash",
-  input: { command: "python3 /tmp/edit.py", description: "Apply the rule edits" },
-  result: { content: "ok", isError: false, meta: { bashEditDiff: BASH_EDIT_DIFF } },
-});
-
-const editBlock = (path: string): Extract<RenderedBlock, { type: "tool_use" }> => ({
-  type: "tool_use",
-  toolUseId: `toolu_edit_${path}`,
-  toolName: "Edit",
-  input: { file_path: path, old_string: "a", new_string: "b" },
-  result: { content: "ok", isError: false },
-});
-
-const toolItem = (block: Extract<RenderedBlock, { type: "tool_use" }>): GroupItem => ({
-  kind: "tool",
-  msgId: "m1",
-  block,
-});
-
 afterEach(cleanup);
 
 describe("summarizeBashEditDiff", () => {
@@ -80,26 +56,3 @@ describe("summarizeBashEditDiff", () => {
 
 // "level 1 - the Bash row" rendered the Classic ToolActionRow, removed with Classic (2026-10-05).
 
-describe("level 0 — the group summary", () => {
-  it("counts the files a Bash command edited as edits", () => {
-    expect(buildSemanticHeader([toolItem(bashBlock())])).toContain("Edited 4 files");
-  });
-
-  it("a file edited by BOTH an Edit call and the Bash command counts once", () => {
-    const header = buildSemanticHeader([
-      toolItem(editBlock("/repo/CLAUDE.md")),
-      toolItem(bashBlock()),
-    ]);
-    // 1 Edit call + 4 bash files, one of which is the same file -> 4, not 5
-    expect(header).toContain("Edited 4 files");
-  });
-
-  it("the +/- totals include the lines the Bash command changed", () => {
-    expect(aggregateGroupDiffStats([toolItem(bashBlock())])).toEqual({ added: 4, removed: 1 });
-  });
-
-  it("a group with no bash edits is unchanged", () => {
-    const header = buildSemanticHeader([toolItem(editBlock("/repo/a.md"))]);
-    expect(header).toContain("Edited a file");
-  });
-});

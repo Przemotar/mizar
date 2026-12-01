@@ -11,19 +11,6 @@ import { isQueuedPromptRow } from "./pty-reply";
 import { findComposerBlock } from "./pty-activity";
 
 /**
- * Format a turn's duration for the footer.
- *
- * `null` = do not report one. That happens when the start is unknown, and also when the measured
- * span is negative (a clock adjustment) - neither is a duration worth printing.
- *
- * A genuine sub-second turn formats as "0s": that IS a measurement, and suppressing it would be
- * the mirror of the bug.
- */
-export function formatTurnDuration(startedAt: number | null | undefined, now: number): string | null {
-  return formatSpan(startedAt, now);
-}
-
-/**
  * s839 obs 15 — the CLOCK TIME the turn ended, the way Claude Code prints it.
  *
  * The terminal's footer reads `✻ Brewed for 24s · done 5:46 PM`; the pane's read `✻ Zested for 24s`

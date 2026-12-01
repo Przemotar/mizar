@@ -18,6 +18,7 @@ import { useTabsStore } from "@/stores/tabsStore";
 import { ResumeViewer } from "../session/ResumeViewer";
 import { Z } from "@/lib/z-layers";
 import { Kbd } from "../ui/Kbd";
+import { clockOf } from "@/lib/session-changes";
 
 interface Props {
   open: boolean;
@@ -33,7 +34,7 @@ export function formatMtime(secs: number): string {
   const ageMs = now - d.getTime();
   const ageDays = ageMs / (1000 * 60 * 60 * 24);
   if (ageDays < 1) {
-    return d.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
+    return clockOf(d.getTime());
   }
   if (ageDays < 7) {
     return d.toLocaleDateString("pl-PL", { weekday: "short", hour: "2-digit", minute: "2-digit" });

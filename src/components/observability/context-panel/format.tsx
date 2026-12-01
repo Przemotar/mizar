@@ -4,7 +4,8 @@
 import { Bell, Bot, FileText, Image as ImageIcon, Layers, PenLine, Sparkles, Terminal, User, Webhook, Wrench, type LucideIcon } from "lucide-react";
 import type { LedgerItem, LedgerItemKind } from "@/lib/tauri";
 import { splitForMiddle, tildeHome } from "@/lib/path-display";
-import { formatTok, loadTitle } from "@/lib/conversation-new";
+import { loadTitle } from "@/lib/conversation-new";
+import { formatTokensCompact } from "@/lib/statusline-bridge";
 import type { StartGroup } from "@/lib/context-ledger";
 
 export const KIND: Record<LedgerItemKind, [string, LucideIcon]> = {
@@ -36,7 +37,7 @@ export const GROUP_COLOR: Record<StartGroup, string> = {
   "Tool schemas": "transparent",
 };
 
-export const k = (n: number) => formatTok(n);
+export const k = formatTokensCompact;
 
 export const signed = (n: number) => `${n > 0 ? "+" : ""}${k(n)}`;
 

@@ -19,7 +19,11 @@ import {
   motionEnabled,
 } from "../motion";
 
-vi.mock("@/lib/tauri", () => ({}));
+// outside Tauri there is no event bus: the broadcast and its listener fail quietly
+vi.mock("@/lib/tauri", () => ({
+  emitEvent: () => Promise.reject(new Error("no event bus")),
+  listenEvent: () => Object.assign(() => {}, { ready: Promise.resolve(false) }),
+}));
 
 import { InterfaceSection } from "@/components/settings/sections";
 

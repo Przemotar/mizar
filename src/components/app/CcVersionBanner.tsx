@@ -73,3 +73,6 @@ export function CcVersionBanner() {
     </div>
   );
 }
+
+// B690: the deps-folder warning shares this row's look and place.
+export { LaunchWarningBanner } from "./LaunchWarningBanner";

@@ -4,6 +4,7 @@
 // side only asks, shows and triggers.
 
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { readLocalJson, writeLocalJson } from "@/lib/local-store";
 
 /** `update_check` answer (Rust `UpdateCheck`, serde tag = "kind"). */
 export type UpdateCheck =
@@ -32,8 +33,20 @@ export interface UpdateChannels {
   source: boolean;
 }
 
-export function updateCheck(): Promise<UpdateCheck> {
-  return invoke<UpdateCheck>("update_check");
+/** B630: the feed this copy follows - Stable, or the Beta he opts into (Settings > Updates). */
+export type UpdateChannel = "stable" | "beta";
+export const CHANNEL_KEY = "lc-update-channel";
+
+export function readUpdateChannel(): UpdateChannel {
+  return readLocalJson<unknown>(CHANNEL_KEY, "stable") === "beta" ? "beta" : "stable";
+}
+
+export function writeUpdateChannel(c: UpdateChannel): void {
+  writeLocalJson(CHANNEL_KEY, c);
+}
+
+export function updateCheck(channel: UpdateChannel = readUpdateChannel()): Promise<UpdateCheck> {
+  return invoke<UpdateCheck>("update_check", { channel });
 }
 
 /** B143: download + verify the update on offer without installing it; resolves to its version. */

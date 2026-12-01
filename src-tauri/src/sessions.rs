@@ -20,7 +20,7 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Emitter, Manager, State};
 
 // B83: the parts of the session machinery live in sessions/; this file keeps spawning, writing to
 // and interrupting a session.
@@ -28,8 +28,9 @@ mod host;
 pub(crate) use host::*;
 mod trust;
 pub(crate) use trust::*;
-pub(crate) mod spawn_plan;
-// B614: the AppImage runtime's variables kept out of a session's environment (Linux).
+pub(crate) mod resume_hint;
+pub(crate) mod spawn_plan; // B623: the program Claude Code's exit hint names
+                           // B614: the AppImage runtime's variables kept out of a session's environment (Linux).
 mod appimage_env;
 // B518: new sessions in Claude Code's own background, shown through `claude attach`.
 mod background;
@@ -346,6 +347,9 @@ async fn spawn_session_pty(
         // B419 (4): the app-config folder (tokens, the setting, the mode ledger) is denied to it.
         protected_files: crate::spawn_policy::protected_files(&app),
         lock_bypass,
+        // B618: the mod that tells the pane about a permission prompt and a turn's end
+        mod_dir: crate::mizar_mod::ensure_installed(),
+        resume_hint: resume_hint::resume_hint_here(), // B623 / O0067
     };
     let mut plan = build_claude_spawn(&inputs);
     // B518: true once the pane shows a session in Claude Code's background (`claude attach`).
@@ -494,6 +498,8 @@ async fn spawn_session_pty(
     // first reads the backlog skips the overlap by seq.
     let out_backlog = Arc::new(parking_lot::Mutex::new(Vec::<u8>::new()));
     let out_seq = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let out_bytes = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let bytes_resp = Arc::clone(&out_bytes);
     let backlog_resp = Arc::clone(&out_backlog);
     let seq_resp = Arc::clone(&out_seq);
     // s836 point A: when the PTY last spoke; the submit gate fails OPEN on a screen it cannot read.
@@ -521,6 +527,7 @@ async fn spawn_session_pty(
         bracketed_resp,
         backlog_resp,
         seq_resp,
+        bytes_resp,
         last_out_resp,
         cc_ready_resp,
         pty_exited_reader,
@@ -629,11 +636,13 @@ async fn spawn_session_pty(
         // end. E3 (B637), MEASURED 2026-11-25: a fresh `claude attach` to a background session that
         // was already running dropped a paste sent 0.5 s after its prompt too: every new attach
         // confirms its echo.
+        echo_gate: Arc::new(parking_lot::Mutex::new(())),
         input_unconfirmed: Arc::new(std::sync::atomic::AtomicBool::new(
             shows_background && !host_reattached,
         )),
         out_backlog,
         out_seq,
+        out_bytes,
         last_out_ms,
         query_ledger,
         _reader_handle: tail_handle,
@@ -851,9 +860,14 @@ pub async fn write_session(
             let writer_submit = std::sync::Arc::clone(&writer_arc);
             let session_for_log = session_id.clone();
             // B541: the first submit(s) to a session `claude --bg` just started wait for their echo.
-            let (input_unconfirmed, backlog) = {
+            let (input_unconfirmed, backlog, out_bytes, echo_gate) = {
                 let h = handle.lock();
-                (h.input_unconfirmed.clone(), h.out_backlog.clone())
+                (
+                    h.input_unconfirmed.clone(),
+                    h.out_backlog.clone(),
+                    h.out_bytes.clone(),
+                    h.echo_gate.clone(),
+                )
             };
             if !protocol
                 && disposition == crate::pty::WriteDisposition::SubmitBracketed
@@ -861,19 +875,24 @@ pub async fn write_session(
                 && input_unconfirmed.load(std::sync::atomic::Ordering::Relaxed)
             {
                 let t0 = std::time::Instant::now();
-                let (pastes, shown) = tokio::task::spawn_blocking(move || {
-                    submit_echo_confirmed(&writer_submit, &backlog, &data)
+                let outcome = tokio::task::spawn_blocking(move || {
+                    let _one_at_a_time = echo_gate.lock();
+                    submit_echo_confirmed(&writer_submit, &backlog, &out_bytes, &data)
                 })
                 .await
                 .map_err(|e| format!("pty submit task: {e}"))?
                 .map_err(|e| write::dead_pipe_ends_the_pane(&app, &handle, &session_id, e))?;
-                if shown {
+                if outcome.shown {
                     input_unconfirmed.store(false, std::sync::atomic::Ordering::Relaxed);
                 }
+                // B656: paste count and echo delay are the evidence for its 6 s re-paste threshold
                 log::info!(
-                    "write_session delivered (session={session_id}): {data_len} byte(s),                      disposition={disposition_label}, B541 echo {} after {pastes} paste(s), {} ms",
-                    if shown { "seen" } else { "NOT seen, Enter sent anyway" },
-                    t0.elapsed().as_millis()
+                    "write_session delivered (session={session_id}): {data_len} byte(s), disposition={disposition_label}, B541 echo {} after {} paste(s) and {} Enter(s), {} ms (text showed at {})",
+                    if outcome.shown { "seen" } else { "NOT seen, Enter sent anyway" },
+                    outcome.pastes,
+                    outcome.enters,
+                    t0.elapsed().as_millis(),
+                    outcome.echo_ms.map_or("-".to_string(), |ms| format!("{ms} ms")),
                 );
                 return Ok(());
             }
@@ -918,7 +937,7 @@ pub async fn detach_tab_to_window(
     // Sanitize label for Tauri window id (alphanumeric + underscore).
     let safe_label: String = label
         .chars()
-        .map(|c| if c.is_alphanumeric() { c } else { '_' })
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
         .collect();
     let window_label = format!("detached_{safe_label}_{}", &session_id[..8.min(session_id.len())]);
     if app.webview_windows().contains_key(&window_label) {
@@ -927,16 +946,15 @@ pub async fn detach_tab_to_window(
     // s672: a query param, not a #fragment - a fragment in a WebviewUrl::App PATH is mangled on
     // WebView2 in dev (white window). App.tsx reads ?detached=.
     let url = format!("index.html?detached={session_id}");
-    let win = WebviewWindowBuilder::new(&app, &window_label, WebviewUrl::App(url.into()))
-        .title(format!("Claude — {label}"))
-        .inner_size(960.0, 640.0)
-        .center()
-        .build()
-        .map_err(|e| format!("WebviewWindowBuilder: {e}"))?;
-    // B275: the detached window reloads after a renderer death too.
-    crate::webview_recovery::install(&win);
-    // s691 - never call `win.url()` (or any blocking webview getter) here: from the main thread it
-    // waits on itself (white detached window, dead chrome app-wide).
+    crate::aux_window::open_aux_window(
+        app,
+        window_label.clone(),
+        url,
+        format!("Claude — {label}"),
+        960.0,
+        640.0,
+    )
+    .await?;
     log::info!("detached session {session_id} → window {window_label}");
     Ok(window_label)
 }

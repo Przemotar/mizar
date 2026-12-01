@@ -64,7 +64,7 @@ describe("isFullScreenTuiCommand", () => {
 
   it("holds only measured entries", () => {
     // B250 B7: /plugin measured on 2.1.303 (QA case C36) - its own screen, nothing in the transcript.
-    expect([...FULLSCREEN_TUI_COMMANDS].sort()).toEqual(["cost", "plugin", "plugins", "usage"]);
+    expect([...FULLSCREEN_TUI_COMMANDS].sort()).toEqual(["add-dir", "artifacts", "auto-mode-setup", "autocompact", "bug", "chrome", "cost", "ide", "import", "mobile", "passes", "plugin", "plugins", "privacy-settings", "rewind", "tasks", "theme", "usage", "usage-credits", "workflows"]); // B726: /chrome, 2.1.332
   });
 });
 
@@ -97,7 +97,8 @@ describe("hasLauncherCard", () => {
     // RETARGETED from "is never also full-screen": /usage and /cost are BOTH. Full-screen now
     // means only "expect nothing in the transcript, so send it yourself and open no turn"; the
     // terminal-opening it used to imply is gone from `PaneInput`, and its own test pins that.
-    expect([...CARD_BACKED_TUI_COMMANDS].sort()).toEqual(["cost", "feedback", "plugin", "plugins", "usage"]);
+    // B726: /chrome measured on 2.1.332 (report 2026-11-30-2255): its own dialog, the generic dialog card.
+    expect([...CARD_BACKED_TUI_COMMANDS].sort()).toEqual(["add-dir", "artifacts", "auto-mode-setup", "autocompact", "bug", "chrome", "cost", "feedback", "ide", "import", "mobile", "passes", "plugin", "plugins", "privacy-settings", "rewind", "tasks", "theme", "usage", "usage-credits", "workflows"]);
     for (const name of FULLSCREEN_TUI_COMMANDS) {
       expect(hasLauncherCard(name), `${name} is full-screen and must have a card`).toBe(true);
     }

@@ -1,7 +1,8 @@
 // B624: after a freeze of the window (the page's own, or the app's main thread, B506) the app says
 // once how long it froze and what it was running, in the crash row's place and look (B609), with
-// Report a problem filled in. Nothing leaves the machine unless he sends the report; the freeze is
-// in the view's history either way (view-health.ts). A newer freeze replaces the row; dismissed, a
+// Report a problem carrying the freeze itself (B742: what froze, when, the slow calls). Nothing
+// leaves the machine unless the user sends the report; the freeze is in the view's history either
+// way (view-health.ts). A newer freeze replaces the row; dismissed, a
 // freeze is not said again.
 
 import { useEffect, useState } from "react";
@@ -10,15 +11,12 @@ import { openReport } from "@/lib/report-events";
 import { clockOf } from "@/lib/session-changes";
 import { VIEW_STALL_EVENT, type ViewStall } from "@/lib/view-health-rules";
 
-/** The row's words and the report's prefilled words for one freeze. */
-function stallText(s: ViewStall): { row: string; report: string } {
+/** The row's words for one freeze. */
+function stallText(s: ViewStall): string {
   const secs = (s.ms / 1000).toFixed(1);
   const doing = s.doing ? ` while running ${s.doing}` : "";
   const at = clockOf(new Date(s.at).toISOString()) || "just now";
-  return {
-    row: `Mizar froze for ${secs} s at ${at}${doing}. Sessions kept running.`,
-    report: `Mizar froze for ${secs} s at ${at}${doing}. What I was doing just before:`,
-  };
+  return `Mizar froze for ${secs} s at ${at}${doing}. Sessions kept running.`;
 }
 
 export function StallNotice() {
@@ -32,14 +30,15 @@ export function StallNotice() {
   const text = stallText(stall);
   return (
     <div className="lc-cc-version-banner" ref={shellFlagRef("data-has-banner")} role="status" data-testid="stall-notice">
-      <span>{text.row}</span>
+      <span>{text}</span>
       <button
         type="button"
         className="lc-app-bar-btn"
         data-testid="stall-notice-report"
         onClick={() => {
           setStall(null);
-          openReport(null, text.report);
+          // B742: the freeze goes with the report as facts the dialog and the file state themselves
+          openReport(null, undefined, stall);
         }}
       >
         Report a problem

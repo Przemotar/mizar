@@ -42,7 +42,7 @@ const TABS: Array<{ id: TabId; label: string; blurb: string }> = [
   // B415: how the conversation's action groups sit.
   { id: "conversation", label: "Conversation", blurb: "How the stream reads" },
   { id: "interface", label: "Interface", blurb: "Motion, gauges, diagnostics" },
-  { id: "updates", label: "Updates", blurb: "New releases of the app" },
+  { id: "updates", label: "Updates", blurb: "The app and Claude Code" },
 ];
 
 export function SettingsDialog({ open, onClose, initialTab }: Props) {

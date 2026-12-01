@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Tab } from "@/stores/tabsStore";
 import type { PluginTuiScreen } from "@/lib/pty-plugin-tui";
 import type { FeedbackTuiScreen } from "@/lib/pty-feedback-tui";
+import type { DialogTuiScreen } from "@/lib/pty-dialog-tui";
 import type { UsageTuiScreen } from "@/lib/pty-usage-tui";
 import type { AuqMenu } from "@/lib/pty-auq";
 import {
@@ -22,6 +23,7 @@ import { isStartupDialog } from "@/lib/startup-notice";
 import { useUnreadScreenStore } from "@/stores/unreadScreenStore";
 import { useActivityLineStore } from "@/stores/activityLineStore";
 import { askFromMenu } from "@/lib/activity-line";
+import { setSessionAsking } from "@/lib/ipc/sessions";
 
 export function useTuiScreenState({ tab }: { tab: Tab }) {
   // s797 (T1652): the question card and the id it must stay in sync with are ONE state with ONE
@@ -41,6 +43,8 @@ export function useTuiScreenState({ tab }: { tab: Tab }) {
   const [usageTui, setUsageTui] = useState<UsageTuiScreen | null>(null);
   // B117 - Claude Code's `/feedback` screens, the same plain state as the plugin TUI.
   const [feedbackTui, setFeedbackTui] = useState<FeedbackTuiScreen | null>(null);
+  // B726: any dialog with unnumbered choices (/chrome and its kind), the same plain state.
+  const [dialogTui, setDialogTui] = useState<DialogTuiScreen | null>(null);
   // L15 (owner, s845 09:30): the card does NOT repeat the message the question refers to. That
   // reverses T1755 obs 2 (the `precedingText` reader that lived here) - the maintainer's words: the message
   // belongs in the session's messages, and the question card belongs at the bottom, alone.
@@ -86,27 +90,33 @@ export function useTuiScreenState({ tab }: { tab: Tab }) {
   const unread = useUnreadScreenStore((s) => (sessionId ? s.bySession[sessionId] != null : false));
   // s813: publish "a TUI menu is on screen" so PaneShell's queue drain HOLDS — a drained CR would
   // blindly answer the menu (this is exactly how the resume dialog got auto-answered into /compact).
+  // T1778: the `/plugin` TUI is a menu on screen in exactly the same sense - a queued CR
+  // drained into it would pick whatever row the caret happens to sit on.
+  const menuOnScreen = ptyMenu != null || pluginTui != null || usageTui != null || feedbackTui != null || dialogTui != null || unread;
+  // B323: the /usage (/cost) report alone asks nothing - no "question" while it is up (unless
+  // the poller saw a menu drawn with it). B324: nor does the /plugin screen - he opened it
+  // himself by a slash command; Claude Code is not asking him anything. B358 (c): nor /feedback.
+  const reportOnly =
+    ptyMenu == null &&
+    !unread &&
+    (usageTui != null || pluginTui != null || feedbackTui != null || dialogTui != null) &&
+    !usageTui?.asks &&
+    !pluginTui?.asks &&
+    !feedbackTui?.asks;
   useEffect(() => {
-    // T1778: the `/plugin` TUI is a menu on screen in exactly the same sense - a queued CR
-    // drained into it would pick whatever row the caret happens to sit on.
-    usePaneActivityStore
-      .getState()
-      .setMenuOpen(
-        tab.tabId,
-        ptyMenu != null || pluginTui != null || usageTui != null || feedbackTui != null || unread,
-        // B250 M2: a start-up question holds a typed message in the queue instead of refusing it.
-        isStartupDialog(ptyMenu),
-        // B323: the /usage (/cost) report alone asks nothing - no "question" while it is up (unless
-        // the poller saw a menu drawn with it). B324: nor does the /plugin screen - he opened it
-        // himself by a slash command; Claude Code is not asking him anything. B358 (c): nor /feedback.
-        ptyMenu == null &&
-          !unread &&
-          (usageTui != null || pluginTui != null || feedbackTui != null) &&
-          !usageTui?.asks &&
-          !pluginTui?.asks &&
-          !feedbackTui?.asks,
-      );
-  }, [ptyMenu, pluginTui, usageTui, feedbackTui, unread, tab.tabId]);
+    // B250 M2: a start-up question holds a typed message in the queue instead of refusing it.
+    usePaneActivityStore.getState().setMenuOpen(tab.tabId, menuOnScreen, isStartupDialog(ptyMenu), reportOnly);
+  }, [menuOnScreen, ptyMenu, reportOnly, tab.tabId]);
+  // SEC F (security review 27.11, D0028): the same screen state tells Rust that this session asks,
+  // so text sent from outside the app (`/orchestrator/write`) cannot answer the question or the
+  // permission prompt. Every pane reports, in whichever window (an outside spawn opens a detached one).
+  const asksNow = menuOnScreen && !reportOnly;
+  useEffect(() => {
+    if (!sessionId || !asksNow) return;
+    const pane = tab.tabId;
+    void setSessionAsking(sessionId, pane, true).catch(() => undefined);
+    return () => void setSessionAsking(sessionId, pane, false).catch(() => undefined);
+  }, [sessionId, asksNow, tab.tabId]);
   // B437: what the card asks is the pane's activity line while it asks (the store keeps the same
   // words through the menu's repaints - a permission's countdown redraws it every second).
   useEffect(() => {
@@ -146,6 +156,8 @@ export function useTuiScreenState({ tab }: { tab: Tab }) {
     setUsageTui,
     feedbackTui,
     setFeedbackTui,
+    dialogTui,
+    setDialogTui,
     dispatchAuq,
     screenMenuRef,
     auqDrivingRef,

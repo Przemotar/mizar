@@ -4,7 +4,8 @@
   "exclude": [
     "**/node_modules/**",
     "src/generated/**",
-    "src/lib/tui-fixtures/**"
+    "src/lib/tui-fixtures/**",
+    "src/lib/scenarios/**"
   ],
   "size": {
     "in": [
@@ -38,7 +39,9 @@
       "in": [
         "src/**"
       ],
-      "owners": ["src/components/stream-view/pane-machine.ts"],
+      "owners": [
+        "src/components/stream-view/pane-machine.ts"
+      ],
       "use": "turnSignal (components/stream-view/pane-machine.ts, B410 stage 2)",
       "probe": {
         "file": "src/components/pane/NewThing.tsx",
@@ -52,7 +55,9 @@
       "in": [
         "src/**"
       ],
-      "owners": ["src/components/stream-view/pane-machine.ts"],
+      "owners": [
+        "src/components/stream-view/pane-machine.ts"
+      ],
       "use": "turnSignal (components/stream-view/pane-machine.ts, B410 stage 2)",
       "probe": {
         "file": "src/components/pane/NewThing.tsx",
@@ -317,6 +322,54 @@
       "probe": {
         "file": "src-tauri/src/new_thing.rs",
         "line": "let src = include_str!(\"../sessions.rs\");"
+      }
+    },
+    {
+      "id": "css-app-region",
+      "what": "a CSS app-region (drag / no-drag): WebView2 makes a window of every rectangle of a drag region on the main thread and repositions them all on each focus change (B686: 149 windows, 3-14 s freezes)",
+      "pattern": "(?:-webkit-)?app-region\\s*:\\s*(?:drag|no-drag)|[aA]ppRegion\\s*:",
+      "in": [
+        "src/**"
+      ],
+      "owners": [],
+      "use": "data-tauri-drag-region on the element itself (Tauri drag script)",
+      "probe": {
+        "file": "src/components/pane/NewThing.css",
+        "line": "  -webkit-app-region: drag;"
+      }
+    },
+    {
+      "id": "page-heap",
+      "what": "a read of the main page's JS heap (I0060: three readers - the recorder's web sample, view-health, the profiler)",
+      "pattern": "\"Runtime\\.getHeapUsage\"|\\.usedJSHeapSize",
+      "in": [
+        "src/**",
+        "src-tauri/src/**"
+      ],
+      "owners": [
+        "src-tauri/src/profiler.rs"
+      ],
+      "use": "the profiler's page sampler (profiler.rs: 'page-mem' flight-recorder lines and page_samples); his pick 2026-11-30 (O0147)",
+      "probe": {
+        "file": "src/lib/NewThing.ts",
+        "line": "const kb = (performance as any).memory.usedJSHeapSize / 1024;"
+      }
+    },
+    {
+      "id": "unbounded-git",
+      "what": "a git child Mizar starts with no time ceiling (B275 / B702: a hung git held a thread, and its IPC, for ever)",
+      "pattern": "git_command\\(\\)|Command::new\\(\"git\"\\)|git_in_dir\\([^)]*\\)\\s*\\.output\\(\\)",
+      "in": [
+        "src-tauri/src/**"
+      ],
+      "owners": [
+        "src-tauri/src/git_cmds.rs",
+        "src-tauri/src/lib.rs"
+      ],
+      "use": "git_cmds::git_out(dir, args) for a read (10 s); git_diff::output_bounded(git_cmds::git_in_dir(dir, args), <ceiling>) for a longer write",
+      "probe": {
+        "file": "src-tauri/src/new_thing.rs",
+        "line": "let out = crate::git_command().args([\"status\"]).output();"
       }
     }
   ]

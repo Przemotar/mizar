@@ -25,6 +25,8 @@ export const STEPS = [
   { id: "cargo", cmd: "cargo", args: ["test", "--all-targets"], cwd: join(ROOT, "src-tauri") },
   { id: "build", cmd: "pnpm", args: ["build"], cwd: ROOT },
   { id: "gate", cmd: "pnpm", args: ["gate", "--jobs", "3"], cwd: ROOT },
+  // B626 send set (his pick 2026-11-26, D0024): every message once on real Claude Code
+  { id: "sends", cmd: "pnpm", args: ["send-check"], cwd: ROOT },
   { id: "perf", cmd: "pnpm", args: ["perf-check"], cwd: ROOT },
 ];
 
@@ -48,6 +50,7 @@ export function quickSteps({ rustChanged, ref, vitestGreen = false }) {
     ...(rustChanged ? [{ id: "cargo", cmd: "pnpm", args: ["fmt:check", "&&", "pnpm", "clippy", "&&", "cd", "src-tauri", "&&", "cargo", "test", "--all-targets"], cwd: ROOT }] : []),
     { id: "build", cmd: "pnpm", args: ["build"], cwd: ROOT },
     { id: "gate", cmd: "pnpm", args: ["gate", "--jobs", "3", "--changed", ref, "--smoke", "--dark-only"], cwd: ROOT },
+    { id: "sends", cmd: "pnpm", args: ["send-check"], cwd: ROOT },
     { id: "perf", cmd: "pnpm", args: ["perf-check"], cwd: ROOT },
   ];
   return steps;
@@ -125,6 +128,13 @@ export function summarize(id, log) {
     const ok = (strip.match(/^✓ \S/gm) ?? []).length - (/✓ render-audit:/.test(strip) ? 1 : 0);
     const failed = (strip.match(/^✗ (?!RENDER-AUDIT|DARK|--only)\S/gm) ?? []).length;
     return { note: `${ok + failed} states`, bad: failed || /RENDER-AUDIT FAILED/.test(strip) ? `${failed} state(s) failed` : null };
+  }
+  if (id === "sends") {
+    // B626 send set (D0024): qa-run --count-sends prints one verdict line
+    const all = strip.match(/send-check: all (\d+) message\(s\) exactly once/);
+    const bad = strip.match(/send-check: (\d+) of (\d+) message\(s\) not exactly once/);
+    if (bad) return { note: `${bad[1]} of ${bad[2]} messages not once`, bad: `${bad[1]} message(s) not exactly once` };
+    return all ? { note: `${all[1]} messages once each`, bad: null } : { note: "no verdict line", bad: "send-check printed no verdict" };
   }
   if (id === "perf") {
     const line = [...strip.matchAll(/^perf-check: (pass|FAILED)\b.*$/gm)].pop();
@@ -230,7 +240,11 @@ function run(step, logPath) {
     const out = createWriteStream(logPath);
     let text = "";
     // one command line through the shell (pnpm / cargo are .cmd shims on Windows); the arguments are ours
-    const child = spawn([step.cmd, ...step.args].join(" "), { cwd: step.cwd, shell: true, env: process.env });
+    // 28.11: knip's parser reserves 6 GiB of virtual memory per buffer (oxc raw transfer) and failed
+    // with "Array buffer allocation failed" on a machine with 5.5 GB of commit left; the plain parse
+    // gives the same findings (one run: clean either way, 47 s)
+    const env = step.id === "knip" ? { ...process.env, KNIP_DISABLE_RAW_TRANSFER: "1" } : process.env;
+    const child = spawn([step.cmd, ...step.args].join(" "), { cwd: step.cwd, shell: true, env });
     const take = (d) => { const s = d.toString(); text += s; out.write(s); };
     child.stdout.on("data", take);
     child.stderr.on("data", take);

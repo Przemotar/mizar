@@ -23,7 +23,7 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { parseAuqMenu, parseResumeDialog, auqSelectKeys, auqMenuFromToolUse } from "@/lib/pty-auq";
-import { extractStatusFromLines, extractComposerText } from "@/lib/pty-activity";
+import { extractStatusFromLines } from "@/lib/pty-activity";
 import { findPermissionMode } from "@/lib/cc-statusline";
 
 /** The characters a real terminal screen is actually made of -- chrome, ANSI, prose, accented Latin. */
@@ -60,7 +60,6 @@ const ALL_PARSERS: Array<[string, (l: string[]) => unknown]> = [
   ["parseAuqMenu", parseAuqMenu],
   ["parseResumeDialog", parseResumeDialog],
   ["extractStatusFromLines", extractStatusFromLines],
-  ["extractComposerText", extractComposerText],
   ["findPermissionMode", findPermissionMode],
 ];
 

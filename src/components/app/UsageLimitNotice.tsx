@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { minutesUntilClock, type CcUsageLimit } from "@/lib/cc-usage-limit";
+import { compactDuration } from "@/lib/pane-signal";
 
 /**
  * T1817 (owner s848 00:44) — the pane's state while Claude Code sits at a usage limit.
@@ -19,17 +20,10 @@ function limitName(limit: CcUsageLimit): string {
   return "Usage limit";
 }
 
-function formatMinutes(mins: number): string {
-  if (mins < 60) return `${mins}m`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return m ? `${h}h ${m}m` : `${h}h`;
-}
-
 export function usageLimitNoticeText(limit: CcUsageLimit, now: Date): string {
   const name = limitName(limit);
   const mins = minutesUntilClock(limit.resetsAt, now);
-  const countdown = mins !== null ? ` (in ${formatMinutes(mins)})` : "";
+  const countdown = mins !== null ? ` (in ${compactDuration(mins * 60_000)})` : "";
   switch (limit.phase) {
     case "auto-continue":
       return limit.resetsAt

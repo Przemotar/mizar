@@ -7,6 +7,7 @@
 // implementations being kept in step.
 
 import { useEffect, useState } from "react";
+import { emitEvent, listenEvent } from "@/lib/tauri";
 import {
   SubagentConversation,
   SubagentFlushNote,
@@ -40,26 +41,18 @@ export function SubagentWindow({
   // window's announcements (`SubagentStrip`) when the report lands later.
   const [state, setState] = useState<SubagentState>(initialState ?? "running");
   useEffect(() => {
-    let un: (() => void) | null = null;
-    let cancelled = false;
-    void import("@tauri-apps/api/event")
-      .then(async ({ listen, emit }) => {
-        const u = await listen<{ state?: SubagentState }>(subagentStateEvent(agentId), (evt) => {
-          if (evt.payload?.state) setState(evt.payload.state);
-        });
-        // Listening first, then asking: the pane that owns the parent session answers at once.
-        emit(SUBAGENT_STATE_REQUEST_EVENT, { parentSessionId, agentId }).catch(() => {});
-        return u;
-      })
-      .then((u) => {
-        if (cancelled) u();
-        else un = u;
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-      un?.();
-    };
+    const stop = listenEvent<{ state?: SubagentState }>(
+      subagentStateEvent(agentId),
+      (payload) => {
+        if (payload?.state) setState(payload.state);
+      },
+      () => {},
+    );
+    // Listening first, then asking: the pane that owns the parent session answers at once.
+    void stop.ready.then((ok) => {
+      if (ok) emitEvent(SUBAGENT_STATE_REQUEST_EVENT, { parentSessionId, agentId }).catch(() => {});
+    });
+    return stop;
   }, [agentId, parentSessionId]);
   const target: SubagentTarget = {
     parentSessionId,

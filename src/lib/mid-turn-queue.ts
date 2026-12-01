@@ -137,9 +137,10 @@ export function queuedMessages(messages: RenderedMessage[]): RenderedMessage[] {
   return messages.filter((m) => m.midTurn === "queued" && !isTaskNotificationText(messageText(m)));
 }
 
-export function messageText(m: RenderedMessage): string {
+/** A message's words: its text blocks joined by newlines (any row shape that carries content blocks). */
+export function messageText(m: { contentBlocks: readonly { type: string; text?: string }[] }): string {
   return m.contentBlocks
-    .filter((b): b is { type: "text"; text: string } => b.type === "text")
+    .filter((b): b is { type: "text"; text: string } => b.type === "text" && typeof b.text === "string")
     .map((b) => b.text)
     .join("\n");
 }

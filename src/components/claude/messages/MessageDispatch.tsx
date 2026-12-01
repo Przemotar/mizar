@@ -21,7 +21,17 @@ import type { CompactCardData } from "@/lib/compact-card";
 import { useMessageDeliveryStore } from "@/stores/messageDeliveryStore";
 import { NewSubagentReportRow } from "@/components/conversation/NewConversation";
 import { AssistantBlock } from "./AssistantBlock";
+import { ApiErrorActions } from "./ApiErrorActions";
+import type { latestApiErrorEnd } from "@/lib/api-error-record";
 import type { TurnHooks } from "@/lib/turn-hooks";
+import { RewindCard, RewindChip } from "./Rewind";
+import type { RewindLoss } from "@/lib/rewind";
+
+/** B633: this message of his can be rewound to; `card` is set while its confirm card is open. */
+export interface RewindRow {
+  onOpen: () => void;
+  card: { loss: RewindLoss; lastTs: number; sameAfter: number } | null;
+}
 
 export function MessageDispatch({
   msg,
@@ -31,6 +41,8 @@ export function MessageDispatch({
   notificationGroup,
   isNotification = false,
   stoppedTaskIds,
+  apiErrorEnd,
+  rewind,
 }: {
   msg: RenderedMessage;
   verbose: boolean;
@@ -43,6 +55,10 @@ export function MessageDispatch({
   isNotification?: boolean;
   /** s852: task ids the session stopped itself - their completion reads "stopped". */
   stoppedTaskIds?: Set<string>;
+  /** B622: this message is the newest turn end on an API error - what it lets him do. */
+  apiErrorEnd?: ReturnType<typeof latestApiErrorEnd>;
+  /** B633: Rewind to here on his bubble (absent: not offered for this row). */
+  rewind?: RewindRow;
 }) {
   // T1762 (card L21): what may be SAID about this message. Only the launcher's own optimistic
   // bubble (`user-local-*`) can be unconfirmed; everything else came from the transport.
@@ -91,8 +107,11 @@ export function MessageDispatch({
             isFirst={i === 0}
             verbose={verbose}
             isTranscriptMode={isTranscriptMode}
+            apiError={Boolean(msg.apiError)}
           />
         ))}
+        {/* B622: what this turn end lets him do (Retry, the reset) - the newest one only */}
+        {apiErrorEnd && <ApiErrorActions msgId={apiErrorEnd.msgId} info={apiErrorEnd.info} resend={apiErrorEnd.resend} sessionId={sessionId} />}
       </div>
     );
   }
@@ -113,7 +132,8 @@ export function MessageDispatch({
     if (!textBlock && imageBlocks.length === 0 && pastedBlocks.length === 0) return null;
     return (
       <>
-        {textBlock && (
+        {textBlock && (() => {
+        const bubble = (
         <UserTextMessage
           text={textBlock.text}
           addMargin
@@ -123,11 +143,25 @@ export function MessageDispatch({
              transcript is, by construction, the transport's own record of the message. */
           deliveryState={deliveryState}
           insertedMidTurn={msg.midTurn === "inserted"}
+          unreadAtStop={msg.unreadAtStop}
           stoppedCall={msg.stoppedCall}
           /* B282: the enqueue drew it, or paired with it - queued while a turn ran. */
           peerMidTurn={!!msg.peerPair && (msg.peerPair.via === "enqueue" || msg.peerPair.claimed)}
         />
-        )}
+        );
+        // B633: the action sits beside his bubble (shown on hover), the card in place under it - only
+        // for a message Claude Code has (a send not confirmed, refused or held is not in its list)
+        if (!rewind || !sessionId || (deliveryState && deliveryState !== "delivered")) return bubble;
+        return (
+          <>
+            <div className={`lc-rw-row${rewind.card ? " is-target" : ""}`} data-testid="rewind-row" data-msg-id={msg.id}>
+              {!rewind.card && <RewindChip onOpen={rewind.onOpen} />}
+              {bubble}
+            </div>
+            {rewind.card && <RewindCard sessionId={sessionId} msg={msg} loss={rewind.card.loss} lastTs={rewind.card.lastTs} sameAfter={rewind.card.sameAfter} />}
+          </>
+        );
+        })()}
         {/* s835 (owner, live): a message with two pasted images rendered ONE thumbnail — the live
             path built the bubble from the text block alone. Every image block renders now, and they
             sit in one wrapping strip so several of them stay a strip, not a column. */}

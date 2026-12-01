@@ -11,6 +11,12 @@
 //!   a plain inline page in the window when the webview can still draw one, and ask (main window
 //!   only) whether to restart the app.
 //!
+//! B740 (report 2026-11-27-1335, the same class as above: the WebView2 dumps of 27.11 show an
+//! out-of-memory exception 0xE0000008 failing an 80 KB allocation, then the browser process's own
+//! CHECK): after a dead browser process the main window restarts the app by itself, at most once
+//! per [`AUTO_RESTART_EVERY_MS`] (sessions in the session host live on and come back); a second one
+//! inside that time asks, as before. Every failure logs the machine's free memory and commit.
+//!
 //! Platforms: Windows hooks WebView2's `ProcessFailed`. macOS: TODO - WKWebView reports a dead web
 //! content process through its navigation delegate's `webViewWebContentProcessDidTerminate:`, but
 //! wry owns that delegate and Tauri 2.10 / tauri-runtime-wry 2.10 do not pass wry's
@@ -21,6 +27,63 @@
 
 /// A second renderer death this soon after a reload means reloading does not help.
 pub(crate) const RELOAD_WINDOW_MS: u64 = 60_000;
+
+/// B740: a dead browser process restarts the app by itself at most this often; within it, ask.
+pub(crate) const AUTO_RESTART_EVERY_MS: u64 = 10 * 60_000;
+
+/// B740: restart without asking when the last restart by itself (ms epoch, from its file) is older
+/// than [`AUTO_RESTART_EVERY_MS`] or there was none.
+pub(crate) fn auto_restart_ok(last_auto_ms: Option<u64>, now_ms: u64) -> bool {
+    last_auto_ms.map_or(true, |t| now_ms.saturating_sub(t) >= AUTO_RESTART_EVERY_MS)
+}
+
+const AUTO_RESTART_FILE: &str = "webview-auto-restart.txt";
+
+fn last_auto_restart(dir: &std::path::Path) -> Option<u64> {
+    std::fs::read_to_string(dir.join(AUTO_RESTART_FILE))
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+}
+
+/// B740: the machine's memory when a WebView2 process failed - the commit (RAM + page file) is what
+/// ran out on 24.11 and 27.11. `None` off Windows or when the call fails.
+#[cfg(windows)]
+pub(crate) fn memory_note() -> Option<String> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    // SAFETY: a zeroed, correctly sized out-struct, as the API requires.
+    unsafe {
+        let mut m: MEMORYSTATUSEX = std::mem::zeroed();
+        m.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+        if GlobalMemoryStatusEx(&mut m) == 0 {
+            return None;
+        }
+        Some(memory_text(
+            m.ullAvailPhys,
+            m.ullTotalPhys,
+            m.ullAvailPageFile,
+            m.ullTotalPageFile,
+        ))
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn memory_note() -> Option<String> {
+    None
+}
+
+/// `RAM free 1.2 of 31.8 GB, commit free 0.3 of 40.0 GB`.
+pub(crate) fn memory_text(ram_free: u64, ram_total: u64, commit_free: u64, commit_total: u64) -> String {
+    let gb = |b: u64| b as f64 / (1024.0 * 1024.0 * 1024.0);
+    format!(
+        "RAM free {:.1} of {:.1} GB, commit free {:.1} of {:.1} GB",
+        gb(ram_free),
+        gb(ram_total),
+        gb(commit_free),
+        gb(commit_total)
+    )
+}
 
 /// Which part of the engine failed, reduced to what the recovery cares about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,6 +182,25 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
+/// B740: main window only, after a dead browser process: restart by itself when the last such
+/// restart is old enough, else ask.
+fn restart_or_ask(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    let dir = app.path().app_data_dir().ok();
+    let now = now_ms();
+    if auto_restart_ok(dir.as_deref().and_then(last_auto_restart), now) {
+        if let Some(d) = dir.as_deref() {
+            let _ = std::fs::create_dir_all(d);
+            if let Err(e) = std::fs::write(d.join(AUTO_RESTART_FILE), now.to_string()) {
+                log::warn!("webview_recovery: could not stamp the restart: {e}");
+            }
+        }
+        log::warn!("webview_recovery: the browser process died; restarting the app by itself");
+        crate::control_token::restart_app(app);
+    }
+    offer_restart(app);
+}
+
 /// Main window only: the native question, since the page cannot ask anything any more.
 fn offer_restart(app: &tauri::AppHandle) {
     use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
@@ -170,9 +252,11 @@ pub(crate) fn install(window: &tauri::WebviewWindow) {
             let failure = failure_of_webview2_kind(kind.0);
             let mut crashes = crash_log.lock().unwrap_or_else(|p| p.into_inner());
             let mut action = decide(&mut crashes, failure, now_ms());
+            let memory = memory_note();
             log::error!(
-                "webview_recovery[{label}]: WebView2 process failed (kind {}, {failure:?}) -> {action:?}",
-                kind.0
+                "webview_recovery[{label}]: WebView2 process failed (kind {}, {failure:?}) -> {action:?}; {}",
+                kind.0,
+                memory.as_deref().unwrap_or("memory unknown")
             );
             if action == Recovery::Reload {
                 match sender.as_ref().map(|s| s.Reload()) {
@@ -193,13 +277,15 @@ pub(crate) fn install(window: &tauri::WebviewWindow) {
                 };
                 let done = if action == Recovery::Reload {
                     "reload"
+                } else if failure == Failure::Browser && label == "main" {
+                    "restart"
                 } else {
                     "restart offered"
                 };
                 crate::crash_note::note(&app, what, done);
                 crate::flight_recorder::note(
                     "webview-failed",
-                    serde_json::json!({ "failure": what, "action": done }),
+                    serde_json::json!({ "failure": what, "action": done, "memory": memory }),
                 );
             }
             if action == Recovery::GiveUp {
@@ -212,9 +298,14 @@ pub(crate) fn install(window: &tauri::WebviewWindow) {
                         }
                     }
                 }
-                // The browser process is shared by every window: one question, from the main one.
+                // The browser process is shared by every window: one restart (or question), from the
+                // main one. B740: a dead browser process restarts by itself; a dead renderer asks.
                 if label == "main" {
-                    offer_restart(&app);
+                    if failure == Failure::Browser {
+                        restart_or_ask(&app);
+                    } else {
+                        offer_restart(&app);
+                    }
                 }
             }
             Ok(())
@@ -292,6 +383,24 @@ mod tests {
         assert_eq!(decide(&mut log, Failure::Unresponsive, 1), Recovery::Ignore);
         // ... and do not count as a reload: the next renderer death still reloads.
         assert_eq!(decide(&mut log, Failure::Renderer, 2), Recovery::Reload);
+    }
+
+    #[test]
+    fn b740_a_dead_browser_restarts_by_itself_once_per_ten_minutes() {
+        assert!(auto_restart_ok(None, 5));
+        assert!(!auto_restart_ok(Some(1_000), 1_000 + AUTO_RESTART_EVERY_MS - 1));
+        assert!(auto_restart_ok(Some(1_000), 1_000 + AUTO_RESTART_EVERY_MS));
+        // a clock stepped back is not a reason to loop
+        assert!(!auto_restart_ok(Some(10_000), 5_000));
+    }
+
+    #[test]
+    fn b740_the_memory_note_names_ram_and_commit() {
+        let g = 1024u64 * 1024 * 1024;
+        assert_eq!(
+            memory_text(g + g / 5, 32 * g, g * 3 / 10, 40 * g),
+            "RAM free 1.2 of 32.0 GB, commit free 0.3 of 40.0 GB"
+        );
     }
 
     #[test]

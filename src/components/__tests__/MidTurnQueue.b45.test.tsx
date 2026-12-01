@@ -57,7 +57,7 @@ import { StreamView } from "../stream-view/StreamView";
 import type { Tab } from "@/stores/tabsStore";
 import { __resetDeliveryStoreForTests } from "@/stores/messageDeliveryStore";
 import { __resetQueueLedgerForTests } from "@/lib/mid-turn-queue";
-import { flushingStreamListener } from "@/test-utils/stream-records";
+import { flushingStreamListener } from "@/__tests__/helpers/stream-records";
 
 const SESSION_ID = "sess-b45";
 const TAB: Tab = {

@@ -1,14 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  categorizeToolForCount,
-  buildSemanticHeader,
-  computeEditDiffStats,
-  aggregateGroupDiffStats,
-  groupActions,
-  computeUnitKeys,
-  type GroupItem,
-  type RenderUnit,
-} from "../action-grouping";
+import { categorizeToolForCount, computeEditDiffStats, groupActions, computeUnitKeys, type RenderUnit } from "../action-grouping";
 import type { RenderedMessage, RenderedBlock } from "../claude-session";
 
 // --- builders ---
@@ -21,9 +12,6 @@ function user(text: string, id = `u${ts}`): RenderedMessage {
 }
 function tool(toolName: string, toolUseId: string, input: Record<string, unknown> = {}): RenderedBlock {
   return { type: "tool_use", toolName, toolUseId, input };
-}
-function toolItem(toolName: string, id = "t"): GroupItem {
-  return { kind: "tool", msgId: "m", block: tool(toolName, id) as Extract<RenderedBlock, { type: "tool_use" }> };
 }
 
 describe("categorizeToolForCount", () => {
@@ -42,32 +30,6 @@ describe("categorizeToolForCount", () => {
   });
 });
 
-describe("buildSemanticHeader", () => {
-  it("returns 'No actions' when there are no tool items", () => {
-    expect(buildSemanticHeader([])).toBe("No actions");
-    const textOnly: GroupItem[] = [
-      { kind: "text", msgId: "m", block: { type: "text", text: "hi" }, itemKey: "k" },
-    ];
-    expect(buildSemanticHeader(textOnly)).toBe("No actions");
-  });
-
-  it("uses singular vs plural phrasing", () => {
-    expect(buildSemanticHeader([toolItem("Write", "a")])).toBe("Created a file");
-    expect(buildSemanticHeader([toolItem("Bash", "a"), toolItem("Bash", "b")])).toBe("Ran 2 commands");
-  });
-
-  it("orders categories naturally and ignores non-tool items", () => {
-    const items: GroupItem[] = [
-      toolItem("Bash", "1"),
-      toolItem("Write", "2"),
-      toolItem("Read", "3"),
-      { kind: "text", msgId: "m", block: { type: "text", text: "narration" }, itemKey: "k" },
-    ];
-    // create → read → command order (edit/search/etc absent)
-    expect(buildSemanticHeader(items)).toBe("Created a file, Read a file, Ran a command");
-  });
-});
-
 describe("computeEditDiffStats", () => {
   it("counts Edit old/new lines", () => {
     expect(computeEditDiffStats("Edit", { old_string: "a\nb", new_string: "x" })).toEqual({ added: 1, removed: 2 });
@@ -80,19 +42,6 @@ describe("computeEditDiffStats", () => {
   });
   it("treats empty strings as zero lines", () => {
     expect(computeEditDiffStats("Write", { content: "" })).toEqual({ added: 0, removed: 0 });
-  });
-});
-
-describe("aggregateGroupDiffStats", () => {
-  it("sums diff stats across tool items, ignoring non-tool + non-edit", () => {
-    const items: GroupItem[] = [
-      { kind: "tool", msgId: "m", block: tool("Write", "1", { content: "a\nb" }) as any },
-      { kind: "tool", msgId: "m", block: tool("Edit", "2", { old_string: "x", new_string: "y\nz" }) as any },
-      { kind: "tool", msgId: "m", block: tool("Bash", "3", { command: "ls" }) as any },
-      { kind: "text", msgId: "m", block: { type: "text", text: "t" }, itemKey: "k" },
-    ];
-    // Write: +2/-0 ; Edit: +2/-1 ; Bash: null
-    expect(aggregateGroupDiffStats(items)).toEqual({ added: 4, removed: 1 });
   });
 });
 

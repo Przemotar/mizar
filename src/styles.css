@@ -219,31 +219,17 @@ button:disabled {
 }
 
 /* ============================================================
-   Data-tauri drag regions — interactive children unaffected
+   Window drag: Tauri's own script, never a CSS drag region
    ============================================================ */
 
-[data-tauri-drag-region] {
-  -webkit-app-region: drag;
-}
-
-[data-tauri-drag-region] button,
-[data-tauri-drag-region] input,
-[data-tauri-drag-region] a,
-/* B240: Windows WebView2 honours the region, so a control that is not a button belongs to the
-   window drag unless it says otherwise - the pane grip (a press never reached the pane) and the
-   session title (a double-click maximised the window instead of renaming). */
-[data-tauri-drag-region] [data-pane-grip],
-[data-tauri-drag-region] .session-title {
-  -webkit-app-region: no-drag;
-}
-/* B243: a control that FLOATS over a drag region (not inside it) is part of the drag too - WebView2
-   gives every point of a drag region's box to the OS unless the element there says no-drag, whatever
-   is stacked on top. The hidden sidebar's corner cluster sits over the top-left pane's header: its
-   toggle did nothing until the hover overlay slid in with a toggle of its own. */
-.lc-shell-cluster,
-.lc-shell-cluster * {
-  -webkit-app-region: no-drag;
-}
+/* B686: the window is dragged by Tauri's drag script - a press on an element that itself carries
+   `data-tauri-drag-region` starts the drag, a double-click maximises - on Windows as on the Mac.
+   A CSS `app-region` is never set: WebView2 turns every rectangle of a drag region (its no-drag
+   holes cut it into slivers) into a window of its own on the app's main thread - 149 of them
+   measured with seven panes - and repositions each one on every focus change, which froze every
+   IPC call for 3-14 s. A control inside a header (the grip, the title, a button) carries no
+   attribute, so its press stays with the page (B240, B243 hold by construction). The ratchet
+   (scripts/owners.json, `css-app-region`) keeps it at zero. */
 
 /* ============================================================
    Reduced motion
@@ -1661,7 +1647,6 @@ span.lc-shim { display: inline-block; }
   padding: 2px 4px 2px 10px; border-radius: 4px;
   border: 1px solid var(--border-strong); background: var(--bg-elevated);
   color: var(--fg-secondary); font-size: 11px; line-height: 1.6; white-space: nowrap;
-  -webkit-app-region: no-drag;
 }
 .lc-idle-wait-chip button {
   border: none; background: transparent; color: var(--fg-muted); font-size: 11px;

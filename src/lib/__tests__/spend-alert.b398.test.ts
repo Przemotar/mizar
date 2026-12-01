@@ -47,7 +47,7 @@ describe("deliverSpendAlert", () => {
   });
 
   it("sounds off and toasts off: nothing is said, the audit event still goes out (the mute itself is the sound player's, T1886)", () => {
-    const c = channel(false, { soundPolicy: "off", desktop: false, muted: false });
+    const c = channel(false, { ...DEFAULT_ATTENTION_SETTINGS, soundPolicy: "off", desktop: false, muted: false });
     expect(deliverSpendAlert(ALERT, null, c)).toEqual({ sound: false, desktop: false });
     expect(c.playSound).not.toHaveBeenCalled();
     expect(c.notify).not.toHaveBeenCalled();

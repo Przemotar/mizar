@@ -252,49 +252,42 @@ pub async fn cc_statusline_readings() -> Vec<StatuslineReading> {
 /// debounces at 300 ms, so 100 ms folds one write's events into one read.
 const DEBOUNCE_MS: u64 = 100;
 
-static WATCHER: std::sync::OnceLock<parking_lot::Mutex<Option<notify::RecommendedWatcher>>> =
-    std::sync::OnceLock::new();
+/// Every folder watcher the app runs, kept alive for the app's life (a dropped watcher stops).
+static WATCHERS: parking_lot::Mutex<Vec<notify::RecommendedWatcher>> = parking_lot::Mutex::new(Vec::new());
 
-/// Watch the readings folder and push each changed file as `EVENT`. The folder is created first
-/// (a watch on a missing folder fails). A watcher that cannot start is logged once; the UI's poll
-/// tick still reads the files.
-pub(crate) fn start_watcher(app: tauri::AppHandle) {
-    let Some(dir) = feed_dir() else { return };
-    if let Err(e) = std::fs::create_dir_all(&dir) {
-        log::warn!("statusline feed: cannot create {}: {e}", dir.display());
-        return;
-    }
+/// The one folder-watcher scaffold: watch `dir`, keep the paths `keep` accepts, and hand each
+/// settled batch to `on_settled` on a thread named `thread`. A batch starts at a path's first
+/// event and takes every distinct path of the next `settle` (a write is several events). The
+/// watcher lives for the app's life. Err: the watcher did not start or the folder cannot be
+/// watched, in words for the caller's log line.
+pub(crate) fn watch_folder(
+    thread: &str,
+    dir: &Path,
+    mode: notify::RecursiveMode,
+    settle: std::time::Duration,
+    keep: impl Fn(&Path) -> bool + Send + 'static,
+    mut on_settled: impl FnMut(Vec<PathBuf>) + Send + 'static,
+) -> Result<(), String> {
     let (tx, rx) = std::sync::mpsc::channel::<PathBuf>();
-    let watcher = notify::recommended_watcher(move |res: Result<notify::Event, notify::Error>| {
+    let mut watcher = notify::recommended_watcher(move |res: Result<notify::Event, notify::Error>| {
         if let Ok(ev) = res {
             for p in ev.paths {
-                if is_reading_file(&p) {
+                if keep(&p) {
                     let _ = tx.send(p);
                 }
             }
         }
-    });
-    let mut watcher = match watcher {
-        Ok(w) => w,
-        Err(e) => {
-            log::warn!("statusline feed: watcher did not start ({e}); the poll tick carries on");
-            return;
-        }
-    };
-    if let Err(e) = notify::Watcher::watch(&mut watcher, &dir, notify::RecursiveMode::NonRecursive) {
-        log::warn!(
-            "statusline feed: cannot watch {} ({e}); the poll tick carries on",
-            dir.display()
-        );
-        return;
-    }
-    let _ = WATCHER.set(parking_lot::Mutex::new(Some(watcher)));
+    })
+    .map_err(|e| format!("watcher did not start ({e})"))?;
+    notify::Watcher::watch(&mut watcher, dir, mode)
+        .map_err(|e| format!("cannot watch {} ({e})", dir.display()))?;
+    WATCHERS.lock().push(watcher);
     std::thread::Builder::new()
-        .name("statusline-feed".into())
+        .name(thread.into())
         .spawn(move || {
             while let Ok(first) = rx.recv() {
                 let mut changed: Vec<PathBuf> = vec![first];
-                let deadline = std::time::Instant::now() + std::time::Duration::from_millis(DEBOUNCE_MS);
+                let deadline = std::time::Instant::now() + settle;
                 while let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) {
                     match rx.recv_timeout(left) {
                         Ok(p) => {
@@ -305,15 +298,43 @@ pub(crate) fn start_watcher(app: tauri::AppHandle) {
                         Err(_) => break,
                     }
                 }
-                for p in changed {
-                    if let Some(reading) = read_reading(&p) {
-                        let _ = app.emit(EVENT, &reading);
-                    }
-                }
+                on_settled(changed);
             }
         })
-        .ok();
+        .map(|_| ())
+        .map_err(|e| format!("watcher thread did not start ({e})"))
 }
+
+/// Watch the readings folder and push each changed file as `EVENT`. The folder is created first
+/// (a watch on a missing folder fails). A watcher that cannot start is logged once; the UI's poll
+/// tick still reads the files.
+pub(crate) fn start_watcher(app: tauri::AppHandle) {
+    let Some(dir) = feed_dir() else { return };
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        log::warn!("statusline feed: cannot create {}: {e}", dir.display());
+        return;
+    }
+    let watched = watch_folder(
+        "statusline-feed",
+        &dir,
+        notify::RecursiveMode::NonRecursive,
+        std::time::Duration::from_millis(DEBOUNCE_MS),
+        is_reading_file,
+        move |changed| {
+            for p in changed {
+                if let Some(reading) = read_reading(&p) {
+                    let _ = app.emit(EVENT, &reading);
+                }
+            }
+        },
+    );
+    if let Err(e) = watched {
+        log::warn!("statusline feed: {e}; the poll tick carries on");
+    }
+}
+
+#[cfg(test)]
+mod watch_folder_test;
 
 #[cfg(test)]
 mod tests {

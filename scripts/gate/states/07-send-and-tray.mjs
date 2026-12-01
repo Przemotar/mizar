@@ -264,6 +264,26 @@ for (const [theme, width] of [["dark", 1440], ["light", 700]]) {
 // (b) after a popAll the tray lets the message go.
 const B147_TEXT = "Check the release notes before the tag, the last one listed an internal id";
 
+// B621: a slash command typed while a turn runs waits in Mizar's tray for the turn's end - its own
+// label, Edit and Remove, no Send now (the 171 states, both themes)
+const B621_RULE = "─".repeat(120);
+async function heldCommandRow(p) {
+  for (const n of [1, 2, 3]) {
+    await p.evaluate(([s2, c]) => window.__mockEmit("session:" + s2, { type: "data", chunk: c }), [sid, "\x1b[2J\x1b[H" + ["⏺ Bash(pnpm test)", "", `✻ Levitating… (${n}s · ↓ 3.1k tokens · esc to interrupt)`, "", B621_RULE, "❯ ", B621_RULE, "  ⏵⏵ manual mode on · esc to interrupt"].join("\r\n")]);
+    await settle(p, 250);
+  }
+  const box = p.locator("[data-testid='composer']").first();
+  await box.click({ force: true });
+  await box.fill("/compact");
+  await p.keyboard.press("Enter");
+  await settle(p, 400);
+  const row = p.locator("[data-testid='tray-held-item']").filter({ hasText: "/compact" });
+  if ((await row.count()) !== 1) throw new Error("b621: the command does not wait in the tray");
+  if (!/a command - runs when this turn ends/.test(await row.innerText())) throw new Error("b621: the held command's label");
+  if (await row.getByText("Send now").count()) throw new Error("b621: a held command offers Send now");
+  await mustSee(p, "[data-testid='tray-held-item'] [data-testid='queued-chip-edit']", "Edit on the held command");
+}
+
 await step("171a-b147-tray-remove-dark", {
   width: 1512,
   height: 854,
@@ -275,6 +295,7 @@ await step("171a-b147-tray-remove-dark", {
     await settle(p, 400);
     await mustSee(p, "[data-testid='tray-cc-item'] [data-testid='tray-cc-remove']", "Remove on the tray row");
     if (await p.locator("[data-testid='tray-cc-remove']").first().isDisabled()) throw new Error("b147: Remove is off for a message Claude Code never queued");
+    await heldCommandRow(p);
   },
 });
 
@@ -293,6 +314,7 @@ await step("171b-b147-popall-leaves-tray-light", {
     await emit({ type: "queue-operation", operation: "popAll", content: B147_TEXT });
     await settle(p, 600);
     if ((await p.locator("[data-testid='tray-cc-item']").count()) > 0) throw new Error("b147: the message is still in the tray after popAll");
+    await heldCommandRow(p);
   },
 });
 

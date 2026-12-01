@@ -35,7 +35,7 @@ import type { Tab } from "@/stores/tabsStore";
 import { usePaneActivityStore, derivePaneState } from "@/stores/paneActivityStore";
 import { useQueueStore } from "@/stores/queueStore";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
-import { resetStoresBetweenTests } from "@/test-utils/reset-stores";
+import { resetStoresBetweenTests } from "@/__tests__/helpers/reset-stores";
 import { createHeartbeatState, noteRepaint, beatOnStatusFrame } from "@/lib/pty-heartbeat";
 import { extractStatusFromLines } from "@/lib/pty-activity";
 import { turnSignal } from "@/components/stream-view/pane-machine";

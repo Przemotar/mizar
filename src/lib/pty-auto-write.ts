@@ -84,8 +84,17 @@ export const PTY_AUTO_WRITE_REASONS = [
   "feedback-tui-text",
   "feedback-tui-send",
   "feedback-tui-back",
+  // B726: a CC dialog with unnumbered choices (/chrome and its kind) - a choice, and its Esc.
+  "dialog-tui-select",
+  "dialog-tui-close",
+  // B729: the text a dialog's field takes (/add-dir's path), then its Enter.
+  "dialog-tui-text",
   // B147: the tray's Remove clears a message Claude Code never queued out of its input line (Ctrl+U).
   "tray-remove",
+  // B633: Rewind to here - the keys that walk Claude Code's own /rewind list and menu, and the
+  // input line emptied after his message came back into it (the words go to the launcher's box).
+  "rewind-drive",
+  "rewind-to-input",
 ] as const;
 
 export type PtyAutoWriteReason =
@@ -115,9 +124,16 @@ export type PtyAutoWriteReason =
   | "feedback-tui-text"
   | "feedback-tui-send"
   | "feedback-tui-back"
+  | "dialog-tui-select"
+  | "dialog-tui-close"
+  | "dialog-tui-text"
   | "tray-remove"
+  // B621: his Stop - a queue Claude Code handed back, or a send stranded in its input line, went to the box.
+  | "stop-draft"
   // B517: Esc on Claude Code's /login screen (the login card's Cancel).
-  | "login-cancel";
+  | "login-cancel"
+  | "rewind-drive"
+  | "rewind-to-input";
 
 /** Anything the operator did not type with his own keyboard. Logged with its reason. */
 export async function ptyAutoWrite(

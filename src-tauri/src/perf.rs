@@ -49,7 +49,7 @@ pub(crate) struct PerfSample {
     pub processes: Vec<ProcSample>,
 }
 
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -158,7 +158,7 @@ fn tmux_attach_target(cmd: &str) -> Option<&str> {
 /// Is `pid` a descendant of `ancestor` in this ppid table? The walk is bounded: a reused pid can
 /// form a loop, so it is never trusted to end.
 #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
-fn descends_from(parent: &std::collections::HashMap<u32, u32>, pid: u32, ancestor: u32) -> bool {
+pub(crate) fn descends_from(parent: &std::collections::HashMap<u32, u32>, pid: u32, ancestor: u32) -> bool {
     let mut at = pid;
     for _ in 0..16 {
         match parent.get(&at) {
@@ -438,7 +438,12 @@ mod win {
             let exe = String::from_utf16_lossy(&entry.szExeFile[..len]);
             let lower = exe.to_ascii_lowercase();
             let pid = entry.th32ProcessID;
-            if pid == own || lower == "claude.exe" || lower == "msedgewebview2.exe" {
+            // B691.2: the session hosts too (the profiler's tree: a pane's processes live under them)
+            if pid == own
+                || lower == "claude.exe"
+                || lower == "msedgewebview2.exe"
+                || lower == crate::host_client::HOST_EXE
+            {
                 let h = open(pid);
                 let cmd = if pid == own {
                     None
@@ -463,14 +468,18 @@ mod win {
         out
     }
 
-    /// CPU time (ms) and working set (KiB) for one pid. None = gone or not readable.
-    pub(super) fn task_metrics(pid: u32) -> Option<(u64, u64)> {
+    /// CPU time (ms), working set and private bytes (KiB) for one pid. None = gone or not readable.
+    pub(super) fn task_metrics(pid: u32) -> Option<(u64, u64, u64)> {
         let h = open(pid)?;
         let (_, cpu) = times(&h)?;
         let mut c: PROCESS_MEMORY_COUNTERS = unsafe { std::mem::zeroed() };
         c.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
         let ok = unsafe { K32GetProcessMemoryInfo(h.0, &mut c, c.cb) };
-        (ok != 0).then_some((cpu / 10_000, c.WorkingSetSize as u64 / 1024))
+        (ok != 0).then_some((
+            cpu / 10_000,
+            c.WorkingSetSize as u64 / 1024,
+            c.PagefileUsage as u64 / 1024,
+        ))
     }
 }
 
@@ -549,24 +558,32 @@ fn mach_timebase() -> (u32, u32) {
     })
 }
 
-/// B80: Windows discovery is a ToolHelp snapshot; metrics use the session host's handle calls.
+/// B691.2: one process's CPU time (ms), resident / working set (KiB) and, on Windows, its private
+/// bytes (KiB). None = gone or not readable.
 #[cfg(windows)]
-fn scan_roster(launcher_pid: u32) -> Result<Vec<ProcIdentity>, String> {
-    Ok(parse_windows_roster(&win::scan(), launcher_pid))
+pub(crate) fn proc_metrics(pid: u32) -> Option<(u64, u64, Option<u64>)> {
+    win::task_metrics(pid).map(|(cpu, ws, private)| (cpu, ws, Some(private)))
 }
-
-#[cfg(windows)]
-fn task_metrics(pid: u32) -> Option<(u64, u64)> {
-    win::task_metrics(pid)
-}
-
-/// The `ps` discovery scan — the only part that needs a subprocess.
 #[cfg(target_os = "macos")]
-fn scan_roster(launcher_pid: u32) -> Result<Vec<ProcIdentity>, String> {
-    let output = std::process::Command::new("/bin/ps")
-        .args(["-axo", "pid=,ppid=,etime=,command="])
-        .output()
-        .map_err(|e| format!("perf_sample: ps failed: {e}"))?;
+pub(crate) fn proc_metrics(pid: u32) -> Option<(u64, u64, Option<u64>)> {
+    task_metrics(pid).map(|(cpu, rss)| (cpu, rss, None))
+}
+#[cfg(not(any(target_os = "macos", windows)))]
+pub(crate) fn proc_metrics(_pid: u32) -> Option<(u64, u64, Option<u64>)> {
+    None
+}
+
+/// B691.2 / I0061: the one process-table scan - the roster (the HUD's and the profiler's) and the
+/// raw rows it came from (pid, parent, exe, command line). Windows (B80): a ToolHelp snapshot (Mizar,
+/// `claude.exe`, WebView2, the session hosts), no subprocess; the Mac: one `ps` table, every row.
+#[cfg(windows)]
+pub(crate) fn profiler_scan(launcher_pid: u32) -> Result<(Vec<ProcIdentity>, Vec<WinProc>), String> {
+    let rows = win::scan();
+    Ok((parse_windows_roster(&rows, launcher_pid), rows))
+}
+#[cfg(target_os = "macos")]
+pub(crate) fn profiler_scan(launcher_pid: u32) -> Result<(Vec<ProcIdentity>, Vec<WinProc>), String> {
+    let out = ps_table()?;
     let responsible = responsible_pid_fn().map(|f| {
         move |pid: u32| {
             // SAFETY: the libSystem call takes a pid and returns one (-1 on failure); no pointers.
@@ -574,11 +591,48 @@ fn scan_roster(launcher_pid: u32) -> Result<Vec<ProcIdentity>, String> {
             (r > 0).then_some(r as u32)
         }
     });
-    Ok(parse_roster(
-        &String::from_utf8_lossy(&output.stdout),
+    let roster = parse_roster(
+        &out,
         launcher_pid,
         responsible.as_ref().map(|f| f as &dyn Fn(u32) -> Option<u32>),
-    ))
+    );
+    Ok((roster, parse_ps_rows(&out)))
+}
+#[cfg(not(any(target_os = "macos", windows)))]
+pub(crate) fn profiler_scan(_launcher_pid: u32) -> Result<(Vec<ProcIdentity>, Vec<WinProc>), String> {
+    Err("the process tree is read on macOS and Windows only".into())
+}
+
+/// `ps -axo pid=,ppid=,etime=,command=` rows as raw rows (the exe is argv0's file name). Pure.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) fn parse_ps_rows(out: &str) -> Vec<WinProc> {
+    out.lines()
+        .filter_map(|line| {
+            let mut rest = line;
+            let pid = next_field(&mut rest)?.parse::<u32>().ok()?;
+            let ppid = next_field(&mut rest)?.parse::<u32>().ok()?;
+            let elapsed_s = parse_etime_s(next_field(&mut rest)?);
+            let cmd = rest.trim();
+            let argv0 = cmd.split_whitespace().next()?;
+            Some(WinProc {
+                pid,
+                ppid,
+                exe: argv0.rsplit('/').next().unwrap_or(argv0).to_string(),
+                cmd: Some(cmd.to_string()),
+                elapsed_s,
+            })
+        })
+        .collect()
+}
+
+/// The `ps` discovery scan — the only part that needs a subprocess.
+#[cfg(target_os = "macos")]
+fn ps_table() -> Result<String, String> {
+    let output = std::process::Command::new("/bin/ps")
+        .args(["-axo", "pid=,ppid=,etime=,command="])
+        .output()
+        .map_err(|e| format!("perf_sample: ps failed: {e}"))?;
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 /// B339: `responsibility_get_pid_responsible_for_pid` - private but exported by libSystem (the
@@ -621,7 +675,7 @@ pub(crate) async fn perf_sample() -> Result<PerfSample, String> {
         };
         if stale {
             // The scan blocks on a subprocess, so it never runs on the async executor.
-            let procs = tokio::task::spawn_blocking(move || scan_roster(launcher_pid))
+            let procs = tokio::task::spawn_blocking(move || profiler_scan(launcher_pid).map(|(r, _)| r))
                 .await
                 .map_err(|e| format!("perf_sample: join failed: {e}"))??;
             let mut r = lock.lock();
@@ -633,8 +687,8 @@ pub(crate) async fn perf_sample() -> Result<PerfSample, String> {
         let mut processes = Vec::with_capacity(roster.len());
         let mut gone = false;
         for id in roster {
-            match task_metrics(id.pid) {
-                Some((cpu_ms, rss_kb)) => processes.push(ProcSample {
+            match proc_metrics(id.pid) {
+                Some((cpu_ms, rss_kb, _)) => processes.push(ProcSample {
                     pid: id.pid,
                     ppid: id.ppid,
                     role: id.role,
@@ -766,7 +820,7 @@ mod tests {
             .filter(|r| r.exe.eq_ignore_ascii_case("claude.exe"))
             .count();
         let with_cmd = rows.iter().filter(|r| r.cmd.is_some()).count();
-        let me = task_metrics(std::process::id()).expect("own metrics");
+        let me = proc_metrics(std::process::id()).expect("own metrics");
         println!(
             "rows {} claude.exe {claude} with a command line {with_cmd}; own cpu {} ms, ws {} KiB",
             rows.len(),
@@ -778,7 +832,7 @@ mod tests {
                 "{} {} {:?} {:?}",
                 p.role,
                 p.label,
-                task_metrics(p.pid),
+                proc_metrics(p.pid),
                 p.elapsed_s
             );
         }

@@ -3,9 +3,11 @@
 
 import { invoke } from "@tauri-apps/api/core";
 
-/** T1749: the 5h / 7d figures from the Anthropic OAuth usage endpoint (60 s on-disk cache). */
-export async function readUsageQuota(): Promise<UsageQuotaPayload> {
-  return invoke<UsageQuotaPayload>("read_usage_quota");
+/** T1749: the 5h / 7d figures from the Anthropic OAuth usage endpoint (60 s on-disk cache).
+ *  B598 / MZ-4 / I0037: it reads Claude Code's sign-in token; `optIn` is the user's switch, and Rust
+ *  answers `off` without reading anything when it is not on. */
+export async function readUsageQuota(optIn: boolean): Promise<UsageQuotaPayload> {
+  return invoke<UsageQuotaPayload>("read_usage_quota", { optIn });
 }
 
 /**
@@ -37,4 +39,6 @@ export interface UsageQuotaPayload {
   age_seconds: number | null;
   /** B381: the signed-in account when the answer was given (absent / null = not known). */
   account_id?: string | null;
+  /** I0037: the request is off (the user has not turned it on); Rust says so. */
+  off?: boolean;
 }

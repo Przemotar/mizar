@@ -13,14 +13,14 @@ describe("copyToClipboard", () => {
   });
 
   it("returns true on successful copy", async () => {
-    (navigator.clipboard.writeText as any).mockResolvedValue(undefined);
+    vi.mocked(navigator.clipboard.writeText).mockResolvedValue(undefined);
     const result = await copyToClipboard("hello");
     expect(result).toBe(true);
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith("hello");
   });
 
   it("returns false on rejection", async () => {
-    (navigator.clipboard.writeText as any).mockRejectedValue(new Error("DOMException: not allowed"));
+    vi.mocked(navigator.clipboard.writeText).mockRejectedValue(new Error("DOMException: not allowed"));
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const result = await copyToClipboard("hello");
     expect(result).toBe(false);
@@ -29,14 +29,14 @@ describe("copyToClipboard", () => {
   });
 
   it("handles empty string", async () => {
-    (navigator.clipboard.writeText as any).mockResolvedValue(undefined);
+    vi.mocked(navigator.clipboard.writeText).mockResolvedValue(undefined);
     const result = await copyToClipboard("");
     expect(result).toBe(true);
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith("");
   });
 
   it("handles multiline content", async () => {
-    (navigator.clipboard.writeText as any).mockResolvedValue(undefined);
+    vi.mocked(navigator.clipboard.writeText).mockResolvedValue(undefined);
     const multiline = "line1\nline2\nline3";
     const result = await copyToClipboard(multiline);
     expect(result).toBe(true);

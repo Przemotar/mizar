@@ -7,7 +7,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, BellOff, Check, ChevronRight, Settings2, Trash2 } from "lucide-react";
+import { Bell, BellOff, Check, ChevronRight, History, Settings2, Trash2 } from "lucide-react";
 import { activeRule, minutesLeft, QUIET_HOUR_MS, useQuietRulesStore, type QuietRule } from "@/lib/quiet-rules";
 
 interface Props {
@@ -18,6 +18,8 @@ interface Props {
   label: string;
   onRemove: () => void;
   onSettings: () => void;
+  /** MZ-4 2b: the project's past sessions (the /resume picker), where a newcomer right-clicks for them. */
+  onPastSessions?: () => void;
   onClose: () => void;
 }
 
@@ -31,7 +33,7 @@ function ruleWord(r: QuietRule, now: number): string {
   return "All";
 }
 
-export function ProjectRowMenu({ x, y, projectId, label, onRemove, onSettings, onClose }: Props) {
+export function ProjectRowMenu({ x, y, projectId, label, onRemove, onSettings, onPastSessions, onClose }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const subBox = useRef<HTMLDivElement>(null);
   const [subOpen, setSubOpen] = useState(false);
@@ -149,6 +151,7 @@ export function ProjectRowMenu({ x, y, projectId, label, onRemove, onSettings, o
       className="lc-ctx-menu"
       style={{ left, top, width: W }}
     >
+      {onPastSessions && item("project-menu-past-sessions", <History size={14} />, "Past sessions…", onPastSessions)}
       {item("project-menu-settings", <Settings2 size={14} />, "Project settings…", onSettings)}
       <button
         type="button"

@@ -5,7 +5,8 @@
 // age into the tooltip; a partial answer covers the window it has and says `?` for the other.
 
 import { colorForPct } from "./statusline-bridge";
-import { clockLabel, paceSentence, paceTone, type FiveHourPace } from "./limits-pace";
+import { paceSentence, paceTone, type FiveHourPace } from "./limits-pace";
+import { clockOf } from "./session-changes";
 import { compactAge } from "./relative-time";
 import {
   cycleDayNumber,
@@ -23,6 +24,22 @@ import {
 /** T1749: localStorage key for the "show quota gauge" switch, shared by Settings and the app bar. */
 export const QUOTA_GAUGE_FLAG = "cl-quota-gauge-v1";
 
+/**
+ * B598 / MZ-4 (stranger test 2026-11-27): the usage request sends Claude Code's stored sign-in token
+ * to api.anthropic.com, so it is OFF unless the user turns it on (Settings > Interface). Off, the
+ * gauges show only the figures Claude Code itself reports in its status line (no token involved).
+ */
+export const USAGE_API_FLAG = "cl-usage-api-v1";
+
+/** True only after the user turned the request on (absent = off). */
+export function usageApiEnabled(): boolean {
+  try {
+    return window.localStorage?.getItem(USAGE_API_FLAG) === "true";
+  } catch {
+    return false;
+  }
+}
+
 /** T1749: the Anthropic OAuth usage endpoint - the source the statusline uses. */
 export interface UsageQuotaState {
   available: boolean;
@@ -36,6 +53,8 @@ export interface UsageQuotaState {
   stale?: boolean;
   /** B381: the signed-in account when the answer was given (absent / null = not known). */
   account_id?: string | null;
+  /** I0037: the request is off (Rust's answer when the user has not turned it on). */
+  off?: boolean;
 }
 
 // T1775: `cc-rate-limits` (Claude Code's own statusline figures) outranks `usage-api`, which was
@@ -225,15 +244,15 @@ export function resolveAppQuota(input: {
   const now = input.now ?? Date.now();
 
   // T1775: Claude Code's own figures first; the endpoint fills the gaps and is marked.
-  const api = mergeCcRateLimits(input.usage ?? null, input.rateLimits ?? null);
+  const api = mergeCcRateLimits(input.usage ?? null, input.rateLimits ?? null, now);
   const five = api?.available ? buildUsageFive(api, now, input.pace ?? null) : null;
   const seven = api?.available ? buildUsageSeven(api, now) : null;
   // The freshness of what the bars show: the 7-day window's source, else the 5-hour one's.
   const shownSource: QuotaSource = api ? (api.sevenSource !== "unknown" ? api.sevenSource : api.fiveSource) : "unknown";
   return {
-    fiveHour: five ?? unknown5(UNKNOWN_HEAD + apiExcuse(api)),
-    sevenDay: seven ?? unknown7(UNKNOWN_HEAD + apiExcuse(api)),
-    today: seven ? buildToday(api!, seven, now) : unknownToday(UNKNOWN_HEAD + apiExcuse(api)),
+    fiveHour: five ?? unknown5(UNKNOWN_HEAD + (noFiveWindow(api, input.rateLimits ?? null) ?? tooOldNote(api, "five") ?? apiExcuse(api))),
+    sevenDay: seven ?? unknown7(UNKNOWN_HEAD + (tooOldNote(api, "seven") ?? apiExcuse(api))),
+    today: seven ? buildToday(api!, seven, now) : unknownToday(UNKNOWN_HEAD + (tooOldNote(api, "seven") ?? apiExcuse(api))),
     reading: readingFreshness(api, shownSource),
   };
 }
@@ -268,8 +287,34 @@ function staleNote(api: MergedQuota | null, source?: QuotaSource): string {
   } — its age is printed next to the figure.`;
 }
 
+/** mizar-7d-stale: the tooltip of a gauge whose only figure is a closed session's old reading. */
+function tooOldNote(api: MergedQuota | null, window: "five" | "seven"): string | null {
+  const old = api?.ccTooOld;
+  const pct = old?.[window];
+  if (!old || pct == null) return null;
+  return (
+    `The last figure Claude Code reported in a status line was ${Math.round(pct)}%, ${apiAge(old.ageSeconds)}, ` +
+    "from a session that is no longer open, so it is not shown as the current figure. " +
+    "For a live figure keep a Claude Code session open in Mizar, or turn on " +
+    "Settings > Interface > Usage figures from Anthropic."
+  );
+}
+
+/** B678 (his account: 94 of 94 status-line files carry seven_day, none five_hour): Claude Code's
+ *  reading carries the 7-day window and no 5-hour one, so the 5-hour figure is not missing - this
+ *  account has none to report. */
+function noFiveWindow(api: MergedQuota | null, cc: CcRateLimits | null): string | null {
+  const sevenFromCc = api?.sevenSource === "cc-rate-limits" || api?.sevenSource === "cc-rate-limits-stale";
+  if (!sevenFromCc || !cc || cc.seven_day_pct == null || cc.five_hour_pct != null) return null;
+  return "Claude Code reports no 5-hour window for this account: its status line carries only the 7-day window.";
+}
+
 function apiExcuse(api: UsageQuotaState | null): string {
   if (!api) return "The usage API has not answered yet.";
+  // B598: not a failure - the user has not turned the request on.
+  if (api.off) {
+    return "No Claude Code session has reported this window in its status line yet, and the usage request to Anthropic is off (Settings > Interface > Usage figures from Anthropic).";
+  }
   if (!api.available) {
     return api.reason
       ? `The usage API could not be read: ${api.reason}`
@@ -297,6 +342,18 @@ export interface CcRateLimits {
   seven_day_resets_at: string | null;
 }
 
+/** mizar-7d-stale (his report 27.11): a closed session's status-line reading older than this is not
+ *  shown as the current figure (a day-old 98 % read as current while Claude Code said 37 %); the
+ *  gauge says `?` and its tooltip gives the last figure, its age and the switch for a live one. */
+export const CC_STALE_SHOWN_MAX_S = 60 * 60;
+
+/** A stale Claude Code reading's age in seconds now: the file's age, or its own instant's, the larger. */
+function ccAgeSeconds(cc: CcRateLimits, now: number): number {
+  const at = Date.parse(cc.at);
+  const fromAt = Number.isFinite(at) ? Math.max(0, (now - at) / 1000) : 0;
+  return Math.max(cc.age_seconds ?? 0, fromAt);
+}
+
 /** The two windows, each tagged with the source that actually supplied it. */
 type MergedQuota = UsageQuotaState & {
   fiveSource: QuotaSource;
@@ -304,6 +361,10 @@ type MergedQuota = UsageQuotaState & {
   /** B210: the figure the source that LOST had for the window, when both had one (else null). */
   fiveOther?: number | null;
   sevenOther?: number | null;
+  /** B657: the endpoint had a figure, but its refresh fails and Claude Code's last reading is newer. */
+  endpointOlder?: boolean;
+  /** mizar-7d-stale: a closed session's reading too old to show; kept for the tooltip only. */
+  ccTooOld?: { five: number | null; seven: number | null; ageSeconds: number } | null;
 };
 
 /**
@@ -313,21 +374,49 @@ type MergedQuota = UsageQuotaState & {
 export function mergeCcRateLimits(
   api: UsageQuotaState | null,
   cc: CcRateLimits | null,
+  now: number = Date.now(),
 ): MergedQuota | null {
-  const apiFive = api?.available ? api.five_hour_pct : null;
-  const apiSeven = api?.available ? api.seven_day_pct : null;
   // s847 review: a CC reading outranks the endpoint only while a pane feeds it. A closed session's
-  // shim file drops BELOW the endpoint and is still shown, marked, when nothing else is.
+  // shim file drops BELOW the endpoint and is still shown, marked, when nothing else is - for an
+  // hour (mizar-7d-stale); older, it is only named in the tooltip.
   const ccFresh = cc && !cc.stale ? cc : null;
-  const ccStale = cc?.stale ? cc : null;
+  const ccOld = cc?.stale ? ccAgeSeconds(cc, now) : 0;
+  const ccStale = cc?.stale && ccOld <= CC_STALE_SHOWN_MAX_S ? cc : null;
+  const ccTooOld =
+    cc?.stale && !ccStale && (cc.five_hour_pct != null || cc.seven_day_pct != null)
+      ? { five: cc.five_hour_pct, seven: cc.seven_day_pct, ageSeconds: ccOld }
+      : null;
+  // B657: while the endpoint's refresh fails (429 for hours), its figures are only its last reading;
+  // Claude Code's last statusline reading, when newer, is the better old figure (a banked reset
+  // showed in Claude Code's reading at 8 % while the endpoint's cache still said 98 %).
+  // mizar-7d-stale: a reading too old to show still outdates an even older failing endpoint figure
+  // (both are then only named in the tooltip, the gauge says `?`).
+  const ccAny = cc?.stale ? cc : null;
+  const apiOlder = Boolean(api?.stale && ccAny && ccOld < (api.age_seconds ?? Infinity));
+  const apiFive = api?.available && !(apiOlder && ccAny?.five_hour_pct != null) ? api.five_hour_pct : null;
+  const apiSeven = api?.available && !(apiOlder && ccAny?.seven_day_pct != null) ? api.seven_day_pct : null;
   const five = ccFresh?.five_hour_pct ?? apiFive ?? ccStale?.five_hour_pct ?? null;
   const seven = ccFresh?.seven_day_pct ?? apiSeven ?? ccStale?.seven_day_pct ?? null;
   if (five == null && seven == null) {
+    if (ccTooOld) {
+      const base: UsageQuotaState = api ?? {
+        available: false,
+        reason: null,
+        five_hour_pct: null,
+        five_hour_resets_at: null,
+        seven_day_pct: null,
+        seven_day_resets_at: null,
+        age_seconds: null,
+        stale: false,
+      };
+      return { ...base, five_hour_pct: null, seven_day_pct: null, fiveSource: "unknown", sevenSource: "unknown", ccTooOld };
+    }
     return api ? { ...api, fiveSource: "unknown", sevenSource: "unknown" } : null;
   }
-  // B210: the losing source's figure, so a tooltip can say when the two disagree
-  const fiveOther = ccFresh?.five_hour_pct != null ? apiFive : null;
-  const sevenOther = ccFresh?.seven_day_pct != null ? apiSeven : null;
+  // B210: the losing source's figure, so a tooltip can say when the two disagree (B657: also the
+  // endpoint's older reading a newer Claude Code one replaced)
+  const fiveOther = ccFresh?.five_hour_pct != null ? apiFive : apiFive == null && apiOlder && api?.available ? api.five_hour_pct : null;
+  const sevenOther = ccFresh?.seven_day_pct != null ? apiSeven : apiSeven == null && apiOlder && api?.available ? api.seven_day_pct : null;
   const fiveFromCc = ccFresh?.five_hour_pct != null;
   const sevenFromCc = ccFresh?.seven_day_pct != null;
   const fiveFromStaleCc = !fiveFromCc && apiFive == null && ccStale?.five_hour_pct != null;
@@ -351,6 +440,8 @@ export function mergeCcRateLimits(
     stale: anyFromCc ? false : anyFromStaleCc ? true : api?.stale ?? false,
     fiveOther,
     sevenOther,
+    endpointOlder: apiOlder && (fiveFromStaleCc || sevenFromStaleCc),
+    ccTooOld: five == null || seven == null ? ccTooOld : null,
     fiveSource: fiveFromCc
       ? "cc-rate-limits"
       : fiveFromStaleCc
@@ -375,12 +466,15 @@ function gaugeLabel(pct: number, source: QuotaSource): string {
   return `${source === "cc-rate-limits" ? "" : DERIVED_MARK}${Math.round(pct)}%`;
 }
 
-function sourceSentence(source: QuotaSource, api: UsageQuotaState): string {
+function sourceSentence(source: QuotaSource, api: MergedQuota): string {
   if (source === "cc-rate-limits") {
     return "Claude Code's own statusline figures for this session (the terminal prints the same number).";
   }
   if (source === "cc-rate-limits-stale") {
-    return `the last statusline reading Claude Code wrote · ${apiAge(api.age_seconds)}. Marked \`${DERIVED_MARK}\`: no launcher-hosted session has reported since, and the OAuth endpoint has no figure for this window either.`;
+    const why = api.endpointOlder
+      ? `and the OAuth endpoint's own reading is older (its refresh fails${api.reason ? `: ${shortFailure(api.reason)}` : ""}).`
+      : "and the OAuth endpoint has no figure for this window either.";
+    return `the last statusline reading Claude Code wrote · ${apiAge(api.age_seconds)}. Marked \`${DERIVED_MARK}\`: no launcher-hosted session has reported since, ${why}`;
   }
   return `the OAuth usage endpoint · ${apiAge(api.age_seconds)}. Marked \`${DERIVED_MARK}\`: Claude Code has not reported this window in a live launcher-hosted session, and the endpoint has been measured to disagree with it on this account.`;
 }
@@ -402,7 +496,7 @@ function buildUsageFive(api: MergedQuota, now: number, pace: FiveHourPace | null
     fill: clamp(pct),
     source: api.fiveSource,
     resetIn,
-    projection: forced && pace?.hitsAtMs ? `100% at ${clockLabel(pace.hitsAtMs)}` : null,
+    projection: forced && pace?.hitsAtMs ? `100% at ${clockOf(pace.hitsAtMs)}` : null,
     title:
       `${Math.round(pct)}% of the 5-hour window used — ${sourceSentence(api.fiveSource, api)}` +
       (resetIn ? ` Resets in ${resetIn}.` : "") +

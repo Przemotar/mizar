@@ -5,7 +5,8 @@
 // gauge's own "the week ends at ~X%". On 5-hour plans, the 5-hour pace projection (`limits-pace.ts`,
 // which only coloured the gauge and filled its tooltip until now), made visible. Pure.
 
-import { clockLabel, paceTone, type FiveHourPace } from "@/lib/limits-pace";
+import { paceTone, type FiveHourPace } from "@/lib/limits-pace";
+import { clockOf } from "@/lib/session-changes";
 import { formatResetDay } from "@/lib/quota-target";
 import type { SpendReference } from "@/lib/spend-reference";
 
@@ -65,10 +66,10 @@ export function weekForecast(input: {
  *  window it was fitted on has reset. */
 export function fiveHourForecast(pace: FiveHourPace | null, nowMs: number): Forecast | null {
   if (!pace || (pace.resetsAtMs !== null && pace.resetsAtMs <= nowMs)) return null;
-  const reset = pace.resetsAtMs !== null ? clockLabel(pace.resetsAtMs) : null;
+  const reset = pace.resetsAtMs !== null ? clockOf(pace.resetsAtMs) : null;
   if (pace.beforeReset && pace.hitsAtMs !== null) {
     return {
-      text: `At this pace the 5-hour limit hits at ${clockLabel(pace.hitsAtMs)}${reset ? ` (resets ${reset})` : ""}.`,
+      text: `At this pace the 5-hour limit hits at ${clockOf(pace.hitsAtMs)}${reset ? ` (resets ${reset})` : ""}.`,
       tone: paceTone(pace) === "red" ? "red" : "amber",
     };
   }

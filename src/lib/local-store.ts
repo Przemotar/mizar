@@ -5,17 +5,26 @@
 /** The stored JSON value under `key`, or `fallback` when there is none or it cannot be read. */
 export function readLocalJson<T>(key: string, fallback: T): T {
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = globalThis.localStorage.getItem(key);
     return raw === null ? fallback : (JSON.parse(raw) as T);
   } catch {
     return fallback;
   }
 }
 
+/** Forget `key`; a blocked storage is left as it is. */
+export function removeLocal(key: string): void {
+  try {
+    globalThis.localStorage.removeItem(key);
+  } catch {
+    /* blocked storage: nothing to forget */
+  }
+}
+
 /** Store `value` as JSON under `key`; false when storage refused it (a private window, a full disk). */
 export function writeLocalJson(key: string, value: unknown): boolean {
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    globalThis.localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;

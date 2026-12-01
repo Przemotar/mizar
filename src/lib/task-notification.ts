@@ -16,6 +16,8 @@
 // Tag extraction, not an XML parser: `<result>` holds Markdown that may contain `<`. Each tag is
 // read non-greedily from its own open to its own close.
 
+import { formatTokensCompact } from "@/lib/statusline-bridge";
+
 export interface TaskNotificationUsage {
   tokens: number | null;
   toolUses: number | null;
@@ -245,18 +247,11 @@ export function formatDuration(ms: number | null): string | null {
   return `${Math.floor(m / 60)}h ${m % 60}m`;
 }
 
-/** `111016` -> `111.0k`. */
-export function formatTokens(n: number | null): string | null {
-  if (n === null || !Number.isFinite(n) || n < 0) return null;
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-  return String(n);
-}
 
 /** The stats line, built only from figures that are actually present. */
 export function usageLine(usage: TaskNotificationUsage): string | null {
   const parts: string[] = [];
-  const tokens = formatTokens(usage.tokens);
+  const tokens = usage.tokens !== null && Number.isFinite(usage.tokens) && usage.tokens >= 0 ? formatTokensCompact(usage.tokens) : null;
   if (tokens) parts.push(`${tokens} tokens`);
   if (usage.toolUses !== null) parts.push(`${usage.toolUses} tool ${usage.toolUses === 1 ? "use" : "uses"}`);
   const duration = formatDuration(usage.durationMs);

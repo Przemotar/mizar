@@ -1,9 +1,7 @@
 // T328 session 119 polish iter 3b: /resume picker modal.
 // Lists past sessions for an agent's working_dir; a click spawns a new tab
-// with `--resume <uuid>` (restores the full context of the previous session).
+// with `--resume <uuid>`. I0041: opened only through openResumePicker (/resume, the title chevron, the project menu).
 //
-// Triggered by the `/resume` slash command (PaneInput.tsx → emits lc-open-resume-picker).
-// App.tsx mounts the modal when the event fires.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Eye, GitBranch, Search } from "lucide-react";
@@ -27,6 +25,8 @@ import { CopySwap } from "../ui/CopySwap";
 import { useCopied } from "@/lib/use-copied";
 import { formatShortcut } from "@/lib/platform-keys";
 
+export const openResumePicker = (agentId: string, tabId?: string) => window.dispatchEvent(new CustomEvent("lc-open-resume-picker", { detail: { agentId, tabId } }));
+
 /** B183 (12): a row's session-id copy; the icon turns into a popping check (the B103 morph). */
 function CopyIdButton({ id }: { id: string }) {
   const c = useCopied();
@@ -45,8 +45,10 @@ function CopyIdButton({ id }: { id: string }) {
 
 interface Props {
   agentId: string;
-  /** The tab /resume was fired from — closeTab after a successful resume. */
-  triggerTabId: string;
+  /** The tab /resume was fired from — closeTab after a successful resume. Absent (MZ-4 2b: the
+   *  pane header's chevron, the project's menu): the resumed session opens in a new pane and no pane
+   *  is closed. */
+  triggerTabId?: string;
   onClose: () => void;
 }
 
@@ -128,7 +130,7 @@ export function ResumeModal({ agentId, triggerTabId, onClose }: Props) {
       // tabsStore.openTab passes the overrides to spawn_session, which will use --resume.
       // s387: a worktree session carries its own cwd — `claude --resume` finds the session by
       // the CURRENT cwd, so the spawn must start in that same worktree.
-      await closeTab(triggerTabId);
+      if (triggerTabId) await closeTab(triggerTabId);
       try {
         // B337: the pane takes the title this row shows.
         await openTab(agentId, agent?.label ?? agentId, {
@@ -139,9 +141,11 @@ export function ResumeModal({ agentId, triggerTabId, onClose }: Props) {
         // The trigger tab is already closed; a resume-spawn failure would otherwise leave the
         // user with ZERO tabs (s545). Best-effort restore a plain tab for the same agent so they
         // keep a working pane, then surface the original error.
-        try {
-          await openTab(agentId, agent?.label ?? agentId, {});
-        } catch { /* best-effort restore */ }
+        if (triggerTabId) {
+          try {
+            await openTab(agentId, agent?.label ?? agentId, {});
+          } catch { /* best-effort restore */ }
+        }
         throw openErr;
       }
       onClose();

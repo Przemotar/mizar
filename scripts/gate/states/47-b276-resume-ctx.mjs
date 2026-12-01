@@ -66,7 +66,7 @@ for (const [theme, platform] of VARIANTS) {
       await settle(p, 600);
       const rows = await readRows(p, "[data-testid='recent-all-dialog'] [data-testid='resume-row']");
       console.log(`    b276 all ${theme}-${platform}: ${JSON.stringify(rows.map((r) => r.ctx))}`);
-      expectCtx(rows, { "b276-0001": " · ~412k context · 41%", "b276-0002": " · ~18k context · 9%", "b276-0003": null, "b276-0004": " · ~912k context · 91%" }, "b276 all");
+      expectCtx(rows, { "b276-0001": " · ~412k context · 41%", "b276-0002": " · ~18.4k context · 9%", "b276-0003": null, "b276-0004": " · ~912k context · 91%" }, "b276 all");
     },
   });
 }

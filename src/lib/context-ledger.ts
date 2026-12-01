@@ -40,13 +40,6 @@ export function explainedPct(r: LedgerRequest): number | null {
   return r.delta > 0 ? Math.round((100 * r.explained) / r.delta) : null;
 }
 
-/** The turn and request holding the biggest jump of the session (the after-session entry point). */
-export function topRequest(ledger: ContextLedger): LedgerRequest | null {
-  let top: LedgerRequest | null = null;
-  for (const r of ledger.requests) if (r.idx > 0 && (!top || r.delta > top.delta)) top = r;
-  return top;
-}
-
 export type StartGroup = "CLAUDE.md" | "Skill listing" | "Attachments" | "First message" | "System prompt" | "Tool schemas";
 
 export interface StartSegment {

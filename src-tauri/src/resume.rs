@@ -8,8 +8,12 @@ use crate::{TranscriptBlock, TranscriptMessage};
 mod transcript;
 pub(crate) use transcript::*;
 mod listing;
+mod scan_cache; // Perf A: a sweep of unchanged transcripts is a stat per file.
 pub(crate) use listing::*;
-mod state;
+mod last_line;
+pub(crate) use last_line::*;
+mod branches;
+mod state; // B633: the branch a /rewind left behind, dropped on read
 pub(crate) use state::*;
 /// Best-effort description: the YAML frontmatter `description:` field, else the first non-empty
 /// non-heading line; truncated to 120 chars.

@@ -17,7 +17,7 @@ import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import { usePaneActivityStore, derivePaneState } from "@/stores/paneActivityStore";
 import { isAwaitingUser } from "@/lib/attention";
 import { REPORT_OPEN_EVENT, requestPaneReportFacts, type PaneReportFacts } from "@/lib/report-events";
-import { buildReportMarkdown, captureFailureText, publicIssueMarkdown, reportStem, type ReportContext, type ReportPaneState } from "@/lib/report";
+import { buildReportMarkdown, captureFailureText, publicIssueMarkdown, reportStem, slowCallText, type ReportContext, type ReportPaneState } from "@/lib/report";
 import {
   reportCapture,
   reportDir,
@@ -32,7 +32,7 @@ import {
 } from "@/lib/tauri";
 import { PUBLIC_REPO, issueUrl } from "@/lib/report-github";
 import { homeDirOnce } from "@/lib/home-dir";
-import { scrubViewHistory } from "@/lib/view-health-rules";
+import { scrubViewHistory, slowCallsDuring, type FreezeFacts, type ViewStall } from "@/lib/view-health-rules";
 import { CheckCircle2 } from "lucide-react";
 import { useLiveChange } from "@/lib/use-live-change";
 import { PRODUCT } from "@/lib/product";
@@ -64,6 +64,8 @@ interface Draft {
   dir: string | null;
   /** B111: the folder is `reports/` of the launcher's source checkout (its maintainer reads it). */
   inCheckout: boolean;
+  /** B742: opened from the freeze notice: the freeze and the calls slow during it. */
+  freeze: FreezeFacts | null;
 }
 
 type State =
@@ -71,6 +73,11 @@ type State =
   | { phase: "capturing" }
   | { phase: "editing"; draft: Draft; sending: boolean; error: string | null }
   | { phase: "done"; written: ReportWritten; words: string; issueMarkdown: string; inCheckout: boolean };
+
+/** B742: a freeze report is whole without words; any other report needs them. */
+const canSave = (words: string, d: Draft) => !!words.trim() || d.freeze !== null;
+/** B742: a freeze report without words is named after the freeze. */
+const stemWords = (words: string, d: Draft) => (words.trim() || !d.freeze ? words : "freeze");
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -121,7 +128,8 @@ export function ReportDialogHost() {
 
   useEffect(() => {
     const onOpen = (e: Event) => {
-      const detail = (e as CustomEvent<{ tabId: string | null; words?: string }>).detail;
+      const detail = (e as CustomEvent<{ tabId: string | null; words?: string; stall?: ViewStall }>).detail;
+      const stall = detail?.stall ?? null;
       const tabId = detail?.tabId ?? null;
       // B609: words handed in (a crash the view came back from) never replace his own
       if (detail?.words) setWords((w) => (w.trim() ? w : detail.words!));
@@ -149,6 +157,10 @@ export function ReportDialogHost() {
         }
         const where = await reportDir().catch(() => null);
         const dir = where?.dir ?? null;
+        // B742: the slow calls of the freeze, from the flight recorder (dev and build:exe copies)
+        const freeze: FreezeFacts | null = stall
+          ? { ...stall, slowCalls: slowCallsDuring(stall, (await reportFacts(null, null).catch(() => null))?.flight_tail ?? []) }
+          : null;
         setState({
           phase: "editing",
           sending: false,
@@ -169,6 +181,7 @@ export function ReportDialogHost() {
             clipError: null,
             dir,
             inCheckout: where?.in_checkout ?? false,
+            freeze,
           },
         });
       })();
@@ -294,12 +307,13 @@ export function ReportDialogHost() {
         logTail: f?.log_tail ?? [],
         flightTail: f?.flight_tail ?? [],
         viewHistory: scrubViewHistory(f?.view_history ?? [], await homeDirOnce().catch(() => null)),
+        freeze: draft.freeze,
       };
       const markdown = buildReportMarkdown(ctx);
       // B274 (c): the public issue leaves the conversation out; the file in reports/ keeps it.
       const issueMarkdown = publicIssueMarkdown(ctx);
       const written = await writeReport({
-        stem: reportStem(draft.createdAt, words),
+        stem: reportStem(draft.createdAt, stemWords(words, draft)),
         markdown,
         shots: draft.shots.map((x) => x.id),
         withClip: withClip && draft.clipUrl !== null,
@@ -434,18 +448,31 @@ export function ReportDialogHost() {
                     ? "; then you can send it to the maintainers as a GitHub issue."
                     : "."}
               </p>
+              {state.draft.freeze && (
+                <div className="lc-dialog-group" data-testid="report-freeze" style={{ gap: 4 }}>
+                  <div className="label-eyebrow">Attached automatically</div>
+                  <p className="lc-dialog-text is-sm">
+                    The window froze for {(state.draft.freeze.ms / 1000).toFixed(1)} s
+                    {state.draft.freeze.doing ? ` while running ${state.draft.freeze.doing}` : ""}.{" "}
+                    {state.draft.freeze.slowCalls.length
+                      ? "Slow during it: " + state.draft.freeze.slowCalls.map(slowCallText).join("; ") + "."
+                      : "No slow call was recorded during it."}{" "}
+                    The report carries this, the app log and the window's recent history; your words are optional.
+                  </p>
+                </div>
+              )}
               <textarea
                 data-testid="report-words"
                 className="lc-field"
                 value={words}
                 onChange={(e) => setWords(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && words.trim() && !state.sending) {
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && canSave(words, state.draft) && !state.sending) {
                     e.preventDefault();
                     void send(state.draft);
                   }
                 }}
-                placeholder="What went wrong? What did you expect?"
+                placeholder={state.draft.freeze ? "Optional: what you were doing when it froze" : "What went wrong? What did you expect?"}
                 autoFocus
                 rows={5}
                 style={{ resize: "vertical" }}
@@ -525,7 +552,7 @@ export function ReportDialogHost() {
               </div>
               {/* B607: what lands there - the report and how many images beside it */}
               <div className="lc-dialog-hint" data-testid="report-files">
-                {reportStem(state.draft.createdAt, words)}.md
+                {reportStem(state.draft.createdAt, stemWords(words, state.draft))}.md
                 {state.draft.shots.length ? ` + ${state.draft.shots.length} image${state.draft.shots.length > 1 ? "s" : ""}` : ""}
               </div>
             </div>
@@ -544,7 +571,7 @@ export function ReportDialogHost() {
               data-testid="report-send"
               className="btn-primary"
               onClick={() => void send(state.draft)}
-              disabled={!words.trim() || state.sending}
+              disabled={!canSave(words, state.draft) || state.sending}
               title={formatShortcut("Mod+Enter")}
             >
               {/* R36: it writes a file in the folder shown above - it sends nothing anywhere. */}

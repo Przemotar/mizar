@@ -3,6 +3,7 @@
 
 import type { RenderedMessage } from "@/lib/claude-session";
 import { fencedCodeBlock } from "@/lib/conversation-export";
+import type { FreezeFacts, SlowCall } from "@/lib/view-health-rules";
 import { programStatusNotAsked, programStatusSummary, type ProgramStatusRecord } from "@/lib/osc7501";
 
 /** Must match `SCREENSHOT_MARKER` in `src-tauri/src/report.rs`. */
@@ -60,6 +61,8 @@ export interface ReportContext {
   flightTail?: string[];
   /** B624: the view's start / ready / crash / freeze history, already scrubbed (`scrubViewHistory`). */
   viewHistory?: string[];
+  /** B742: the report was filed from the freeze notice: the freeze and the calls slow during it. */
+  freeze?: FreezeFacts | null;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -152,11 +155,38 @@ const code = (v: string | null | undefined) => (v && v.trim() ? `\`${v}\`` : "un
 export const CONVERSATION_LEFT_OUT =
   "Left out of the public issue: the last message and reply stay in the report file on the reporter's machine.";
 
+/** SEC C (security review 2026-11-27, D0028): what else stays in the report file only - the app
+ *  log (its tail can hold terminal rows: B425 / B366 log up to 1,500 characters of a screen), the
+ *  session's title (the pane's label), the project's name and folder and the transcript's path. */
+export const LOCAL_ONLY_LEFT_OUT =
+  "Left out of the public issue: the app log, the session title, the project and its folder stay in the report file on the reporter's machine.";
+
 /** B274 (c): the body of the PUBLIC issue - the report without the last user message and reply
  *  (built without them, never cut out of the text: a reply may hold a line that looks like a
  *  heading). */
 export function publicIssueMarkdown(raw: ReportContext): string {
   return buildReportMarkdown(raw, { conversation: false });
+}
+
+/** B742: one line per slow command, as the report and the dialog say it. */
+export function slowCallText(c: SlowCall): string {
+  return `${c.cmd}: ${c.n} slow call${c.n > 1 ? "s" : ""}, the longest ${(c.maxMs / 1000).toFixed(1)} s`;
+}
+
+/** B742: the freeze a report was filed from, said by the app itself (tag, how long, when, what ran,
+ *  the slow calls), so the user does not have to describe what he could not see. */
+export function freezeSection(f: FreezeFacts): string[] {
+  const back = new Date(f.at);
+  return [
+    "## Freeze (attached automatically)",
+    "",
+    "- Tag: `freeze`",
+    `- Mizar's window froze for ${(f.ms / 1000).toFixed(1)} s and came back at ${back.toISOString()} (local ${reportTimestamp(back)})`,
+    `- Running at the time: ${f.doing ? redactSecrets(f.doing) : "unknown (the engine did not say)"}`,
+    ...(f.slowCalls.length
+      ? ["- The app's calls that were slow during it:", ...f.slowCalls.map((c) => `  - ${slowCallText(c)}`)]
+      : ["- No slow app call was recorded during it (the flight recorder runs in dev and build:exe copies only)."]),
+  ];
 }
 
 /** The whole report body. The first line after the title is the user's words, verbatim (secret
@@ -193,7 +223,7 @@ export function buildReportMarkdown(raw: ReportContext, opts: { conversation?: b
     : "unknown";
   const paneLines = p
     ? [
-        `- Pane: ${p.label}`,
+        `- Pane: ${withConversation ? p.label : "(left out)"}`,
         `- Status: ${p.status}${p.activity ? ` / activity: ${p.activity}` : ""}${p.awaitingUser ? " / waiting for the user" : ""}`,
         ...(p.programStatus !== undefined
           ? // Its msg quotes the conversation (a question, a command): redacted like the log lines,
@@ -218,20 +248,23 @@ export function buildReportMarkdown(raw: ReportContext, opts: { conversation?: b
     ? code(ctx.transcriptPath)
     : `none${ctx.transcriptNote ? ` (${ctx.transcriptNote})` : ""}`;
   const lines = [
-    `# Launcher report: ${reportSlug(ctx.words).replace(/-/g, " ")}`,
+    `# Launcher report: ${reportSlug(ctx.words.trim() || (ctx.freeze ? "freeze" : "")).replace(/-/g, " ")}`,
     "",
     "## What the user reports",
     "",
-    ctx.words.trim() || "(no words given)",
+    ctx.words.trim() || (ctx.freeze ? "(no words: filed from the freeze notice; the freeze is below)" : "(no words given)"),
     "",
+    ...(ctx.freeze ? [...freezeSection(ctx.freeze), ""] : []),
     "## Context",
     "",
     `- Time: ${ctx.createdAt.toISOString()} (local ${reportTimestamp(ctx.createdAt)})`,
     `- Launcher version: ${orUnknown(ctx.version)}`,
-    `- Agent: ${code(ctx.agentId)}`,
-    `- Project dir: ${code(ctx.projectDir)}`,
+    // SEC C: the public issue names no project, folder or transcript path
+    ...(withConversation
+      ? [`- Agent: ${code(ctx.agentId)}`, `- Project dir: ${code(ctx.projectDir)}`]
+      : ["- Project: (left out)"]),
     `- Session id: ${code(ctx.sessionId)}`,
-    `- Transcript: ${transcript}`,
+    ...(withConversation ? [`- Transcript: ${transcript}`] : []),
     `- Model: ${orUnknown(ctx.model)} / effort: ${orUnknown(ctx.effort)}`,
     `- PTY host: ${orUnknown(ctx.ptyHost)}`,
     "",
@@ -253,12 +286,16 @@ export function buildReportMarkdown(raw: ReportContext, opts: { conversation?: b
       : ["## Conversation", "", CONVERSATION_LEFT_OUT, ""]),
     "## App log",
     "",
-    `- File: ${code(ctx.logPath)}`,
-    "",
-    ctx.logTail && ctx.logTail.length
-      ? `The last ${ctx.logTail.length} lines, tokens redacted:\n\n` +
-        fencedCodeBlock(ctx.logTail.map(redactSecrets).join("\n"), "text")
-      : "(no log lines)",
+    ...(withConversation
+      ? [
+          `- File: ${code(ctx.logPath)}`,
+          "",
+          ctx.logTail && ctx.logTail.length
+            ? `The last ${ctx.logTail.length} lines, tokens redacted:\n\n` +
+              fencedCodeBlock(ctx.logTail.map(redactSecrets).join("\n"), "text")
+            : "(no log lines)",
+        ]
+      : [LOCAL_ONLY_LEFT_OUT]),
     "",
     // B624: every build, the public issue too (scrubbed of paths and tokens before it got here)
     ...(ctx.viewHistory && ctx.viewHistory.length

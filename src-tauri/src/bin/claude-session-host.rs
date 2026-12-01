@@ -608,6 +608,8 @@ mod win {
                 let mut buf = vec![0u8; 64 * 1024];
                 let mut total: u64 = 0;
                 let mut own_size = claude_launcher_lib::console_size::ConsoleSizeReports::default();
+                // B620: Claude Code's OSC 7501 query, answered here before the start-up DA reply
+                let mut program_status = claude_launcher_lib::program_status::ProgramStatusProbe::default();
                 loop {
                     let n = match reader.read(&mut buf) {
                         Ok(0) => break,
@@ -618,7 +620,7 @@ mod win {
                         }
                     };
                     total += n as u64;
-                    answer_startup_queries(&s, &buf[..n]);
+                    answer_startup_queries(&s, &buf[..n], program_status.observe(&buf[..n]));
                     let request = own_size.last_request(&buf[..n]);
                     keep_the_viewers_grid(&s, &mut own_size, request);
                     let data = Arc::new(buf[..n].to_vec());
@@ -813,20 +815,23 @@ mod win {
     /// the start-up queries itself — the same two replies, in the same 3 s window, that the direct
     /// path's responder gives (`sessions.rs`, T617). H3: the launcher's responder must stay quiet on
     /// the host path, or claude gets the answer twice.
-    fn answer_startup_queries(s: &Session, chunk: &[u8]) {
-        if now_ms().saturating_sub(s.started_at) > 3_000 {
+    /// B620: and Claude Code's OSC 7501 query (`osc7501_asked`, at any time), answered FIRST - a
+    /// question still open when the DA reply lands counts as unsupported (`program_status`).
+    fn answer_startup_queries(s: &Session, chunk: &[u8], osc7501_asked: u32) {
+        let startup = now_ms().saturating_sub(s.started_at) <= 3_000;
+        if !startup && osc7501_asked == 0 {
             return;
         }
-        let has = |needle: &[u8]| chunk.windows(needle.len()).any(|w| w == needle);
         let mut w = s.writer.lock().unwrap();
-        if has(b"\x1b[6n") {
-            let _ = w.write_all(b"\x1b[1;1R").and_then(|_| w.flush());
-            s.log.line("answered the start-up cursor-position query (ESC[6n)");
-        }
-        if has(b"\x1b[c") || has(b"\x1b[0c") {
-            let _ = w.write_all(b"\x1b[?1;2c").and_then(|_| w.flush());
-            s.log
-                .line("answered the start-up device-attributes query (ESC[c)");
+        for reply in
+            claude_launcher_lib::program_status::reader_replies(chunk, osc7501_asked, startup, |_| true)
+        {
+            let _ = w.write_all(reply).and_then(|_| w.flush());
+            s.log.line(match reply {
+                b"\x1b[1;1R" => "answered the start-up cursor-position query (ESC[6n)",
+                b"\x1b[?1;2c" => "answered the start-up device-attributes query (ESC[c)",
+                _ => "answered Claude Code's OSC 7501 query",
+            });
         }
     }
 

@@ -10,6 +10,8 @@ import { plainScreenTextToReply } from "@/lib/pty-reply";
 import { PluginTuiCard } from "../prompts/PluginTuiCard";
 import { UsageTuiCard } from "../prompts/UsageTuiCard";
 import { FeedbackTuiCard } from "../prompts/FeedbackTuiCard";
+import { DialogTuiCard } from "../prompts/DialogTuiCard";
+import { dialogClosePlan, dialogKeyAtPlan, dialogSelectPlan, dialogTogglePlan, dialogTypePlan, type DialogTuiScreen } from "@/lib/pty-dialog-tui";
 import {
   feedbackSelectPlan,
   feedbackDiscardPlan,
@@ -44,6 +46,7 @@ export interface TuiCardsArgs {
   pluginTui: PluginTuiScreen | null;
   usageTui: UsageTuiScreen | null;
   feedbackTui?: FeedbackTuiScreen | null;
+  dialogTui?: DialogTuiScreen | null;
   auqDriving: boolean;
   auqNotice: string | null;
   setAuqDriving: Dispatch<SetStateAction<boolean>>;
@@ -90,6 +93,7 @@ export function buildTuiCards({
   pluginTui,
   usageTui,
   feedbackTui = null,
+  dialogTui = null,
   auqDriving,
   auqNotice,
   setAuqDriving,
@@ -327,5 +331,22 @@ export function buildTuiCards({
       onBack={() => runFeedback(feedbackKeyPlan("esc"), "feedback-tui-back")}
     />
   ) : null;
-  return { auqCard, usageCard, pluginCard, feedbackCard };
+  // B726 - a CC dialog with unnumbered choices: the caret moved to the choice, Enter; Close is Esc.
+  const dialogCaret = Math.max(0, dialogTui?.options.findIndex((o) => o.selected) ?? 0);
+  const dialogCard = dialogTui ? (
+    <DialogTuiCard
+      screen={dialogTui}
+      onSelect={(pos) => {
+        // B737: on a Space-toggle panel a row with a box or a value toggles (Space); a bare row (Continue) takes Enter
+        const o = dialogTui.options[pos];
+        const toggles = dialogTui.toggle && o && (o.checked !== undefined || o.value !== undefined);
+        runFeedback(toggles ? dialogTogglePlan(pos - dialogCaret) : dialogSelectPlan(pos - dialogCaret, dialogTui.axis), "dialog-tui-select");
+      }}
+      onEnter={() => runFeedback(dialogSelectPlan(0), "dialog-tui-select")}
+      onSubmitText={(text) => runFeedback(dialogTypePlan(text), "dialog-tui-text")}
+      onCopyAt={(pos) => runFeedback(dialogKeyAtPlan(pos - dialogCaret, "c"), "dialog-tui-select")}
+      onClose={() => runFeedback(dialogClosePlan(), "dialog-tui-close")}
+    />
+  ) : null;
+  return { auqCard, usageCard, pluginCard, feedbackCard, dialogCard };
 }

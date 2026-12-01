@@ -28,8 +28,16 @@ pub(crate) fn session_state_label(state: SessionState) -> &'static str {
     }
 }
 
-#[tauri::command]
-pub fn list_active_sessions(registry: State<'_, SessionRegistry>) -> Vec<ActiveSession> {
+/// B686: off the main thread (`async`): it takes the registry's and every session's lock, and a
+/// sync command waits on them ON the main thread, where every IPC call of the app is answered.
+#[tauri::command(async)]
+pub fn list_active_sessions(app: tauri::AppHandle) -> Vec<ActiveSession> {
+    use tauri::Manager;
+    active_sessions(&app.state::<SessionRegistry>())
+}
+
+/// The registry's sessions, oldest first.
+pub fn active_sessions(registry: &SessionRegistry) -> Vec<ActiveSession> {
     let guard = registry.sessions.lock();
     let mut out: Vec<ActiveSession> = guard
         .iter()
@@ -69,6 +77,8 @@ pub struct MachineSession {
     pub started_at: u64,
     /// The transcript's `/rename` or generated title; `None` before Claude Code wrote one.
     pub title: Option<String>,
+    /// B619: what it is doing, from the one status source (`cc_status`); `None` = only `status` is known.
+    pub state: Option<String>,
 }
 
 /// B459: who is left once this launcher's own and the dead are gone (a crashed process leaves its
@@ -168,9 +178,13 @@ fn machine_sessions(
         memo.lock()
             .retain(|id, _| outside.iter().any(|p| &p.session_id == id));
     }
+    let ids: Vec<&str> = outside.iter().map(|p| p.session_id.as_str()).collect();
+    let states = crate::cc_status::states_for(&ids, &procs);
     outside
         .into_iter()
-        .map(|p| MachineSession {
+        .zip(states)
+        .map(|(p, st)| MachineSession {
+            state: st.map(|(word, _)| word),
             title: projects_root.as_deref().and_then(|root| outside_title(root, &p)),
             session_uuid: p.session_id,
             pid: p.pid,
@@ -452,6 +466,12 @@ pub async fn list_background_sessions(
             &hosted,
             &crate::occupancy::pid_alive,
         ));
+        // B619: and what it is doing, from the one status source
+        let ids: Vec<&str> = rows.iter().map(|r| r.session_uuid.as_str()).collect();
+        let states = crate::cc_status::states_for(&ids, &procs);
+        for (r, st) in rows.iter_mut().zip(states) {
+            r.cc_state = st.map(|(word, _)| word);
+        }
         // B540: each row carries its session's name, so a session is found by what it is called
         if let Some(root) = dirs::home_dir().map(|h| h.join(".claude").join("projects")) {
             for r in rows.iter_mut() {

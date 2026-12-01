@@ -1,11 +1,5 @@
 import { describe, it, expect, beforeEach, beforeAll } from "vitest";
-import {
-  pushCommand,
-  loadHistory,
-  getHistoryAt,
-  clearHistory,
-  clearAllHistories,
-} from "../command-history";
+import { pushCommand, loadHistory, getHistoryAt } from "../command-history";
 
 // Vitest's default env = node -- no window.localStorage. Polyfilled in memory.
 // Decision: an in-test polyfill (vs adding a jsdom dep) because command-history needs
@@ -123,38 +117,7 @@ describe("command-history", () => {
     });
   });
 
-  describe("clearHistory", () => {
-    it("removes entries for a tabId", () => {
-      pushCommand("tab1", "a");
-      pushCommand("tab2", "b");
-      clearHistory("tab1");
-      expect(loadHistory("tab1")).toEqual([]);
-      expect(loadHistory("tab2")).toEqual(["b"]);
-    });
 
-    it("idempotent for an unknown tabId", () => {
-      expect(() => clearHistory("never-existed")).not.toThrow();
-    });
-  });
-
-  describe("clearAllHistories", () => {
-    it("removes all cl-cmd-history-v1: prefixed entries", () => {
-      pushCommand("tab1", "a");
-      pushCommand("tab2", "b");
-      pushCommand("tab3", "c");
-      clearAllHistories();
-      expect(loadHistory("tab1")).toEqual([]);
-      expect(loadHistory("tab2")).toEqual([]);
-      expect(loadHistory("tab3")).toEqual([]);
-    });
-
-    it("does NOT touch unrelated localStorage keys", () => {
-      window.localStorage.setItem("unrelated-key", "preserve me");
-      pushCommand("tab1", "a");
-      clearAllHistories();
-      expect(window.localStorage.getItem("unrelated-key")).toBe("preserve me");
-    });
-  });
 });
 
 // Merged from the duplicate flat copy (s702, #30). The 18 tests in this file all assume WELL-FORMED

@@ -37,6 +37,15 @@ pub(super) fn is_scrubbed_child_env(key: &str) -> bool {
     is_cc_nesting_env(key) || LAUNCHER_PRIVATE_ENV.contains(&key)
 }
 
+/// I0008: the scrubbed keys, in order; and a one-off command (`claude update`, `claude mcp`, a
+/// worktree's setup shell) with them removed, as a session's `claude` has them.
+pub(crate) fn scrubbed_child_env() -> impl Iterator<Item = &'static str> {
+    CC_NESTING_ENV.iter().chain(LAUNCHER_PRIVATE_ENV.iter()).copied()
+}
+pub(crate) fn scrub_child_env(cmd: &mut std::process::Command) {
+    scrubbed_child_env().for_each(|k| _ = cmd.env_remove(k));
+}
+
 /// B344: the launcher's environment as `String` pairs for `SpawnInputs::parent_env`.
 /// `std::env::vars()` PANICS on a non-UTF-8 name or value; such an entry is skipped with one log
 /// line instead (the child still inherits it: portable-pty starts from the full OS environment).
@@ -103,6 +112,12 @@ pub(crate) struct SpawnInputs {
     /// B419 review 2: an outside spawn while "Let local tools start sessions that skip permissions"
     /// is off: `disableBypassPermissionsMode`, so Claude Code's `defaultMode` cannot reach bypass.
     pub lock_bypass: bool,
+    /// B618: Mizar's own mod folder (`mizar_mod`), passed as `--plugin-dir`; `None` = no mod (the
+    /// screen readers carry the pane). An attach keeps the background session's own flags.
+    pub mod_dir: Option<String>,
+    /// B623: the program Claude Code's exit hint names (`CLAUDE_CODE_RESUME_HINT_COMMAND`), so it
+    /// reads `mizar --resume <id>`; `None` = Claude Code's own hint (no such command on PATH).
+    pub resume_hint: Option<String>,
 }
 
 /// The exact spawn to perform: applied to `CommandBuilder` verbatim, in this order.
@@ -157,12 +172,7 @@ pub(crate) fn build_claude_spawn(inputs: &SpawnInputs) -> SpawnPlan {
     SpawnPlan {
         program: inputs.claude_path.clone(),
         args,
-        env_remove: CC_NESTING_ENV
-            .iter()
-            .chain(LAUNCHER_PRIVATE_ENV.iter())
-            .map(|k| (*k).to_string())
-            .chain(appimage)
-            .collect(),
+        env_remove: scrubbed_child_env().map(str::to_string).chain(appimage).collect(),
         env,
         cwd: inputs.working_dir.to_string_lossy().into_owned(),
     }
@@ -285,6 +295,12 @@ pub(super) fn claude_session_args(inputs: &SpawnInputs, args: &mut Vec<String>) 
         args.push(system_prompt_flag(inputs.system_prompt_append).into());
         args.push(sp.clone());
     }
+    // B618: measured on 2.1.332 to reach a `--bg` session and to stay in its respawnFlags (a wake
+    // keeps it); nothing is installed under ~/.claude.
+    if let Some(dir) = &inputs.mod_dir {
+        args.push("--plugin-dir".into());
+        args.push(dir.clone());
+    }
 }
 
 /// The env additions every spawn carries, after the inherited (scrubbed) values.
@@ -304,6 +320,8 @@ pub(super) fn build_plan_env(inputs: &SpawnInputs, env: &mut Vec<(String, String
         env.push((IDLE_COMPACT_ENV.into(), IDLE_COMPACT_MIN_TOKENS.into()));
     }
     env.push(("CLAUDE_LAUNCHER_SESSION".into(), "1".into()));
+    // B623: the exit hint names the way back into Mizar (sessions/resume_hint.rs)
+    super::resume_hint::push_resume_hint(inputs.resume_hint.as_deref(), &inputs.parent_env, env);
 }
 
 /// B186: Claude Code's idle-compaction threshold (2.1.299), and the launcher's default for it.
@@ -541,6 +559,8 @@ mod spawn_builder_tests {
             remote_control: None,
             protected_files: Default::default(),
             lock_bypass: false,
+            mod_dir: None,
+            resume_hint: None,
         }
     }
 
@@ -927,6 +947,34 @@ mod spawn_builder_tests {
         });
         let v = settings_of(&locked);
         assert_eq!(v["permissions"]["disableBypassPermissionsMode"], "disable");
+    }
+
+    #[test]
+    fn b618_a_new_session_loads_mizars_mod_and_its_background_start_keeps_it() {
+        let plan = build_claude_spawn(&SpawnInputs {
+            mod_dir: Some("/mock/state/mod".into()),
+            ..base()
+        });
+        let at = plan
+            .args
+            .iter()
+            .position(|a| a == "--plugin-dir")
+            .expect("--plugin-dir");
+        assert_eq!(plan.args[at + 1], "/mock/state/mod");
+        let bg = crate::sessions::spawn_plan::background_start_args(&plan.args, false);
+        let at = bg.iter().position(|a| a == "--plugin-dir").expect("kept by --bg");
+        assert_eq!(bg[at + 1], "/mock/state/mod");
+        // no mod: no flag; an attach takes the id only (the background session keeps its own flags)
+        assert!(!build_claude_spawn(&base())
+            .args
+            .iter()
+            .any(|a| a == "--plugin-dir"));
+        let attach = build_claude_spawn(&SpawnInputs {
+            mod_dir: Some("/mock/state/mod".into()),
+            attach_job: Some("job1".into()),
+            ..base()
+        });
+        assert_eq!(attach.args, vec!["attach".to_string(), "job1".to_string()]);
     }
 
     #[test]

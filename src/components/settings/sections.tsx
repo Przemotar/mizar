@@ -3,11 +3,15 @@
 // The tool-approval hook lives in `SettingsDialog.tsx` — it is the one section that writes the
 // user's GLOBAL Claude Code config, and it comes last.
 
+import { RecordingRow } from "./RecordingRow";
+import { openProfilerWindow } from "@/lib/profiler-window";
+import { ColdSendSection } from "./ColdSendSection";
 import { useEffect, useState } from "react";
 import { Play } from "lucide-react";
 import { Row, ScopeBadge, Section, Segmented, ToggleRow } from "./primitives";
 import { attentionSound } from "@/lib/sound-feedback";
 import { loadAttentionSettings, saveAttentionSettings, type AttentionEvent, type SoundPolicy } from "@/lib/attention";
+import { NotificationsSection } from "./NotificationsSection";
 
 /** T1850: the five attention events, in the order the Settings previews list them. */
 export const SOUND_PREVIEWS: { event: AttentionEvent; label: string }[] = [
@@ -18,7 +22,7 @@ export const SOUND_PREVIEWS: { event: AttentionEvent; label: string }[] = [
   { event: "quota", label: "5h limit" },
 ];
 import { ESC_CONFIRM_FLAG } from "@/lib/esc-confirm";
-import { QUOTA_GAUGE_FLAG } from "@/lib/app-quota";
+import { QUOTA_GAUGE_FLAG, USAGE_API_FLAG } from "@/lib/app-quota";
 import { REFERENCE_DEFAULT_DAYS, REFERENCE_DEFAULT_HOURS, invalidFields, parseFigure, parseReference, readReference, referencePerHour, writeReference } from "@/lib/spend-reference";
 import { formatShortcut, isMacPlatform, isWindowsPlatform } from "@/lib/platform-keys";
 import { PRODUCT } from "@/lib/product";
@@ -31,7 +35,7 @@ import { useConversationStyleStore, type ActionGroupsMode } from "@/stores/conve
 import { useAgentsStore } from "@/stores/agentsStore";
 import { readSendDefault, writeSendDefault, type SendMode } from "@/lib/send-mode";
 import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";
-import { externalBypassGet, externalBypassSet, liveProfilingGet, liveProfilingSet, emptyProjectRoot, projectsRootGet, projectsRootSet, reportDir, windowFillGet, windowFillSet, type ProjectsRootInfo, type ReportDir } from "@/lib/tauri";
+import { externalBypassGet, externalBypassSet, liveProfilingGet, liveProfilingSet, pathCommandGet, pathCommandSet, emptyProjectRoot, projectsRootGet, projectsRootSet, reportDir, windowFillGet, windowFillSet, type ProjectsRootInfo, type ReportDir } from "@/lib/tauri";
 import { readRemoteControlDefault, saveRemoteControlDefault } from "@/lib/remote-control";
 import { hasSpace, readNewProjectsRoot, SPACE_WARNING, writeNewProjectsRoot } from "@/lib/new-projects-root";
 import { RECAP_AWAY_CHOICES, useUiPrefsStore } from "@/stores/uiPrefsStore";
@@ -131,25 +135,7 @@ export function AttentionSection() {
         </div>
       </Section>
 
-      <Section title="Desktop" badge={<ScopeBadge scope="app" />}>
-        <ToggleRow
-          // "Toast", not the other word: `cc-literals-gate` treats that word as a Claude Code hook
-          // event name, and it is right to — this is UI copy, not an enum, so the copy moves.
-          // B342: on a Mac the window's attention request bounces the Dock icon; Windows flashes the
-          // taskbar button. The copy names what this machine does.
-          label={isMacPlatform() ? "Toast + Dock bounce" : "Toast + taskbar flash"}
-          description={`While the window is in the background: a toast saying which session finished or asks, and ${isMacPlatform() ? "a bounce of the Dock icon" : "a taskbar flash"}. A click on the toast opens that pane.`}
-          on={prefs.desktop}
-          onToggle={() => update({ desktop: !prefs.desktop })}
-        />
-        {/* B433 (the maintainer's pick 2026-11-02): the toast carries the question / the call; off for a screen others see. */}
-        <ToggleRow
-          label="Show what it asks in the toast"
-          description="Off: the toast names the project and what happened, not the words (a locked screen shows them)."
-          on={prefs.toastWords !== false}
-          onToggle={() => update({ toastWords: prefs.toastWords === false })}
-        />
-      </Section>
+      <NotificationsSection prefs={prefs} update={update} />
     </>
   );
 }
@@ -239,8 +225,10 @@ export function NewSessionsSection() {
     <>
       <SendDefaultSection />
       <PaneCloseSection />
+      <RestoreOnStartSection />
       <RecapAwaySection />
       <IdleBackgroundSection />
+      <ColdSendSection />
       <ProjectsRootSection />
       <NewProjectsFolderSection />
       <RemoteControlSection />
@@ -314,7 +302,7 @@ export function LocalToolsSection() {
       <div data-testid="settings-external-bypass">
         <ToggleRow
           label="Let local tools start sessions that skip permissions"
-          description={`Off: a script or agent that asks ${PRODUCT} for a new session cannot turn Claude's permission prompts off. Sessions you start here are not affected.`}
+          description={`Off: a script or agent that asks ${PRODUCT} for a new session cannot turn Claude's permission prompts off, nor type into a session while it shows a question or a permission prompt. Sessions you start here are not affected.`}
           on={on}
           onToggle={toggle}
         />
@@ -344,6 +332,22 @@ function PaneCloseSection() {
         ]}
         value={choice}
         onChange={(v) => setChoice(v === "keep" || v === "end" ? v : "ask")}
+      />
+    </Section>
+  );
+}
+
+/** B741 (report 2026-11-27-1335): reopen the last run's panes on start without asking (default on). */
+function RestoreOnStartSection() {
+  const on = useUiPrefsStore((s) => s.restoreOnStart);
+  const set = useUiPrefsStore((s) => s.setRestoreOnStart);
+  return (
+    <Section title="On start" badge={<ScopeBadge scope="app" />}>
+      <ToggleRow
+        label="Reopen the last run's sessions"
+        description={`Every pane that was open when ${PRODUCT} closed comes back with its session. Off: a card asks first.`}
+        on={on}
+        onToggle={() => set(!on)}
       />
     </Section>
   );
@@ -543,26 +547,31 @@ function NewProjectsFolderSection() {
 
 /** B403 (owner 2026-11-01): the profiling switch without an environment variable. Windows only:
  *  WKWebView has no DevTools protocol port. Takes effect at the next start. */
-function LiveProfilingRow() {
+/** The backend switches, read lazily: a missing backend (a test, a browser) reads as "not known". */
+const PATH_COMMAND = { get: () => pathCommandGet(), set: (on: boolean) => pathCommandSet(on) };
+const LIVE_PROFILING = { get: () => liveProfilingGet(), set: (on: boolean) => liveProfilingSet(on) };
+/** A switch whose state lives in the backend (live profiling, the mizar command): read once, set
+ *  through the backend, its refusal shown under it. */
+export function BackendToggleRow({ label, description, get, set }: { label: string; description: string; get: () => Promise<boolean>; set: (on: boolean) => Promise<void> }) {
   const [on, setOn] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     // through a promise, so a missing backend (a test, a browser) reads as "not known", never a throw
     Promise.resolve()
-      .then(() => liveProfilingGet())
+      .then(get)
       .then(setOn)
       .catch(() => setOn(null));
-  }, []);
+  }, [get]);
   return (
     <>
       <ToggleRow
-        label="Allow live profiling"
-        description="Opens a DevTools port on this computer only (127.0.0.1) for the next start only, so a profiler can record the window while it lags. Nothing leaves the machine. Off by default; restart Mizar after switching."
+        label={label}
+        description={description}
         on={on}
         onToggle={() => {
           const next = !on;
           setError(null);
-          liveProfilingSet(next)
+          set(next)
             .then(() => setOn(next))
             .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
         }}
@@ -663,6 +672,8 @@ export const SpendReferenceRowForTests = SpendReferenceRow;
 export function InterfaceSection() {
   // T1749 (s832): the one knob the card allows for the quota gauge.
   const [quotaGaugeOn, setQuotaGaugeOn] = useStoredFlag(QUOTA_GAUGE_FLAG, true, "quota-gauge");
+  // B598 / MZ-4: the request that sends Claude Code's sign-in token to Anthropic is opt-in.
+  const [usageApiOn, setUsageApiOn] = useStoredFlag(USAGE_API_FLAG, false, "usage-api");
   // B391: Esc while a turn runs asks first (the maintainer's pick "Ask first"); off = Esc stops at once.
   const [escConfirm, setEscConfirm] = useStoredFlag(ESC_CONFIRM_FLAG, true, "esc-confirm");
   const perfHudOn = usePerfHudStore((st) => st.open);
@@ -698,6 +709,12 @@ export function InterfaceSection() {
         on={quotaGaugeOn}
         onToggle={() => setQuotaGaugeOn(!quotaGaugeOn)}
       />
+      <ToggleRow
+        label="Usage figures from Anthropic"
+        description="On, Mizar sends Claude Code's stored sign-in token to api.anthropic.com to read the 5-hour and 7-day figures, also before any session has reported them. Off, the gauge shows only what Claude Code reports in its status line. Off by default."
+        on={usageApiOn}
+        onToggle={() => setUsageApiOn(!usageApiOn)}
+      />
       <SpendReferenceRow />
       <ToggleRow
         label="Confirm before Esc stops a turn"
@@ -705,7 +722,32 @@ export function InterfaceSection() {
         on={escConfirm}
         onToggle={() => setEscConfirm(!escConfirm)}
       />
-      {isWindowsPlatform() && <LiveProfilingRow />}
+      {/* O0067 (his pick 27.11): off by default; the installers never change PATH */}
+      <BackendToggleRow
+        label="Add the mizar command to PATH"
+        description="Puts a mizar command in new terminals, for your user only, so mizar --resume <session id> opens that session in Mizar and Claude Code's exit hint names it. Off by default; off removes it."
+        {...PATH_COMMAND}
+      />
+      {isWindowsPlatform() && (
+        <BackendToggleRow
+          label="Allow live profiling"
+          description="Opens a DevTools port on this computer only (127.0.0.1) for the next start only, so a profiler can record the window while it lags. While it is open, any program on this computer can fully control Mizar through it, including typing into your sessions. Nothing leaves the machine. Off by default; restart Mizar after switching."
+          {...LIVE_PROFILING}
+        />
+      )}
+      <RecordingRow /> {/* B697 opt-in recorder; B691: the profiler, its own window */}
+      <div className="lc-set-toggle" data-testid="settings-open-profiler-row">
+        <div className="text">
+          <div className="lc-set-label">
+            Profiler
+            <Kbd keys="Mod+Alt+P" />
+          </div>
+          <div className="lc-set-desc">A window with Mizar's processes, IPC calls, the main thread and memory, marking what looks wrong, with a Report button.</div>
+        </div>
+        <button type="button" className="btn-ghost" data-testid="settings-open-profiler" onClick={() => void openProfilerWindow().catch((e) => console.warn("profiler window:", e))}>
+          Open
+        </button>
+      </div>
       <ToggleRow
         label="Performance HUD"
         shortcut="Mod+Shift+P"

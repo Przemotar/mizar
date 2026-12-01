@@ -21,7 +21,7 @@ const HOUR = 3600000;
 
 /** The usage answer: no 5-hour figure (his plan) or one (a plan with the 5-hour limit); 7d at 38 %. */
 const USAGE = (five) =>
-  "window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: " + (five === null ? "null" : five) +
+  "localStorage.setItem('cl-usage-api-v1', 'true'); window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: " + (five === null ? "null" : five) +
   ", five_hour_resets_at: " + (five === null ? "null" : "new Date(Date.now() + 155 * 60000).toISOString()") +
   ", seven_day_pct: 38, seven_day_resets_at: new Date(Date.now() + 4.1 * 24 * 3600000).toISOString(), age_seconds: 20, stale: false };";
 

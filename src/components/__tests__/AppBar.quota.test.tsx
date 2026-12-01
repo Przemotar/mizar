@@ -56,6 +56,8 @@ function quotaStrip(): string {
 
 afterEach(cleanup);
 beforeEach(() => {
+  // B598: these cases are the usage request turned on (Settings); off is use-usage-quota.b598.test
+  window.localStorage.setItem("cl-usage-api-v1", "true");
   usageAnswer.current = null;
   __resetUsageQuotaForTests();
 });

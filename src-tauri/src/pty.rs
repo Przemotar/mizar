@@ -443,7 +443,7 @@ const COMPOSER_FOOTER_MARKERS: [&str; 10] = [
     "planmodeon",
     "automodeon",
     "·/effort",
-    "esctointerrupt",
+    crate::pty_transcript::RUNNING_TURN,
 ];
 
 /// Text that only a boot confirm dialog puts on screen.
@@ -515,9 +515,7 @@ impl CcReadyScan {
             let cut = self.raw.len() - Self::WINDOW;
             self.raw.drain(..cut);
         }
-        if cc_prompt_drawn(&crate::pty_transcript::strip_ansi(&String::from_utf8_lossy(
-            &self.raw,
-        ))) {
+        if cc_prompt_drawn(&crate::pty_transcript::screen_text(&self.raw, usize::MAX)) {
             self.ready = true;
             self.raw = Vec::new();
             return true;
@@ -1073,7 +1071,8 @@ mod submit_and_capture_tests {
     }
 
     // T1772: an 8417-char paste reached the model from char 782; its first twelve lines went as
-    // keystrokes. The fixture is the clipboard (`tests/fixtures/paste-f20-reddit-8417chars.txt`):
+    // keystrokes. The fixture has that clipboard's shape (`tests/fixtures/paste-f20-8417chars.txt`: its
+    // lines, punctuation and length kept, every word replaced by a neutral one, 2026-11-27):
     // ONE bracketed frame, head included, byte for byte.
     #[test]
     fn a_long_paste_is_one_bracketed_frame_with_its_head_intact() {
@@ -1082,10 +1081,14 @@ mod submit_and_capture_tests {
                 .join("..")
                 .join("tests")
                 .join("fixtures")
-                .join("paste-f20-reddit-8417chars.txt"),
+                .join("paste-f20-8417chars.txt"),
         )
-        .expect("the owner's paste fixture");
-        assert_eq!(fixture.chars().count(), 8417, "the fixture is his clipboard");
+        .expect("the paste fixture (synthetic, the shape of his 8417-char clipboard)");
+        assert_eq!(
+            fixture.chars().count(),
+            8417,
+            "the fixture has his clipboard's length"
+        );
         let out = build_pty_submit(&fixture, true);
         // One write: opener + the whole text + closer, and nothing else.
         assert_eq!(out.len(), 6 + fixture.len() + 6);
@@ -1144,9 +1147,9 @@ mod submit_and_capture_tests {
                 .join("..")
                 .join("tests")
                 .join("fixtures")
-                .join("paste-f20-reddit-8417chars.txt"),
+                .join("paste-f20-8417chars.txt"),
         )
-        .expect("the owner's s847 paste fixture");
+        .expect("the s847 paste fixture");
         assert!(submit_is_typed(&fixture, false));
         let slices = typed_submit_slices(&fixture);
         for (k, s) in slices.iter().enumerate() {
@@ -1185,9 +1188,9 @@ mod submit_and_capture_tests {
                 .join("..")
                 .join("tests")
                 .join("fixtures")
-                .join("paste-f20-reddit-8417chars.txt"),
+                .join("paste-f20-8417chars.txt"),
         )
-        .expect("the owner's s847 paste fixture");
+        .expect("the s847 paste fixture");
         assert!(!submit_is_typed(&fixture, true));
         assert!(!submit_is_typed(&"\u{17c}".repeat(4000), true));
         let out = build_pty_submit(&fixture, true);

@@ -30,7 +30,7 @@ import type { SubagentTarget } from "@/components/claude/SubagentViewer";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { useQueueStore } from "@/stores/queueStore";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
-import { resetStoresBetweenTests } from "@/test-utils/reset-stores";
+import { resetStoresBetweenTests } from "@/__tests__/helpers/reset-stores";
 import { relayMessage, relayPlaceholder } from "@/lib/subagent-relay";
 
 resetStoresBetweenTests(usePaneActivityStore, useQueueStore, useAttachmentsStore);

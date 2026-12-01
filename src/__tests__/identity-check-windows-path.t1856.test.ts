@@ -16,8 +16,8 @@ describe("identity-check catches a Windows home directory (T1856 row 1)", () => 
       cwd: ROOT,
       encoding: "utf8",
     });
-    const owner = r.stdout.split("\n").filter((l) => l.includes("planted owner-path"));
-    expect(owner).toHaveLength(5); // + B279: an identifier on the line carries no path or name past the gate
+    const owner = r.stdout.split("\n").filter((l) => l.includes("planted private-roster"));
+    expect(owner).toHaveLength(7); // + B279: an identifier on the line carries no path or name past the gate; since 2026-11-27 planted from a made-up roster
     for (const line of owner) expect(line).toContain("YES");
     expect(r.status, r.stdout).toBe(0);
   });

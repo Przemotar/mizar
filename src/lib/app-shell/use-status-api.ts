@@ -1,5 +1,6 @@
 // B138: keep the status API's snapshot current and answer `mizar://focus/<slot>`.
 
+import { openSessionInPane } from "@/lib/open-session";
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { focusTargetTab, statusSlots } from "@/lib/status-api";
@@ -41,6 +42,12 @@ export function useStatusApi(): void {
       window.clearInterval(timer);
     };
   }, []);
+
+  // B623: `mizar --resume <id>` (the command Claude Code's exit hint names in a pane) - that session
+  // in a pane; Rust raised the window and read its folder from the transcript.
+  useTauriEvent<{ uuid: string; cwd: string | null }>("control-resume", (p) => {
+    if (p?.uuid) void openSessionInPane(p.uuid, p.cwd).catch((e) => console.warn("[control-resume] failed", e));
+  });
 
   // Rust already raised the window; show the pane the same way a toast click does (T1850).
   useTauriEvent<string>("status-api-focus", (target) => {

@@ -4,7 +4,10 @@
 // (messages/list-memo.ts), one message's dispatch (messages/MessageDispatch.tsx) and the assistant
 // blocks (messages/AssistantBlock.tsx) live beside this file.
 
-import { useState, useRef, useEffect, useMemo, useCallback, type ReactNode } from "react";
+import { latestApiErrorEnd } from "@/lib/api-error-record";
+import { ApiErrorActions } from "./messages/ApiErrorActions";
+import { useDropResetPlan } from "@/lib/reset-resume";
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, type ReactNode } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import type { RenderedMessage } from "@/lib/claude-session";
 import { stopRequestedTaskIds } from "@/lib/task-notification";
@@ -21,11 +24,16 @@ import { settleInterruptRows } from "@/lib/conversation-new";
 import { isRecapRow } from "@/lib/recap";
 import { SentFileCard } from "@/components/conversation/SentFileCard";
 import { SEND_USER_FILE } from "@/lib/sent-files";
-import { transcriptScroll, useTranscriptScroll, type AwayState } from "./messages/transcript-scroll";
+import { isReadingKey, transcriptScroll, useTranscriptScroll, type AwayState } from "./messages/transcript-scroll";
 import { type CachedRow, sameDeps, unitDeps, useStableValue, sameSet, sameAgentDirectory, isSilentLocalCommandRow, withSlashSkillRows } from "./messages/list-memo";
 import { MessageDispatch } from "./messages/MessageDispatch";
 import { AssistantBlock } from "./messages/AssistantBlock";
 import { FreshRows } from "@/lib/fresh-rows";
+import { lastScreenStart, rememberRowHeight, rowHeightEstimates } from "@/lib/row-heights";
+import { isRewindable, rewindLoss, sameWordsAfter } from "@/lib/rewind";
+import { useRewindStore } from "@/lib/rewind-run";
+import { defaultRewindChoice } from "./messages/Rewind";
+import type { RewindRow } from "./messages/MessageDispatch";
 
 interface Props {
   messages: RenderedMessage[];
@@ -62,6 +70,14 @@ interface Props {
   isBackground?: boolean;
   /** B103 / B108: fade a reply in as it lands; a PTY pane passes false (it showed the reply live). */
   fadeReplies?: boolean;
+  /** B640 part 3 (2): a restored history not mounted as a list yet - its last screen is drawn as
+   *  plain rows. Default false. */
+  staticScreen?: boolean;
+  /** B640 part 3 (2): he reached for a pane still drawn as its last screen (a wheel, a press, a
+   *  reading key): the list mounts now. */
+  onReach?: () => void;
+  /** B633: his messages offer Rewind to here (a pane between turns). Default false. */
+  rewindable?: boolean;
 }
 
 interface MessagesContext {
@@ -116,12 +132,42 @@ function isOwnSentRow(msg: RenderedMessage, notificationGroups: ReadonlyMap<stri
 /** B509: a row's size from layout, which no transform (the grid's FLIP scale) changes. */
 const itemLayoutSize = (el: HTMLElement, field: "offsetHeight" | "offsetWidth") => el[field];
 
-function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParent, footer, scrollToEndKey, onAway, turnInProgress = false, turnPaused = false, sessionId, isBackground = false, fadeReplies = true }: Props) {
+/** B640 part 3: the width the row heights are kept and looked up at (the list's scroll parent).
+ *  B625: read when the scroll parent resizes, never per measured row - a `clientWidth` read inside
+ *  each row's measure forced a layout of every streaming pane (467 ms of 5 s on the reference load). */
+function useListWidth(scrollParent: HTMLElement | null | undefined): { width: number; ref: { current: number } } {
+  const ref = useRef(0);
+  // the list mounts in the render that first has its scroll parent and reads the estimates only then:
+  // that render reads the width once (a new scroll parent is a new layout anyway)
+  const [seen, setSeen] = useState<{ el: HTMLElement | null; width: number }>({ el: null, width: 0 });
+  let width = seen.width;
+  if (scrollParent && seen.el !== scrollParent) {
+    width = Math.round(scrollParent.clientWidth);
+    setSeen({ el: scrollParent, width });
+  }
+  ref.current = width;
+  useLayoutEffect(() => {
+    if (!scrollParent || typeof ResizeObserver === "undefined") return;
+    // inside its callback the layout is fresh: the read is free
+    const ro = new ResizeObserver(() => {
+      const w = Math.round(scrollParent.clientWidth);
+      setSeen((prev) => (prev.el === scrollParent && prev.width === w ? prev : { el: scrollParent, width: w }));
+    });
+    ro.observe(scrollParent);
+    return () => ro.disconnect();
+  }, [scrollParent]);
+  return { width, ref };
+}
+
+function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParent, footer, scrollToEndKey, onAway, turnInProgress = false, turnPaused = false, sessionId, isBackground = false, fadeReplies = true, staticScreen = false, onReach, rewindable = false }: Props) {
   // T1748: a finished worker's report is a `user` record with `<task-notification>` XML; its header
   // comes from the DISPATCH and notifications for one agent stack, so both derive from the whole list.
   const notificationGroups = useMemo(() => taskNotificationGroups(messages), [messages]);
   // s852: background commands this session stopped (TaskStop) end as "stopped", not "failed".
   const stoppedTaskIds = useStableValue(useMemo(() => stopRequestedTaskIds(messages), [messages]), sameSet);
+  // B622: the newest turn end on an API error his Retry / the reset may answer
+  const apiErrorEnd = useMemo(() => latestApiErrorEnd(messages), [messages]);
+  useDropResetPlan(sessionId, apiErrorEnd);
   const virtuosoRef = useRef<VirtuosoHandle>(null);
   // B146: following the end starts by reaching it and ends only by a reading gesture (the scroll's
   // owner, messages/transcript-scroll.ts).
@@ -186,7 +232,46 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
     [units, unitKeys, expandedFolds],
   );
 
+  // B633: the open Rewind card of this pane (one at a time), the unit it sits under, and from where
+  // the rows that would go are dimmed (a conversation rewind; a code restore keeps them all)
+  const rewindSt = useRewindStore((st) => (sessionId ? st.bySession[sessionId] : undefined));
+  const rewindUnit = useMemo(
+    () => (rewindSt ? units.findIndex((u) => u.kind === "message" && u.msg.id === rewindSt.msgId) : -1),
+    [units, rewindSt],
+  );
+  const rewindCard = useMemo(() => {
+    if (!rewindSt || rewindUnit < 0) return null;
+    const i = messages.findIndex((m) => m.id === rewindSt.msgId);
+    if (i < 0) return null;
+    return { loss: rewindLoss(messages, i), lastTs: messages.at(-1)?.timestamp ?? 0, sameAfter: sameWordsAfter(messages, i) };
+  }, [messages, rewindSt, rewindUnit]);
+  const dimFrom = rewindSt && rewindSt.choice !== "code" && rewindUnit >= 0 ? rewindUnit : -1;
+  const openRewind = useCallback(
+    (msg: RenderedMessage) => {
+      if (!sessionId) return;
+      const i = messages.findIndex((m) => m.id === msg.id);
+      useRewindStore.getState().open(sessionId, msg.id, defaultRewindChoice(rewindLoss(messages, Math.max(0, i))));
+      // the card opens under his message: it is a read of that place (like the header's jump), so
+      // following the end stops and his message comes to the top with the card below it
+      const unitIdx = units.findIndex((u) => u.kind === "message" && u.msg.id === msg.id);
+      const rowIdx = displayRows.findIndex((r) => r.kind === "unit" && r.unitIdx === unitIdx);
+      atBottomRef.current = false;
+      if (scrollParent && rowIdx >= 0) {
+        requestAnimationFrame(() => transcriptScroll(scrollParent).request({ kind: "row", index: rowIdx }, "rewind card"));
+      }
+    },
+    [sessionId, messages, units, displayRows, scrollParent],
+  );
+  const rewindRowOf = (msg: RenderedMessage): RewindRow | undefined => {
+    if (!rewindable || !sessionId || isTranscriptMode || !isRewindable(msg) || notificationGroups.has(msg.id)) return undefined;
+    const open = rewindSt?.msgId === msg.id;
+    if (rewindSt && !open) return { onOpen: () => openRewind(msg), card: null };
+    return { onOpen: () => openRewind(msg), card: open ? rewindCard : null };
+  };
+
   // T604: msgId -> timestamp, for the on-hover age of agent text blocks.
+  // B622: the records Claude Code gave up on (their words are the error line)
+  const apiErrorIds = useMemo(() => new Set(messages.filter((m) => m.apiError).map((m) => m.id)), [messages]);
   const msgTsById = useMemo(() => {
     const m = new Map<string, number>();
     for (const msg of messages) m.set(msg.id, msg.timestamp);
@@ -272,10 +357,23 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
       stoppedTaskIds,
       isBackground,
       unit.kind === "block" ? msgTsById.get(unit.msgId) : undefined,
+      unit.kind === "block" && apiErrorIds.has(unit.msgId),
+      unit.kind === "block" && apiErrorEnd?.msgId === unit.msgId ? apiErrorEnd : null,
+      // B633: the chip on his rows, the open card, the dimmed rows after it
+      rewindable && !turnInProgress && !turnPaused,
+      dimFrom >= 0 && idx > dimFrom,
+      unit.kind === "message" && rewindSt?.msgId === unit.msg.id ? rewindCard : null,
+      unit.kind === "message" && rewindSt?.msgId === unit.msg.id ? rewindSt : null,
+      unit.kind === "message" && isRewindable(unit.msg) ? openRewind : null,
     ];
-    return cachedRow(unitKey, deps, () => buildUnit(unit, unitKey, fresh, settled));
+    return cachedRow(unitKey, deps, () => buildUnit(unit, unitKey, fresh, settled, dimFrom >= 0 && idx > dimFrom));
   };
-  const buildUnit = (unit: Unit, unitKey: string, fresh: boolean, settled: boolean) => {
+  const buildUnit = (unit: Unit, unitKey: string, fresh: boolean, settled: boolean, gone = false) => {
+    const built = buildUnitRow(unit, unitKey, fresh, settled);
+    // B633: what a conversation rewind would take away, dimmed while its card is open
+    return gone ? <div key={unitKey} className="lc-rw-gone" data-testid="rewind-gone">{built}</div> : built;
+  };
+  const buildUnitRow = (unit: Unit, unitKey: string, fresh: boolean, settled: boolean) => {
     // Per-item bottom padding replaces the outerGap flex (Virtuoso items are absolutely positioned).
     const itemStyle = { paddingBottom: outerGap };
     if (unit.kind === "group") {
@@ -313,6 +411,8 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
             notificationGroup={notificationGroups.get(unit.msg.id)}
             isNotification={notificationGroups.has(unit.msg.id)}
             stoppedTaskIds={stoppedTaskIds}
+            apiErrorEnd={apiErrorEnd?.msgId === unit.msg.id ? apiErrorEnd : undefined}
+            rewind={turnInProgress || turnPaused ? undefined : rewindRowOf(unit.msg)}
           />
         </div>
       );
@@ -326,7 +426,12 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
           isTranscriptMode={isTranscriptMode}
           isBackground={isBackground}
           timestamp={msgTsById.get(unit.msgId)}
+          apiError={apiErrorIds.has(unit.msgId)}
         />
+        {/* B622: what the newest turn end on an API error lets him do (Retry, the reset) */}
+        {apiErrorEnd?.msgId === unit.msgId && unit.block.type === "text" && (
+          <ApiErrorActions msgId={apiErrorEnd.msgId} info={apiErrorEnd.info} resend={apiErrorEnd.resend} sessionId={sessionId} />
+        )}
       </div>
     );
   };
@@ -347,8 +452,69 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
 
   const rowKey = (row: ListRow | undefined, idx: number) => row?.key ?? idx;
 
+  // B640 part 3: the list starts from a height per row - the one measured last time at this width,
+  // else an estimate from its text - so a history mounts in one measure, not ~8 corrections of a
+  // total guessed from the first row. Virtuoso reads it only while it has measured nothing.
+  const displayRowsRef = useRef(displayRows);
+  displayRowsRef.current = displayRows;
+  const listWidth = useListWidth(scrollParent);
+  const heightEstimates = useMemo(
+    () => (scrollParent && displayRows.length ? rowHeightEstimates(sessionId, displayRows, units, listWidth.width) : undefined),
+    [scrollParent, displayRows, units, sessionId, listWidth.width],
+  );
+  const measureRow = useCallback(
+    (el: HTMLElement, field: "offsetHeight" | "offsetWidth") => {
+      const size = itemLayoutSize(el, field);
+      if (field === "offsetHeight" && sessionId) {
+        const row = displayRowsRef.current[Number(el.dataset.index)];
+        if (row) rememberRowHeight(sessionId, row.key, size, listWidth.ref.current);
+      }
+      return size;
+    },
+    [sessionId, listWidth.ref],
+  );
+
+  // B640 part 3 (2): his reach for a pane still drawn as its last screen mounts the list at once.
+  const drawnStatic = Boolean(scrollParent && !isTranscriptMode && staticScreen && heightEstimates);
+  useEffect(() => {
+    if (!drawnStatic || !scrollParent || !onReach) return;
+    const reach = (e: Event) => {
+      if (e instanceof KeyboardEvent && !isReadingKey(e)) return;
+      onReach();
+    };
+    const opts = { capture: true, passive: true };
+    scrollParent.addEventListener("wheel", reach, opts);
+    scrollParent.addEventListener("pointerdown", reach, opts);
+    scrollParent.addEventListener("keydown", reach, opts);
+    window.addEventListener("lc-jump-user-msg", reach);
+    return () => {
+      scrollParent.removeEventListener("wheel", reach, opts);
+      scrollParent.removeEventListener("pointerdown", reach, opts);
+      scrollParent.removeEventListener("keydown", reach, opts);
+      window.removeEventListener("lc-jump-user-msg", reach);
+    };
+  }, [drawnStatic, scrollParent, onReach]);
+
   // Virtualised path (StreamView's scroll). followOutput="smooth" auto-scrolls on new messages.
   if (scrollParent && !isTranscriptMode) {
+    // B640 part 3 (2): a restored history's first paint - the rows of its last screen in plain
+    // layout (no list measuring them, no corrections); the list mounts in its later turn, inside the
+    // same box so what watches the box keeps watching it.
+    if (drawnStatic && heightEstimates) {
+      const start = lastScreenStart(heightEstimates, scrollParent.clientHeight);
+      return (
+        <div ref={listRef}>
+          <div data-testid="transcript-last-screen">
+            {displayRows.slice(start).map((row, k) => (
+              <div key={rowKey(row, start + k)} data-index={start + k}>
+                {renderDisplayRow(start + k, row)}
+              </div>
+            ))}
+            <VirtuosoFooter context={{ footer }} />
+          </div>
+        </div>
+      );
+    }
     return (
       <div ref={listRef}>
         <Virtuoso<ListRow, MessagesContext>
@@ -378,7 +544,8 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
           // getBoundingClientRect, which includes the grid FLIP's scale: a pane halved in height by a
           // new session is drawn at scale(1, 2) for 180 ms, its rows measured twice their height, and
           // the list mounted no row in view until something scrolled it (the pane stayed black).
-          itemSize={itemLayoutSize}
+          itemSize={measureRow}
+          heightEstimates={heightEstimates}
           context={{ footer }}
           components={{ Footer: VirtuosoFooter }}
         />

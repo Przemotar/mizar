@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useObservabilityStore } from "@/stores/observabilityStore";
 import { useTabsStore } from "@/stores/tabsStore";
 import { getRequestLog, getRequestSystemPrompt, type RequestLog, type RequestRow, type RequestShape } from "@/lib/tauri";
+import { formatTokensCompact } from "@/lib/statusline-bridge";
 
 /** Claude Code's `querySource` in words; an unknown one shows as written. */
 export function sourceLabel(source: string): string {
@@ -24,7 +25,7 @@ export function sourceLabel(source: string): string {
 /** "~12.3k tok" from characters and the session's chars-per-token. */
 export function estTokens(chars: number, charsPerToken: number): string {
   const t = chars / Math.max(1, charsPerToken);
-  return t >= 1000 ? `~${(t / 1000).toFixed(1)}k tok` : `~${Math.round(t)} tok`;
+  return `~${formatTokensCompact(t)} tok`;
 }
 
 const time = (iso: string) => {

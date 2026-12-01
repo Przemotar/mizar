@@ -14,6 +14,8 @@ import { useSubagentPanelStore } from "@/stores/subagentPanelStore";
 const entries = vi.fn(async (): Promise<SubagentEntry[]> => []);
 const usage = vi.fn(async () => null as unknown);
 const definitions = vi.fn(async () => [] as unknown[]);
+// the Rust watcher's `projects-changed` event, as the app's one listener receives it
+const rust = vi.hoisted(() => ({ emit: (_payload: { sessions: string[]; subagents: string[] }) => {} }));
 
 vi.mock("@/lib/subagent-view", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
@@ -24,6 +26,10 @@ vi.mock("@/lib/tauri", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   subagentUsage: () => usage(),
   ccAgentDefinitions: () => definitions(),
+  listenEvent: (name: string, handler: (p: { sessions: string[]; subagents: string[] }) => void) => {
+    if (name === "projects-changed") rust.emit = handler;
+    return Object.assign(() => {}, { ready: Promise.resolve(true) });
+  },
 }));
 
 import { SubagentStrip } from "@/components/claude/SubagentStrip";
@@ -86,8 +92,10 @@ describe("T1873 items 2-4: the close button", () => {
     const { rerender } = render(<SubagentStrip messages={[]} sessionId="s1" />);
     fireEvent.click(await screen.findByTestId("subagents-close"));
     await waitFor(() => expect(screen.queryByTestId("subagents-fold")).toBeNull());
-    // The next poll finds a second agent: the strip returns.
+    // Perf A: a subagent's files change (a second one was dispatched), the list is read again and
+    // the strip returns.
     entries.mockResolvedValue([entry("done1", 2 * HOUR), entry("new2", 1_000)]);
+    act(() => rust.emit({ sessions: ["s1"], subagents: ["s1"] }));
     rerender(<SubagentStrip messages={[]} sessionId="s1" />);
     await waitFor(() => expect(screen.getByTestId("subagents-fold")).toBeTruthy(), { timeout: 5_000 });
   });
@@ -160,4 +168,28 @@ describe("T1873 item 5: effort as a short word next to the model", () => {
     await screen.findAllByTestId("panel-agent-row");
     expect(screen.queryByTestId("panel-agent-effort")).toBeNull();
   });
+});
+
+describe("E13 Perf A: a row's usage is read again only when its subagent wrote", () => {
+  it("a change that leaves the row's last write as it was reads no usage; a new write reads it", async () => {
+    const done = entry("live1", 1_000); // a running row: the panel shows it, with its usage
+    entries.mockResolvedValue([done]);
+    entries.mockClear();
+    usage.mockClear();
+    render(<SubagentStrip messages={[]} sessionId="s1" />);
+    await waitFor(() => expect(usage).toHaveBeenCalledTimes(1));
+    // another subagent file of the session changed; this row did not write
+    entries.mockResolvedValue([{ ...done }]);
+    act(() => rust.emit({ sessions: ["s1"], subagents: ["s1"] }));
+    await waitFor(() => expect(entries).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(usage).toHaveBeenCalledTimes(1);
+    // it wrote: its last write moved
+    entries.mockResolvedValue([{ ...done, last_activity_ms: done.last_activity_ms! + 5_000 }]);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 3100)); // the subagent readers' 3 s gap
+      rust.emit({ sessions: ["s1"], subagents: ["s1"] });
+    });
+    await waitFor(() => expect(usage).toHaveBeenCalledTimes(2), { timeout: 5_000 });
+  }, 15_000);
 });

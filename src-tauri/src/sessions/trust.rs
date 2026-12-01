@@ -136,8 +136,7 @@ pub(crate) fn not_ready_warning_due(
     if resuming || transcript_exists || prompt_drawn || elapsed_secs < 30 {
         return false;
     }
-    let from = screen_tail.len().saturating_sub(8192);
-    let text = pty_transcript::strip_ansi(&String::from_utf8_lossy(&screen_tail[from..]));
+    let text = pty_transcript::screen_text(screen_tail, pty_transcript::SCREEN_TAIL);
     pty_transcript::looks_like_trust_prompt(&text)
 }
 
@@ -186,12 +185,12 @@ mod not_ready_warning_tests {
 /// caret sits on "No, exit").
 #[cfg(test)]
 mod e1_trust_capture_tests {
-    use crate::pty_transcript::{looks_like_trust_prompt, strip_ansi, trust_prompt_drive, TrustDrive};
+    use crate::pty_transcript::{looks_like_trust_prompt, screen_text, trust_prompt_drive, TrustDrive};
 
     #[test]
     fn e1_the_2_1_332_trust_screen_in_a_short_terminal_is_driven_to_yes() {
         let raw = include_bytes!("../../../src/lib/tui-fixtures/trust-dialog-short-2.1.332.bytes");
-        let acc = strip_ansi(&String::from_utf8_lossy(raw));
+        let acc = screen_text(raw, usize::MAX);
         assert!(looks_like_trust_prompt(&acc));
         assert_eq!(trust_prompt_drive(&acc), Some(TrustDrive::MoveDownThenConfirm(1)));
     }

@@ -21,7 +21,7 @@ const PROJECTS = `window.__mockAgents = ${JSON.stringify(IDS)}.map((id) => ({
 window.__mockGitStatus = { branch: "main", modified: 0, added: 0, is_worktree: false };
 // B590 (owner 2026-11-20: "why doesn't the left panel show usage, recent sessions?"): the sidebar's
 // usage bar and Recent list as on a working machine - mock numbers and mock titles only.
-window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: 34, five_hour_resets_at: new Date(Date.now() + 118 * 60000).toISOString(), seven_day_pct: 18, seven_day_resets_at: new Date(Date.now() + 101 * 3600000).toISOString(), age_seconds: 20, stale: false };
+localStorage.setItem("cl-usage-api-v1", "true"); window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: 34, five_hour_resets_at: new Date(Date.now() + 118 * 60000).toISOString(), seven_day_pct: 18, seven_day_resets_at: new Date(Date.now() + 101 * 3600000).toISOString(), age_seconds: 20, stale: false };
 window.__mockResumables = [
   { uuid: "0c1f4b2a-4444-4c1d-9e0a-dddddddddddd", cwd: "/mock/projects/alpha", mtime: Math.floor(Date.now() / 1000) - 2400, preview: "Add keyboard shortcuts to the toolbar", ai_title: "Toolbar shortcuts", message_count: 31 },
   { uuid: "0c1f4b2a-5555-4c1d-9e0a-eeeeeeeeeeee", cwd: "/mock/projects/gamma", mtime: Math.floor(Date.now() / 1000) - 10800, preview: "Write the release notes for 2.4", ai_title: "Release notes 2.4", message_count: 12 },

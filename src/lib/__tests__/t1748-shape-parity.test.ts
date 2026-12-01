@@ -10,18 +10,10 @@ import {
   isTaskNotificationText,
   usageLine,
   formatDuration,
-  formatTokens,
   findDispatch,
 } from "@/lib/task-notification";
 import { taskNotificationGroups, collectDispatches } from "@/lib/task-notification-groups";
-import {
-  parseAppliedPatch,
-  userModifiedAfterEdit,
-  bashRunNotes,
-  agentDispatchResult,
-  hookSummary,
-  hunksToTexts,
-} from "@/lib/tool-result-extras";
+import { agentDispatchResult, hookSummary, hunksToTexts } from "@/lib/tool-result-extras";
 import { toolReferenceNames } from "@/lib/tool-result-content";
 import type { RenderedMessage } from "@/lib/claude-session";
 
@@ -91,12 +83,11 @@ describe("subagent report card (item 4a)", () => {
 
   it("formats the stats line from the figures that are present, and only those", () => {
     expect(usageLine({ tokens: 111016, toolUses: 66, durationMs: 704613 })).toBe(
-      "111.0k tokens · 66 tool uses · 11m 45s",
+      "111k tokens · 66 tool uses · 11m 45s",
     );
     expect(usageLine({ tokens: null, toolUses: 1, durationMs: null })).toBe("1 tool use");
     expect(usageLine({ tokens: null, toolUses: null, durationMs: null })).toBeNull();
     expect(formatDuration(null)).toBeNull();
-    expect(formatTokens(null)).toBeNull();
     expect(formatDuration(45_000)).toBe("45s");
   });
 
@@ -177,47 +168,11 @@ describe("subagent report card (item 4a)", () => {
 // tool-result fields (item 2)
 // ---------------------------------------------------------------------------
 describe("tool-result fields that change what the operator understands", () => {
-  it("the Edit widget prefers the APPLIED patch over the requested strings", () => {
-    // structuredPatch, measured shape (14 records).
-    const applied = parseAppliedPatch({
-      structuredPatch: [
-        { oldStart: 1, oldLines: 2, newStart: 1, newLines: 3, lines: [" import os", "-old line", "+new line", "+extra"] },
-      ],
-    })!;
-    expect(applied.oldText).toBe("import os\nold line");
-    expect(applied.newText).toBe("import os\nnew line\nextra");
-    expect(applied.added).toBe(2);
-    expect(applied.removed).toBe(1);
-  });
 
-  it("falls back to null when the result carries no patch (the widget then uses the input)", () => {
-    expect(parseAppliedPatch(undefined)).toBeNull();
-    expect(parseAppliedPatch({ structuredPatch: [] })).toBeNull();
-    expect(parseAppliedPatch({ structuredPatch: [{ lines: [" only context"] }] })).toBeNull();
-  });
 
-  it("userModified is a badge only when CC actually says true (14 of 14 were false that day)", () => {
-    expect(userModifiedAfterEdit({ userModified: true })).toBe(true);
-    expect(userModifiedAfterEdit({ userModified: false })).toBe(false);
-    expect(userModifiedAfterEdit(undefined)).toBe(false);
-  });
 
-  it("a timed-out Bash command no longer reads like a finished one", () => {
-    const notes = bashRunNotes({ timedOutAfterMs: 120000, backgroundTaskId: "b9luj150a" })!;
-    expect(notes.timeout).toBe("timed out after 120s -> moved to background");
-    expect(notes.backgroundTaskId).toBe("b9luj150a");
-  });
 
-  it("surfaces CC's own words for the exit code", () => {
-    expect(bashRunNotes({ returnCodeInterpretation: "No matches found" })!.returnCode).toBe(
-      "No matches found",
-    );
-  });
 
-  it("says nothing about a command that simply finished", () => {
-    expect(bashRunNotes({ stdout: "ok", stderr: "" })).toBeNull();
-    expect(bashRunNotes(undefined)).toBeNull();
-  });
 
   it("an Agent row knows its worker, and whether it was resumed", () => {
     const fresh = agentDispatchResult({

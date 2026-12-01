@@ -5,7 +5,7 @@
 // 2.1.272 transcripts), recovered from git history.
 
 import { describe, it, expect } from "vitest";
-import { cronSummary, formatDelay, rowTitle, stoppedTaskLine, wakeupSummary, type ToolBlock } from "@/lib/conversation-new";
+import { cronSummary, rowTitle, stoppedTaskLine, wakeupSummary, type ToolBlock } from "@/lib/conversation-new";
 
 function block(toolName: string, input: Record<string, unknown>, result?: ToolBlock["result"]): ToolBlock {
   return { type: "tool_use", toolUseId: `tu_${toolName}`, toolName, input, result } as ToolBlock;
@@ -52,9 +52,6 @@ describe("B271: ScheduleWakeup says the delay that will really happen", () => {
     expect(wakeupSummary({}, null)).toBe("scheduled");
   });
 
-  it("delays read the way the operator reads them", () => {
-    expect([45, 720, 2700, 4500, 7200].map(formatDelay)).toEqual(["45s", "12m", "45m", "1h 15m", "2h"]);
-  });
 });
 
 describe("B271: CronCreate says when the job runs, in Claude Code's words", () => {

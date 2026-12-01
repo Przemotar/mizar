@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, Flag, Moon, RotateCcw, Settings, Sun, TextSearch, TriangleAlert, X } from "lucide-react";
 import { openReportForCurrentPane } from "@/lib/report-events";
+import { clockOf } from "@/lib/session-changes";
 import { fiveHourCardFoot, resolveAppQuota, QUOTA_GAUGE_FLAG } from "@/lib/app-quota";
 import { useCcRateLimits, useFiveHourPace, useUsageQuota } from "@/lib/use-usage-quota";
 import { RebuildPanel } from "./RebuildPanel";
@@ -35,7 +36,7 @@ export function formatBuildStampLocal(utcStamp: string): string {
   const d = new Date(`${utcStamp.replace(" ", "T")}:00Z`);
   if (Number.isNaN(d.getTime())) return utcStamp; // unparseable → show what we were given, not a guess
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${clockOf(d.getTime())}`;
 }
 
 

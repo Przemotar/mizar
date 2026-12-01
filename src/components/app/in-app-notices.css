@@ -1,0 +1,27 @@
+/* B629: the in-app notice for a session not on screen (InAppNotices.tsx), on the float surface the
+   menus and the report dialog use; above the panes' composer row (the send button stays clear). */
+.lc-inapp-notices { position: fixed; right: 16px; bottom: 76px; z-index: 60; display: flex; flex-direction: column; gap: 8px; width: min(340px, calc(100vw - 32px)); pointer-events: none; }
+.lc-inapp-notice {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 8px 12px 12px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--lc-float-pop);
+  border: 1px solid var(--lc-float-edge);
+  box-shadow: var(--lc-float-shadow);
+  pointer-events: auto;
+  animation: lc-inapp-in var(--motion-fast) var(--ease-out);
+}
+.lc-inapp-notice-text { flex: 1; min-width: 0; font-size: 12px; line-height: 1.4; }
+.lc-inapp-notice-text .t { color: var(--fg-primary); font-weight: 590; font-size: 13px; }
+.lc-inapp-notice-text .b { color: var(--fg-secondary); }
+.lc-inapp-notice-text .s { color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-inapp-notice-acts { flex: none; display: flex; align-items: center; gap: 2px; }
+.lc-inapp-notice-drain { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--fg-muted); opacity: 0.5; transform-origin: left; animation: lc-inapp-drain linear forwards; }
+@keyframes lc-inapp-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes lc-inapp-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .lc-inapp-notice, .lc-inapp-notice-drain { animation: none; } }
+html[data-motion="off"] .lc-inapp-notice, html[data-motion="off"] .lc-inapp-notice-drain { animation: none; }

@@ -13,7 +13,7 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 import { QuickMuteButton } from "@/components/top-bar/QuickMuteButton";
 import { AttentionSection } from "@/components/settings/sections";
 import { attentionSound, soundsMuted } from "@/lib/sound-feedback";
-import { loadAttentionSettings, toggleSoundsMuted } from "@/lib/attention";
+import { DEFAULT_ATTENTION_SETTINGS, loadAttentionSettings, toggleSoundsMuted } from "@/lib/attention";
 import { SHORTCUTS } from "@/commands/registry";
 
 /** A Web Audio stand-in that counts the voices it is asked to start. */
@@ -114,7 +114,7 @@ describe("T1886 quick mute", () => {
 
   it("persists per install and keeps the rest of the attention settings", () => {
     toggleSoundsMuted();
-    expect(loadAttentionSettings()).toEqual({ soundPolicy: "always", desktop: true, muted: true, toastWords: true });
+    expect(loadAttentionSettings()).toEqual({ ...DEFAULT_ATTENTION_SETTINGS, soundPolicy: "always", desktop: true, muted: true, toastWords: true });
   });
 
   it("Ctrl+Alt+M is listed in the shortcuts overlay", () => {

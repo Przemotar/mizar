@@ -8,6 +8,7 @@
 
 import { useEffect, useRef } from "react";
 import { useTabsStore } from "@/stores/tabsStore";
+import type { ViewStall } from "@/lib/view-health-rules";
 
 export const REPORT_OPEN_EVENT = "lc-open-report";
 export const REPORT_CONTEXT_EVENT = "lc-report-context";
@@ -48,9 +49,10 @@ export function openReportForCurrentPane(): void {
   openReport(reportTargetTabId(s.tabs.map((t) => t.tabId), s.activeTabId));
 }
 
-/** `words`: B609, the dialog opens with these words when it holds none of his own. */
-export function openReport(tabId: string | null, words?: string): void {
-  window.dispatchEvent(new CustomEvent(REPORT_OPEN_EVENT, { detail: { tabId, words } }));
+/** `words`: B609, the dialog opens with these words when it holds none of his own. `stall`: B742,
+ *  the report is about this freeze; the dialog and the file say it by themselves. */
+export function openReport(tabId: string | null, words?: string, stall?: ViewStall): void {
+  window.dispatchEvent(new CustomEvent(REPORT_OPEN_EVENT, { detail: { tabId, words, stall } }));
 }
 
 /** Ask the pane `tabId` for its facts; null when no pane answers (e.g. a terminal tile). */

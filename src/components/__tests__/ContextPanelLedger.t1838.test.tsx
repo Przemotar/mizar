@@ -103,7 +103,7 @@ describe("the session start", () => {
   it("a strip with the measured total; a click lists CLAUDE.md files, attachments in words, the residual and the tool schemas", async () => {
     render(<ContextPanel sessionId={S} />);
     const strip = await screen.findByTestId("context-start");
-    expect(strip.textContent).toContain("6.0k");
+    expect(strip.textContent).toContain("6k");
     expect(screen.queryByTestId("context-start-detail")).toBeNull();
     fireEvent.click(strip);
     const det = screen.getByTestId("context-start-detail");

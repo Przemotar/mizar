@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseFixtureFile } from "@/lib/tui-drift";
-import { isLoginExpiredRecord, loginExpiredText, parseLoginScreen } from "@/lib/cc-login";
+import { isAnthropicSignInUrl, isLoginExpiredRecord, loginExpiredText, parseLoginScreen } from "@/lib/cc-login";
 import { attentionState } from "@/lib/attention-state";
 
 const screen = (f: string) =>
@@ -44,6 +44,39 @@ describe("B517 Claude Code's login", () => {
     expect(refused.login?.error).toBe("That doesn't look like the full code. Copy all of it, including the # in the middle.");
 
     expect(parseLoginScreen(screen("login-interrupted-2.1.326.txt"))).toBeNull();
+  });
+
+  // SEC E (security review 27.11, D0028; MEASURED on 2.1.332, fixtures login-code / login-console-2.1.332).
+  it("SEC E: the card takes only an Anthropic sign-in address, for each login method", () => {
+    expect(parseLoginScreen(screen("login-code-2.1.332.txt"))!.login?.url).toMatch(/^https:\/\/claude\.ai\/oauth\/authorize\?mockpacked/);
+    expect(parseLoginScreen(screen("login-console-2.1.332.txt"))!.login?.url).toMatch(/^https:\/\/platform\.claude\.com\/oauth\/authorize\?mockpacked/);
+    for (const ok of [
+      "https://claude.ai/oauth/authorize?abc",
+      "https://claude.com/cai/oauth/authorize?code=true&client_id=x",
+      "https://platform.claude.com/oauth/authorize?abc",
+      "https://claude.fedstart.com/oauth/authorize?abc",
+    ])
+      expect(isAnthropicSignInUrl(ok), ok).toBe(true);
+    for (const bad of [
+      "https://claude.ai.evil.example/oauth/authorize?abc",
+      "https://evil.example/oauth/authorize?abc",
+      "https://claude.ai@evil.example/oauth/authorize",
+      ["https://user", "claude.ai/oauth/authorize"].join("@"), // a user part before the host
+      "http://claude.ai/oauth/authorize?abc",
+      "https://claude.ai:8443/oauth/authorize?abc",
+      "https://claude.ai/redirect?to=https://evil.example",
+      "https://code.claude.com/docs/en/microsoft-foundry",
+      "javascript:alert(1)",
+      "not a url",
+    ])
+      expect(isAnthropicSignInUrl(bad), bad).toBe(false);
+
+    // A look-alike Login block on the screen: no address to open or copy, the host named instead.
+    const rows = screen("login-code-2.1.332.txt").map((l) => l.replace("https://claude.ai/oauth/authorize?", "https://claude-ai.example/oauth/authorize?"));
+    const fake = parseLoginScreen(rows)!;
+    expect(fake.login?.step).toBe("browser");
+    expect(fake.login?.url).toBeUndefined();
+    expect(fake.login?.foreignHost).toBe("claude-ai.example");
   });
 
   it("a signed-out session waits for him, with its own word", () => {

@@ -96,14 +96,6 @@
   border-right: 1px solid var(--border);
   min-height: 0;
 }
-.lc-sidebar-section {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: var(--shell-row-h);
-  padding: 0 12px 0 16px;
-}
-.lc-sidebar-section .label-eyebrow { font-size: 11px; }
 .lc-agent-row {
   display: flex;
   align-items: center;
@@ -182,51 +174,6 @@
 .lc-resume-row .age { grid-column: 2; grid-row: 1; font-size: 11px; color: var(--fg-muted); font-family: var(--font-mono); }
 .lc-resume-row .live { grid-column: 2; grid-row: 2; font-size: 11px; color: var(--fg-ok); font-family: var(--font-mono); }
 
-/* T1872: "Running in background" - a hosted session no pane shows. B551 (owner 2026-11-19: "the
-   sessions in Running in background take a bit too much height", my pick taken): one line per row -
-   the name, then the muted time - and the actions (24 px targets) only while the row is hovered or
-   holds focus, laid over the line's end so the row keeps its height. */
-.lc-bg-row {
-  position: relative;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-height: 28px;
-  box-sizing: border-box;
-  padding: 5px 12px 5px 16px;
-  font-family: var(--font-body);
-}
-.lc-bg-row .title { flex: 0 1 auto; min-width: 0; font-size: 12px; color: var(--fg-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lc-bg-row .meta { flex: 1 1 0; min-width: 0; font-size: 11px; color: var(--fg-muted); font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lc-bg-row .meta .err { color: var(--lc-error); }
-.lc-bg-row .acts {
-  position: absolute; top: 0; bottom: 0; right: 0;
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 0 12px 0 16px;
-  /* the row's hover tint over the sidebar's own colour: opaque, so the line's end does not show
-     through the buttons (--bg-hover is translucent) */
-  background:
-    linear-gradient(to right, transparent, var(--bg-hover) 12px),
-    linear-gradient(to right, transparent, var(--bg-surface) 12px);
-  /* hidden, not removed: a Tab still reaches the buttons and its focus shows them */
-  opacity: 0;
-  pointer-events: none;
-}
-.lc-bg-row:hover, .lc-bg-row:focus-within, .lc-bg-row.is-armed { background: var(--bg-hover); }
-.lc-bg-row:hover .acts, .lc-bg-row:focus-within .acts, .lc-bg-row.is-armed .acts { opacity: 1; pointer-events: auto; }
-/* A take over armed for the turn's end: Now / Cancel stay in the line and the name gives way, so
-   "after this turn" is never under them. */
-.lc-bg-row.is-armed .acts { position: static; padding: 0; background: none; flex: none; }
-.lc-bg-row.is-armed .title { flex: 1 1 0; }
-.lc-bg-row.is-armed .meta { flex: none; }
-/* No hover on a touch screen: the actions stay. */
-@media (hover: none) { .lc-bg-row .acts { opacity: 1; pointer-events: auto; } }
-/* B459: sessions other programs run. Same rows; a long list scrolls inside its own band so Recent
-   stays on screen. */
-.lc-outside-list { max-height: 240px; overflow-y: auto; }
-.lc-bg-row.is-outside { cursor: pointer; }
-.lc-bg-row.is-outside:hover, .lc-bg-row.is-watched { background: var(--bg-hover); }
-.lc-bg-row.is-outside:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 /* B462: a watching pane; the header and foot say read-only, the feed is the preview's. */
 .lc-watch { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg-base); }
 .lc-watch-head { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--border); font-size: 12px; }
@@ -567,20 +514,6 @@ button[data-copied] { transition: background-color var(--motion-move) var(--ease
 .lc-cci-reason { font-family: var(--font-mono); font-size: 11px; color: var(--fg-danger); overflow-wrap: anywhere; }
 .lc-cci-files { margin: 0 0 8px; padding: 0; list-style: none; font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); }
 .lc-cci-files li { overflow-wrap: anywhere; }
-.lc-mcp-row { padding: 8px 0; border-top: 1px solid var(--border); min-width: 0; }
-.lc-mcp-row:first-child { border-top: 0; }
-.lc-mcp-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.lc-mcp-name { font-size: 13px; color: var(--fg-primary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lc-mcp-chip {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px;
-  border: 1px solid var(--border); border-radius: 4px; font-size: 11px; color: var(--fg-secondary);
-}
-.lc-mcp-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--fg-muted); }
-.lc-mcp-chip.is-connected .dot { background: var(--lc-success); }
-.lc-mcp-chip.is-warning .dot { background: var(--lc-warning); }
-.lc-mcp-chip.is-failed .dot { background: var(--lc-error); }
-.lc-mcp-url { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 2px; }
-.lc-mcp-url .u { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px/1.5 var(--font-mono); color: var(--fg-muted); }
 /* T1879 + visual audit r2: the Resume dialog - a search row, then one row per session: title,
    the last message, "age · turns · model · size"; Preview and Copy id as icon buttons. */
 .lc-resume-tools { flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
@@ -600,7 +533,6 @@ button[data-copied] { transition: background-color var(--motion-move) var(--ease
 .lc-resume-main .m { display: flex; align-items: center; gap: 8px; font: 11px/1.5 var(--font-mono); color: var(--fg-muted); }
 .lc-resume-main .m .wt { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; border: 1px solid var(--border); border-radius: 4px; }
 .lc-resume-acts { flex: none; display: inline-flex; gap: 2px; }
-.lc-mcp-detail { margin-top: 4px; font-size: 11px; line-height: 1.45; color: var(--fg-secondary); overflow-wrap: anywhere; }
 .lc-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -722,7 +654,9 @@ button[data-copied] { transition: background-color var(--motion-move) var(--ease
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
 }
-.lc-first-steps .lc-empty-actions { margin-top: 10px; }
+.lc-first-steps .lc-empty-actions { margin-top: 10px; flex-wrap: wrap; }
+.lc-first-folders { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; max-height: 248px; overflow-y: auto; } .lc-first-folder { display: grid; grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; } .lc-first-folder:hover { background: var(--bg-elevated); } .lc-first-folder input { margin: 0; } /* B627: the first run's recent folders */
+.lc-first-folder .name, .lc-first-folder .path { overflow: hidden; text-overflow: ellipsis; } .lc-first-folder .name { color: var(--fg-primary); font-weight: 590; } .lc-first-folder .path, .lc-first-folder .meta { font-size: 11px; color: var(--fg-muted); } .lc-first-folder .path { font-family: var(--font-mono); }
 .lc-empty-recovery {
   display: flex;
   align-items: center;
@@ -813,6 +747,9 @@ button[data-copied] { transition: background-color var(--motion-move) var(--ease
 .lc-pane-header .crumb .sep-slash { flex: none; margin: 0; }
 .lc-pane-header .crumb .session-title { min-width: 0; }
 .lc-pane-header .crumb .chevron { margin-left: -2px; }
+/* MZ-4 2b: the chevron is a button (the project's past sessions); it keeps the caret's look */
+.lc-pane-header .lc-chevron-btn { background: none; border: 0; padding: 2px; margin-block: -2px; border-radius: 4px; display: inline-flex; align-items: center; cursor: pointer; color: var(--fg-muted); }
+.lc-pane-header .lc-chevron-btn:hover, .lc-pane-header .lc-chevron-btn:focus-visible { color: var(--fg-primary); background: var(--bg-hover); }
 .lc-pane-header .crumb-fill { flex: 1 1 0; min-width: 0; align-self: stretch; }
 @container pane-row (max-width: 480px) { .lc-wakeup-chip .lc-wk-time { display: none; } }
 /* below this the session title has no room to say anything: it goes with its slash and caret
@@ -1866,7 +1803,8 @@ html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: non
 
 /* B217 (SPEC § 4, replacing B155's amber pill): the status after the title is a word - one style for
    every state, 8 px after the caret, 12 px / 600 / the full text colour / mono, never amber, never a
-   pill. "error" stays red. The word never shrinks; a narrow header gives up other things first. */
+   pill. "error" stays red. A narrow header gives up other things first; the word shrinks last, before
+   any button (B662). */
 .lc-attn {
   flex: none;
   margin-left: 8px;
@@ -1899,9 +1837,14 @@ html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: non
    so two panes side by side keep it - release gate 430-changes-fold); the status does not shrink at all (a shrink weight, however
    small, takes a sub-pixel share and draws an ellipsis) until the row is a corner pane's (420 px, where
    the title is gone too) - only there it shortens, before the agent's name. */
-.lc-pane-header .crumb .session-title { flex: 0 100000 auto; }
-.lc-pane-header .crumb .lc-attn { flex: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@container pane-row (max-width: 420px) { .lc-pane-header .crumb .lc-attn { flex: 0 1 auto; } }
+/* B662 (report 2026-11-27-0955, his rule): the pane's buttons always show whole; the status text
+   truncates first. Pick 1's order stays - the session title gives way first, then the changes chip
+   and the remote mark, then the status (an ellipsis; the full text is its tooltip), never a button.
+   The status may shrink at every width now, with a weight so small against the title's and the
+   box's (1e8 / 1e6 against 1) that its share stays under a layout unit while those still give way:
+   no early ellipsis (gate 236-b662-buttons-440, 236-f15-f16-attention). */
+.lc-pane-header .crumb .session-title { flex: 0 100000000 auto; }
+.lc-pane-header .crumb .lc-attn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lc-pane-header .crumb .chevron { flex: none; }
 @container pane-header (max-width: 640px) {
   .lc-attn-tail { font-size: 0; }
@@ -3371,11 +3314,11 @@ html[data-motion="off"] .lc-recap-away { animation: none; }
 .lc-bstack .lc-bg-chip { min-height: 26px; border-radius: 6px; background: var(--bg-elevated); padding: 2px 10px; }
 /* B531 (owner 2026-11-18): the pane's buttons outrank the changes chip and the remote mark. Both sit
    in one box that shrinks after the session title and before the status word (audit pick 1,
-   2026-11-20; weights 100000 title / 1000 this box / none for the status); it is one line tall, so what does not fit wraps out of sight - the chip (last) first, then
+   2026-11-20; B662: weights 1e8 title / 1e6 this box / 1 the status, never a button); it is one line tall, so what does not fit wraps out of sight - the chip (last) first, then
    the mark. The chip stays in the ⋯ menu's reach: Esc closes the Changes view. */
 .lc-pane-header .lc-head-extras {
   display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; column-gap: 4px;
-  flex: 0 1000 auto; min-width: 0; height: 24px; overflow: hidden;
+  flex: 0 1000000 auto; min-width: 0; height: 24px; overflow: hidden;
 }
 .lc-pane-header .lc-head-extras:empty { display: none; }
 .lc-pane-header .lc-head-extras > * { flex: none; margin-block: 1px; }

@@ -57,11 +57,14 @@ Mizar keeps them in one window and tells you:
 Updates arrive by themselves: the app checks for a new release, shows what changed, and installs it
 when you agree. Every download is verified against a signing key built into the app, and the app
 accepts an update feed only over https (or from the machine itself, which the release tests use).
-Settings > Updates turns the automatic check off.
+Settings > Updates turns the automatic check off, and switches the channel to Beta if you want each
+release before it becomes stable (a stable release is always a beta someone already ran). The same
+page says when a newer Claude Code is out and runs Claude Code's own `claude update` on a click.
 
 ## First steps
 
-1. **Add a project** - any folder on your computer, or a new empty one.
+1. **Add a project** - any folder on your computer, or a new empty one. On the first run the window
+   lists the folders Claude Code worked in recently (the busy ones already ticked): one click adds them.
 2. **Click it** in the sidebar - Claude Code starts in that folder, in its own pane.
 3. **Open more** - up to 12 run side by side. `?` lists the shortcuts; `Ctrl/Cmd+K` opens the
    command palette.
@@ -120,7 +123,8 @@ Settings > Updates turns the automatic check off.
   titles come back only with the control token (see CONTRIBUTING).
 - **The small things** - light and dark themes, export to Markdown, a waiting room for messages you
   are not ready to send, search across past sessions, and "Report a problem", which opens a
-  prefilled GitHub issue.
+  prefilled GitHub issue (no conversation, log, session title or folder in it: those stay in the
+  report file on your machine).
 
 ## How it compares
 
@@ -142,6 +146,27 @@ documentation and code, November 2026 ("-" = not in its documentation; correctio
 | Telemetry of its own | none (checked by a test, see [Privacy](#privacy-and-security)) | - | Claude Code's own, opt-out | on by default (PostHog), opt-out | - | - | - | - |
 | Open source | MIT | no | no | MIT | - | MIT | Apache 2.0 | GPL-3.0 |
 
+**Measured, not claimed.** On Windows 11 (2026-11-26) a fresh Claude model (Opus 5.5), a runner that
+knows Claude Code's commands, drove each product through 13 everyday multi-session scenarios written by
+Mizar's maintainer, using only a UI Automation tool; a second model judged the logs with the products'
+names replaced by letters (window classes and a console's own text stayed, so a console could be told
+apart). One run per product per scenario; every verdict decided on time is a gap of 65 % or more, and
+the times are a model's (screenshots and turns), not a person's. Mizar passed 13, T3 Code 0.1.11 passed
+7, bare Claude Code in a console 10. Against T3 Code, Mizar won 10 and lost 3 (four sessions side by
+side, a mid-turn send and stop, Claude Code's own commands); six of the wins are scenarios T3 Code could
+not do, three of them for one reason (it cannot open a conversation started outside it). Against bare
+Claude Code it won 4 (a new file in the diff, scrolling back through a long conversation, closing the
+window while sessions work, a problem report) and lost 9: 5 on time and 4 on more stumbles (continuing
+yesterday's session, taking a session back from another terminal, the usage figures, Claude Code's own
+commands). Over the 10 scenarios both passed Mizar took 841 s and the console 485 s; by our own estimate
+168 s of Mizar's were text that keys posted by UI Automation could not type into its web view, and
+without them Mizar still took about 40 % longer, most in continuing a past session (92 of the 188 s), then
+in four sessions side by side and in adding a project; a fix for the first is in, re-measured once. The
+console runner knew the transcript view and the agents list but did not start sessions with `claude --bg`
+or run `git status`, so its three failures are partly its own choices. Not measured yet: the Claude
+desktop app, a clean install, a weaker machine, macOS. Method, every run and the rerun recipe:
+[docs/scorecard/](docs/scorecard/SCORECARD.md).
+
 **Why not just tmux?** tmux keeps sessions alive and lets you switch between them, and if that is
 enough, use it. Mizar adds what a terminal multiplexer cannot see: which session finished or is
 asking, for how long, how warm its prompt cache still is, the question as a card you click, the
@@ -157,38 +182,68 @@ and reads the terminal screen (that is where permission prompts and questions co
 turns both into the page the pane renders, and what you type or click goes back as keystrokes.
 Nothing is intercepted on the way to Anthropic: the session is Claude Code's, Mizar only starts,
 watches and shows it. Each session gets a small settings layer of its own: a status-line hook that
-passes Claude Code's usage figures to the app, deny rules that keep the session out of Mizar's own
-files, and the choice to work in place rather than in a worktree; your settings files are not
-changed. Every minor release renders about 900 screen states of the app from a mock backend and
-checks them in both themes before it is tagged (a patch release checks the states its change
-touches); the full story is in [CONTRIBUTING.md](CONTRIBUTING.md#architecture).
+passes Claude Code's usage figures to the app, deny rules that stop Claude Code's own file tools
+from reading or editing Mizar's own files (a shell command the session runs is not held by them; it
+goes through Claude Code's permission prompt like any other), and the choice to work in place rather
+than in a worktree. Each session also loads Mizar's small Claude Code mod (`--plugin-dir`, written to
+Mizar's data folder, nothing under `~/.claude`): it changes nothing and notes the permission prompts
+and turn ends the panes show. One setting of yours is written: when Mizar's own `/model` changed
+Claude Code's model or effort default in `~/.claude/settings.json`, Mizar puts the old value back.
+Every minor release renders about 960 screen states of the app from a mock backend, a
+dark and a light one counted apart (`pnpm gate --list` names each), and checks them before it is
+tagged (a patch release checks the states its change touches); the full story is in [CONTRIBUTING.md](CONTRIBUTING.md#architecture).
 
 ## Privacy and security
 
 No telemetry, no account, no server of its own. Mizar talks to the Claude Code processes it
-starts on your machine, and to two hosts, both over HTTPS:
+starts on your machine, and itself to at most three hosts, all over HTTPS:
 
 | Host | Why | What is sent |
 |---|---|---|
 | `github.com` | the update check and the signed installer (`releases/latest/download/latest.json`) | an ordinary download request |
-| `api.anthropic.com` | the 5-hour / 7-day usage figures (`/api/oauth/usage`) | Claude Code's stored login token, as Claude Code itself sends it |
+| `api.anthropic.com` | **only if you turn it on** (Settings > Interface > Usage figures from Anthropic; off by default): the 5-hour / 7-day usage figures (`/api/oauth/usage`) | Claude Code's stored sign-in token, as Claude Code itself sends it |
+| `storage.googleapis.com` | the newest Claude Code version number, from Claude Code's own release bucket (the file its updater reads; that path only), when Settings > Updates opens | an ordinary download request |
 
-That list is code (`src-tauri/src/net_allow.rs`): both callers refuse any other host, the window's
+That list is code (`src-tauri/src/net_allow.rs`): every caller refuses any other host, the window's
 page cannot open a connection at all (its Content Security Policy allows only the app's own channel),
 and the tests fail on a new host, a new HTTP client or an analytics SDK (`pnpm privacy:check`, run by
 `pnpm verify`). Claude Code's own traffic is Claude Code's.
+
+Two exceptions to the page rule, and the programs that go online when you ask them to:
+
+- **The Artifacts panel** previews an HTML page a session published in a sandboxed frame that runs
+  the page's scripts. That frame is not held to the window's policy: like the same page in a
+  browser, it can load from and send to any host.
+- **Add project** runs GitHub's own `gh` (`gh auth status`, `gh api user`, `gh repo list`) and
+  `git clone`, which talk to GitHub with your `gh` sign-in.
+- **Install Claude Code** runs Anthropic's installer (`claude.ai/install.ps1` or `install.sh`).
+- **The installer download** from `github.com` may be redirected by GitHub to its download host
+  (`*.githubusercontent.com`).
+
+**Usage figures without your token.** By default the 5-hour and 7-day gauges show only what Claude
+Code itself reports to its status line in the sessions Mizar starts (no token is read; until a
+session has answered once the gauge says `?` and why). The Anthropic request above fills that gap
+and is yours to turn on.
 
 **Files Mizar reads.** Everything stays on your machine unless the last column says otherwise.
 
 | Path | Why | What leaves |
 |---|---|---|
-| `~/.claude/projects/` | the transcripts of the sessions it shows and lists | nothing |
+| `~/.claude/projects/` | the transcripts of the sessions it shows and lists; on the first run, the folders Claude Code worked in recently | nothing |
 | `~/.claude/sessions/`, `~/.claude/jobs/` | which Claude Code sessions run on the machine, and in its background | nothing |
 | `~/.claude/settings.json`, `settings.local.json` | the model / effort default; Mizar puts it back when its own `/model` changed it | nothing |
+| `~/.claude.json` | the signed-in account and the models you used | nothing |
+| `~/.claude/file-history/` | the copies Claude Code keeps for `/rewind`, for a session's Changes view | nothing |
 | `~/.claude/commands/`, `skills/`, `agents/`, `plugins/` and a project's `.claude/` | the `/` menu | nothing |
-| `~/.claude/.credentials.json` (the Keychain item on macOS) | Claude Code's login token, for the usage figures | the token, to `api.anthropic.com` |
+| `~/.claude/.credentials.json` (the Keychain item on macOS) | Claude Code's login token, for the usage figures, **only while the usage request is on** | the token, to `api.anthropic.com` |
 | a project's folder (`git status`, its files when you open them) | the Changes view, the file drawer | nothing |
 | Mizar's own data folder | its settings, logs, the session host's plans | nothing |
+
+**Files Mizar keeps.** Besides its settings and logs, Mizar's data folder (`~/.claude-launcher/`)
+holds `mod/out/<session id>.jsonl`: each session's last 40 permission prompts and turn ends, the
+prompt's tool input included (a command, a file's text, up to 200,000 characters a field). Images
+you paste into a pane are saved in the system's temp folder (`claude-launcher-images`). Neither is
+deleted by Mizar; delete them when you like.
 
 Sessions, transcripts and settings stay on your machine. A small local control server on `127.0.0.1` accepts control requests only with this
 launch's token, answers the read-only status API without one (what each pane is doing and its
@@ -196,8 +251,7 @@ project, never a session's title, id or content), and refuses any request made b
 
 ## Status
 
-0.2 is the first public release (until 0.2.0 is tagged, the download is a release candidate,
-`0.2.0-rc.N`). It is used daily by its author on Windows; macOS works; Linux
+0.2 is the first public release. It is used daily by its author on Windows; macOS works; Linux
 is **experimental**: it builds from source, but no installer is published and it is not tested
 before each release yet. Problems and ideas: the app's **Report a problem** button, or an
 issue here.
@@ -208,6 +262,10 @@ issue here.
 - Mizar reads Claude Code's own screens. A new Claude Code release can move one before Mizar
   is adapted to it; until then the app says so and the session's real terminal is one click away.
 - Linux is experimental (above).
+- Mizar runs new sessions in Claude Code's background, so they survive a restart of Mizar. Claude Code
+  does not let such a session ask for the Artifact tool's consents (reading another person's artifact,
+  sharing one, replying to its comments): it refuses them, and the pane says so. Do those from a
+  session started in a terminal (`claude`). Ordinary permission prompts work in the pane.
 
 **Going back a release.** Install the previous release's installer from [Releases](../../releases).
 Releases before 0.2.0 were not public, so the `Rollback` lines of their changelog entries name tags

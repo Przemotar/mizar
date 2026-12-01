@@ -1,5 +1,5 @@
 // Slash-command listing — extracted from lib.rs (god-module split, command module, s278, per
-// docs/lib-rs-module-split-plan.md). list_slash_commands enumerates built-in (B270: Claude Code's
+// docs/hub/lib-rs-module-split-plan.md). list_slash_commands enumerates built-in (B270: Claude Code's
 // own list for the installed version, from cc_slash_lists) + user
 // (~/.claude/commands/*.md) + skill (~/.claude/skills/*/SKILL.md) commands. (B264: the
 // expand_slash_command that fed a command's .md to the `-p` transport went with that transport;

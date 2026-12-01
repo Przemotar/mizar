@@ -13,6 +13,7 @@
 
 import { derivePaneState, LIVE_FRESH_MS, type PaneActivity } from "@/stores/paneActivityStore";
 import { isAwaitingUser } from "@/lib/attention";
+import { compactAge } from "@/lib/relative-time";
 
 const HOUR_MS = 60 * 60 * 1000;
 export const FIVE_MIN_MS = 5 * 60 * 1000;
@@ -46,13 +47,13 @@ export function waitTone(ageMs: number, ttlMs: number): WaitTone {
   return "calm";
 }
 
-/** `42s`, `7m`, `1h 05m` - the age on a badge or chip. */
-export function formatAge(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m`;
-  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+/** I0028 / I0034: a length of time - a countdown, a delay, a cache's age: `45s`, `12m`, `1h 05m`,
+ *  `2h`. Under an hour it is compactAge's spelling. */
+export function compactDuration(ms: number): string {
+  const t = Number.isFinite(ms) ? Math.max(0, ms) : 0;
+  const m = Math.floor(t / 60_000);
+  if (m < 60) return compactAge(t);
+  return m % 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${Math.floor(m / 60)}h`;
 }
 
 /** `2:05`, `1:02:05` - a running clock for a working pane. */
@@ -69,15 +70,9 @@ export function cacheLine(ageMs: number, ttlMs: number): string {
   const left = ttlMs - ageMs;
   const ttl = ttlMs >= HOUR_MS ? "1 h" : `${Math.round(ttlMs / 60000)} min`;
   if (left <= 0) {
-    return `The prompt cache (${ttl}) expired ${formatAge(-left)} ago - the next message re-reads the whole context at full price.`;
+    return `The prompt cache (${ttl}) expired ${compactDuration(-left)} ago - the next message re-reads the whole context at full price.`;
   }
-  return `Prompt cache (${ttl}): ${formatAge(left)} left. After that the next message re-reads the whole context at full price.`;
-}
-
-/** Share of the cache left, 0..1 - the ring in the "pill" variant. */
-export function cacheLeftShare(ageMs: number, ttlMs: number): number {
-  if (ttlMs <= 0) return 0;
-  return Math.min(1, Math.max(0, 1 - ageMs / ttlMs));
+  return `Prompt cache (${ttl}): ${compactDuration(left)} left. After that the next message re-reads the whole context at full price.`;
 }
 
 /**

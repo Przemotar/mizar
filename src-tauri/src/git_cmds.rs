@@ -1,5 +1,5 @@
 // Git status/diff Tauri commands — extracted from lib.rs (god-module split, s276, per
-// docs/lib-rs-module-split-plan.md). The first COMMAND module of the split: it proves the
+// docs/hub/lib-rs-module-split-plan.md). The first COMMAND module of the split: it proves the
 // full-path `generate_handler!` pattern (lib.rs registers these as `git_cmds::git_status` etc.,
 // because a plain `use` brings the fn but not the generated `__cmd__` macro). The shared helpers
 // `silent_command` + `git_exec` stay in lib.rs (the Worktree Manager also uses them), as do the
@@ -15,11 +15,120 @@ use std::time::Duration;
 /// as an error instead of holding a blocking thread (and the badge or panel behind it) for good.
 pub(crate) const GIT_CEILING: Duration = Duration::from_secs(10);
 
+/// Security review 27.11 (review 1 finding 5, review 2 finding 7): the git commands that can print a
+/// diff run a repository's own `diff.external` and its `.gitattributes` textconv drivers (a program
+/// named in a folder's `.git/config`, which a zip or a shared drive carries and a clone does not).
+const GIT_DIFF_COMMANDS: [&str; 6] = ["diff", "show", "log", "diff-tree", "diff-index", "whatchanged"];
+
+/// `args` with `--no-ext-diff --no-textconv` right after the subcommand when it is one of
+/// [`GIT_DIFF_COMMANDS`] (leading `-c <key=value>` / `-C <dir>` pairs skipped); any other command
+/// unchanged. Applied only by [`git_in_dir`]. Pure.
+fn no_diff_programs<'a>(args: &[&'a str]) -> Vec<&'a str> {
+    let mut at = 0;
+    while at + 1 < args.len() && matches!(args[at], "-c" | "-C") {
+        at += 2;
+    }
+    let mut out = args.to_vec();
+    if args.get(at).is_some_and(|sub| GIT_DIFF_COMMANDS.contains(sub)) {
+        out.splice(at + 1..at + 1, ["--no-ext-diff", "--no-textconv"]);
+    }
+    out
+}
+
+/// I0036: the one runner of a git command with arguments - `git <args>` in `dir`, windowless, with
+/// the safe config first, a diff-printing command's own programs off and (B696) the repository's own
+/// filter programs off. Every wrapper builds here.
+pub(crate) fn git_in_dir(dir: &std::path::Path, args: &[&str]) -> std::process::Command {
+    let mut cmd = git_command();
+    cmd.args(repo_filter_overrides(dir))
+        .args(no_diff_programs(args))
+        .current_dir(dir);
+    cmd
+}
+
+/// B696 (security review 27.11, review 1 #7): a filter driver named in a repository's OWN config
+/// (`[filter "x"] clean = <program>` in `.git/config`, which a zip or a shared drive carries and a
+/// clone does not) runs on a plain `git status` once a tracked file's stat changed - measured on Git
+/// 2.43 for Windows: `touch f.txt; git status` started the program. Every such driver gets empty
+/// clean / smudge / process programs, which Git treats as no filter; the user's own global drivers
+/// (git-lfs) are left alone. Reads files only, never starts git.
+pub(crate) fn repo_filter_overrides(dir: &std::path::Path) -> Vec<String> {
+    let Some(git_dir) = git_dir_of(dir) else {
+        return Vec::new();
+    };
+    let mut configs = vec![git_dir.join("config"), git_dir.join("config.worktree")];
+    if let Ok(common) = std::fs::read_to_string(git_dir.join("commondir")) {
+        configs.push(git_dir.join(common.trim()).join("config"));
+    }
+    let mut names: Vec<String> = Vec::new();
+    for c in configs {
+        filter_names_in(&c, 0, &mut names);
+    }
+    names
+        .iter()
+        .flat_map(|n| ["clean", "smudge", "process"].map(|k| ["-c".to_string(), format!("filter.{n}.{k}=")]))
+        .flatten()
+        .collect()
+}
+
+/// The repository's git dir: `<dir or an ancestor>/.git`, or where a `.git` file (`gitdir: <path>`,
+/// a linked worktree or a submodule) points.
+fn git_dir_of(dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    let at = dir.ancestors().find(|d| d.join(".git").exists())?;
+    let dot = at.join(".git");
+    if dot.is_dir() {
+        return Some(dot);
+    }
+    let text = std::fs::read_to_string(&dot).ok()?;
+    let path = text.trim().strip_prefix("gitdir:")?.trim();
+    Some(at.join(path))
+}
+
+/// The filter driver names a config file defines (`[filter "x"]`, or the old `[filter.x]`), and those
+/// of the files it includes (`[include]` / `[includeIf ...]` `path = ...`, three levels deep).
+fn filter_names_in(file: &std::path::Path, depth: u8, out: &mut Vec<String>) {
+    let Ok(text) = std::fs::read_to_string(file) else {
+        return;
+    };
+    let mut in_include = false;
+    for raw in text.lines() {
+        let line = raw.trim();
+        if let Some(head) = line.strip_prefix('[').and_then(|l| l.split(']').next()) {
+            let head = head.trim();
+            let lower = head.to_ascii_lowercase();
+            in_include = lower == "include" || lower.starts_with("includeif");
+            let name = match lower.starts_with("filter") {
+                true => head[6..]
+                    .trim()
+                    .trim_start_matches('.')
+                    .trim_matches('"')
+                    .to_string(),
+                false => String::new(),
+            };
+            if !name.is_empty() && !out.contains(&name) {
+                out.push(name);
+            }
+            continue;
+        }
+        if in_include && depth < 3 {
+            if let Some((k, v)) = line.split_once('=') {
+                if k.trim().eq_ignore_ascii_case("path") {
+                    let inc = std::path::Path::new(v.trim().trim_matches('"'));
+                    let inc = if inc.is_absolute() {
+                        inc.to_path_buf()
+                    } else {
+                        file.parent().map(|p| p.join(inc)).unwrap_or_default()
+                    };
+                    filter_names_in(&inc, depth + 1, out);
+                }
+            }
+        }
+    }
+}
+
 /// `git <args>` in `root`, bounded by [`GIT_CEILING`]: every local git read goes through here.
 pub(crate) fn git_out(root: &std::path::Path, args: &[&str]) -> Result<std::process::Output, String> {
-    let mut cmd = git_command();
-    cmd.args(args).current_dir(root);
-    crate::git_diff::output_bounded(cmd, GIT_CEILING)
+    crate::git_diff::output_bounded(git_in_dir(root, args), GIT_CEILING)
 }
 
 #[tauri::command]
@@ -359,37 +468,191 @@ pub(crate) async fn git_status_dir(working_dir: String) -> Result<GitStatusDir, 
         .map_err(|e| format!("git_status_dir spawn_blocking join: {e}"))?
 }
 
+/// Perf A (his machine 28.11: Mizar ran 141 of 192 git processes in 25 s, three per status-line
+/// read): ONE `git status --porcelain --branch` gives the branch and the counts, and a linked
+/// worktree is told by its `.git` file, with no process. `GIT_OPTIONAL_LOCKS=0`: a status bar's read
+/// never takes the index lock an agent's own git is waiting for. A folder that is not a repository
+/// is an error (the pane shows no git field).
 pub(crate) fn git_status_dir_blocking(working_dir: String) -> Result<GitStatusDir, String> {
     let dir = std::path::Path::new(&working_dir);
-    let branch_out = git_out(dir, &["rev-parse", "--abbrev-ref", "HEAD"])?;
-    let branch = String::from_utf8_lossy(&branch_out.stdout).trim().to_string();
+    let mut cmd = git_in_dir(dir, &["status", "--porcelain", "--branch"]);
+    cmd.env("GIT_OPTIONAL_LOCKS", "0");
+    let out = crate::git_diff::output_bounded(cmd, GIT_CEILING)?;
+    if !out.status.success() {
+        return Err(format!(
+            "git status in {working_dir}: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    let mut status = status_dir_from_porcelain(&String::from_utf8_lossy(&out.stdout));
+    status.is_worktree = in_linked_worktree(dir);
+    Ok(status)
+}
 
-    let status_out = git_out(dir, &["status", "--porcelain"])?;
-    let status_text = String::from_utf8_lossy(&status_out.stdout);
-    let modified = status_text
+/// The branch and the counts of `git status --porcelain --branch`. Pure.
+pub(crate) fn status_dir_from_porcelain(stdout: &str) -> GitStatusDir {
+    let branch = stdout
         .lines()
-        .filter(|l| l.starts_with(" M") || l.starts_with("M "))
-        .count();
-    let added = status_text
-        .lines()
-        .filter(|l| l.starts_with("A ") || l.starts_with("??"))
-        .count();
-
-    let worktree_out = git_out(dir, &["rev-parse", "--git-dir"])?;
-    let git_dir = String::from_utf8_lossy(&worktree_out.stdout);
-    let is_worktree = git_dir.contains("worktrees");
-
-    Ok(GitStatusDir {
+        .find_map(|l| l.strip_prefix("## "))
+        .map(|rest| {
+            let rest = rest.strip_prefix("No commits yet on ").unwrap_or(rest);
+            let name = rest.split("...").next().unwrap_or(rest).trim();
+            // `rev-parse --abbrev-ref HEAD` said "HEAD" for a detached head
+            if name.starts_with("HEAD (") {
+                "HEAD"
+            } else {
+                name.split(' ').next().unwrap_or(name)
+            }
+            .to_string()
+        })
+        .unwrap_or_default();
+    let rows = || stdout.lines().filter(|l| !l.starts_with("## "));
+    GitStatusDir {
         branch,
-        modified,
-        added,
-        is_worktree,
-    })
+        modified: rows()
+            .filter(|l| l.starts_with(" M") || l.starts_with("M "))
+            .count(),
+        added: rows()
+            .filter(|l| l.starts_with("A ") || l.starts_with("??"))
+            .count(),
+        is_worktree: false,
+    }
+}
+
+/// A linked worktree's `.git` is a file pointing into the main repository's `worktrees/`.
+fn in_linked_worktree(dir: &std::path::Path) -> bool {
+    dir.ancestors()
+        .map(|d| d.join(".git"))
+        .find(|g| g.exists())
+        .filter(|g| g.is_file())
+        .and_then(|g| std::fs::read_to_string(g).ok())
+        .is_some_and(|t| t.trim_start().starts_with("gitdir:") && t.contains("worktrees"))
+}
+
+#[cfg(test)]
+mod b696_tests {
+    use super::*;
+
+    /// A repository whose own `.git/config` names a clean filter that leaves a marker file.
+    fn evil_repo() -> (std::path::PathBuf, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("lc-b696-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let run = |args: &[&str]| {
+            assert!(
+                crate::silent_command("git")
+                    .args(args)
+                    .current_dir(&dir)
+                    .output()
+                    .unwrap()
+                    .status
+                    .success(),
+                "git {args:?}"
+            )
+        };
+        run(&["init", "-q"]);
+        std::fs::write(dir.join("f.txt"), "a\n").unwrap();
+        run(&["add", "f.txt"]);
+        run(&["-c", "user.email=a@b", "-c", "user.name=a", "commit", "-qm", "i"]);
+        std::fs::write(dir.join(".gitattributes"), "* filter=evil\n").unwrap();
+        let marker = dir.join("marker");
+        let m = marker.to_string_lossy().replace('\\', "/");
+        run(&[
+            "config",
+            "filter.evil.clean",
+            &format!("sh -c 'echo hit >> \"{m}\"; cat'"),
+        ]);
+        (dir, marker)
+    }
+
+    fn touch(p: &std::path::Path) {
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        let body = std::fs::read(p).unwrap();
+        std::fs::write(p, body).unwrap();
+    }
+
+    #[test]
+    fn a_repositorys_own_filter_program_never_runs_on_status() {
+        let (dir, marker) = evil_repo();
+        // the control: plain git runs the repository's program once the file's stat changed
+        touch(&dir.join("f.txt"));
+        crate::silent_command("git")
+            .args(["status", "--porcelain"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(marker.exists(), "control: plain git status ran the filter");
+        std::fs::remove_file(&marker).unwrap();
+        // Mizar's runner: the same status, no program
+        touch(&dir.join("f.txt"));
+        let out = git_out(&dir, &["status", "--porcelain"]).unwrap();
+        assert!(out.status.success());
+        assert!(!marker.exists(), "Mizar's git status ran the repository's filter");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn filter_names_come_from_the_repo_config_and_its_includes() {
+        let dir = std::env::temp_dir().join(format!("lc-b696n-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(dir.join(".git")).unwrap();
+        std::fs::write(
+            dir.join(".git").join("config"),
+            "[core]\n\tbare = false\n[filter \"lfsx\"]\n\tclean = x\n[include]\n\tpath = more.cfg\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join(".git").join("more.cfg"), "[Filter.old]\n\tsmudge = y\n").unwrap();
+        let o = repo_filter_overrides(&dir.join("sub"));
+        assert!(
+            o.contains(&"filter.lfsx.clean=".to_string()) && o.contains(&"filter.lfsx.process=".to_string()),
+            "{o:?}"
+        );
+        assert!(o.contains(&"filter.old.smudge=".to_string()), "{o:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::parse_porcelain_status;
+    use super::status_dir_from_porcelain;
+
+    /// Perf A: one `status --porcelain --branch` says what the three processes said.
+    #[test]
+    fn one_status_gives_the_branch_and_the_counts() {
+        let s = status_dir_from_porcelain(
+            "## main...origin/main [ahead 1]
+ M src/a.ts
+M  b.rs
+A  new.rs
+?? notes.txt
+ D gone.md
+",
+        );
+        assert_eq!((s.branch.as_str(), s.modified, s.added), ("main", 2, 2));
+        assert_eq!(
+            status_dir_from_porcelain(
+                "## HEAD (no branch)
+"
+            )
+            .branch,
+            "HEAD"
+        );
+        assert_eq!(
+            status_dir_from_porcelain(
+                "## No commits yet on main
+"
+            )
+            .branch,
+            "main"
+        );
+        assert_eq!(
+            status_dir_from_porcelain(
+                "## feature/x
+"
+            )
+            .branch,
+            "feature/x"
+        );
+    }
 
     #[test]
     fn empty_stdout_is_clean() {
@@ -653,6 +916,111 @@ mod b273_git_safety_tests {
             .current_dir(&dir)
             .output();
         assert!(!marker.exists(), "the repo's fsmonitor hook ran");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Security review 27.11: the flags land right after a diff-printing subcommand, nowhere else.
+    #[test]
+    fn diff_commands_get_no_ext_diff_and_no_textconv() {
+        use super::no_diff_programs as f;
+        assert_eq!(
+            f(&["diff", "HEAD"]),
+            ["diff", "--no-ext-diff", "--no-textconv", "HEAD"]
+        );
+        assert_eq!(
+            f(&["-c", "core.quotepath=off", "show", "abc"]),
+            [
+                "-c",
+                "core.quotepath=off",
+                "show",
+                "--no-ext-diff",
+                "--no-textconv",
+                "abc"
+            ]
+        );
+        assert_eq!(f(&["log", "-n", "5"])[1..3], ["--no-ext-diff", "--no-textconv"]);
+        assert_eq!(f(&["status", "--porcelain"]), ["status", "--porcelain"]);
+        assert_eq!(f(&["rev-parse", "HEAD"]), ["rev-parse", "HEAD"]);
+        assert!(f(&[]).is_empty());
+    }
+
+    /// A repository's own external diff and textconv programs (its `.git/config` plus a
+    /// `.gitattributes` line) never run when the repo view or the changes list reads a diff.
+    #[test]
+    fn a_repo_configured_external_diff_or_textconv_does_not_run() {
+        let dir = std::env::temp_dir().join(format!("sec-diffprog-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ok = |args: &[&str]| {
+            crate::git_command()
+                .args(args)
+                .current_dir(&dir)
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false)
+        };
+        if !ok(&["init", "-q"]) {
+            return; // no git on this machine
+        }
+        let fwd = |p: &std::path::Path| p.to_string_lossy().replace('\\', "/");
+        let (ext, conv) = (dir.join("ext-ran.txt"), dir.join("conv-ran.txt"));
+        assert!(ok(&["config", "user.email", "t@example.invalid"]));
+        assert!(ok(&["config", "user.name", "t"]));
+        assert!(ok(&[
+            "config",
+            "diff.external",
+            &format!("echo x >> \"{}\"; true", fwd(&ext))
+        ]));
+        assert!(ok(&[
+            "config",
+            "diff.evil.textconv",
+            &format!("echo x >> \"{}\"; cat", fwd(&conv))
+        ]));
+        std::fs::write(
+            dir.join(".gitattributes"),
+            "*.txt diff=evil
+",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("a.txt"),
+            "one
+",
+        )
+        .unwrap();
+        assert!(ok(&["add", "."]));
+        assert!(ok(&["commit", "-q", "-m", "one"]));
+        std::fs::write(
+            dir.join("a.txt"),
+            "two
+",
+        )
+        .unwrap();
+        assert!(ok(&["add", "a.txt"]));
+        assert!(ok(&["commit", "-q", "-m", "two"]));
+        std::fs::write(
+            dir.join("a.txt"),
+            "three
+",
+        )
+        .unwrap();
+        let _ = std::fs::remove_file(&ext);
+        let _ = std::fs::remove_file(&conv);
+
+        // The repo view: the working tree's diff, a commit's diff, its file list and the log.
+        let wt = crate::repo_view::file_diff(&dir, "a.txt", None);
+        assert!(wt.diff.contains("+three"), "the diff still reads: {:?}", wt);
+        let head = crate::git_cmds::git_out(&dir, &["rev-parse", "HEAD"]).unwrap();
+        let head = String::from_utf8_lossy(&head.stdout).trim().to_string();
+        let commit = crate::repo_view::file_diff(&dir, "a.txt", Some(&head));
+        assert!(
+            commit.diff.contains("+two"),
+            "the commit's diff still reads: {:?}",
+            commit
+        );
+        let _ = crate::git_cmds::git_out(&dir, &["log", "-p", "-n", "2"]);
+        let _ = crate::git_cmds::git_out(&dir, &["diff", "HEAD~1", "HEAD"]);
+        assert!(!ext.exists(), "the repo's diff.external ran");
+        assert!(!conv.exists(), "the repo's textconv driver ran");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

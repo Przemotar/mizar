@@ -1,0 +1,467 @@
+{
+  "$comment": "B722 (run task 6, 2026-12-01): every command of Claude Code's / menu against what Mizar shows for it. how: mizar | card | dialog-card | question-card | transcript | line | model-turn | gap | unverified; a gap or an unverified row names its B line. Measured live on Claude Code 2.1.332 (cc-update drive, haiku, a throwaway folder); the menu itself is the 2.1.331 capture until cc-update records 2.1.332. scripts/__tests__/cc-command-coverage.b722.test.mjs holds it to the newest capture and to the code.",
+  "ccVersion": "2.1.332",
+  "menuCapture": "2.1.331",
+  "commands": {
+    "add-dir": {
+      "how": "dialog-card",
+      "note": "the path field as the dialog card with its own field and Add (B729, measured 2.1.332)"
+    },
+    "advisor": {
+      "how": "transcript",
+      "note": "Claude Code's answer block in the pane"
+    },
+    "artifact-capabilities": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "artifact-diagramming": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "artifacts": {
+      "how": "dialog-card",
+      "note": "the artifact browser as the dialog card: Attach and Copy URL per row; delete / rename stay in Claude Code's screen (B738, measured 2.1.332)"
+    },
+    "auto-mode-setup": {
+      "how": "dialog-card",
+      "note": "a Space-toggle panel as the dialog card: boxes or values toggle, Confirm / Continue (B737, measured 2.1.332)"
+    },
+    "autocompact": {
+      "how": "dialog-card",
+      "note": "the window slider as the dialog card, its stops in a row moved with left/right (B730, measured 2.1.332)"
+    },
+    "autofix-pr": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "background": {
+      "how": "transcript",
+      "note": "answers with a <local-command-stdout> line the pane draws as a row; no 'no UI' note (B731, measured 2.1.332 with the transcript kept)"
+    },
+    "batch": {
+      "how": "model-turn",
+      "note": "runs a model turn (B732, measured 2.1.332; /debug also starts a debug log)"
+    },
+    "branch": {
+      "how": "transcript",
+      "note": "the pane follows the branch (the conversation kept, its copies skipped) and says where the original is (B736, measured 2.1.332)"
+    },
+    "btw": {
+      "how": "transcript",
+      "note": "a usage or status line the pane draws (B732, measured 2.1.332)"
+    },
+    "bug": {
+      "how": "card",
+      "note": "/feedback's new-report screen: the feedback card again, 2.1.332's wording read (B739)"
+    },
+    "cd": {
+      "how": "transcript",
+      "note": "a usage or status line the pane draws (B732, measured 2.1.332)"
+    },
+    "chrome": {
+      "how": "dialog-card",
+      "note": "the generic dialog card (B726), measured on 2.1.332"
+    },
+    "claude-api": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "claude-approvals": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "claude-in-chrome": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "clear": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "code-review": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "color": {
+      "how": "transcript",
+      "note": "answers with a <local-command-stdout> line the pane draws as a row; no 'no UI' note (B731, measured 2.1.332 with the transcript kept)"
+    },
+    "compact": {
+      "how": "transcript",
+      "note": "Claude Code's answer block in the pane"
+    },
+    "config": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "context": {
+      "how": "transcript",
+      "note": "Claude Code's answer block in the pane"
+    },
+    "copy": {
+      "how": "transcript",
+      "note": "answers with a <local-command-stdout> line the pane draws as a row; no 'no UI' note (B731, measured 2.1.332 with the transcript kept)"
+    },
+    "dataviz": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "debug": {
+      "how": "model-turn",
+      "note": "runs a model turn (B732, measured 2.1.332; /debug also starts a debug log)"
+    },
+    "deep-research": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "design": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "design-login": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "design-sync": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "desktop": {
+      "how": "card",
+      "note": "a note under the command; Claude Code moves the session to Claude Desktop and the pane shows the ended-outside card ('It goes on in Claude Desktop', Resume) (B733)"
+    },
+    "diff": {
+      "how": "transcript",
+      "note": "Claude Code's answer block in the pane"
+    },
+    "doctor": {
+      "how": "model-turn",
+      "note": "runs a model turn (B732, measured 2.1.332; /debug also starts a debug log)"
+    },
+    "effort": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "exit": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "export": {
+      "how": "dialog-card",
+      "note": "the generic dialog card (B726), measured on 2.1.332"
+    },
+    "fast": {
+      "how": "transcript",
+      "note": "answers with a <local-command-stdout> line the pane draws as a row; no 'no UI' note (B731, measured 2.1.332 with the transcript kept)"
+    },
+    "feedback": {
+      "how": "card",
+      "note": "a card of its own"
+    },
+    "fewer-permission-prompts": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "focus": {
+      "how": "transcript",
+      "note": "answers with a <local-command-stdout> line the pane draws as a row; no 'no UI' note (B731, measured 2.1.332 with the transcript kept)"
+    },
+    "fork": {
+      "how": "transcript",
+      "note": "a usage or status line the pane draws (B732, measured 2.1.332)"
+    },
+    "goal": {
+      "how": "dialog-card",
+      "note": "an info panel with only Esc: the dialog card with no choices (B727, measured 2.1.332)"
+    },
+    "help": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "hooks": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "ide": {
+      "how": "dialog-card",
+      "note": "an info panel with only Esc: the dialog card with no choices (B727, measured 2.1.332)"
+    },
+    "import": {
+      "how": "dialog-card",
+      "note": "a Space-toggle panel as the dialog card: boxes or values toggle, Confirm / Continue (B737, measured 2.1.332)"
+    },
+    "init": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "insights": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "install-github-app": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "install-slack-app": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "keybindings": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "list-agents": {
+      "how": "transcript",
+      "note": "answers with a <local-command-stdout> line the pane draws as a row; no 'no UI' note (B731, measured 2.1.332 with the transcript kept)"
+    },
+    "login": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "logout": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "loop": {
+      "how": "model-turn",
+      "note": "runs a model turn (B732, measured 2.1.332; /debug also starts a debug log)"
+    },
+    "mcp": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "memory": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "mobile": {
+      "how": "dialog-card",
+      "note": "an info panel with only Esc: the dialog card with no choices (B727, measured 2.1.332)"
+    },
+    "model": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "output-style": {
+      "how": "transcript",
+      "note": "answers with a <local-command-stdout> line the pane draws as a row; no 'no UI' note (B731, measured 2.1.332 with the transcript kept)"
+    },
+    "passes": {
+      "how": "dialog-card",
+      "note": "an Enter-and-Esc panel: the dialog card (B728, measured 2.1.332)"
+    },
+    "permissions": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "plan": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "plugin": {
+      "how": "card",
+      "note": "a card of its own"
+    },
+    "plugin-authoring": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "powerup": {
+      "how": "dialog-card",
+      "note": "the generic dialog card (B726), measured on 2.1.332"
+    },
+    "privacy-settings": {
+      "how": "dialog-card",
+      "note": "an Enter-and-Esc panel: the dialog card (B728, measured 2.1.332)"
+    },
+    "radio": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "rate-limit-options": {
+      "how": "question-card",
+      "note": "a numbered menu: the question card, measured on 2.1.332"
+    },
+    "recap": {
+      "how": "transcript",
+      "note": "answers with a <local-command-stdout> line the pane draws as a row; no 'no UI' note (B731, measured 2.1.332 with the transcript kept)"
+    },
+    "release-notes": {
+      "how": "dialog-card",
+      "note": "the generic dialog card (B726), measured on 2.1.332"
+    },
+    "reload-plugins": {
+      "how": "transcript",
+      "note": "a usage or status line the pane draws (B732, measured 2.1.332)"
+    },
+    "reload-skills": {
+      "how": "transcript",
+      "note": "a usage or status line the pane draws (B732, measured 2.1.332)"
+    },
+    "remote-control": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "remote-env": {
+      "how": "dialog-card",
+      "note": "the generic dialog card (B726), measured on 2.1.332"
+    },
+    "rename": {
+      "how": "transcript",
+      "note": "answers with a <local-command-stdout> line the pane draws as a row; no 'no UI' note (B731, measured 2.1.332 with the transcript kept)"
+    },
+    "resume": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "rewind": {
+      "how": "dialog-card",
+      "note": "the checkpoint list as the dialog card, hidden while Mizar's own Rewind to here drives it (B734)"
+    },
+    "run": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "run-skill-generator": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "schedule": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "security-review": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "send-to-project": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "ship": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "simplify": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "skill-doctor": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "skills": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "slides": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "status": {
+      "how": "mizar",
+      "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "statusline": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "steward": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "stickers": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "subtask": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "tasks": {
+      "how": "dialog-card",
+      "note": "an info panel with only Esc: the dialog card with no choices (B727, measured 2.1.332)"
+    },
+    "team-onboarding": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "teleport": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "terminal-setup": {
+      "how": "transcript",
+      "note": "answers with a <local-command-stdout> line the pane draws as a row; no 'no UI' note (B731, measured 2.1.332 with the transcript kept)"
+    },
+    "theme": {
+      "how": "dialog-card",
+      "note": "the theme picker as the dialog card ('❯ ✔ Dark mode'), measured 2.1.332 (B732)"
+    },
+    "tui": {
+      "how": "transcript",
+      "note": "answers with a <local-command-stdout> line the pane draws as a row; no 'no UI' note (B731, measured 2.1.332 with the transcript kept)"
+    },
+    "ultrareview": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "update-config": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "upgrade": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "usage": {
+      "how": "card",
+      "note": "a card of its own"
+    },
+    "usage-credits": {
+      "how": "dialog-card",
+      "note": "an Enter-and-Esc panel: the dialog card (B728, measured 2.1.332)"
+    },
+    "verify": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "voice": {
+      "how": "transcript",
+      "note": "answers with a <local-command-stdout> line the pane draws as a row; no 'no UI' note (B731, measured 2.1.332 with the transcript kept)"
+    },
+    "web-setup": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "whiteboard": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "workflow-authoring": {
+      "how": "model-turn",
+      "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "workflows": {
+      "how": "dialog-card",
+      "note": "an info panel with only Esc: the dialog card with no choices (B727, measured 2.1.332)"
+    }
+  }
+}

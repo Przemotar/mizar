@@ -116,6 +116,25 @@ mod tests {
         std::fs::write(other.join("src-tauri").join("tauri.conf.json"), "{}").unwrap();
         std::fs::write(other.join("package.json"), "{\"name\": \"some-app\"}").unwrap();
         assert_eq!(launcher_dir_under(&other), None);
+        // B719: the checkout's package is named mizar since 27.11 (any JSON spacing)
+        let renamed = base.join("renamed");
+        std::fs::create_dir_all(renamed.join("src-tauri")).unwrap();
+        std::fs::write(renamed.join("src-tauri").join("tauri.conf.json"), "{}").unwrap();
+        std::fs::write(
+            renamed.join("package.json"),
+            "{\"name\":\"mizar\",\"private\":true}",
+        )
+        .unwrap();
+        assert_eq!(launcher_dir_under(&renamed), Some(renamed.clone()));
+        // B696: it is the rebuild source only for a binary built inside it, never a stranger's copy
+        let exe = renamed
+            .join("src-tauri")
+            .join("target")
+            .join("release")
+            .join("claude-launcher.exe");
+        assert!(built_from(&exe, &renamed));
+        assert!(!built_from(&base.join("installed").join("Mizar.exe"), &renamed));
+        assert!(!built_from(&exe, &other));
         // the repo root is the nearest ancestor with .git, whatever the depth
         std::fs::create_dir_all(mono.join(".git")).unwrap();
         assert_eq!(

@@ -11,7 +11,7 @@ import { step, spawnAgent, spawnAndStream, settle } from "../harness.mjs";
 import { emit } from "../helpers.mjs";
 
 const W = 2048, H = 1112;
-const USAGE = `window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: 30, five_hour_resets_at: new Date(Date.now() + 126 * 60000).toISOString(), seven_day_pct: 12, seven_day_resets_at: new Date(Date.now() + 130 * 3600000).toISOString(), age_seconds: 20, stale: false };
+const USAGE = `localStorage.setItem("cl-usage-api-v1", "true"); window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: 30, five_hour_resets_at: new Date(Date.now() + 126 * 60000).toISOString(), seven_day_pct: 12, seven_day_resets_at: new Date(Date.now() + 130 * 3600000).toISOString(), age_seconds: 20, stale: false };
 window.__mockAccount = { display_name: "Owner", email: null, plan: "Max", initials: "OW" };`;
 
 const sixPanes = async (p) => {

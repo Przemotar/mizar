@@ -19,6 +19,7 @@
 // hold, a new message after this turn.
 
 import { PRODUCT } from "@/lib/product";
+import { MIZAR_PICKERS, RUNS_IN_MIZAR } from "@/components/pane-input/local-slash-command";
 
 export type SendMode = "send-now" | "queue";
 
@@ -53,6 +54,28 @@ export function writeSendDefault(agentId: string, mode: SendMode, storage?: Stor
     /* a storage-less window keeps the default */
   }
 }
+
+/**
+ * B621 (T3's rule, the plan he agreed to 2026-11-24): a slash command typed while a turn runs never
+ * steers it - it waits for the turn's end. MEASURED on 2.1.332: Claude Code itself queues a `/context`
+ * sent mid-turn and runs it after the turn. Mizar holds it the same way, so its own handling of the
+ * command (a card, `/clear`'s wipe, `/model`'s chips) runs then too, and the tray can edit it. A
+ * message that only starts with a path (`/mock/a/b is gone`) is not a command.
+ */
+export function slashWaitsForTurnEnd(text: string, known?: (name: string) => boolean): boolean {
+  const t = text.trim();
+  const m = /^\/([A-Za-z][\w:.-]*)(?=\s|$)/.exec(t);
+  if (!m) return false;
+  const name = m[1]!.toLowerCase();
+  // read at call time: the lists live with the commands Mizar answers (local-slash-command)
+  if ((RUNS_IN_MIZAR as readonly string[]).includes(name)) return false;
+  // `known`: the session's command list, once loaded - `/tmp is full` is then a message
+  if (known && !known(name)) return false;
+  return !((MIZAR_PICKERS as readonly string[]).includes(name) && !/\s/.test(t));
+}
+
+/** The tray's label for a held command. English UI. */
+export const COMMAND_HELD_LABEL = `Held by ${PRODUCT} · a command - runs when this turn ends`;
 
 /**
  * What this keystroke means.

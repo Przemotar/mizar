@@ -130,9 +130,67 @@ await step(`refload${CPU > 1 ? `-cpu${CPU}` : ""}`, {
         });
         window.__mutObs.observe(document.body, { childList: true, subtree: true });
       });
+    // REF_TRACE=1: a timeline trace of the stretch (refload-trace.json in the out dir): per frame who
+    // forced a style / layout and what it cost (perf-root-cause step 5)
+    const traced = [];
+    if (process.env.REF_TRACE) {
+      cdp.on("Tracing.dataCollected", (e) => traced.push(...e.value));
+      await cdp.send("Tracing.start", {
+        transferMode: "ReportEvents",
+        traceConfig: { includedCategories: ["devtools.timeline", "disabled-by-default-devtools.timeline", "disabled-by-default-devtools.timeline.frame", "disabled-by-default-devtools.timeline.stack", "toplevel", "blink", "v8.execute"] },
+      });
+    }
+    // REF_ATTR=1: class / style / data-* changes of the stretch on elements with many descendants (a
+    // change there re-styles and re-lays out the whole subtree), grouped by element and attribute
+    if (process.env.REF_ATTR)
+      await p.evaluate(() => {
+        const c = (window.__attr = {});
+        const name = (el) => `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${el.getAttribute("data-testid") ? "[" + el.getAttribute("data-testid") + "]" : ""}.${[...el.classList].slice(0, 3).join(".")}`;
+        window.__attrObs = new MutationObserver((list) => {
+          for (const m of list) {
+            const el = m.target;
+            if (el.nodeType !== 1) continue;
+            const n = el.getElementsByTagName("*").length;
+            if (n < 200) continue;
+            const k = `${name(el)} ${m.attributeName} (${n} below)`;
+            const v = (c[k] ??= { n: 0, ex: [] });
+            v.n += 1;
+            if (v.ex.length < 3) v.ex.push(`${m.oldValue ?? ""} -> ${el.getAttribute(m.attributeName) ?? ""}`.slice(0, 160));
+          }
+        });
+        window.__attrObs.observe(document.body, { attributes: true, attributeOldValue: true, subtree: true });
+      });
+    // REF_ROWLIFE=1: a new row's measured height in its first frames (pane 1), to see a row that mounts
+    // in more than one step
+    if (process.env.REF_ROWLIFE)
+      await p.evaluate(() => {
+        const list = document.querySelector(".lc-grid > .lc-pane [data-testid='virtuoso-item-list']");
+        window.__life = [];
+        new MutationObserver((ms) => {
+          for (const m of ms) for (const n of m.addedNodes) {
+            if (n.nodeType !== 1 || !n.matches("[data-index]") || window.__life.length > 12) continue;
+            const seen = [];
+            let k = 0;
+            const tick = () => { seen.push(n.isConnected ? n.offsetHeight : -1); if (++k < 6) requestAnimationFrame(tick); else window.__life.push({ i: n.getAttribute("data-index"), text: (n.textContent ?? "").slice(0, 30), h: seen }); };
+            requestAnimationFrame(tick);
+          }
+        }).observe(list, { childList: true });
+      });
     const a = await metrics(cdp);
     await p.waitForTimeout(5000);
+    if (process.env.REF_ROWLIFE) console.log(`    refload row life: ${JSON.stringify(await p.evaluate(() => window.__life))}`);
+    if (process.env.REF_ATTR) {
+      const at = await p.evaluate(() => (window.__attrObs.disconnect(), window.__attr));
+      const lines = Object.entries(at).sort((x, y) => y[1].n - x[1].n).slice(0, 20).map(([k, v]) => `      ${v.n}x ${k} e.g. ${v.ex.join(" | ")}`);
+      console.log(["    refload attribute changes on big subtrees (5 s):", ...lines].join(String.fromCharCode(10)));
+    }
     const b = await metrics(cdp);
+    if (process.env.REF_TRACE) {
+      const done = new Promise((res) => cdp.once("Tracing.tracingComplete", res));
+      await cdp.send("Tracing.end");
+      await done;
+      writeFileSync(join(OUT, `refload-trace-x${CPU}.json`), JSON.stringify(traced));
+    }
     if (process.env.REF_MUT) {
       const m = await p.evaluate(() => (window.__mutObs.disconnect(), window.__mut));
       console.log(`    refload churn (5 s): ${JSON.stringify(m)}`);

@@ -2,7 +2,7 @@
 // over the transcript-derived figures; the transcript stays the fallback.
 import { describe, it, expect } from "vitest";
 import { buildStatusline, formatUsd, paneReadingOf, type PaneReading } from "../statusline-bridge";
-import { clockLabel } from "../limits-pace";
+import { clockOf } from "../session-changes";
 
 const base = { ctxTokens: 50_000, ctxLimit: 200_000, credits: 12, msgAgeSecs: 30, model: "opus", effort: "high" };
 const reading = (over: Partial<PaneReading> = {}): PaneReading => ({
@@ -62,7 +62,7 @@ describe("buildStatusline with a reading", () => {
     });
     expect(sl.msgColor).not.toBe("cache-miss");
     // B377: the clock time it holds until, as the sidebar row says it
-    expect(sl.cacheNote).toBe(`Prompt cache: warm (Claude Code's own report) until ${clockLabel(now + 42 * 60_000)}, 42 min from now without a request.`);
+    expect(sl.cacheNote).toBe(`Prompt cache: warm (Claude Code's own report) until ${clockOf(now + 42 * 60_000)}, 42 min from now without a request.`);
   });
 
   it("B299 (1): a warm report past its expiry reads as a cache miss, not warm", () => {

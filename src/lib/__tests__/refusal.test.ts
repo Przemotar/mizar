@@ -3,7 +3,7 @@
 // pane, log line and backend message said BUSY.
 
 import { describe, it, expect } from "vitest";
-import { classifyRefusal, isOccupancyRefusal, projectStatus } from "../refusal";
+import { classifyRefusal, projectStatus } from "../refusal";
 
 const BUSY = 'BUSY: session "alpha-01" is working in another window (interactive/cli, pid 5679) — busy for 2min.';
 const IDLE = 'IDLE: session "alpha-01" is open in another window and waiting for your reply.';
@@ -19,10 +19,6 @@ describe("classifyRefusal", () => {
     expect(classifyRefusal(undefined)).toBeNull();
   });
 
-  it("isOccupancyRefusal is the one-bit question the sidebar asks", () => {
-    expect(isOccupancyRefusal(BUSY)).toBe(true);
-    expect(isOccupancyRefusal(CRASH)).toBe(false);
-  });
 });
 
 describe("projectStatus — what the sidebar row says", () => {
@@ -59,10 +55,6 @@ describe("projectStatus — what the sidebar row says", () => {
 describe("B25 - the project's folder does not exist", () => {
   const MISSING = "MISSING_DIR: this project's folder does not exist: D:/work/old-project";
 
-  it("is its own kind, not an occupancy refusal", () => {
-    expect(classifyRefusal(MISSING)).toBe("missing");
-    expect(isOccupancyRefusal(MISSING)).toBe(false);
-  });
 
   it("the sidebar says what is wrong, in red", () => {
     expect(projectStatus({ errorMessages: [MISSING], spawning: false, openCount: 1 })).toEqual({ text: "folder missing", isError: true });

@@ -23,7 +23,8 @@
         "visible": true,
         "center": true,
         "dragDropEnabled": false,
-        "decorations": false
+        "decorations": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion"
       }
     ],
     "security": {

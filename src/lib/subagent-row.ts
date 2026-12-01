@@ -198,15 +198,6 @@ export function effortMark(
   return null;
 }
 
-/** Tokens, right-aligned and bare: `248.8k`, never "248.8k tok" (the column header says it). */
-export function formatTokensBare(tokens: number | null | undefined): string {
-  // B492: 0 is "no usage read yet" (a just-started agent showed a bare 0 for seconds); the cell
-  // stays empty until a figure comes.
-  if (tokens === null || tokens === undefined || !Number.isFinite(tokens) || tokens <= 0) return "";
-  if (tokens < 1000) return String(tokens);
-  if (tokens < 1_000_000) return `${(tokens / 1000).toFixed(1)}k`;
-  return `${(tokens / 1_000_000).toFixed(1)}M`;
-}
 
 /**
  * The flexible middle column: what the agent is doing (last tool + its argument), or - for a
@@ -233,15 +224,3 @@ export function activityColumn(args: {
   return text;
 }
 
-/**
- * The header line: `SUBAGENTS · 1 running · 2 finished` (each half only when it has a count).
- *
- * s836 point E: rows whose transcript went silent are counted apart. Calling them "running" is the
- * claim the owner caught being false.
- */
-export function subagentHeader(running: number, finished: number, stale = 0): string {
-  const parts = [`${running} running`];
-  if (stale > 0) parts.push(`${stale} stopped / unknown`);
-  if (finished > 0) parts.push(`${finished} finished`);
-  return `SUBAGENTS · ${parts.join(" · ")}`;
-}

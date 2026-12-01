@@ -50,6 +50,41 @@ pub fn judge(now: u64, last_pong: u64, last_tick: u64, blocked_since: Option<u64
     }
 }
 
+/// What one tick does with the ping: the stall to note, the ping still waiting, whether to send one.
+#[derive(Debug, PartialEq, Eq)]
+pub struct PingStep {
+    pub slow_ms: Option<u64>,
+    pub in_flight: Option<u64>,
+    pub send: bool,
+}
+
+/// B686: ONE ping in flight, timed from when it was sent. The first version sent a new ping every
+/// tick and timed the answer from the newest one, so a 7 s stall read as at most ~2 s (measured on
+/// his machine: IPC calls waited 7 s while "main-slow" said 1.5 s). Pure: the send time of the ping
+/// in flight and the time of the last answer.
+pub fn ping_step(in_flight: Option<u64>, answered: u64) -> PingStep {
+    match in_flight {
+        Some(sent) if answered < sent => PingStep {
+            slow_ms: None,
+            in_flight,
+            send: false,
+        },
+        Some(sent) => {
+            let waited = answered - sent;
+            PingStep {
+                slow_ms: (waited >= SLOW_MAIN_MS).then_some(waited),
+                in_flight: None,
+                send: true,
+            }
+        }
+        None => PingStep {
+            slow_ms: None,
+            in_flight: None,
+            send: true,
+        },
+    }
+}
+
 pub fn start(app: tauri::AppHandle, dump_dir: Option<PathBuf>) {
     let now = crate::now_epoch_ms();
     LAST_PONG_MS.store(now, Ordering::Relaxed);
@@ -58,18 +93,21 @@ pub fn start(app: tauri::AppHandle, dump_dir: Option<PathBuf>) {
         .spawn(move || {
             let mut last_tick = crate::now_epoch_ms();
             let mut blocked_since: Option<u64> = None;
-            let mut sent = 0u64;
+            let mut in_flight: Option<u64> = None;
             loop {
                 std::thread::sleep(PING_EVERY);
-                // B642: how long the last ping waited for the main thread (a stall under 10 s too)
-                let answered = LAST_PONG_MS.load(Ordering::Relaxed);
-                if sent > 0 && answered >= sent && answered - sent >= SLOW_MAIN_MS {
-                    crate::flight_recorder::note("main-slow", serde_json::json!({ "ms": answered - sent }));
+                // B642: how long the ping waited for the main thread (a stall under 10 s too)
+                let step = ping_step(in_flight, LAST_PONG_MS.load(Ordering::Relaxed));
+                if let Some(ms) = step.slow_ms {
+                    crate::flight_recorder::note("main-slow", serde_json::json!({ "ms": ms }));
                 }
-                sent = crate::now_epoch_ms();
-                let _ = app.run_on_main_thread(|| {
-                    LAST_PONG_MS.store(crate::now_epoch_ms(), Ordering::Relaxed);
-                });
+                in_flight = step.in_flight;
+                if step.send {
+                    in_flight = Some(crate::now_epoch_ms());
+                    let _ = app.run_on_main_thread(|| {
+                        LAST_PONG_MS.store(crate::now_epoch_ms(), Ordering::Relaxed);
+                    });
+                }
                 let now = crate::now_epoch_ms();
                 let pong = LAST_PONG_MS.load(Ordering::Relaxed);
                 match judge(now, pong, last_tick, blocked_since) {
@@ -77,6 +115,8 @@ pub fn start(app: tauri::AppHandle, dump_dir: Option<PathBuf>) {
                     Verdict::Suspended => {
                         LAST_PONG_MS.store(now, Ordering::Relaxed);
                         blocked_since = None;
+                        // a sleep is no stall: the ping in flight is not timed
+                        in_flight = None;
                     }
                     Verdict::Blocked(lag) => {
                         blocked_since = Some(pong);
@@ -172,6 +212,50 @@ fn write_dump(_dir: &Path) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn b686_a_stall_longer_than_a_tick_is_timed_from_the_first_ping() {
+        // sent at 10 s; the main thread is stuck: no answer at 12, 14, 16 s - no new ping, no note
+        assert_eq!(
+            ping_step(None, 9_000),
+            PingStep {
+                slow_ms: None,
+                in_flight: None,
+                send: true
+            }
+        );
+        for _ in 0..3 {
+            assert_eq!(
+                ping_step(Some(10_000), 9_000),
+                PingStep {
+                    slow_ms: None,
+                    in_flight: Some(10_000),
+                    send: false
+                }
+            );
+        }
+        // it answers at 17 s: the note says 7 s, not the 1 s since the newest tick
+        assert_eq!(
+            ping_step(Some(10_000), 17_000),
+            PingStep {
+                slow_ms: Some(7_000),
+                in_flight: None,
+                send: true
+            }
+        );
+    }
+
+    #[test]
+    fn b686_a_prompt_answer_is_not_noted() {
+        assert_eq!(
+            ping_step(Some(10_000), 10_050),
+            PingStep {
+                slow_ms: None,
+                in_flight: None,
+                send: true
+            }
+        );
+    }
 
     #[test]
     fn b506_a_main_thread_that_answers_is_fine() {

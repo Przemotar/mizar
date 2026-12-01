@@ -14,6 +14,7 @@
 // NEAR_END_PX is how close a resize still keeps the end (the footer row and padding sit there), and
 // FOLLOW_REENGAGE_PX is the hysteresis of following (a browser clamp moved the view up 8-88 px).
 
+import { trayJustToggled } from "@/lib/tray-jitter-trace";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { VirtuosoHandle } from "react-virtuoso";
 import { usePaneExpandStore } from "@/stores/paneExpandStore";
@@ -487,10 +488,13 @@ export function readAnchor(el: HTMLElement): Anchor {
 
 /**
  * B214: inside a pane that keeps its size (the composer grows or shrinks) the bottom of what he reads
- * stays put; when the pane itself changes size (B27) the top row is kept.
+ * stays put; when the pane itself changes size (B27) the top row is kept. B543 (his report 2026-11-19,
+ * the live trace 30.11: the subagents panel opened 140 px under a reader 511 px above the end and the
+ * text moved 140 px up, then down on close): a tray toggled above the composer keeps the top too -
+ * what he reads stays where it is and the tray covers the bottom. A follower keeps the end (useLayoutAnchor).
  */
-export function anchorForResize(anchor: Anchor, prev: { w: number; h: number }, next: { w: number; h: number }, paneResized: boolean): Anchor {
-  if (!anchor || anchor.kind !== "row" || paneResized || prev.w !== next.w) return anchor;
+export function anchorForResize(anchor: Anchor, prev: { w: number; h: number }, next: { w: number; h: number }, paneResized: boolean, trayToggled = false): Anchor {
+  if (!anchor || anchor.kind !== "row" || paneResized || trayToggled || prev.w !== next.w) return anchor;
   return { ...anchor, offset: anchor.offset - (prev.h - next.h) };
 }
 
@@ -666,7 +670,7 @@ function useLayoutAnchor(scrollParent: HTMLElement | null, virtuosoRef: RefObjec
       const paneResized = nowPane !== lastPane;
       lastPane = nowPane;
       // B363: the next resize builds on this one (typing grows the composer a line at a time)
-      const a: Anchor = followRef?.current ? { kind: "end" } : anchorForResize(anchor, prev, size, paneResized);
+      const a: Anchor = followRef?.current ? { kind: "end" } : anchorForResize(anchor, prev, size, paneResized, trayJustToggled(el));
       anchor = a;
       stop();
       // B467: read at each step - a follower keeps the end

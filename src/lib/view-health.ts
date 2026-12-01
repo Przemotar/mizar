@@ -16,11 +16,8 @@ import { useTabsStore } from "@/stores/tabsStore";
 export function startViewHealth(): () => void {
   const stops: Array<() => void> = [];
   const say = (s: ViewStall) => window.dispatchEvent(new CustomEvent<ViewStall>(VIEW_STALL_EVENT, { detail: s }));
-  const heapKb = () => {
-    const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
-    return mem ? Math.round(mem.usedJSHeapSize / 1024) : null;
-  };
-  void viewHistoryNote("ready", { ms: Math.round(performance.now()), heap_kb: heapKb(), panes: useTabsStore.getState().tabs.length }).catch(() => {});
+  // O0147 (2026-11-30): no heap here - the profiler's DevTools sampler in Rust is its one reader.
+  void viewHistoryNote("ready", { ms: Math.round(performance.now()), panes: useTabsStore.getState().tabs.length }).catch(() => {});
 
   const frames: LongFrame[] = [];
   try {
@@ -60,7 +57,7 @@ export function startViewHealth(): () => void {
       window.setTimeout(() => {
         const s = stallBetween(from, now, visible, frames);
         if (!s) return;
-        void viewHistoryNote("stall", { ms: s.ms, doing: s.doing, panes: useTabsStore.getState().tabs.length, heap_kb: heapKb() }).catch(() => {});
+        void viewHistoryNote("stall", { ms: s.ms, doing: s.doing, panes: useTabsStore.getState().tabs.length }).catch(() => {});
         say(s);
       }, 500);
     }),

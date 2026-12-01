@@ -368,7 +368,8 @@ describe("tabsStore — recovery snapshot persistence", () => {
     // Runtime-only fields are deliberately excluded from the snapshot.
     expect(snap[0]).not.toHaveProperty("session");
     expect(snap[0]).not.toHaveProperty("status");
-    expect(snap[0]).not.toHaveProperty("tabId");
+    // B724: the tab id is kept on purpose - a restore carries the pane's unsent draft by it.
+    expect(snap[0].tabId).toBe(useTabsStore.getState().tabs[0].tabId);
   });
 
   // s829 (backlog #4, batch-1 observation): a user rename did NOT survive a recovery restore, and

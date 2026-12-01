@@ -15,12 +15,11 @@ import {
   ledgerDequeue,
   ledgerEnqueue,
   ledgerRemove,
-  messageText,
   parseQueueOp,
-  poppedQueuedIds,
   releaseQueued,
   releaseQueuedReports,
 } from "@/lib/mid-turn-queue";
+import { onPopAll } from "./use-stop-draft";
 import { useMessageDeliveryStore } from "@/stores/messageDeliveryStore";
 import { resultOwedNow } from "@/lib/session-machine";
 import { owedResult, paneTurnState, turnSignal } from "./pane-machine";
@@ -30,7 +29,7 @@ import { factsFromAssistantRecord, useSessionFactsStore } from "@/stores/session
 import { turnFooterText, formatTurnDoneTime, ccDoneLine, subTurnEnd } from "@/lib/turn-duration";
 import { readScreen } from "@/lib/pty-screen-registry";
 import { dropFinishedActivity, forgetFinishedActivity } from "@/lib/pty-activity";
-import type { RenderedMessage } from "@/lib/claude-session";
+import type { RenderedMessage, RawContentBlock } from "@/lib/claude-session";
 import { spinnerPhaseFromEvent } from "@/lib/spinner-phase";
 import { noteUnknownBlockKind } from "@/lib/protocol-drift";
 import type { StreamEventContext, TokenUsageSummary } from "./event-context";
@@ -45,13 +44,10 @@ import { WAITING_FOR_BACKGROUND_RE } from "./use-turn-watchdog";
 import { isLoginExpiredRecord, loginExpiredText, LOGIN_SUCCESS_RE } from "@/lib/cc-login";
 import { apiErrorEndsTurn } from "@/lib/api-error-record";
 import { useLoginStore } from "@/stores/loginStore";
+import { formatTokensCompact } from "@/lib/statusline-bridge";
 
-function formatTokensShort(n: number): string {
-  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
-  return String(n);
-}
-
-function extractUsage(evt: any): TokenUsageSummary | null {
+type UsageCounts = { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number };
+function extractUsage(evt: { usage?: UsageCounts; message?: { usage?: UsageCounts } } | null | undefined): TokenUsageSummary | null {
   const u = evt?.usage ?? evt?.message?.usage;
   if (!u) return null;
   return {
@@ -128,11 +124,12 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
 
   // DEV-only event log (s382: in production it serialised JSON per token chunk).
   if (import.meta.env.DEV) {
+    const loose = evt as { message_id?: string; message?: { id?: string; content?: unknown[] }; event?: { delta?: { type?: string } } };
     console.info("[handleEvent]", {
       type: evt.type,
-      msgId: (evt as any).message_id ?? (evt as any).message?.id ?? null,
-      contentBlocks: (evt as any).message?.content?.length ?? null,
-      eventDeltaType: (evt as any).event?.delta?.type ?? null,
+      msgId: loose.message_id ?? loose.message?.id ?? null,
+      contentBlocks: loose.message?.content?.length ?? null,
+      eventDeltaType: loose.event?.delta?.type ?? null,
     });
   }
 
@@ -162,7 +159,7 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
     // flag, so a stale pending never swallows a real message.
     const content = Array.isArray(evt.message.content) ? evt.message.content : [];
     const skillUse = content.find(
-      (b: any) => b?.type === "tool_use" && b?.name === "Skill" && typeof b?.id === "string",
+      (b: RawContentBlock | null) => b?.type === "tool_use" && b?.name === "Skill" && typeof b?.id === "string",
     ) as { id: string } | undefined;
     pendingSkillBodyRef.current = skillUse ? skillUse.id : null;
     // B437: the newest tool row is the pane's activity line (its sidebar row, its dock chip); the
@@ -181,14 +178,14 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
     // The JSONL is a data contract, the TUI a rendering. The buffer parser stays FIRST when it works
     // (only it knows the caret row, which the key path needs); this is the fallback.
     const auqUse = content.find(
-      (b: any) => b?.type === "tool_use" && b?.name === "AskUserQuestion",
+      (b: RawContentBlock | null) => b?.type === "tool_use" && b?.name === "AskUserQuestion",
     ) as { id?: string; input?: { questions?: unknown[] } } | undefined;
     const fromTranscript = auqUse ? auqMenuFromToolUse(auqUse.input) : null;
     // Console line kept deliberately: this branch is the second attempt at a detector that
     // failed SILENTLY the first time, and a console trace is the cheapest oracle there is.
     console.warn("[auq-probe] assistant finalized", {
       blocks: content.length,
-      names: content.map((b: any) => b?.name).filter(Boolean),
+      names: content.map((b: RawContentBlock | null) => b?.name).filter(Boolean),
       auqSeen: !!auqUse,
       built: !!fromTranscript,
     });
@@ -227,20 +224,7 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
         ledgerEnqueue(sessionId, op.text);
         useMessageDeliveryStore.getState().confirm(sessionId, op.text);
       } else if (op.op === "popAll") {
-        // B147: CC pulled its whole queue back into its input line - nothing went in; the tray lets go
-        // and the T1855 unsent card takes over.
-        setMessages((prev) => {
-          const ids = new Set(poppedQueuedIds(prev, op.text));
-          if (!ids.size) return prev;
-          let next = prev;
-          for (const m of prev) {
-            if (!ids.has(m.id)) continue;
-            ledgerRemove(sessionId, messageText(m));
-            useMessageDeliveryStore.getState().markUnsent(m.id, { afterQueue: true });
-            next = releaseQueued(next, next.indexOf(next.find((x) => x.id === m.id)!), false);
-          }
-          return next;
-        });
+        onPopAll(sessionId, tab.tabId, op.text, setMessages); // B147 / B621: use-stop-draft.ts
         return;
       } else {
         const text = op.op === "remove" ? op.text : ledgerDequeue(sessionId);
@@ -455,7 +439,7 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
     const owed = owedResult(turnSignal(tab.tabId, { kind: "transcriptRecord", record: "result", now: Date.now() }));
     const startedAt = owed ? null : turnStart;
     const usageText = usage && (usage.inputTokens || usage.outputTokens)
-      ? ` · ↑${formatTokensShort(usage.inputTokens)} ↓${formatTokensShort(usage.outputTokens)}`
+      ? ` · ↑${formatTokensCompact(usage.inputTokens)} ↓${formatTokensCompact(usage.outputTokens)}`
       : "";
     // s839: CC's footer is `✻ Brewed for 24s · done 5:46 PM`; the done time is kept.
     const now = Date.now();

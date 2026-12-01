@@ -120,6 +120,39 @@ export function captureComposer(tabId: string): ComposerCarry {
   };
 }
 
+// B724 (report 2026-11-30-1841): tab ids used to restart at `tab-1` on every start of Mizar, so a
+// new pane took the id - and the draft - of a pane of the previous run. Ids now carry the run (see
+// tabsStore's newTabId); what an earlier run left is either carried by a restore or dropped at start.
+
+/** Drop every draft and stash whose tab is not in `keep` (the tab ids the recovery snapshot will
+ *  restore). Called once at start, before any pane of this run exists. */
+export function pruneStaleDrafts(keep: Set<string>): void {
+  try {
+    const store = window.localStorage;
+    const stale: string[] = [];
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i);
+      if (!key) continue;
+      const id = key.startsWith(DRAFT_PREFIX) ? key.slice(DRAFT_PREFIX.length) : key.startsWith(STASH_PREFIX) ? key.slice(STASH_PREFIX.length) : null;
+      if (id !== null && !keep.has(id)) stale.push(key);
+    }
+    stale.forEach((k) => store.removeItem(k));
+  } catch {
+    // best-effort
+  }
+}
+
+/** A restored pane's composer from the previous run, taken off its old tab id (nothing when the
+ *  pane had no draft or stash). The restore hands it to `openTab`, which puts it under the new id. */
+export function carryFromPreviousRun(oldTabId: string | undefined): ComposerCarry | undefined {
+  if (!oldTabId) return undefined;
+  const draft = readDraft(oldTabId);
+  const stash = readStash(oldTabId);
+  if (!draft && !stash.length) return undefined;
+  clearDrafts(oldTabId);
+  return { draft, stash, attachments: [] };
+}
+
 /** Put a captured composer under a (new) pane's tab id. */
 export function restoreComposer(tabId: string, carry: ComposerCarry): void {
   if (carry.draft) writeDraft(tabId, carry.draft);

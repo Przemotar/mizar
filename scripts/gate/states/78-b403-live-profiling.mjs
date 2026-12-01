@@ -2,9 +2,11 @@
 // happens in my live work"). Settings > Interface has "Allow live profiling" on Windows (WebView2's
 // DevTools port at the next start) and not on the Mac (WKWebView has none); the switch reads its
 // state from the backend and writes it back. Both themes.
+// O0067 (his pick 27.11): "Add the mizar command to PATH" on both, off by default, written back the same way.
 import { step, settle } from "../harness.mjs";
 
-const INIT = "window.__b403Profiling = false;";
+// B697: a public build (the recorder not built in) shows "Record performance on this computer", off.
+const INIT = "window.__b403Profiling = false; window.__pathCommand = false; window.__mockRecording = { built_in: false, on: false };";
 
 for (const [theme, platform] of [["dark", "win"], ["light", "mac"]]) {
   await step(`403-live-profiling-${platform}-${theme}`, {
@@ -23,6 +25,24 @@ for (const [theme, platform] of [["dark", "win"], ["light", "mac"]]) {
         return { shown: Boolean(label), checked: sw?.getAttribute("aria-checked") ?? null };
       });
       console.log(`    b403 ${platform} ${theme}: ${JSON.stringify(row)}`);
+      const flip = (re) =>
+        p.evaluate((src) => {
+          const label = [...document.querySelectorAll(".lc-set-label")].find((l) => new RegExp(src).test(l.textContent ?? ""));
+          const sw = label?.closest(".lc-set-toggle")?.querySelector("[role='switch']");
+          const before = sw?.getAttribute("aria-checked") ?? null;
+          sw?.click();
+          return before;
+        }, re.source);
+      const mizarBefore = await flip(/Add the mizar command to PATH/);
+      await settle(p, 300);
+      const mizar = await p.evaluate(() => window.__pathCommand);
+      console.log(`    o0067 ${platform} ${theme}: before ${mizarBefore}, set ${mizar}`);
+      if (mizarBefore !== "false" || mizar !== true) throw new Error(`o0067: the mizar switch is missing, not off by default, or did not write 'on' (${mizarBefore}, ${mizar})`);
+      const recBefore = await flip(/Record performance on this computer/);
+      await settle(p, 300);
+      const rec = await p.evaluate(() => window.__recordingSet);
+      console.log(`    b697 ${platform} ${theme}: before ${recBefore}, set ${rec}`);
+      if (recBefore !== "false" || rec !== true) throw new Error(`b697: the recorder switch is missing, not off by default, or did not write 'on' (${recBefore}, ${rec})`);
       if (platform === "mac") {
         if (row.shown) throw new Error("b403: the profiling switch is shown on the Mac (WKWebView has no DevTools port)");
         return;

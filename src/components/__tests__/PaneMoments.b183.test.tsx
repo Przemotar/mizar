@@ -159,9 +159,9 @@ describe("B183 (3) - the warm glow melts when he picks the pane up", () => {
 describe("B183 (1) - the landing light", () => {
   it("a jump (landOn) lights the pane; a second jump replays it with the other face", () => {
     finished("l1");
-    noteSeen("l1", Date.now() + 1); // B241: a seen pane (an unseen one is warm, which has no light)
     const t = tab("l1");
     useTabsStore.setState({ tabs: [t] });
+    noteSeen("l1", Date.now() + 1); // B241: a seen pane (an unseen one is warm, which has no light)
     render(pane(t, true));
     expect(root("l1").classList.contains("lc-pane-arrived")).toBe(false);
     act(() => useTabsStore.getState().landOn("l1"));

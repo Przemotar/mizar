@@ -43,7 +43,7 @@ import type { Tab } from "@/stores/tabsStore";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { useQueueStore } from "@/stores/queueStore";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
-import { resetStoresBetweenTests } from "@/test-utils/reset-stores";
+import { resetStoresBetweenTests } from "@/__tests__/helpers/reset-stores";
 import { COMPOSER_SELECTOR } from "@/lib/testids";
 
 // s837 point 26: a send marks the tab BUSY in the shared activity store, and a busy pane queues the

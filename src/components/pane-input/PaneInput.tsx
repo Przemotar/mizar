@@ -1,4 +1,5 @@
 import { useFileDropOverStore } from "@/lib/app-shell/file-drop-over";
+import { useColdSendStore } from "@/lib/cold-send";
 import { EscConfirmCard } from "./EscConfirmCard";
 import { Plus } from "lucide-react";
 import { memo, useState, useRef, useEffect, useMemo } from "react";
@@ -41,6 +42,7 @@ import {
   useBroadcastBanner,
   useNarrowComposer,
   useInsertPrompt,
+  useComposerSendRunner,
 } from "./use-composer-effects";
 import { makePasteHandlers } from "./paste";
 import { renderBroadcastBanner } from "./ComposerOverlays";
@@ -49,6 +51,7 @@ import {
   renderPlusMenu,
   renderQuestionLock,
   renderSendRefusal,
+  renderColdSendLine,
   renderStashChip,
 } from "./ComposerNotices";
 import { renderWaitingRoom } from "./WaitingRoom";
@@ -73,6 +76,8 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   // s841 point 8: the ONE reason a send is refused (an open question menu; its CR would answer it).
   // The text stays; the refusal clears itself when the menu is gone.
   const [sendRefusal, setSendRefusal] = useState<string | null>(null);
+  // B635: the cold-cache line of this pane (its first Enter showed it)
+  const coldLine = useColdSendStore((s) => s.shown[tab.tabId]);
   /** How many drafts this pane has put aside with Ctrl+S. */
   const [stashDepth, setStashDepth] = useState(() => stashCount(tab.tabId));
   // T1756: this session's waiting room (thoughts parked while busy or asked), keyed by session id.
@@ -256,6 +261,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
     setEditingQueued,
     setHistoryOffset,
   });
+  useComposerSendRunner(tab.tabId, send, Boolean(relayTo)); // B621 / B622: a held command, a Retry
 
   // T1756: park what is in the field (it joins the room; nothing is sent). L16: its attachments too,
   // REMOVED from the composer queue in the same step (else the next send takes them).
@@ -446,6 +452,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
       {renderStashChip({ tab, stashDepth, setStashDepth, setText, inputRef })}
       {renderEditingQueuedBanner(Boolean(editingQueued), cancelQueuedEdit)}
       {renderSendRefusal(sendRefusal)}
+      {renderColdSendLine(coldLine)}
       <div className="lc-input-line">
         {/* T1782: the `+` button (MEASURED: it called a prop no caller passed, so it did nothing) opens
             the two things the composer can do. */}

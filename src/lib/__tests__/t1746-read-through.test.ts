@@ -7,7 +7,7 @@
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { isAwaitingUser } from "@/lib/attention";
-import { rightPaneMode, isNarrowWindow, NARROW_BREAKPOINT_PX } from "@/lib/narrow-layout";
+import { rightPaneMode, NARROW_BREAKPOINT_PX } from "@/lib/narrow-layout";
 import { parseImageRefLine, imageBlockToRef, isImagePath, fileName } from "@/lib/image-record";
 import { parseBashEditDiff } from "@/lib/bash-edit-diff";
 import {
@@ -15,7 +15,7 @@ import {
   resetUnrenderedFieldLog,
 } from "@/lib/tool-result-fields";
 import { noteSessionCwd, getSessionCwd, resetSessionCwds } from "@/lib/session-cwd";
-import { diskAgentStatus, sortDiskAgents, ageLabel } from "@/lib/subagent-disk-state";
+import { sortDiskAgents } from "@/lib/subagent-disk-state";
 import type { SubagentEntry } from "@/lib/subagent-view";
 
 // ---------------------------------------------------------------------------
@@ -53,10 +53,6 @@ describe("item 8 — awaiting-user cannot be true while a turn is running", () =
 // item 5 — the narrow-window rule
 // ---------------------------------------------------------------------------
 describe("item 5 — the right pane stops taking a column on a narrow window", () => {
-  it("overlays at the minWidth the app ships with (720)", () => {
-    expect(rightPaneMode(720)).toBe("overlay");
-    expect(isNarrowWindow(720)).toBe(true);
-  });
 
   it("overlays at half of a 1512 pt screen (756) — the size he tiles to", () => {
     expect(rightPaneMode(756)).toBe("overlay");
@@ -79,10 +75,10 @@ describe("item 5 — the right pane stops taking a column on a narrow window", (
 describe("item 9 — an image record becomes an image, not a text box", () => {
   it("parses the `[Image: source: <path>]` row (3 in the s832 transcript)", () => {
     const ref = parseImageRefLine(
-      "[Image: source: /Users/operator/.claude/image-cache/e6274133-7b11-46de-a75e-cc913844af9b/1.png]",
+      "[Image: source: /mock/operator/.claude/image-cache/e6274133-7b11-46de-a75e-cc913844af9b/1.png]",
     );
     expect(ref?.path).toBe(
-      "/Users/operator/.claude/image-cache/e6274133-7b11-46de-a75e-cc913844af9b/1.png",
+      "/mock/operator/.claude/image-cache/e6274133-7b11-46de-a75e-cc913844af9b/1.png",
     );
     // The caption is the FILE NAME, never the record text (the card is explicit about this).
     expect(ref?.caption).toBe("1.png");
@@ -132,7 +128,7 @@ describe("item 13 — the files a Bash command edited", () => {
       },
     ],
     moreFiles: 0,
-    changedFiles: ["/Users/.../sync-turns"],
+    changedFiles: ["/mock/.../sync-turns"],
   };
 
   it("renders one row per file, with its counts and the deleted flag", () => {
@@ -246,52 +242,14 @@ describe("item 14 — the disk source's state claims", () => {
     stopped_by_user: false,
   };
 
-  it("reports 'stopped' only when the sidecar actually says so (1 of the 4 s832 sidecars)", () => {
-    expect(diskAgentStatus({ ...base, stopped_by_user: true }, 1_000_000).state).toBe("stopped");
-    expect(diskAgentStatus(base, 1_000_000).state).not.toBe("stopped");
-  });
 
-  it("a sidecar with no transcript yet is 'dispatched', never 'finished'", () => {
-    const s = diskAgentStatus({ ...base, has_transcript: false }, 1_000_000);
-    expect(s.state).toBe("dispatched");
-  });
 
-  it("a recent write reads as writing; an old one states its AGE and refuses a verdict", () => {
-    expect(diskAgentStatus(base, 1_000_000 + 10_000).state).toBe("active");
-    const quiet = diskAgentStatus(base, 1_000_000 + 3_600_000);
-    expect(quiet.state).toBe("quiet");
-    expect(quiet.label).toBe("quiet · 1h");
-    expect(quiet.detail).toContain("not a claim that the agent finished");
-  });
 
-  // s835 (owner, live): the active row said only "writing · Ns ago" — the age of the LAST write,
-  // which resets every time the agent writes, so it read like a timer restarting from zero.
-  it("an active row leads with elapsed since the agent STARTED, and labels the write age as such", () => {
-    const started = 1_000_000 - 7 * 60_000; // first line 7 minutes before the last one
-    const s = diskAgentStatus({ ...base, first_activity_ms: started }, 1_000_000 + 10_000);
-    expect(s.label).toContain("started 7m ago");
-    expect(s.label).toContain("last write 10s ago");
-    expect(s.detail).toContain("FIRST line");
-  });
 
-  it("without a first timestamp it claims no start time instead of inventing one", () => {
-    const s = diskAgentStatus(base, 1_000_000 + 10_000);
-    expect(s.label).not.toContain("started");
-    expect(s.label).toContain("last write 10s ago");
-  });
 
-  it("an unknown timestamp renders '?' rather than 1970", () => {
-    expect(diskAgentStatus({ ...base, last_activity_ms: null }, 1_000_000).label).toBe("?");
-  });
 
   it("newest write first", () => {
     const older = { ...base, agent_id: "old", last_activity_ms: 1 };
     expect(sortDiskAgents([older, base]).map((e) => e.agent_id)).toEqual([base.agent_id, "old"]);
-  });
-
-  it("age labels are compact and never negative", () => {
-    expect(ageLabel(45_000)).toBe("45s");
-    expect(ageLabel(12 * 60_000)).toBe("12m");
-    expect(ageLabel(-5)).toBe("0s");
   });
 });

@@ -289,6 +289,23 @@ for (const theme of ["dark", "light"]) {
       },
     });
   }
+  // B690: Mizar started from cargo's deps folder (no session host beside it) says so in the same row,
+  // stacked under the Claude Code version banner - both readable, nothing under the caption buttons.
+  await step(`79d-b690-launch-warning-win-${theme}`, {
+    theme,
+    platform: "win",
+    width: 1512,
+    height: 900,
+    extraInit:
+      `window.__mockLiveCatalog = { ccVersion: "9.9.999", catalog: null, error: null };` +
+      `window.__mockLaunchWarning = "Mizar was started from cargo's build folder (/mock/repo/src-tauri/target/release/deps), where the session host is not built beside it: sessions run without it and end when Mizar closes. Start /mock/repo/src-tauri/target/release/claude-launcher instead.";`,
+    drive: async (p) => {
+      await settle(p, 800);
+      await mustSee(p, "[data-testid='launch-warning-banner']", "the deps-folder warning");
+      await mustSee(p, "[data-testid='cc-version-banner']", "the Claude Code version banner beside it");
+      await b207BannerClear(p);
+    },
+  });
   // B211 (owner pick A, 2026-10-18): with the banner up over open panes the caption buttons sit flat
   // on the banner's row, in its colour - no notch box hanging below it; the corner pane is ordinary.
   await step(`79c-b211-banner-over-panes-win-${theme}`, {

@@ -21,7 +21,8 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MessageSquare } from "lucide-react";
 import { visibleDiff, type DiffItem, type DiffRow, type FileDiff } from "@/lib/new-diff";
-import { clockOfMs, hunkOf, lineLabel, linesOf, placeComments, rowAnchor, sortLineOf, type CommentSide, type ReviewComment } from "@/lib/review-comments";
+import { hunkOf, lineLabel, linesOf, placeComments, rowAnchor, sortLineOf, type CommentSide, type ReviewComment } from "@/lib/review-comments";
+import { clockOf } from "@/lib/session-changes";
 import { formatShortcut } from "@/lib/platform-keys";
 import { useReviewStore, type ReviewEditor } from "@/stores/reviewStore";
 
@@ -49,7 +50,7 @@ function CommentCard({ c, sessionId, note }: { c: ReviewComment; sessionId: stri
       <div className="lc-rv-ch">
         <b>You</b>
         <span>
-          {sent ? `sent ${clockOfMs(c.sentAt!)}` : "draft"} · {where(c.side, c.start, c.end)}
+          {sent ? `sent ${clockOf(c.sentAt!)}` : "draft"} · {where(c.side, c.start, c.end)}
           {note ? ` · ${note}` : ""}
         </span>
         <span className="lc-repo-sp" />

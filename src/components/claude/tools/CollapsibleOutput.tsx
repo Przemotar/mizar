@@ -7,6 +7,7 @@ import { useContext, useState, type ReactNode } from "react";
 import { ExpandCaret } from "@/components/ui/icons";
 import { ToolOutputExpandedContext } from "./tool-output-context";
 import { parsePersistedOutput } from "@/lib/persisted-output";
+import { formatTokensCompact } from "@/lib/statusline-bridge";
 
 const INLINE_THRESHOLD = 3;
 
@@ -22,7 +23,7 @@ function pluralLinii(n: number): string {
 function formatKb(content: string): string {
   const bytes = new TextEncoder().encode(content).length;
   const tok = Math.round(bytes / 3.5);
-  const tokLabel = tok < 1000 ? `~${tok} tok` : `~${(tok / 1000).toFixed(1)}k tok`;
+  const tokLabel = `~${formatTokensCompact(tok)} tok`;
   if (bytes < 1024) return `${bytes} B · ${tokLabel}`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} kB · ${tokLabel}`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB · ${tokLabel}`;

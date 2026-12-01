@@ -67,6 +67,11 @@ const OPTION_RE = /^(\s*)([>❯]?)\s*(\d+)\.\s+(.*\S)\s*$/;
 // (`❯ 1 yes, 3 yes, ...`) has one space and is never an option.
 const CARET_OPTION_RE = /^(\s*)([>❯])\s*(\d+)(?:[.)]\s+|\s{2,})(.*\S)\s*$/;
 
+/** I0019: a numbered option row of any Claude Code menu (`❯ 2. Label`): its number, label and caret. */
+export function optionRow(line: string): { n: number; label: string; selected: boolean } | null {
+  const m = OPTION_RE.exec(line);
+  return m ? { n: Number(m[3]), label: m[4]!, selected: m[2] !== "" } : null;
+}
 /** An option row by either shape (the dotted one first — it is the common case). */
 function matchOptionRow(line: string): RegExpMatchArray | null {
   const l = stripQuoteBar(line);

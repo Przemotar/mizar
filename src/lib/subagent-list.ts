@@ -219,23 +219,6 @@ export function mergeAgentReports(
   return out;
 }
 
-/**
- * s841 point 2 - is a DISPATCH still running? After `--resume`, "no closing record" is not evidence of
- * life (the record would have come from a dead process). Two sources decide, in order:
- *   1. CC's own agents strip (`lib/pty-agents`) while on screen: listed = running, not listed = not.
- *   2. The subagent's own transcript (`last_activity_ms`) written within `staleWindowMs` (10 min, s836).
- * Neither -> UNKNOWN with the reason, never shown as running and never dropped.
- */
-export type DispatchState = "active" | "unknown";
-
-export interface DispatchVerdict {
-  /** the `Agent`/`Task` tool_use id */
-  id: string;
-  state: DispatchState;
-  /** why, in the words the row's tooltip shows */
-  reason: string;
-}
-
 /** One row of Claude Code's agents strip, reduced to what the match needs. */
 export interface StripRowLike {
   type: string;
@@ -257,61 +240,3 @@ export function stripRowMatchesDispatch(row: StripRowLike, agent: ActiveSubagent
   return longer.startsWith(shorter);
 }
 
-export function classifyDispatches(args: {
-  dispatches: ActiveSubagent[];
-  /** Claude Code's own strip rows, or `null` when it is not drawing one. */
-  stripRows: StripRowLike[] | null;
-  /** newest write of each dispatch's own transcript, epoch ms (`null`/absent = never seen). */
-  lastWriteById: Record<string, number | null | undefined>;
-  now: number;
-  staleWindowMs: number;
-}): DispatchVerdict[] {
-  const { dispatches, stripRows, lastWriteById, now, staleWindowMs } = args;
-  return dispatches.map((agent) => {
-    if (stripRows) {
-      const listed = stripRows.some((row) => stripRowMatchesDispatch(row, agent));
-      return listed
-        ? { id: agent.id, state: "active" as const, reason: "Claude Code's agents strip lists it as running." }
-        : {
-            id: agent.id,
-            state: "unknown" as const,
-            reason:
-              "Claude Code's agents strip is on screen and does not list it, and no completion " +
-              "record closed it. Unknown, not running.",
-          };
-    }
-    const last = lastWriteById[agent.id];
-    if (typeof last === "number" && last > 0) {
-      const silentMs = Math.max(0, now - last);
-      if (silentMs <= staleWindowMs) {
-        return {
-          id: agent.id,
-          state: "active" as const,
-          reason: `Its own transcript was written ${Math.round(silentMs / 1000)} s ago.`,
-        };
-      }
-      return {
-        id: agent.id,
-        state: "unknown" as const,
-        reason: `No completion record, and its transcript has not been written for ${Math.round(
-          silentMs / 60000,
-        )} min. Unknown, not running.`,
-      };
-    }
-    // Nothing on disk yet: normal for a fresh dispatch; an old one with no transcript is gone.
-    const ageMs = Math.max(0, now - agent.startedAt);
-    if (ageMs <= staleWindowMs) {
-      return {
-        id: agent.id,
-        state: "active" as const,
-        reason: "Dispatched just now; Claude Code writes its transcript within about a second.",
-      };
-    }
-    return {
-      id: agent.id,
-      state: "unknown" as const,
-      reason:
-        "No completion record, no agents strip and no transcript of its own. Unknown, not running.",
-    };
-  });
-}

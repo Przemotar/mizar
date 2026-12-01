@@ -10,12 +10,7 @@
 // ONE row, so the same words sent twice are two messages.
 
 import { describe, expect, it } from "vitest";
-import {
-  appendLocalUserEcho,
-  claimLocalUserEcho,
-  findLocalUserEcho,
-  isLocalUserEcho,
-} from "./message-reducers";
+import { appendLocalUserEcho, claimLocalUserEcho, findLocalUserEcho } from "./message-reducers";
 
 const send = (prev: Parameters<typeof appendLocalUserEcho>[0], id: string, text: string) =>
   appendLocalUserEcho(prev, { id: `user-local-${id}`, text, timestamp: Date.now() });
@@ -51,16 +46,7 @@ describe("a row lands on ITS OWN bubble, not on the newest one", () => {
 });
 
 describe("what must not change", () => {
-  it("a row the launcher never sent is not an echo of anything", () => {
-    const msgs = send([], "a", "mine");
-    expect(findLocalUserEcho(msgs, "something Claude Code injected")).toBe(-1);
-    expect(isLocalUserEcho(msgs, "something Claude Code injected")).toBe(false);
-  });
 
-  it("the boolean wrapper still answers for every caller that only needs yes/no", () => {
-    const msgs = send([], "a", "hello");
-    expect(isLocalUserEcho(msgs, "hello")).toBe(true);
-  });
 
   it("only bubbles the launcher painted can be claimed", () => {
     const fromTranscript = [

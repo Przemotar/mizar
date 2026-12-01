@@ -2,13 +2,16 @@
 //
 // B437: a row with an activity line draws it under line 1 (and says so on the row, for the CSS);
 // a quiet row stays one line and line 1 keeps every part it had.
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { render, cleanup, act } from "@testing-library/react";
 import { useActivityLineStore } from "@/stores/activityLineStore";
-import { SessionRowList } from "../sidebar/SidebarSessions";
+import { SessionInbox } from "../sidebar/SessionInbox";
+import { useInboxStore } from "@/stores/inboxStore";
 import type { Tab } from "@/stores/tabsStore";
 
 afterEach(cleanup);
+// B628: the working rows sit in the Inbox's "N working" fold - opened, so they are drawn
+beforeEach(() => useInboxStore.setState({ open: { working: true, settled: false } }));
 
 const tab = (id: string): Tab => ({
   tabId: id,
@@ -23,7 +26,7 @@ const tab = (id: string): Tab => ({
 describe("B437 - the second line while it matters", () => {
   it("a working row: the tool and its argument, under the row's own line", () => {
     const { container } = render(
-      <SessionRowList
+      <SessionInbox
         rows={[
           { tab: tab("a"), state: "working", minimized: false, attention: { kind: "working", ageMs: 13_000, label: "working 0:13", title: "" }, activity: { tool: "Bash", text: "pnpm test --filter auth", textKind: "arg" } },
           { tab: tab("b"), state: "idle", minimized: false, attention: { kind: "quiet", ageMs: null, label: "idle", title: "" }, activity: null },
@@ -44,7 +47,7 @@ describe("B437 - the second line while it matters", () => {
   it("a row reads its own tab's facts from the store (a tool call re-renders that row)", () => {
     useActivityLineStore.setState({ byTab: {} });
     const { container } = render(
-      <SessionRowList rows={[{ tab: tab("c"), state: "working", minimized: false, attention: { kind: "working", ageMs: 1000, label: "working 0:01", title: "" }, pane: { lastActivityTs: 0, lastEndTurnTs: 0, lastUserInputTs: 0 } }]} color={() => "#888"} />,
+      <SessionInbox rows={[{ tab: tab("c"), state: "working", minimized: false, attention: { kind: "working", ageMs: 1000, label: "working 0:01", title: "" }, pane: { lastActivityTs: 0, lastEndTurnTs: 0, lastUserInputTs: 0 } }]} color={() => "#888"} />,
     );
     const actText = () => container.querySelector("[data-testid='sidebar-session-act']")?.textContent;
     expect(actText()).toBe("thinking…");

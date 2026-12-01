@@ -173,25 +173,8 @@ pub(crate) fn split_progress_chunks(buf: &str) -> Vec<&str> {
 
 // ---- gh -----------------------------------------------------------------------------------------
 
-/// `line` without terminal colour codes (`ESC [ ... letter`): gh bolds the code when it thinks it
-/// talks to a terminal.
-pub(crate) fn strip_ansi(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut chars = line.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '\u{1b}' && chars.peek() == Some(&'[') {
-            chars.next();
-            for d in chars.by_ref() {
-                if d.is_ascii_alphabetic() {
-                    break;
-                }
-            }
-            continue;
-        }
-        out.push(c);
-    }
-    out
-}
+// gh bolds the code when it thinks it talks to a terminal: its colour codes go first.
+pub(crate) use crate::pty_transcript::strip_ansi;
 
 /// The code in gh's "! First copy your one-time code: 8F3C-21AB".
 pub(crate) fn parse_one_time_code(line: &str) -> Option<String> {

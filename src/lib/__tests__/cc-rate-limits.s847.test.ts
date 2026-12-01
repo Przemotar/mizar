@@ -93,22 +93,42 @@ describe("T1775 — one number on screen, one named source", () => {
     expect(q.fiveHour.source).toBe("usage-api");
   });
 
-  it("a stale reading with nothing else is SHOWN, marked, with its age", () => {
+  it("a stale reading under an hour old with nothing else is SHOWN, marked, with its age", () => {
     const q = resolveAppQuota({
       usage: null,
-      rateLimits: { ...CC, stale: true, age_seconds: 4_000 },
+      rateLimits: { ...CC, at: new Date(NOW - 1_800_000).toISOString(), stale: true, age_seconds: 1_800 },
       now: NOW,
     });
     expect(q.fiveHour.pct).toBe(46);
     expect(q.fiveHour.label).toBe("~46%");
     expect(q.fiveHour.source).toBe("cc-rate-limits-stale");
-    expect(q.fiveHour.title).toContain("1h ago"); // the file's own age, not "just now"
+    expect(q.fiveHour.title).toContain("30m ago"); // the file's own age, not "just now"
     // ...and NOT the endpoint's "the last refresh FAILED" sentence: nothing failed here, the
     // session that wrote the file simply ended.
     expect(q.fiveHour.title).not.toContain("last refresh FAILED");
-    const merged = mergeCcRateLimits(null, { ...CC, stale: true, age_seconds: 4_000 })!;
+    const merged = mergeCcRateLimits(null, { ...CC, at: new Date(NOW - 1_800_000).toISOString(), stale: true, age_seconds: 1_800 }, NOW)!;
     expect(merged.stale).toBe(true);
-    expect(merged.age_seconds).toBe(4_000);
+    expect(merged.age_seconds).toBe(1_800);
+  });
+
+  // mizar-7d-stale (his report 27.11): a day-old 98 % from a closed session read as current while a
+  // live Claude Code said 37 %. Past an hour the reading is not the figure: `?`, and the tooltip says
+  // the last figure, its age and how to get a live one.
+  it("a stale reading over an hour old is not the figure: `?`, the last figure, its age and the switch", () => {
+    const dayOld = { ...CC, at: new Date(NOW - 86_400_000).toISOString(), stale: true, age_seconds: 86_400, seven_day_pct: 98 };
+    const off = { available: false, off: true, reason: "the usage request is off", five_hour_pct: null, five_hour_resets_at: null, seven_day_pct: null, seven_day_resets_at: null, age_seconds: null, stale: false };
+    for (const usage of [null, off]) {
+      const q = resolveAppQuota({ usage, rateLimits: dayOld, now: NOW });
+      expect(q.sevenDay.pct).toBeNull();
+      expect(q.sevenDay.label).toBe("?");
+      expect(q.sevenDay.title).toContain("98%");
+      expect(q.sevenDay.title).toContain("1d ago");
+      expect(q.sevenDay.title).toContain("Usage figures from Anthropic");
+      expect(q.fiveHour.label).toBe("?");
+    }
+    // the file's own age may lag: the reading's instant decides as well
+    const q = resolveAppQuota({ usage: null, rateLimits: { ...dayOld, age_seconds: 5 }, now: NOW });
+    expect(q.sevenDay.label).toBe("?");
   });
 
   it("a FRESH reading is unmarked and ageless — the live case is untouched", () => {

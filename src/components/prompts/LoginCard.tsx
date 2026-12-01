@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { AuqMenu } from "@/lib/pty-auq";
 import type { SignedOut } from "@/stores/loginStore";
+import { isAnthropicSignInUrl } from "@/lib/cc-login";
 import { openUrl } from "@/lib/tauri";
 
 interface Props {
@@ -45,7 +46,9 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
   }, [step]);
 
   if (!menu && !signedOut) return null;
-  const url = menu?.login?.url;
+  // SEC E: the card opens or copies only an Anthropic sign-in address (the parser drops any other).
+  const url = menu?.login?.url && isAnthropicSignInUrl(menu.login.url) ? menu.login.url : undefined;
+  const foreignHost = menu?.login?.foreignHost;
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.target instanceof HTMLInputElement) return;
@@ -116,7 +119,8 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
         )}
         {step === "method" && menu && (
           <>
-            <div className="lc-auq-question">Select login method</div>
+            {/* B698: a second-level menu (Console, 3rd-party platforms) brings its own question */}
+            <div className="lc-auq-question">{menu.header || "Select login method"}</div>
             {menu.preamble && <div className="lc-auq-note">{menu.preamble}</div>}
             <div className="lc-auq-options">
               {menu.options.map((o, pos) => (
@@ -143,9 +147,11 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
         {(step === "browser" || step === "finishing") && menu && (
           <>
             <div className="lc-auq-question">Finish signing in in your browser</div>
-            <div className="lc-auq-note">
-              Claude Code opened the sign-in page. If the page shows a code, paste it here.
-            </div>
+            {!foreignHost && (
+              <div className="lc-auq-note">
+                Claude Code opened the sign-in page. If the page shows a code, paste it here.
+              </div>
+            )}
             {url && (
               <div className="lc-login-url-row">
                 <pre className="lc-auq-file lc-login-url" data-testid="login-url" title={url}>
@@ -175,6 +181,12 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
                 >
                   Open
                 </button>
+              </div>
+            )}
+            {foreignHost && (
+              <div className="lc-auq-reason" role="alert" data-testid="login-foreign-url">
+                The sign-in address on the terminal goes to {foreignHost}, not to Anthropic, so Mizar does not open or
+                copy it. Sign in from the terminal only if you trust that address.
               </div>
             )}
             {step === "browser" ? (
@@ -223,7 +235,7 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
           {!menu
             ? "Enter sends /login to this session"
             : step === "method"
-              ? "↑↓ or 1–3 · Enter chooses · Esc cancels the login"
+              ? `↑↓ or 1–${menu.options.length} · Enter chooses · Esc cancels the login`
               : step === "browser"
                 ? "Paste the code, then Enter · Esc cancels the login"
                 : ""}

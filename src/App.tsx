@@ -2,6 +2,8 @@
 // window) and the main window's layout. B83: the behaviour lives in lib/app-shell/ (shortcuts, the
 // close guard, file drop, theme, session bridges, window / backend events) and components/app/.
 
+import { ProfilerWindow } from "@/components/profiler/ProfilerWindow";
+import { startIpcFeedResponder } from "@/lib/profiler-ipc-feed";
 import { useEffect, useState, useCallback, lazy, Suspense } from "react";
 import { Group as PanelGroup, Panel, Separator as PanelResizeHandle } from "react-resizable-panels";
 import { ReportDialogHost } from "./components/modals/ReportDialog";
@@ -11,7 +13,8 @@ import { SystemPromptEditorHost } from "@/components/modals/SystemPromptEditor";
 import { ModelPicker } from "@/components/pane-input/ModelPicker";
 import { EffortPicker } from "@/components/pane-input/EffortPicker";
 import { ClaudeMissingGate } from "@/components/app/ClaudeMissingGate";
-import { CcVersionBanner } from "@/components/app/CcVersionBanner";
+import { CcVersionBanner, LaunchWarningBanner } from "@/components/app/CcVersionBanner";
+import { InAppNotices } from "@/components/app/InAppNotices";
 import { LiveProfilingBanner } from "@/components/app/LiveProfilingBanner";
 import { CrashRecoveredBanner } from "@/components/app/CrashRecoveredBanner";
 import { StallNotice } from "@/components/app/StallNotice";
@@ -49,6 +52,7 @@ import { bindWindowFocus, useWindowFocusStore } from "@/stores/windowFocusStore"
 import { startAppHiddenWatch } from "@/lib/app-hidden";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { isSessionTab, useTabsStore } from "@/stores/tabsStore";
+import { pruneDraftsAtStart } from "@/lib/draft-prune";
 import { startAutoCheck } from "@/stores/releaseUpdateStore";
 import { useGlobalShortcuts } from "@/lib/app-shell/global-shortcuts";
 import { useWindowCloseGuard } from "@/lib/app-shell/use-window-close-guard";
@@ -122,6 +126,14 @@ export default function App() {
       </>
     );
   }
+  if (route.kind === "profiler") {
+    return (
+      <>
+        <UiDriverBridge />
+        <ProfilerWindow />
+      </>
+    );
+  }
   if (route.kind === "ptydebug") {
     return (
       <>
@@ -169,8 +181,11 @@ function MainShell() {
   // B378: the idle /exit of background sessions runs from the main window's start, whatever the
   // sidebar shows (lib/idle-background.ts).
   useEffect(() => startIdleBackgroundExit(), []);
+  useEffect(() => pruneDraftsAtStart(), []); // B724: a previous run's drafts, main window only
   // B461: a pane whose session was resumed elsewhere lets go when its turn has ended.
   useEffect(() => startPaneYield(), []);
+  // B691.3: the profiler's live IPC feed (observes only while the profiler window asks)
+  useEffect(() => startIpcFeedResponder(), []);
 
   // B216: an outside edit of agents-config.yaml shows up when the window gets focus back; the
   // palette's reload and Ctrl+Shift+R (`lc-agents-reloaded`) re-read the extras (colour, actions) too.
@@ -330,9 +345,10 @@ function MainShell() {
   });
 
   // T328: /resume opens the ResumeModal picker (spawn with --resume).
-  const [resumePickerCtx, setResumePickerCtx] = useState<{ agentId: string; tabId: string } | null>(null);
-  useWindowEvent<{ agentId: string; tabId: string } | undefined>("lc-open-resume-picker", (detail) => {
-    if (!detail?.agentId || !detail?.tabId) return;
+  // MZ-4 2b: without a tabId (the pane header's chevron, the project's menu) the picker closes no pane.
+  const [resumePickerCtx, setResumePickerCtx] = useState<{ agentId: string; tabId?: string } | null>(null);
+  useWindowEvent<{ agentId: string; tabId?: string } | undefined>("lc-open-resume-picker", (detail) => {
+    if (!detail?.agentId) return;
     setResumePickerCtx({ agentId: detail.agentId, tabId: detail.tabId });
   });
 
@@ -437,10 +453,12 @@ function MainShell() {
       )}
       <div className="flex-1 flex flex-col min-w-0">
         {/* T1856: installed Claude Code differs from the version the TUI parser was tested on. */}
-        <CcVersionBanner />
+        <CcVersionBanner /><LaunchWarningBanner />
         <LiveProfilingBanner />
         <CrashRecoveredBanner />
         <StallNotice />
+        {/* B629: a session not on screen finished or asks while Mizar is in front */}
+        <InAppNotices />
         {/* Always PanelGroup -> Panel{main}: switching between a PanelGroup and bare content changed
             the tree and unmounted the grid, which KILLED the session pane. */}
         <PanelGroup

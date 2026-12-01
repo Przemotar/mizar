@@ -72,7 +72,7 @@ vi.mock("react-virtuoso", () => ({
 
 import { StreamView } from "../stream-view/StreamView";
 import type { Tab } from "@/stores/tabsStore";
-import { flushingStreamListener } from "@/test-utils/stream-records";
+import { flushingStreamListener } from "@/__tests__/helpers/stream-records";
 
 const SESSION_ID = "sess-l19";
 const TAB: Tab = {

@@ -1,9 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  parseUsageLimitBanner,
-  resetClockFromCountdown,
-
-} from "../cc-usage-limit";
+import { parseUsageLimitBanner } from "../cc-usage-limit";
 
 /**
  * FIXTURES — the banner strings Claude Code 2.1.269 actually builds, taken from the shipped binary
@@ -104,22 +100,3 @@ describe("parseUsageLimitBanner — negative controls", () => {
   });
 });
 
-describe("resetClockFromCountdown — the one DERIVED value", () => {
-  const now = new Date(2026, 8, 12, 19, 57, 0); // local 19:57
-
-  it("turns CC's remaining-time countdown into a wall clock", () => {
-    expect(resetClockFromCountdown("0:52", now)).toBe("20:49");
-    expect(resetClockFromCountdown("3:07", now)).toBe("23:04");
-  });
-
-  it("pads and wraps past midnight", () => {
-    expect(resetClockFromCountdown("4:10", new Date(2026, 8, 12, 21, 0, 0))).toBe("01:10");
-  });
-
-  it("refuses anything that is not CC's shape rather than guessing", () => {
-    expect(resetClockFromCountdown(null, now)).toBeNull();
-    expect(resetClockFromCountdown("", now)).toBeNull();
-    expect(resetClockFromCountdown("soon", now)).toBeNull();
-    expect(resetClockFromCountdown("0:75", now)).toBeNull(); // 75 is not a minute count
-  });
-});

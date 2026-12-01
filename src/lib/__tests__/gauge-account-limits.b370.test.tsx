@@ -151,10 +151,14 @@ describe("B370 - the gauge does not follow whichever session wrote last", () => 
       alpha: reading("alpha", NOW - 400_000, 19, 40, { stale: true, age_seconds: 400 }),
       beta: reading("beta", NOW - 2000, 12, 45, { age_seconds: 2 }),
     };
-    const rl = accountLimits(by, NOW)!;
-    // 5h from the closed session (higher), 7d from the live one: the payload is as stale as its 5h
+    // mizar-7d-stale: the live session's figures win over the closed one's, even a higher one
+    const both = accountLimits(by, NOW)!;
+    expect(both.five_hour_pct).toBe(12);
+    expect(both.seven_day_pct).toBe(45);
+    expect(both.stale).toBe(false);
+    // the closed session alone: its figures, stale
+    const rl = accountLimits({ alpha: by.alpha }, NOW)!;
     expect(rl.five_hour_pct).toBe(19);
-    expect(rl.seven_day_pct).toBe(45);
     expect(rl.stale).toBe(true);
     expect(rl.age_seconds).toBe(400);
     const api = {
@@ -173,6 +177,25 @@ describe("B370 - the gauge does not follow whichever session wrote last", () => 
     const alone = resolveAppQuota({ usage: null, rateLimits: rl, now: NOW });
     expect(alone.fiveHour.source).toBe("cc-rate-limits-stale");
     expect(alone.fiveHour.label).toBe("~19%");
+  });
+
+  // mizar-7d-stale (his report 27.11): a closed session's day-old 98 % beat a live Claude Code's 37 %
+  // in the same 7-day window ("usage only grows" does not survive a reset granted inside it).
+  it("a live reading beats a closed session's higher one in the same window", () => {
+    const by = {
+      old: reading("old", NOW - 24 * H, 60, 98, { stale: true, age_seconds: 86_400 }),
+      live: reading("live", NOW - 2000, 10, 37, { age_seconds: 2 }),
+    };
+    const rl = accountLimits(by, NOW)!;
+    expect(rl.seven_day_pct).toBe(37);
+    expect(rl.five_hour_pct).toBe(10);
+    expect(rl.stale).toBe(false);
+    const q = resolveAppQuota({ usage: null, rateLimits: rl, now: NOW });
+    expect(q.sevenDay.label).toBe("37%");
+    // the closed session alone, a day old: not the figure
+    const alone = resolveAppQuota({ usage: null, rateLimits: accountLimits({ old: by.old }, NOW), now: NOW });
+    expect(alone.sevenDay.label).toBe("?");
+    expect(alone.sevenDay.title).toContain("98%");
   });
 
   it("a figure without a reset counts only while its reading is live", () => {

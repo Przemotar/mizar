@@ -206,4 +206,6 @@ export const sandboxSubagent = (p, sess = "mock-sess-3") =>
     const agent = { agent_id: "sb-worker", tool_use_id: "toolu_sb", agent_type: "general-purpose", description: "Run the long build", model: "sonnet", spawn_depth: 1, first_activity_ms: Date.now() - 60000, has_transcript: true, last_line: "Bash", stopped_by_user: false };
     Object.defineProperty(agent, "last_activity_ms", { get: () => Date.now() - 1500, enumerable: true });
     window.__mockSubagentsBySession = { ...(window.__mockSubagentsBySession ?? {}), [s]: [agent] };
+    // Perf A: the pane reads its subagents when their files change, as Claude Code's writes say
+    window.__mockFilesChanged?.();
   }, sess);

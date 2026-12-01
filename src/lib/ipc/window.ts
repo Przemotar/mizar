@@ -12,3 +12,14 @@ export async function windowFillGet(): Promise<boolean> {
 export async function windowFillSet(on: boolean): Promise<boolean> {
   return invoke<boolean>("window_fill_set", { on });
 }
+
+/** The label of the window this webview is (the UI driver's routing; "main" for the main window). */
+export async function uiDriverWindowLabel(): Promise<string | null> {
+  return invoke<string | null>("ui_driver_window_label");
+}
+
+/** B691 / B686: open an auxiliary window (or focus it) from Rust, with the main window's WebView2
+ *  arguments - a window the page builds itself gets other ones and WebView2 refuses it. */
+export async function openAuxWindow(label: string, url: string, title: string, width: number, height: number): Promise<string> {
+  return invoke<string>("open_aux_window", { label, url, title, width, height });
+}

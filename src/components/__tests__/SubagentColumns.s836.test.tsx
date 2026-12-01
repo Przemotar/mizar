@@ -120,6 +120,15 @@ describe("six rows of very different lengths", () => {
     expect(long.querySelector('[data-testid="panel-agent-kind"]')!.textContent).toBe("researcher");
   });
 
+  it("B492 / O0094: the tokens cell is bare and spelled once (248.8k); no usage read yet is empty, not 0", async () => {
+    await renderFleet();
+    expect(screen.getAllByTestId("panel-agent-tokens")[0]!.textContent).toBe("248.8k");
+    cleanup();
+    usage.mockResolvedValue({ ...(await usage()), context_tokens: 0 });
+    await renderFleet();
+    expect(screen.getAllByTestId("panel-agent-tokens")[0]!.textContent).toBe("");
+  });
+
   it("the row names the KIND, not the task", async () => {
     await renderFleet();
     expect(screen.getAllByTestId("panel-agent-kind").map((e) => e.textContent)).toEqual(

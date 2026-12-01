@@ -43,9 +43,7 @@ pub(super) async fn hold_until_cc_ready(
 /// The one screen a blind CR must never land on (see `pty::trust_dialog_refusal`): a start-up
 /// confirm dialog, whose defaulted answer is "No, exit". Read off the last 8 KB of the backlog.
 pub(super) fn trust_dialog_refusal_in(backlog: &[u8]) -> Option<String> {
-    let from = backlog.len().saturating_sub(8192);
-    let screen = pty_transcript::strip_ansi(&String::from_utf8_lossy(&backlog[from..]));
-    crate::pty::trust_dialog_refusal(&screen)
+    crate::pty::trust_dialog_refusal(&pty_transcript::screen_text(backlog, pty_transcript::SCREEN_TAIL))
 }
 
 /// The two pauses of a PTY submit.
@@ -218,20 +216,57 @@ pub(super) fn submit_bytes<W: std::io::Write + ?Sized>(
     Ok(true)
 }
 
-/// B541: the pauses of a submit that waits for its echo.
+/// B656: what an echo-confirmed submit did, for its log line (the evidence for `repaste_after`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct EchoOutcome {
+    pub enters: u32,
+    pub shown: bool,
+    pub pastes: u32,
+    /// ms from the first paste to the text showing, when it showed
+    pub echo_ms: Option<u128>,
+}
+
+/// B541 / B656: the pauses of a submit that waits for its echo and confirms its Enter.
 pub(super) struct EchoTiming {
-    /// How long one paste may take to show on the input line before it is pasted again.
+    /// How long an Enter may take to start the turn (or queue the message) before it is sent again.
     pub attempt: std::time::Duration,
-    /// After this the Enter goes anyway (the old behaviour), logged.
+    /// How long the pasted text may take to show; after this the Enter goes anyway, logged.
     pub deadline: std::time::Duration,
     pub poll: std::time::Duration,
+    /// B656: the Enters a submit sends at most (an Enter on an empty input line does nothing).
+    pub max_enters: u32,
+    /// B656: no trace of the text this long after the paste = Claude Code dropped it (measured
+    /// 2026-11-26 on 2.1.332: a kept paste showed 1.1 s late in a probe and ~3.4 s late on his
+    /// machine; a dropped one never showed in 15 s), so it is pasted once more, never sooner.
+    pub repaste_after: std::time::Duration,
 }
 
 pub(super) const ECHO_TIMING: EchoTiming = EchoTiming {
-    attempt: std::time::Duration::from_millis(1200),
+    attempt: std::time::Duration::from_millis(2000),
     deadline: std::time::Duration::from_secs(15),
     poll: std::time::Duration::from_millis(25),
+    max_enters: 3,
+    repaste_after: std::time::Duration::from_secs(6),
 };
+
+/// B656: how much of the newest output counts as "the screen just before the Enter" (a running
+/// turn redraws its spinner line about once a second, a few KB a frame).
+const RECENT_SCREEN_BYTES: usize = 32 * 1024;
+
+/// B656: an Enter took the message once a turn runs (its spinner) or it is `Queued` behind one.
+pub(crate) fn submit_started(drawn_since: &str) -> bool {
+    let drawn = pty_transcript::squash_ws(drawn_since);
+    drawn.contains(pty_transcript::RUNNING_TURN) || drawn.contains("Queued")
+}
+
+/// B655: where in the capped ring the bytes drawn since a moment start. `total_then` / `total_now`
+/// count every byte ever appended; the ring holds only the newest `ring_len` of them (at its cap
+/// it drops the oldest, so an index taken at the paste stops marking it: the slice from there was
+/// empty for good and every message was pasted again and again).
+pub(crate) fn ring_start_since(ring_len: usize, total_then: u64, total_now: u64) -> usize {
+    let since = total_now.saturating_sub(total_then);
+    ring_len - (since.min(ring_len as u64) as usize)
+}
 
 /// B541: what shows on Claude Code's input line once it took `data`: the first 40 characters of its
 /// first non-empty line, whitespace dropped (a repaint may move the cursor instead of writing spaces).
@@ -240,45 +275,77 @@ pub(super) const ECHO_TIMING: EchoTiming = EchoTiming {
 /// as the echo of a paste the attach had dropped.
 pub(crate) fn echo_needle(data: &str) -> String {
     let line = data.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
-    line.chars().filter(|c| !c.is_whitespace()).take(40).collect()
+    // B656 (review): a leading `!` turns Claude Code's input to bash mode, drawn as a mode, not text
+    let line = line.trim_start_matches('!').trim_start();
+    pty_transcript::squash_ws(line).chars().take(40).collect()
 }
 
 /// B541: does the screen drawn since the paste show it? The needle, or Claude Code's
 /// `[Pasted text #N ...]` that stands for a long paste.
 pub(crate) fn echo_seen(drawn_since: &str, needle: &str) -> bool {
-    let drawn: String = drawn_since.chars().filter(|c| !c.is_whitespace()).collect();
+    let drawn = pty_transcript::squash_ws(drawn_since);
     (!needle.is_empty() && drawn.contains(needle)) || drawn.contains("[Pastedtext")
 }
 
-/// B541 (report 2026-11-19-1029, MEASURED on 2.1.328): `claude attach` to a session just started
-/// with `--bg` draws its prompt ~1.4 s in, but what reaches it while the background session still
-/// runs its SessionStart hooks is dropped - not queued, never shown (sent 2.6 / 3.0 / 3.4 s after
-/// the attach: lost; 4 / 5 / 6 s: landed; with hooks off, 2.2 s landed). So until a session's
-/// input is confirmed once, the text is pasted, and pasted again while it does not show on the
-/// input line; the Enter follows only once it shows (or at the deadline, as before). Returns the
-/// number of pastes and whether it showed.
+/// B541 (report 2026-11-19-1029, MEASURED on 2.1.328): input sent to a session just started with
+/// `--bg` while its SessionStart hooks ran was dropped, so the text was pasted again until it
+/// showed. B656 (his screenshots 2026-11-26, MEASURED on 2.1.332 with a 6 s SessionStart hook):
+/// Claude Code mostly KEEPS that input and draws it late (1.1 s in a probe, ~3.4 s on his machine),
+/// so every re-paste after 1.2 s was a copy on its input line (3 copies, and an Enter that did not
+/// take); but it still DROPS one sometimes (QA C33 the same night: nothing in 15 s, the message
+/// lost). The text is pasted once, and once more only when no trace of it showed for
+/// `repaste_after` (6 s, past the latest late draw measured); the Enter waits for it to show (or
+/// the deadline); then the Enter itself is confirmed - a turn starts or the message is queued -
+/// and only the Enter is sent again (`retry_enter`: never for a slash command, where a second
+/// Enter picks a menu row). Returns the Enters sent and whether the text showed.
 pub(super) fn submit_until_echoed(
     write_text: &mut dyn FnMut() -> Result<(), String>,
     echoed: &mut dyn FnMut() -> bool,
     enter: &mut dyn FnMut() -> Result<(), String>,
+    started: &mut dyn FnMut() -> bool,
+    retry_enter: bool,
     timing: &EchoTiming,
-) -> Result<(u32, bool), String> {
+) -> Result<EchoOutcome, String> {
+    write_text()?;
     let t0 = std::time::Instant::now();
-    let mut pastes = 0u32;
+    let mut shown = false;
+    let mut repasted = false;
+    let mut echo_ms = None;
+    while t0.elapsed() < timing.deadline {
+        if echoed() {
+            shown = true;
+            echo_ms = Some(t0.elapsed().as_millis());
+            break;
+        }
+        if !repasted && t0.elapsed() >= timing.repaste_after {
+            repasted = true;
+            write_text()?;
+        }
+        std::thread::sleep(timing.poll);
+    }
+    let mut enters = 0u32;
     loop {
-        write_text()?;
-        pastes += 1;
-        let ta = std::time::Instant::now();
-        while ta.elapsed() < timing.attempt {
-            if echoed() {
-                enter()?;
-                return Ok((pastes, true));
+        enter()?;
+        enters += 1;
+        if !retry_enter || enters >= timing.max_enters {
+            return Ok(EchoOutcome {
+                enters,
+                shown,
+                pastes: 1 + u32::from(repasted),
+                echo_ms,
+            });
+        }
+        let te = std::time::Instant::now();
+        while te.elapsed() < timing.attempt {
+            if started() {
+                return Ok(EchoOutcome {
+                    enters,
+                    shown,
+                    pastes: 1 + u32::from(repasted),
+                    echo_ms,
+                });
             }
             std::thread::sleep(timing.poll);
-        }
-        if t0.elapsed() >= timing.deadline {
-            enter()?;
-            return Ok((pastes, false));
         }
     }
 }
@@ -289,10 +356,15 @@ pub(super) fn submit_until_echoed(
 pub(super) fn submit_echo_confirmed(
     writer: &crate::pty::PtyWriter,
     backlog: &Arc<parking_lot::Mutex<Vec<u8>>>,
+    out_bytes: &Arc<std::sync::atomic::AtomicU64>,
     data: &str,
-) -> Result<(u32, bool), String> {
+) -> Result<EchoOutcome, String> {
     let needle = echo_needle(data);
-    let from = backlog.lock().len();
+    // B655: the byte total, read under the ring's lock (the reader appends and counts under it)
+    let total_at_paste = {
+        let _b = backlog.lock();
+        out_bytes.load(std::sync::atomic::Ordering::Relaxed)
+    };
     let paste = crate::pty::build_pty_submit(data, true);
     let mut write_text = || -> Result<(), String> {
         let mut w = crate::pty::lock_pty_writer(writer);
@@ -301,20 +373,54 @@ pub(super) fn submit_echo_confirmed(
     };
     let mut echoed = || {
         let b = backlog.lock();
-        // a fresh session's ring is far below its 2 MB cap, so `from` still marks the paste
-        let start = from.min(b.len());
-        echo_seen(
-            &pty_transcript::strip_ansi(&String::from_utf8_lossy(&b[start..])),
-            &needle,
-        )
+        let start = ring_start_since(
+            b.len(),
+            total_at_paste,
+            out_bytes.load(std::sync::atomic::Ordering::Relaxed),
+        );
+        echo_seen(&pty_transcript::screen_text(&b[start..], usize::MAX), &needle)
     };
+    // B656: the byte total at the last Enter, for "did that Enter start the turn"
+    let total_at_enter = std::cell::Cell::new(total_at_paste);
+    // B656 (independent review): a session already in a turn redraws its spinner all the time, so
+    // "a spinner after the Enter" proves nothing there; such a submit gets its one Enter only (the
+    // retry is for a session that is starting, where no spinner runs yet).
+    let busy_before = std::cell::Cell::new(None::<bool>);
     let mut enter = || -> Result<(), String> {
         std::thread::sleep(SUBMIT_TIMING.enter_gap);
         let mut w = crate::pty::lock_pty_writer(writer);
+        {
+            let b = backlog.lock();
+            total_at_enter.set(out_bytes.load(std::sync::atomic::Ordering::Relaxed));
+            if busy_before.get().is_none() {
+                let recent = pty_transcript::screen_text(&b, RECENT_SCREEN_BYTES);
+                busy_before.set(Some(submit_started(&recent)));
+            }
+        }
         w.write_all(b"\r").map_err(|e| format!("pty enter: {e}"))?;
         w.flush().map_err(|e| format!("pty flush: {e}"))
     };
-    submit_until_echoed(&mut write_text, &mut echoed, &mut enter, &ECHO_TIMING)
+    let mut started = || {
+        if busy_before.get() == Some(true) {
+            return true;
+        }
+        let b = backlog.lock();
+        let start = ring_start_since(
+            b.len(),
+            total_at_enter.get(),
+            out_bytes.load(std::sync::atomic::Ordering::Relaxed),
+        );
+        submit_started(&pty_transcript::screen_text(&b[start..], usize::MAX))
+    };
+    let retry_enter = !data.trim_start().starts_with('/');
+    submit_until_echoed(
+        &mut write_text,
+        &mut echoed,
+        &mut enter,
+        &mut started,
+        retry_enter,
+        &ECHO_TIMING,
+    )
 }
 
 #[cfg(test)]
@@ -323,47 +429,172 @@ mod echo_tests {
 
     const FAST: EchoTiming = EchoTiming {
         attempt: std::time::Duration::from_millis(20),
-        deadline: std::time::Duration::from_millis(200),
+        deadline: std::time::Duration::from_millis(1000),
         poll: std::time::Duration::from_millis(1),
+        max_enters: 3,
+        repaste_after: std::time::Duration::from_millis(100),
     };
 
-    // B541: a paste dropped while the hooks run is pasted again; the Enter goes once, after it shows.
+    // B655 (reports 2026-11-25-2319 / -2320, his log: 'echo NOT seen ... after 13 paste(s)'): in a
+    // long session the ring is at its 2 MB cap, the index taken at the paste equalled its length
+    // for good, the slice after it stayed empty and every message was pasted 13 times. The bytes
+    // drawn since the paste are found by the running total, full ring or not.
     #[test]
-    fn b541_a_dropped_paste_is_pasted_again_and_entered_once_it_shows() {
+    fn b655_a_full_ring_still_shows_what_was_drawn_since_the_paste() {
+        let cap = 64;
+        let mut ring = Vec::new();
+        let mut total = 0u64;
+        let push = |ring: &mut Vec<u8>, total: &mut u64, bytes: &[u8]| {
+            crate::sessions::append_capped(ring, bytes, cap);
+            *total += bytes.len() as u64;
+        };
+        push(&mut ring, &mut total, &[b'x'; 200]); // a long session: the ring is full
+        let at_paste = total;
+        assert_eq!(ring_start_since(ring.len(), at_paste, total), ring.len());
+        push(&mut ring, &mut total, b"> Why are we in a worktree?");
+        let start = ring_start_since(ring.len(), at_paste, total);
+        let drawn = String::from_utf8_lossy(&ring[start..]).to_string();
+        assert!(echo_seen(&drawn, &echo_needle("Why are we in a worktree?")));
+        // more than the ring holds since the paste: the whole ring is new
+        push(&mut ring, &mut total, &[b'y'; 100]);
+        assert_eq!(ring_start_since(ring.len(), at_paste, total), 0);
+    }
+
+    // B656 (his screenshots 2026-11-26; MEASURED on 2.1.332 with a 6 s SessionStart hook: the text
+    // showed 1.1 s after the paste, longer on his machine): a text that shows late is never pasted
+    // again - one paste, then the Enter once it shows.
+    #[test]
+    fn b656_a_late_echo_is_one_paste_and_one_enter() {
         let needle = echo_needle("  \nGrüße, what is new?");
         assert_eq!(needle, "Grüße,whatisnew?");
-        let screen = std::cell::RefCell::new(String::from("Claude Code v2.1.328 ... Try \"how do I\""));
+        assert_eq!(echo_needle("! git status"), "gitstatus");
+        let screen = std::cell::RefCell::new(String::from("Claude Code v2.1.332 ... Try \"how do I\""));
+        let polls = std::cell::Cell::new(0u32);
         let log = std::cell::RefCell::new(Vec::<&str>::new());
-        let mut write_text = || {
-            log.borrow_mut().push("paste");
-            // the third paste is the first one Claude Code takes (drawn with a cursor move inside)
-            if log.borrow().iter().filter(|e| **e == "paste").count() == 3 {
-                screen.borrow_mut().push_str("> Grüße,\x1b[1Cwhat is new?");
-            }
-            Ok(())
-        };
-        let mut echoed = || echo_seen(&crate::pty_transcript::strip_ansi(&screen.borrow()), &needle);
-        let mut enter = || {
-            log.borrow_mut().push("enter");
-            Ok(())
-        };
-        let r = submit_until_echoed(&mut write_text, &mut echoed, &mut enter, &FAST).unwrap();
-        assert_eq!(r, (3, true));
-        assert_eq!(*log.borrow(), vec!["paste", "paste", "paste", "enter"]);
-        // never shown: the Enter still goes at the deadline (the old behaviour)
-        let mut n = 0;
         let r = submit_until_echoed(
             &mut || {
-                n += 1;
+                log.borrow_mut().push("paste");
                 Ok(())
             },
-            &mut || false,
-            &mut || Ok(()),
+            &mut || {
+                // drawn late, with a cursor move inside, well past the old 1.2 s re-paste window
+                polls.set(polls.get() + 1);
+                if polls.get() == 40 {
+                    screen.borrow_mut().push_str("> Grüße,\x1b[1Cwhat is new?");
+                }
+                echo_seen(&crate::pty_transcript::strip_ansi(&screen.borrow()), &needle)
+            },
+            &mut || {
+                log.borrow_mut().push("enter");
+                Ok(())
+            },
+            &mut || true,
+            true,
+            &EchoTiming {
+                deadline: std::time::Duration::from_secs(5),
+                repaste_after: std::time::Duration::from_secs(4),
+                ..FAST
+            },
+        )
+        .unwrap();
+        assert_eq!((r.enters, r.shown, r.pastes), (1, true, 1));
+        assert!(r.echo_ms.is_some());
+        assert_eq!(*log.borrow(), vec!["paste", "enter"]);
+        assert!(echo_seen("[Pasted text #1 +40 lines]", "x"));
+    }
+
+    // B656: his case - the text showed, the Enter did not start the turn: only the Enter goes again,
+    // until the spinner (or Claude Code's queue mark) shows; a text that never shows is still one paste.
+    #[test]
+    fn b656_an_enter_that_did_not_take_is_sent_again_the_text_never() {
+        let log = std::cell::RefCell::new(Vec::<&str>::new());
+        let starts = std::cell::Cell::new(0u32);
+        let r = submit_until_echoed(
+            &mut || {
+                log.borrow_mut().push("paste");
+                Ok(())
+            },
+            &mut || true,
+            &mut || {
+                log.borrow_mut().push("enter");
+                Ok(())
+            },
+            &mut || {
+                // the second Enter is the one Claude Code takes
+                starts.set(starts.get() + 1);
+                log.borrow().iter().filter(|e| **e == "enter").count() == 2
+            },
+            true,
             &FAST,
         )
         .unwrap();
-        assert!(!r.1 && r.0 >= 2);
-        assert!(echo_seen("[Pasted text #1 +40 lines]", "x"));
+        assert_eq!((r.enters, r.shown, r.pastes), (2, true, 1));
+        assert_eq!(*log.borrow(), vec!["paste", "enter", "enter"]);
+        // never shown, never started: one paste, at most max_enters Enters
+        let (mut pastes, mut enters) = (0, 0);
+        let r = submit_until_echoed(
+            &mut || {
+                pastes += 1;
+                Ok(())
+            },
+            &mut || false,
+            &mut || {
+                enters += 1;
+                Ok(())
+            },
+            &mut || false,
+            true,
+            &FAST,
+        )
+        .unwrap();
+        // never shown: pasted once more after repaste_after (it was dropped), never a third time
+        assert_eq!((pastes, enters, r.enters, r.shown, r.pastes), (2, 3, 3, false, 2));
+        assert!(submit_started("✻ Fermenting… (3s · esc to interrupt)"));
+        assert!(submit_started("  ⎿  Queued · ctrl+x ctrl+s to send now"));
+        assert!(!submit_started("> Reply with exactly one word: mango"));
+    }
+
+    // B656 (QA C33, 2.1.332): a paste Claude Code dropped (no trace of it for repaste_after) is
+    // pasted once more, and the Enter follows once that one shows.
+    #[test]
+    fn b656_a_dropped_paste_is_pasted_once_more_after_the_wait() {
+        let log = std::cell::RefCell::new(Vec::<&str>::new());
+        let r = submit_until_echoed(
+            &mut || {
+                log.borrow_mut().push("paste");
+                Ok(())
+            },
+            &mut || log.borrow().iter().filter(|e| **e == "paste").count() == 2,
+            &mut || {
+                log.borrow_mut().push("enter");
+                Ok(())
+            },
+            &mut || true,
+            true,
+            &FAST,
+        )
+        .unwrap();
+        assert_eq!((r.enters, r.shown, r.pastes), (1, true, 2));
+        assert_eq!(*log.borrow(), vec!["paste", "paste", "enter"]);
+    }
+
+    // B656: a slash command gets one Enter only (a second one would pick a row of its menu).
+    #[test]
+    fn b656_a_slash_command_is_never_entered_twice() {
+        let mut enters = 0;
+        let r = submit_until_echoed(
+            &mut || Ok(()),
+            &mut || true,
+            &mut || {
+                enters += 1;
+                Ok(())
+            },
+            &mut || false,
+            false,
+            &FAST,
+        )
+        .unwrap();
+        assert_eq!((enters, r.enters, r.shown), (1, 1, true));
     }
 
     // E3 (B637), the re-attach's send: the attach repaints the history, and an earlier message with

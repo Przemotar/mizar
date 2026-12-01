@@ -22,7 +22,7 @@ const HOUR = 3600000;
 /** The usage answer: no 5-hour figure (Ultra) or one (a plan with the 5-hour limit). */
 const FIVE_RESET = "new Date(Date.now() + 126 * 60000).toISOString()";
 const USAGE = (five, seven = 30) =>
-  "window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: " + (five === null ? "null" : five) +
+  "localStorage.setItem('cl-usage-api-v1', 'true'); window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: " + (five === null ? "null" : five) +
   ", five_hour_resets_at: " + (five === null ? "null" : FIVE_RESET) +
   ", seven_day_pct: " + seven + ", seven_day_resets_at: new Date(Date.now() + 100 * 3600000).toISOString(), age_seconds: 20, stale: false };";
 

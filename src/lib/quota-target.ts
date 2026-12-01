@@ -15,6 +15,8 @@
 // Everything takes `now` as a parameter: a clock read inside a formula is a formula that cannot be
 // tested.
 
+import { clockOf } from "./session-changes";
+
 /** A 7-day cycle is 168 hours. Named because the arithmetic below is unreadable without it. */
 export const CYCLE_HOURS = 168;
 
@@ -56,8 +58,7 @@ export function formatResetDay(resetsAt: string | null | undefined): string | nu
   const reset = new Date(resetsAt);
   if (Number.isNaN(reset.getTime())) return null;
   const day = reset.toLocaleDateString("en-US", { weekday: "short" });
-  const time = reset.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
-  return `${day} ${time}`;
+  return `${day} ${clockOf(reset.getTime())}`;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { openProfilerWindow } from "@/lib/profiler-window";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useModalLayer } from "@/components/ui/Dialog";
 import { closeTabWithConfirm } from "@/lib/close-guard";
@@ -68,6 +69,8 @@ type Item =
   | { kind: "action-copy-session-id"; sessionId: string; key: string; label: string; subtitle: string }
   | { kind: "action-clear-attachments"; key: string; label: string; subtitle: string }
   | { kind: "action-reload-agents"; key: string; label: string; subtitle: string }
+  // B691: the profiler window
+  | { kind: "action-open-profiler"; key: string; label: string; subtitle: string }
   | { kind: "action-distinct-colours"; key: string; label: string; subtitle: string }
   // B72: the pane actions that left the ⋯ menu (the export stayed there too).
   | { kind: "action-pane"; op: PaneOp; sessionId: string; key: string; label: string; subtitle: string };
@@ -358,6 +361,15 @@ export function CommandPalette({
         subtitle: "Re-reads agents-config.yaml without a restart",
       });
     }
+    // B691 (his request 28.11): the profiler, in its own window
+    if (!query || scoreMatch("profiler performance cpu memory ram lag slow", query)) {
+      out.push({
+        kind: "action-open-profiler",
+        key: "open-profiler",
+        label: "Open the profiler",
+        subtitle: "Processes, IPC, the main thread and memory, with what looks wrong marked",
+      });
+    }
     // B230 (owner 2026-10-18): every project a different colour in one go.
     if (!query || scoreMatch("colour color colours colors every project own distinct", query)) {
       out.push({
@@ -368,7 +380,7 @@ export function CommandPalette({
       });
     }
     return out;
-  }, [files, query, tabs, activeTab, activeTabId, agents, scopedAgentId, onToggleTheme, attachments]);
+  }, [files, query, tabs, activeTab, activeTabId, agents, scopedAgentId, onToggleTheme, onOpenDiagnostics, onOpenSettings, onOpenShortcuts, attachments]);
 
   // Clamp highlight when the filtered list shrinks.
   useEffect(() => {
@@ -487,6 +499,9 @@ export function CommandPalette({
           console.info("[agents] reloaded - config changes visible immediately");
         });
         break;
+      case "action-open-profiler":
+        void openProfilerWindow().catch((e) => console.warn("profiler window:", e));
+        break;
       case "action-distinct-colours":
         void giveEveryProjectItsOwnColour().then((failed) => {
           if (failed.length) console.warn("[colours] kept on this machine, the project file was not written:", failed);
@@ -586,6 +601,7 @@ const PALETTE_SHORTCUT: Partial<Record<Item["kind"], string>> = {
   "action-shortcuts": "?",
   "action-settings": "Mod+,",
   "action-reload-agents": "Mod+Shift+R",
+  "action-open-profiler": "Mod+Alt+P",
 };
 
 function ItemIcon({ item }: { item: Item }) {
@@ -622,6 +638,8 @@ function ItemIcon({ item }: { item: Item }) {
       return <Paperclip size={13} />;
     case "action-reload-agents":
       return <RotateCcw size={13} />;
+    case "action-open-profiler":
+      return <Activity size={13} />;
     case "action-distinct-colours":
       return <Palette size={13} />;
   }
@@ -659,6 +677,8 @@ function itemKindLabel(item: Item): string {
       return "attach";
     case "action-reload-agents":
       return "reload";
+    case "action-open-profiler":
+      return "profiler";
     case "action-distinct-colours":
       return "colours";
   }

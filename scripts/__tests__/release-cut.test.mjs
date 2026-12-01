@@ -1,7 +1,7 @@
 // B277: `pnpm release:cut` - the version in four files, the CHANGELOG section with its rollback, and
 // the DONE lines moved to the archive.
 import { describe, it, expect } from "vitest";
-import { bumpVersion, archiveDone, changelogWith, isReleaseVersion, unreleasedNotes } from "../release-cut.mjs";
+import { bumpVersion, archiveDone, betaChangelog, changelogWith, isBeta, isReleaseVersion, promotionProblem, unreleasedNotes } from "../release-cut.mjs";
 
 describe("bumpVersion", () => {
   const files = {
@@ -121,7 +121,7 @@ describe("B302 - § Unreleased is folded into the release", () => {
 describe("isReleaseVersion (B594)", () => {
   it("takes x.y.z and a release candidate x.y.z-rc.N, and a candidate bumps to the release", () => {
     expect(["0.1.99", "0.2.0-rc.1", "0.2.0-rc.12"].every(isReleaseVersion)).toBe(true);
-    expect(["0.2", "v0.2.0", "0.2.0-beta.1", "0.2.0-rc", "0.2.0-rc.1 ", undefined].some(isReleaseVersion)).toBe(false);
+    expect(["0.2", "v0.2.0", "0.2.0-beta", "0.2.0-rc", "0.2.0-rc.1 ", undefined].some(isReleaseVersion)).toBe(false);
     const files = {
       "package.json": '{ "version": "0.2.0-rc.1" }',
       "tauri.conf.json": '{ "version": "0.2.0-rc.1" }',
@@ -129,5 +129,33 @@ describe("isReleaseVersion (B594)", () => {
       "Cargo.lock": 'name = "claude-launcher"\nversion = "0.2.0-rc.1"',
     };
     expect(bumpVersion(files, "0.2.0-rc.1", "0.2.0")["Cargo.lock"]).toContain('version = "0.2.0"');
+  });
+});
+
+// B630 (E19: B630 as its line says): the opt-in beta feed, and a stable that is a build a beta ran.
+describe("B630 betas and the promotion to stable", () => {
+  it("takes a beta x.y.z-beta.N", () => {
+    expect(isReleaseVersion("0.2.1-beta.3") && isBeta("0.2.1-beta.3")).toBe(true);
+    expect(isBeta("0.2.1") || isBeta("0.2.1-rc.1")).toBe(false);
+  });
+
+  it("a version with no beta is cut as before (0.2.0 itself)", () => {
+    expect(promotionProblem({ version: "0.2.0", tags: ["v0.2.0-rc.3"], fromBeta: null, changed: [] })).toBeNull();
+  });
+
+  it("a version with betas is promoted from the newest, with the same code", () => {
+    const tags = ["v0.2.0", "v0.2.1-beta.1", "v0.2.1-beta.2", "v0.2.1-beta.10"];
+    expect(promotionProblem({ version: "0.2.1", tags, fromBeta: null, changed: [] })).toMatch(/v0\.2\.1-beta\.10 exists/);
+    expect(promotionProblem({ version: "0.2.1", tags, fromBeta: "v0.2.1-beta.2", changed: [] })).toMatch(/not the newest beta/);
+    const releaseOnly = ["package.json", "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml", "src-tauri/Cargo.lock", "CHANGELOG.md", "KNOWN_ISSUES.md", "docs/x.md", ".tool/state.json"];
+    expect(promotionProblem({ version: "0.2.1", tags, fromBeta: "v0.2.1-beta.10", changed: releaseOnly })).toBeNull();
+    expect(promotionProblem({ version: "0.2.1", tags, fromBeta: "v0.2.1-beta.10", changed: ["src/App.tsx", "CHANGELOG.md"] })).toMatch(/code differs .*src\/App\.tsx/);
+  });
+
+  it("a beta's CHANGELOG section copies § Unreleased, which keeps its notes for the stable", () => {
+    const log = "# Changelog\n\n## [Unreleased] - notes\n\n- A fix\n\n## [0.2.0] - 2026-11-30 (x)\n\nold\n";
+    const out = betaChangelog(log, { version: "0.2.1-beta.1", date: "2026-12-02", title: "first beta", previousTag: "v0.2.0", notes: unreleasedNotes(log) });
+    expect(unreleasedNotes(out)).toBe("- A fix");
+    expect(out).toMatch(/## \[0\.2\.1-beta\.1\] - 2026-12-02 \(beta: first beta\)\n\nRollback: v0\.2\.0[^\n]*\n\n- A fix\n\n## \[0\.2\.0\]/);
   });
 });

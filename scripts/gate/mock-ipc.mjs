@@ -26,6 +26,13 @@ export const MOCK = `
     return n;
   };
   let sessionCounter = 0;
+  // Perf A: the panes re-read their subagents (and git status, wakeup) when Rust's watcher says a
+  // session's files changed. A state that changes the mock's answers says so with this: every
+  // mock session, its subagents included.
+  window.__mockFilesChanged = () => {
+    const ids = Array.from({ length: sessionCounter }, (_, i) => "mock-sess-" + (i + 1));
+    return window.__mockEmit("projects-changed", { sessions: ids, subagents: ids });
+  };
   const invokeMap = {
     auth_check: () => window.__mockAuth ?? ({ authenticated: true }),
     // B18: a path is a link only once found; in the mock every named path exists except a pattern.
@@ -53,6 +60,17 @@ export const MOCK = `
       const path = "C:/mock/" + args?.agentId + "-wt";
       return window.__mockWorktreeHeld ? new Promise((res) => { window.__mockWorktreeDone = () => res(path); }) : path;
     },
+    // B634: the worktree setup command - held until the state calls __mockSetupRelease(result); its
+    // run id is kept so the state can send its output lines (worktree-setup-line)
+    run_worktree_setup: (args) => {
+      window.__mockSetupRunId = args?.runId;
+      window.__mockSetupCalls = [...(window.__mockSetupCalls ?? []), { dir: args?.dir, command: args?.command }];
+      return new Promise((res) => { window.__mockSetupRelease = res; });
+    },
+    cleanup_worktree: (args) => {
+      window.__mockCleanups = [...(window.__mockCleanups ?? []), args?.dir];
+      return { removed: true, branch_deleted: true, kept_because: null };
+    },
     // B250 M2 / B14: a state can make the write fail the way the backend refuses it.
     write_session: () => {
       if (window.__mockWriteError) throw window.__mockWriteError;
@@ -61,7 +79,8 @@ export const MOCK = `
     // B125: a state can read back the keys a click sent.
     pty_send_keys: (args) => { (window.__sentKeys ||= []).push(args?.keys); return null; },
     // B639: a close that takes as long as his backend's (claude stop + claude rm; scripts/perf/close-focus.mjs)
-    close_session: () => (window.__mockCloseDelayMs ? new Promise((res) => setTimeout(() => res(null), window.__mockCloseDelayMs)) : null),
+    // I0015: __mockCloseFail makes the close fail (the "Failed to close" notice)
+    close_session: () => (window.__mockCloseFail ? Promise.reject(window.__mockCloseFail) : window.__mockCloseDelayMs ? new Promise((res) => setTimeout(() => res(null), window.__mockCloseDelayMs)) : null),
     // B230: a project's .mizar.json, kept in memory when a state turns it on (window.__mockProjectFiles)
     read_file: (args) => {
       const f = window.__mockProjectFiles;
@@ -88,6 +107,10 @@ export const MOCK = `
     get_context_load_text: () => window.__mockContextLoadText ?? null,
     list_observability_sessions: () => [],
     read_usage_log_recent: () => [],
+    // B691: the profiler's snapshot; a state sets window.__mockProfilerSnapshot (a function of now)
+    profiler_snapshot: () => (typeof window.__mockProfilerSnapshot === "function" ? window.__mockProfilerSnapshot(Date.now()) : { supported: true, note: null, sampled_at_ms: Date.now(), cost_ms: 0, launcher_pid: 0, recorder: true, ring_minutes: 10, processes: [], ring: [], native_windows: null }),
+    // B691.7: the page's memory by part; a state sets window.__mockPageMemory (Windows) or leaves it (the Mac's answer)
+    profiler_page_memory: (args) => (window.__mockPageMemory ? { ...window.__mockPageMemory, collected: !!args?.collect } : { supported: false, note: "the window's memory by part is read through WebView2's DevTools channel, which only Windows has", collected: false, took_ms: 0, nodes: null, documents: null, listeners: null, js_used_kb: null, js_total_kb: null, embedder_kb: null, backing_kb: null }),
     perf_sample: () => window.__mockPerfSample ?? { supported: false, note: "not mocked in this state", sampled_at_ms: Date.now(), sample_cost_ms: 0, launcher_pid: 0, processes: [] },
     perf_save_snapshot: () => "/mock/perf/snapshot.json",
     get_runtime_diagnostics: () => ({ launcher_version: "0.1.1", platform: "windows", claude_binary_found: true, claude_binary_path: "C:/mock/claude.exe", cwd: "C:/mock", config_paths: [], agent_count: 4 }),
@@ -106,6 +129,7 @@ export const MOCK = `
     },
     // B183 (23): a saved report (the dialog turns into its result).
     write_report: (args) => {
+      window.__mockLastReport = args; // B691.8: a state reads what was written
       const dir = "C:/mock/claude-launcher/reports/";
       const stem = args?.stem ?? "report";
       const n = args?.shots?.length ?? 0;
@@ -170,6 +194,8 @@ export const MOCK = `
     pty_host_status: () => window.__mockPtyHostStatus ?? null,
     // B276: the /resume dialog's per-row stats (turns, model, size); none by default.
     resume_session_stats: () => window.__mockResumeStats ?? [],
+    // mizar-running-list: the first line of each session's last message (unset = none known)
+    session_last_lines: (args) => (args?.items ?? []).map(([, uuid]) => ({ uuid, line: window.__mockLastLines?.[uuid] ?? null })),
     // B276: Claude Code's settings default model (null = unread, as before).
     cc_default_model: () => window.__mockCcDefaultModel ?? null,
     backfill_observability_from_transcript: () => 0,
@@ -180,14 +206,48 @@ export const MOCK = `
     // R32: a first-run / failure surface can be asked for per state; unset = the old unhandled null.
     claude_install_status: () => window.__mockClaudeInstall ?? null,
     install_claude_code: () => { window.__installClaudeCalls = (window.__installClaudeCalls ?? 0) + 1; return null; },
+    // B627: the first run's recent folders (none unless a state sets them) and Claude Code's version row
+    cc_recent_folders: () => window.__mockRecentFolders ?? [],
+    cc_update_check: () => window.__mockCcUpdate ?? { installed: "2.1.332", channel: "latest", available: "2.1.332", error: null },
+    cc_update_run: () => {
+      window.__ccUpdateRuns = (window.__ccUpdateRuns ?? 0) + 1;
+      const was = window.__mockCcUpdate?.installed ?? "2.1.332";
+      const now = window.__mockCcUpdate?.available ?? was;
+      window.__mockCcUpdate = { ...(window.__mockCcUpdate ?? {}), installed: now, available: now, channel: "latest", error: null };
+      return { ok: true, summary: "Successfully updated from " + was + " to version " + now, installed: now };
+    },
+    // B632: Claude Code's MCP servers as claude mcp list / get / add / remove would answer (a state
+    // sets window.__mockMcp; the writes are counted, never applied anywhere but this list)
+    cc_mcp_servers: () => ({ servers: window.__mockMcp?.servers ?? [], error: null }),
+    cc_mcp_get: (a) => (window.__mockMcp?.scopes ?? {})[a.name] ?? { scope_label: "claude.ai", removable_scope: null, error: null },
+    cc_mcp_add: (a) => {
+      (window.__mcpWrites ??= []).push({ cmd: "add", spec: a.spec, workingDir: a.workingDir });
+      const m = (window.__mockMcp ??= { servers: [] });
+      m.servers = [...(m.servers ?? []), { name: a.spec.name, url: a.spec.target, transport: a.spec.transport === "stdio" ? null : a.spec.transport.toUpperCase(), status: "✔ Connected" }];
+      return { ok: true, message: "Added " + a.spec.transport + " MCP server " + a.spec.name + " to " + a.spec.scope + " config" };
+    },
+    cc_mcp_remove: (a) => {
+      (window.__mcpWrites ??= []).push({ cmd: "remove", name: a.name, scope: a.scope });
+      if (window.__mockMcp) window.__mockMcp.servers = window.__mockMcp.servers.filter((s) => s.name !== a.name);
+      return { ok: true, message: "Removed MCP server " + a.name + " from " + a.scope + " config" };
+    },
     live_model_catalog: () => window.__mockLiveCatalog ?? null,
+    // B690: the deps-folder warning (null: a normal start)
+    launch_warning: () => window.__mockLaunchWarning ?? null,
+    // B697: the performance recorder (unset: built in, so Settings shows no switch - the old shots)
+    recording_get: () => window.__mockRecording ?? { built_in: true, on: true },
+    recording_set: (a) => { window.__recordingSet = a.on; return null; },
     // R56: a build behind its source (the update chip and the rebuild panel) per state.
     build_freshness: () => {
       if (window.__mockFreshnessError) throw new Error(window.__mockFreshnessError);
       return window.__mockFreshness ?? null;
     },
     update_channels: () => window.__mockChannels ?? null,
-    update_check: () => window.__mockUpdateCheck ?? null,
+    // B630: the channel the app asks with; a beta answer when a state gives one
+    update_check: (args) => {
+      (window.__updateChecks ||= []).push(args?.channel ?? null);
+      return (args?.channel === "beta" && window.__mockBetaCheck) || (window.__mockUpdateCheck ?? null);
+    },
     // B143: the download paths. A Channel arrives as the object itself; its id is the callback.
     update_download: (args) => {
       const f = window["_" + args?.onEvent?.id];
@@ -239,6 +299,9 @@ export const MOCK = `
     live_profiling_active: () => window.__b477Open ?? false,
     live_profiling_get: () => window.__b403Profiling ?? false,
     live_profiling_set: (args) => { window.__b403Profiling = Boolean(args?.on); return null; },
+    // O0067: Settings > Interface "Add the mizar command to PATH" (window.__pathCommand)
+    path_command_get: () => window.__pathCommand ?? false,
+    path_command_set: (args) => { window.__pathCommand = Boolean(args?.on); return null; },
     // B392: "Show in Explorer / Finder" - the path the drawer handed over, for the state to read.
     reveal_in_file_manager: (args) => { (window.__mockRevealed ??= []).push(args?.path); return null; },
     read_file_base64: () => window.__mockFileBase64 ?? null,

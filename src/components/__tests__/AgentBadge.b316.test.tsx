@@ -6,7 +6,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup, within } from "@testing-library/react";
 import { PaneHeader } from "../pane/PaneHeader";
-import { SessionRowList } from "../sidebar/SidebarSessions";
+import { SessionInbox } from "../sidebar/SessionInbox";
 import type { Tab } from "@/stores/tabsStore";
 
 afterEach(cleanup);
@@ -35,7 +35,7 @@ describe("B316 - one session, one set of initials", () => {
       />,
     );
     const onHeader = within(header.container).getByTestId("pane-agent-badge").textContent;
-    const row = render(<SessionRowList rows={[{ tab: TAB, state: "idle", minimized: false }]} color={() => "#888"} />);
+    const row = render(<SessionInbox rows={[{ tab: TAB, state: "idle", minimized: false }]} color={() => "#888"} />);
     const onRow = row.container.querySelector(".lc-agent-badge")?.textContent;
     expect(onHeader).toBe("BF");
     expect(onRow).toBe(onHeader);

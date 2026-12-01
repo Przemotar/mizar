@@ -8,7 +8,7 @@
 import { describe, it, expect } from "vitest";
 import { handleStreamEvent } from "@/components/stream-view/handle-stream-event";
 import type { StreamEventContext } from "@/components/stream-view/event-context";
-import { withTurnOwner } from "@/test-utils/turn-owner";
+import { withTurnOwner } from "@/__tests__/helpers/turn-owner";
 
 const record = (error: string) => ({
   type: "assistant",

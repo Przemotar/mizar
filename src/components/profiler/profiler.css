@@ -1,0 +1,174 @@
+/* B691: the profiler window (SPEC: docs/redesign/b691-profiler/SPEC.md). Mizar's tokens; amber only
+   for the flag count (and later the Report button and a flag's mark); dense, tabular numerals. */
+
+.lc-prof {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-base);
+  color: var(--fg-primary);
+  font-family: var(--font-body);
+  font-size: 13px;
+}
+.lc-prof-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+  flex: none;
+}
+.lc-prof-title { font-weight: 600; }
+.lc-prof-view { color: var(--fg-muted); }
+.lc-prof-spacer { flex: 1; }
+.lc-prof-flags {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--fg-secondary);
+}
+.lc-prof-flags-n {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.lc-prof-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 6px 10px 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+  flex: none;
+}
+.lc-prof-tab {
+  font: inherit;
+  color: var(--fg-secondary);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 6px 12px 8px;
+  cursor: pointer;
+}
+.lc-prof-tab:hover { color: var(--fg-primary); }
+.lc-prof-tab[aria-selected="true"] { color: var(--fg-primary); border-bottom-color: var(--fg-primary); font-weight: 600; }
+.lc-prof-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+.lc-prof-body { flex: 1; min-height: 0; overflow: auto; padding: 16px; }
+.lc-prof-empty {
+  max-width: 520px;
+  margin: 12vh auto 0;
+  text-align: center;
+  color: var(--fg-muted);
+}
+.lc-prof-empty-title { color: var(--fg-secondary); font-weight: 600; margin-bottom: 6px; }
+.lc-prof-empty-text { line-height: 1.5; }
+
+/* B691.5: the Overview - four tiles over the flags list (mockup version 2) */
+.lc-prof-overview { display: flex; flex-direction: column; gap: 14px; max-width: 1600px; margin: 0 auto; }
+.lc-prof-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .lc-prof-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.lc-prof-tile,
+.lc-prof-panel { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 8px; }
+.lc-prof-tile { padding: 12px 14px 10px; min-width: 0; }
+.lc-prof-tile-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.lc-prof-tile-label,
+.lc-prof-muted,
+.lc-prof-tile-line,
+.lc-prof-flag-detail,
+.lc-prof-none { color: var(--fg-muted); }
+.lc-prof-tile-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 600; margin-top: 6px; }
+.lc-prof-tile-line { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-prof-spark { display: block; width: 100%; height: 40px; margin-top: 8px; color: var(--fg-secondary); }
+.lc-prof-tile[data-state="rising"] .lc-prof-spark { color: var(--fg-warn); }
+.lc-prof-tile[data-state="stall"] .lc-prof-spark { color: var(--fg-danger); }
+.lc-prof-spark-line { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.lc-prof-spark-fill { fill: currentColor; opacity: 0.12; }
+.lc-prof-pill { display: inline-flex; align-items: center; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.lc-prof-pill-good { color: var(--fg-ok); background: color-mix(in oklch, var(--fg-ok) 14%, transparent); }
+.lc-prof-pill-rising { color: var(--fg-warn); background: color-mix(in oklch, var(--fg-warn) 16%, transparent); }
+.lc-prof-pill-stall { color: var(--fg-danger); background: color-mix(in oklch, var(--fg-danger) 16%, transparent); }
+.lc-prof-panel-head { padding: 8px 12px; border-bottom: 1px solid var(--border); font-weight: 600; }
+.lc-prof-panel-head .lc-prof-muted { font-weight: 400; }
+.lc-prof-flags-list { list-style: none; margin: 0; padding: 0; }
+.lc-prof-flag { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.lc-prof-flag:last-child { border-bottom: none; }
+.lc-prof-flag .lc-prof-pill { justify-self: start; }
+.lc-prof-flag-what { font-weight: 600; }
+.lc-prof-flag-count { margin-left: 8px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--fg-secondary); font-weight: 500; }
+.lc-prof-flag-detail { margin-top: 2px; line-height: 1.4; }
+.lc-prof-report {
+  font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  padding: 4px 10px; border-radius: 6px;
+  color: var(--accent-text);
+  background: color-mix(in oklch, var(--accent) 14%, transparent);
+  border: 1px solid color-mix(in oklch, var(--accent) 55%, var(--border-strong));
+}
+.lc-prof-report:disabled { cursor: default; opacity: 0.7; }
+.lc-prof-report:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lc-prof-none { padding: 14px 12px; }
+
+/* B691.6: the Timeline - the CPU groups wear the chart series tokens (tokens.css --chart-s1..4) */
+.lc-prof-timeline { display: flex; flex-direction: column; gap: 12px; }
+.lc-prof-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 12px; color: var(--fg-secondary); }
+.lc-prof-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.lc-prof-swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.lc-prof-tracks { display: grid; grid-template-columns: 150px minmax(0, 1fr); background: var(--bg-surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 0; }
+.lc-prof-track-labels { display: flex; flex-direction: column; gap: 8px; padding: 0 12px; border-right: 1px solid var(--border); }
+.lc-prof-track-label { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.lc-prof-track-name { font-weight: 600; }
+.lc-prof-track-unit { color: var(--fg-muted); font-size: 12px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-prof-strip { overflow-x: auto; overflow-y: hidden; display: flex; flex-direction: column; gap: 8px; padding: 0 4px; }
+.lc-prof-canvas { display: block; flex: none; cursor: crosshair; }
+.lc-prof-moment-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lc-prof-table { width: 100%; border-collapse: collapse; }
+.lc-prof-table th, .lc-prof-table td { text-align: left; padding: 5px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.lc-prof-table th { color: var(--fg-muted); font-weight: 500; font-size: 11px; letter-spacing: 0.03em; text-transform: uppercase; }
+.lc-prof-table .r { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.lc-prof-table .mono { font-family: var(--font-mono); }
+.lc-prof-table tr.hot td.r { color: var(--fg-warn); }
+.lc-prof-table tr:last-child td { border-bottom: none; }
+
+/* B691.7: Processes - the tree beside the inspector (mockup version 3) */
+.lc-prof-processes { display: grid; grid-template-columns: minmax(420px, 560px) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 1000px) { .lc-prof-processes { grid-template-columns: minmax(0, 1fr); } }
+.lc-prof-tree { overflow: auto; }
+.lc-prof-row { cursor: pointer; }
+.lc-prof-row:hover td { background: var(--bg-hover); }
+.lc-prof-row.sel td { background: var(--bg-elevated); }
+.lc-prof-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.lc-prof-group td { color: var(--fg-secondary); font-weight: 600; }
+.lc-prof-inspector { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lc-prof-insp-title { font-size: 16px; font-weight: 600; }
+.lc-prof-insp-body { padding: 12px; }
+.lc-prof-insp-big { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 600; }
+.lc-prof-actions { display: inline-flex; gap: 6px; }
+.lc-prof-stack { display: flex; gap: 2px; height: 20px; border-radius: 5px; overflow: hidden; }
+.lc-prof-stack > span { display: block; height: 100%; min-width: 2px; }
+.lc-prof-parts { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.lc-prof-parts li { display: inline-flex; align-items: center; gap: 6px; }
+.lc-prof-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--fg-secondary); }
+.lc-prof-facts { display: grid; grid-template-columns: max-content max-content; gap: 4px 18px; margin: 14px 0 0; }
+.lc-prof-facts dt { color: var(--fg-muted); }
+.lc-prof-facts dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.lc-prof-note { color: var(--fg-secondary); line-height: 1.5; margin: 12px 0 0; }
+
+/* B691.8: the report field under the tabs */
+.lc-prof-reportbar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--bg-elevated); flex: none; }
+.lc-prof-reportbar-label { font-weight: 600; }
+.lc-prof-reportbar-input {
+  flex: 1; min-width: 0; font: inherit; color: var(--fg-primary); background: var(--bg-base);
+  border: 1px solid var(--border-strong); border-radius: 6px; padding: 5px 9px;
+}
+.lc-prof-reportbar-input:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; }
+.lc-prof-reportbar-error { color: var(--fg-danger); }
+.lc-prof-mono { font-family: var(--font-mono); }

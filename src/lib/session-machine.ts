@@ -140,7 +140,13 @@ export interface SessionState {
   turnOpenedAt: number;
   /** B394: the spinner clock (last elapsed seen, when it last moved). */
   clock: SpinnerClock;
+  /** B618: how the last turn ended, as Claude Code's own turn.complete said (Mizar's mod); null =
+   *  not said (a turn running, or a session without the mod: the screen and transcript ended it). */
+  endReason: TurnEndReason | null;
 }
+
+/** B618: turn.complete's reason (the mod API's TurnCompleteReason). */
+export type TurnEndReason = "answer" | "aborted" | "refusal" | "error";
 
 export type RecordKind = "result" | "assistant" | "user" | "localCommand" | "compactBoundary" | "promptRefused";
 
@@ -162,7 +168,10 @@ export type Signal =
   | { kind: "externalEnd"; how: "rewound" | "stranded" | "agentsGone"; now: number }
   | { kind: "waitingAgents"; n: number; now: number }
   /** B491: a user record that opens a turn nobody typed (a task notification), written `at`. */
-  | { kind: "turnOpened"; at: number; now: number };
+  | { kind: "turnOpened"; at: number; now: number }
+  /** B618: Claude Code's turn.complete for the main agent, by Mizar's mod - the end's data contract
+   *  (measured 27-42 ms ahead of the screen, and right where the screen misreads a dialog). */
+  | { kind: "modTurnEnd"; reason: TurnEndReason; now: number };
 
 export type EndHow =
   | "result"
@@ -176,7 +185,8 @@ export type EndHow =
   | "refused"
   | "rewound"
   | "stranded"
-  | "agentsGone";
+  | "agentsGone"
+  | "mod";
 
 export type Effect =
   | { kind: "turnStarted"; at: number; how: TurnOpener }
@@ -224,6 +234,7 @@ export function initialSessionState(): SessionState {
     waitingAgents: 0,
     turnOpenedAt: 0,
     clock: NO_SPINNER_CLOCK,
+    endReason: null,
   };
 }
 
@@ -244,6 +255,7 @@ export function turnMarks(s: SessionState) {
     endSeq: s.endSeq,
     waitingAgents: s.waitingAgents,
     turnOpenedTs: s.turnOpenedAt,
+    endReason: s.endReason,
   };
 }
 export type TurnMarks = ReturnType<typeof turnMarks>;
@@ -266,6 +278,7 @@ export function withMarks(s: SessionState, m: Partial<TurnMarks> | undefined): S
     endSeq: m?.endSeq ?? 0,
     waitingAgents: m?.waitingAgents ?? 0,
     turnOpenedAt: m?.turnOpenedTs ?? 0,
+    endReason: m?.endReason ?? null,
   };
 }
 
@@ -527,6 +540,38 @@ export function reduce(prev: SessionState, signal: Signal): Step {
       s = { ...s, waitingAgents: signal.n, activityAt: Math.max(signal.now, s.lastEndAt + 1) };
       break;
     }
+    case "modTurnEnd": {
+      // B618: Claude Code said the main agent's turn ended, and how. An interrupt ends as the
+      // confirmed interrupt does; any other end as the screen's done row does (its `result` record,
+      // owed, adds the done line when it lands). A turn already ended changes nothing but the reason.
+      const now = signal.now;
+      s = { ...s, endReason: signal.reason };
+      if (signal.reason === "aborted") {
+        if (!s.inProgress) break;
+        endEffect("mod");
+        s = announced({ ...ended(s), interruptPending: false, parserArmed: false, spinnerTurn: null, parserClosedTurn: null }, now);
+        effects.push({ kind: "announceEnd", quiet: false });
+        break;
+      }
+      s = { ...s, spinnerTurn: null, parserClosedTurn: null };
+      if (s.inProgress) {
+        s = { ...ended(s), parserArmed: false, interruptPending: false };
+        effects.push({ kind: "turnEnded", how: "mod" });
+      }
+      if (s.activityAt > s.lastEndAt) {
+        s = {
+          ...s,
+          lastEndAt: now,
+          activityAt: now,
+          screenEndAt: now,
+          resumeUnconfirmed: false,
+          waitingAgents: 0,
+          resultsOwedAt: [...owedResultsAt(s, now), now],
+        };
+        effects.push({ kind: "screenEnd" });
+      }
+      break;
+    }
     case "turnOpened": {
       // B491: only the first such record after a turn end - never one his send opened, nor a late
       // record of the screen-end hold or the resume settle; it sets the clock (busy comes from work)
@@ -537,5 +582,7 @@ export function reduce(prev: SessionState, signal: Signal): Step {
       break;
     }
   }
+  // B618: a new turn has no end reason yet
+  if (s.endReason !== null && effects.some((e) => e.kind === "turnStarted")) s = { ...s, endReason: null };
   return { state: s, effects };
 }

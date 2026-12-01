@@ -1,0 +1,28 @@
+[
+  {
+    "id": "P1",
+    "area": "perf",
+    "title": "Poll on change: the git chip and the subagent rows refresh after a change, and a pane at rest asks nothing",
+    "why": "Perf A (27.11, his running exe at rest: 4.4 IPC calls/s, ~1.6 git processes/s): git status, subagents and the wakeup chip are read when the session's files change or the window comes back, never on a clock.",
+    "setup": "base, git repo",
+    "steps": [
+      { "send": "Reply with exactly one word: ready" },
+      { "wait_for": "· done [0-9]", "must": true },
+      { "expect_eval": "!!document.querySelector('.lc-grid .lc-pane [data-testid=statusline-branch]') && !document.querySelector('.lc-grid .lc-pane .git-status')", "what": "the branch shows, nothing modified yet", "timeout_s": 15 },
+      { "send": "Use the Edit tool to change the line 'old value' in notes.txt to 'new value'. Then reply with the single word edited." },
+      { "expect_eval": "(document.querySelector('.lc-grid .lc-pane .git-status')?.textContent ?? '').includes('1 mod')", "what": "the edit shows as 1 mod without a clock (the session's transcript changed)", "timeout_s": 60, "must": true },
+      { "wait_for": "(· done [0-9][^]*){2}", "must": true },
+      { "send": "Use the Agent tool to dispatch one general-purpose subagent with the prompt 'Reply with the single word hi.' and model haiku. When it is done, reply with the single word dispatched." },
+      { "wait_for": "(· done [0-9][^]*){3}", "timeout_s": 150, "must": true },
+      { "eval": "(() => { const pane = document.querySelector('.lc-grid > .lc-pane'); pane?.querySelector('[data-testid=subagents-fold]')?.click(); return 'strip opened'; })()" },
+      { "eval": "(() => { const f = document.querySelector('.lc-grid > .lc-pane [data-testid=panel-agents-finished-fold]'); f?.click(); return f ? 'finished fold opened' : 'no finished fold'; })()" },
+      { "expect_eval": "(() => { const t = document.querySelector('.lc-grid .lc-pane [data-testid=panel-agent-tokens]')?.textContent ?? ''; return /[0-9]/.test(t) ? t : null; })()", "what": "the subagent row carries its tokens, read from its transcript on change", "timeout_s": 30 },
+      { "wait_ms": 20000, "what": "the turn's end settles: Claude Code's records after the turn, the turn-end notice after its grace" },
+      { "eval": "(() => { window.__p1 = {}; if (!window.__p1Obs) { window.__p1Obs = new PerformanceObserver((list) => { for (const e of list.getEntries()) { const m = /ipc\\.localhost\\/([^?]+)/.exec(e.name); if (m) { const c = decodeURIComponent(m[1]); window.__p1[c] = (window.__p1[c] ?? 0) + 1; } } }); window.__p1Obs.observe({ type: 'resource', buffered: false }); } return 'counting'; })()" },
+      { "wait_ms": 60000 },
+      { "eval": "(() => { const c = window.__p1 || {}; const total = Object.values(c).reduce((a, b) => a + b, 0); return (total / 60).toFixed(3) + '/s ' + Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, v]) => k.replace('plugin:', '') + '=' + v).join(' '); })()" },
+      { "expect_eval": "(() => { const c = window.__p1 || {}; const total = Object.values(c).reduce((a, b) => a + b, 0); return total > 0 && total / 60 < 0.5 && !(c.git_status_dir > 0) && !(c.list_subagents > 0); })()", "what": "60 s at rest: the counter saw calls (it works), under 0.5 IPC calls/s, no git status, no subagent read" }
+    ],
+    "cost": "S"
+  }
+]

@@ -3,11 +3,15 @@
 
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { ScopeBadge, Section, ToggleRow } from "./primitives";
+import { ScopeBadge, Section, Segmented, ToggleRow } from "./primitives";
 import { PUBLIC_REPO_PAGE } from "@/lib/report-github";
+import "./notify-settings.css"; // B630: the channel row is a labelled group like the notification rules
 import { openUrl } from "@/lib/tauri";
-import { readAutoCheck, writeAutoCheck } from "@/lib/release-updates";
+import { readAutoCheck, readUpdateChannel, writeAutoCheck, writeUpdateChannel, type UpdateChannel } from "@/lib/release-updates";
 import { useReleaseUpdateStore } from "@/stores/releaseUpdateStore";
+import { ccUpdateCheck, ccUpdateRun, type CcUpdateInfo, type CcUpdateRun } from "@/lib/tauri";
+import { ccVersionHeadline } from "@/lib/cc-version-row";
+import { refreshModelCatalog } from "@/lib/model-catalog";
 import {
   PRODUCT,
   ReleaseNotesList,
@@ -68,6 +72,7 @@ export function UpdatesSection() {
   return (
     <>
       {channels?.release !== false && <ReleaseChannel />}
+      <ClaudeCodeVersion />
       {channels?.source && (
         <Section title="Build from source" badge={<ScopeBadge scope="app" />}>
           <p data-testid="source-channel-note" className="lc-dialog-text is-sm">
@@ -88,6 +93,8 @@ function ReleaseChannel() {
   // B183 (20): the headline cross-fades when a download lands while this page is open.
   const landed = useUpdateLanded(phase);
   const [auto, setAuto] = useState(readAutoCheck);
+  // B630 (T3 plan): the opt-in beta channel; a change of channel asks the feed again at once
+  const [channel, setChannel] = useState<UpdateChannel>(readUpdateChannel);
   const busy =
     phase === "checking" || phase === "downloading" || phase === "installing";
   const offer =
@@ -161,6 +168,25 @@ function ReleaseChannel() {
           </div>
         )}
       </div>
+      <div className="lc-set-sub" data-testid="update-channel">
+        <div className="lc-set-label">Channel</div>
+        <div className="lc-set-desc">
+          Beta gets a release before it becomes stable; a stable release is always a beta someone already ran. Back on Stable, this copy keeps its beta until a stable release passes it.
+        </div>
+        <Segmented
+          ariaLabel="Update channel"
+          options={[
+            { value: "stable", label: "Stable" },
+            { value: "beta", label: "Beta" },
+          ]}
+          value={channel}
+          onChange={(c) => {
+            writeUpdateChannel(c);
+            setChannel(c);
+            if (!busy) void check();
+          }}
+        />
+      </div>
       <ToggleRow
         label="Check for updates automatically"
         description="One request to the update server a few seconds after start and every 6 hours, with no account and no usage data. Off: check here by hand."
@@ -179,6 +205,74 @@ function ReleaseChannel() {
           </button>
         </p>
       )}
+    </Section>
+  );
+}
+
+/** B627 (T3 plan): the installed Claude Code against the newest on its channel, and its own
+ *  `claude update` on a click (DESIGN 3b). Checked when this page opens, never in the background. */
+function ClaudeCodeVersion() {
+  const [info, setInfo] = useState<CcUpdateInfo | null>(null);
+  const [updating, setUpdating] = useState(false);
+  const [run, setRun] = useState<CcUpdateRun | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
+  const check = () => {
+    setInfo(null);
+    void ccUpdateCheck()
+      .then(setInfo)
+      .catch((e) => setInfo({ installed: null, channel: "latest", available: null, error: String(e) }));
+  };
+  useEffect(check, []);
+  const update = async () => {
+    setUpdating(true);
+    setRun(null);
+    setRunError(null);
+    try {
+      setRun(await ccUpdateRun());
+      void refreshModelCatalog();
+    } catch (e) {
+      setRunError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setUpdating(false);
+      check();
+    }
+  };
+  const head = ccVersionHeadline(info);
+  return (
+    <Section
+      title="Claude Code"
+      hint={`Claude Code updates itself with its own claude update, on its ${info?.channel ?? "latest"} channel (its autoUpdatesChannel setting). The check asks Claude Code's release server for one version number, only when this page opens. Sessions already running keep their version until they restart.`}
+    >
+      <div className="lc-upd-panel" data-testid="cc-update-panel">
+        <div className="lc-upd-panel-head">
+          <div className="lc-upd-titles">
+            <div className="lc-upd-eyebrow">Installed: {info?.installed ?? "?"}</div>
+            <h3 className="lc-upd-title" data-testid="cc-update-status">
+              {updating ? "Updating Claude Code…" : head.text}
+            </h3>
+            {run && (
+              <p className={run.ok ? "lc-dialog-text is-sm" : "lc-upd-failed"} data-testid="cc-update-result">
+                {run.summary || (run.ok ? "claude update finished" : "claude update failed")}
+              </p>
+            )}
+            {runError && (
+              <p className="lc-upd-failed" data-testid="cc-update-result">
+                {runError}
+              </p>
+            )}
+          </div>
+          {head.offer ? (
+            <button type="button" className="btn-primary" disabled={updating} onClick={() => void update()} data-testid="cc-update-run">
+              {updating ? "Updating…" : "Update Claude Code"}
+            </button>
+          ) : (
+            <button type="button" className="btn-ghost" disabled={updating || !info} onClick={check}>
+              <RefreshCw size={12} aria-hidden className={!info ? "lc-spin" : undefined} />
+              Check again
+            </button>
+          )}
+        </div>
+      </div>
     </Section>
   );
 }

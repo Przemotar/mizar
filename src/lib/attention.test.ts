@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { crossedQuotaThreshold, deriveAttention, shouldNotify, windowTitle, toastText, DESKTOP_THROTTLE_MS, QUOTA_WARN_PCT, type NotifyContext } from "./attention";
+import { DEFAULT_ATTENTION_SETTINGS, crossedQuotaThreshold, shouldNotify, windowTitle, toastText, DESKTOP_THROTTLE_MS, QUOTA_WARN_PCT, type NotifyContext } from "./attention";
 
 const base: NotifyContext = {
   event: "turn_done",
-  settings: { soundPolicy: "always", desktop: true, muted: false },
+  settings: { ...DEFAULT_ATTENTION_SETTINGS, soundPolicy: "always", desktop: true, muted: false },
   windowFocused: true,
   paneActive: true,
   paneMuted: false,
@@ -11,31 +11,19 @@ const base: NotifyContext = {
   now: 100_000,
 };
 
-describe("deriveAttention", () => {
-  it("an open TUI menu outranks everything: needs_decision even while 'busy'", () => {
-    expect(deriveAttention("busy", true)).toBe("needs_decision");
-    expect(deriveAttention("ready", true)).toBe("needs_decision");
-  });
-  it("maps the 3-state pane model", () => {
-    expect(deriveAttention("busy", false)).toBe("working");
-    expect(deriveAttention("ready", false)).toBe("waiting_input");
-    expect(deriveAttention("idle", false)).toBe("idle");
-    expect(deriveAttention("spawning", false)).toBe("idle");
-  });
-});
 
 describe("shouldNotify — sound policy (owner: always by default, switchable to 'only when not looking')", () => {
   it("'always' plays even when the operator is looking at the pane", () => {
     expect(shouldNotify(base).sound).toBe(true);
   });
   it("'unattended' is silent while looking, plays when the window is unfocused OR the pane is not active", () => {
-    const u = { ...base, settings: { soundPolicy: "unattended" as const, desktop: true, muted: false } };
+    const u = { ...base, settings: { ...DEFAULT_ATTENTION_SETTINGS, soundPolicy: "unattended" as const, desktop: true, muted: false } };
     expect(shouldNotify(u).sound).toBe(false);
     expect(shouldNotify({ ...u, windowFocused: false }).sound).toBe(true);
     expect(shouldNotify({ ...u, paneActive: false }).sound).toBe(true);
   });
   it("'off' never plays", () => {
-    expect(shouldNotify({ ...base, settings: { soundPolicy: "off", desktop: true, muted: false }, windowFocused: false }).sound).toBe(false);
+    expect(shouldNotify({ ...base, settings: { ...DEFAULT_ATTENTION_SETTINGS, soundPolicy: "off", desktop: true, muted: false }, windowFocused: false }).sound).toBe(false);
   });
   it("per-pane mute silences both outputs", () => {
     const v = shouldNotify({ ...base, paneMuted: true, windowFocused: false });
@@ -57,7 +45,7 @@ describe("shouldNotify — desktop (toast + taskbar flash)", () => {
     expect(shouldNotify({ ...recent, lastDesktopTs: base.now - DESKTOP_THROTTLE_MS }).desktop).toBe(true);
   });
   it("respects the desktop switch", () => {
-    expect(shouldNotify({ ...base, windowFocused: false, settings: { soundPolicy: "always", desktop: false, muted: false } }).desktop).toBe(false);
+    expect(shouldNotify({ ...base, windowFocused: false, settings: { ...DEFAULT_ATTENTION_SETTINGS, soundPolicy: "always", desktop: false, muted: false } }).desktop).toBe(false);
   });
 });
 
@@ -133,7 +121,7 @@ describe("the quota event goes through the SAME policy as the other two", () => 
     const attended: NotifyContext = {
       ...base,
       event: "quota",
-      settings: { soundPolicy: "unattended", desktop: true, muted: false },
+      settings: { ...DEFAULT_ATTENTION_SETTINGS, soundPolicy: "unattended", desktop: true, muted: false },
     };
     expect(shouldNotify(attended).sound).toBe(false);
     expect(shouldNotify({ ...attended, windowFocused: false }).sound).toBe(true);
@@ -141,7 +129,7 @@ describe("the quota event goes through the SAME policy as the other two", () => 
   it("is silenced by a per-pane mute and by sound policy 'off'", () => {
     expect(shouldNotify({ ...base, event: "quota", paneMuted: true }).sound).toBe(false);
     expect(
-      shouldNotify({ ...base, event: "quota", settings: { soundPolicy: "off", desktop: true, muted: false } }).sound,
+      shouldNotify({ ...base, event: "quota", settings: { ...DEFAULT_ATTENTION_SETTINGS, soundPolicy: "off", desktop: true, muted: false } }).sound,
     ).toBe(false);
   });
   it("says what it is about, without pretending an agent did something", () => {

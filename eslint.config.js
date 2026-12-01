@@ -74,6 +74,23 @@ export default tseslint.config(
     },
   },
 
+  // --- B626: scenario replays run on the scenario's clock: no wall clock, no sleep, no retry loop ---
+  {
+    files: ["src/__tests__/helpers/scenario-replay.ts", "src/lib/__tests__/scenarios.*.test.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        { object: "Date", property: "now", message: "B626: a scenario's clock is its events' `t` (vi.setSystemTime), never the wall clock." },
+        { object: "performance", property: "now", message: "B626: a scenario's clock is its events' `t`." },
+      ],
+      "no-restricted-globals": [
+        "error",
+        { name: "setTimeout", message: "B626: no sleep or retry in a replay - the next event is the next step." },
+        { name: "setInterval", message: "B626: no polling in a replay - the next event is the next step." },
+      ],
+    },
+  },
+
   // --- Node-side drivers and gates -------------------------------------------------------------
   {
     files: ["scripts/**/*.mjs", "e2e/**/*.mjs", "*.config.{js,ts}"],

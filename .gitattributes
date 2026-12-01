@@ -46,7 +46,7 @@ tests/fixtures/pty-screens/real-resize-shadow-cc2.1.316-win.raw        -text
 *.woff          binary
 *.woff2         binary
 *.ttf           binary
-tests/fixtures/paste-f20-reddit-8417chars.txt                             -text
+tests/fixtures/paste-f20-8417chars.txt                             -text
 
 # Vendored sidecar ConPTY (src-tauri/vendor/conpty/README.md).
 *.dll           binary

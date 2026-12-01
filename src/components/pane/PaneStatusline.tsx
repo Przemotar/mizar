@@ -1,8 +1,10 @@
 import { memo, useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { noReadingNote } from "@/lib/status-reading-note";
+import { useColdSendStore } from "@/lib/cold-send";
 import { keyActivate } from "@/lib/key-activate";
 import { GitBranch } from "lucide-react";
-import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { syncStop } from "@/lib/ipc/events";
 import {
   buildStatusline,
   contextLimitForDisplay,
@@ -49,7 +51,10 @@ import {
 import { permShortLabel, pickScope } from "@/lib/new-session-intent";
 import { rememberProjectPick } from "@/lib/project-pick-memory";
 import { PRODUCT } from "@/lib/product";
-import { pollWhileVisible, sharedByKey } from "@/lib/visible-poll";
+import { watchGitStatus, type GitStatusDir } from "@/lib/git-status-feed";
+import { onSessionChange } from "@/lib/session-change";
+import { lastRequestAt, useLastRequestStore } from "@/stores/lastRequestStore";
+import { holdTail } from "@/stores/detachedSessionsStore";
 
 /** s829: the chip says WHERE its model came from (T1419 #28), one sentence per source. */
 const MODEL_SOURCE_COPY: Record<ModelSource, string> = {
@@ -120,12 +125,6 @@ interface Props {
   cliOptions?: ClaudeCliOptions | null;
 }
 
-interface GitStatusDir {
-  branch: string;
-  modified: number;
-  added: number;
-  is_worktree: boolean;
-}
 
 /** T302a: the pane's bottom statusline: ⎇ branch [git-status]  ctx X% · msg Xm · model effort */
 function PaneStatuslineImpl({ tab, cliOptions }: Props) {
@@ -195,6 +194,8 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
   // B276: the model the resumed transcript last ran on - one more window candidate, so the seeded
   // figure reads as a share before the first reply names the model.
   const seededModel = resolveSeedModel(resumeSeed, tab.overrides.resume_uuid);
+  // B635: the size the first send after a cold cache would re-read, for the composer's gate
+  useEffect(() => useColdSendStore.getState().setCtx(tab.tabId, ctxTokens, streamModel ?? seededModel ?? null), [tab.tabId, ctxTokens, streamModel, seededModel]);
   /** s835: the effort the session runs, from the transcript (MEASURED: 281 of 282 assistant rows
    *  carry top-level `effort`). `null` = no assistant row yet. */
   const [streamEffort, setStreamEffort] = useState<string | null>(null);
@@ -206,9 +207,12 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
   // Cache-freshness clock: the 1h prompt cache is refreshed by ANY backend request (every
   // assistant turn / tool cycle), so it is measured from the last request, not the last user
   // message, which flipped to "CACHE MISS" mid-run (T630).
-  const [lastBackendAt, setLastBackendAt] = useState<number | null>(null);
-  // B50: a resumed pane uses the transcript's last message until a live request is seen.
-  const msgAt = resolveLastMessageAt(lastBackendAt, resumeSeed, tab.overrides.resume_uuid);
+  // B682 / B683: one owner (`lastRequestStore`): a live reply, a send, the resume's seed (B50) and
+  // the transcript's own newest request; the latest wins, here, in the sidebar and in the composer.
+  const noteRequest = useLastRequestStore((s) => s.note);
+  const msgAt = useLastRequestStore((s) => lastRequestAt(s.byKey, tab.tabId, tab.session?.session_id));
+  const seedAt = resolveLastMessageAt(null, resumeSeed, tab.overrides.resume_uuid);
+  useEffect(() => noteRequest(tab.tabId, tab.session?.session_id, seedAt), [noteRequest, tab.tabId, tab.session?.session_id, seedAt]);
   /** s804: the effort CC applies when no `--effort` is passed (its `effortLevel` setting): the
    *  last source, below the transcript and the per-tab override. */
   const [ccEffort, setCcEffort] = useState<CcEffort | null>(null);
@@ -246,13 +250,8 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
     setMainModel(null);
     setStreamEffort(null);
     setLivePermission(null);
-    setLastBackendAt(null);
-    // `cancelled` guards the async listen() resolving AFTER a fast unmount/session-switch —
-    // without it the late-resolved unsub is dropped and the listener leaks (mirror StreamView).
-    let cancelled = false;
-    let unsub: (() => void) | null = null;
-
-    listen<{ type: string; line?: string }>(`claude-stream:${sessionId}`, (event) => {
+    // the stop drops a listen() that resolves AFTER a fast unmount / session switch (O0101)
+    const stop = syncStop(listen<{ type: string; line?: string }>(`claude-stream:${sessionId}`, (event) => {
       if (event.payload.type !== "stdout" || !event.payload.line) return;
       const evt = parseStreamLine(event.payload.line);
       if (!evt) return;
@@ -300,7 +299,7 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
         const measured = measuredCtxTokens(evt.message.usage, evt.message.model);
         // Each assistant message from the API is a fresh backend response → cache refreshed. B276: a
         // local row is not one, so it leaves the `msg` age (the transcript's, after a resume) alone.
-        if (measured !== null) setLastBackendAt(Date.now());
+        if (measured !== null) noteRequest(tab.tabId, sessionId, Date.now());
         // T1419 #28: the model the session ANSWERED with, from the transcript (the PTY transport
         // has no `system.init`); the picker's override is only the intent for the next spawn.
         // s811: CC stamps local messages with model "<synthetic>", a marker, not a model.
@@ -330,15 +329,15 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
         }
       } else if (evt.type === "result" && evt.usage) {
         // Post-turn result = the most recent backend round-trip → cache refreshed.
-        setLastBackendAt(Date.now());
+        noteRequest(tab.tabId, sessionId, Date.now());
         // Bug D fix: REPLACE (final usage = post-turn snapshot, full ctx); B276: a zero sum keeps it.
         const measured = measuredCtxTokens(evt.usage);
         if (measured !== null) setStreamTokens(measured);
       }
-    }).then((un) => { if (cancelled) un(); else unsub = un; });
+    }));
 
-    return () => { cancelled = true; if (unsub) unsub(); };
-  }, [tab.session?.session_id]);
+    return stop;
+  }, [tab.session?.session_id, tab.tabId, noteRequest]);
 
   // In stream-json mode the prompt goes to STDIN and is never echoed; a send is a backend request
   // (it warms the cache), so it seeds the cache clock too.
@@ -347,11 +346,11 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
     if (!sessionId) return;
     const onSend = (e: Event) => {
       const detail = (e as CustomEvent<{ sessionId: string }>).detail;
-      if (detail?.sessionId === sessionId) setLastBackendAt(Date.now());
+      if (detail?.sessionId === sessionId) noteRequest(tab.tabId, sessionId, Date.now());
     };
     window.addEventListener("lc-local-user-msg", onSend);
     return () => window.removeEventListener("lc-local-user-msg", onSend);
-  }, [tab.session?.session_id]);
+  }, [tab.session?.session_id, tab.tabId, noteRequest]);
 
   // Statusline data: pure (`buildStatusline`, no IPC), on every stream-state change plus a 10s
   // tick for the "msg" age. The git poll is a SEPARATE effect so its IPC does not fire per
@@ -503,33 +502,35 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
     }
   }, [tab.session?.session_id, streamModel]);
 
-  // Git status poll, the ONLY IPC here: working_dir + a 10s interval (s545). Non-repos fail quietly.
+  // B682 / I0044: the transcript's newest request through the one tail reader, so a pane on an idle
+  // session or with an hours-old seed still shows when the session last reached the model.
+  const tailSid = tab.session?.session_id;
+  const tailDir = tab.session?.working_dir;
+  useEffect(() => (tailSid && tailDir ? holdTail(tailSid, tailDir) : undefined), [tailSid, tailDir]);
+
+  // Perf A: the pane's git status comes from the one owner (`lib/git-status-feed`), read when
+  // this pane's session changes its files or the window comes back, never on a clock. Non-repos
+  // fail quietly. s854: after EnterWorktree the transcript's newest `cwd` is the worktree; the
+  // registry's working_dir is not: a change of the session re-checks which folder it runs in.
+  const workingDir = tab.session?.working_dir;
+  const sessionId = tab.session?.session_id;
+  const [gitDir, setGitDir] = useState<string | null>(null);
   useEffect(() => {
-    const workingDir = tab.session?.working_dir;
     if (!workingDir) {
+      setGitDir(null);
+      return;
+    }
+    const pick = () => setGitDir(getSessionCwd(tab.tabId) ?? workingDir);
+    pick();
+    return sessionId ? onSessionChange(sessionId, pick) : undefined;
+  }, [workingDir, sessionId, tab.tabId]);
+  useEffect(() => {
+    if (!gitDir) {
       setGit(null);
       return;
     }
-    let cancelled = false;
-    const pollGit = async () => {
-      try {
-        // s854: after EnterWorktree the transcript's newest `cwd` is the worktree; the registry's
-        // working_dir is not.
-        const dir = getSessionCwd(tab.tabId) ?? workingDir;
-        // B273: panes in one repository share one `git status` per tick.
-        const g = await sharedByKey(`git_status_dir:${dir}`, 5000, () => invoke<GitStatusDir>("git_status_dir", { workingDir: dir }));
-        if (!cancelled) setGit(g);
-      } catch (err) {
-        if (!cancelled) console.debug("git poll:", err);
-      }
-    };
-    // B273: rests while the window is hidden, catches up when it shows.
-    const stop = pollWhileVisible(() => void pollGit(), 10_000);
-    return () => {
-      cancelled = true;
-      stop();
-    };
-  }, [tab.session?.working_dir, tab.tabId]);
+    return watchGitStatus(gitDir, sessionId, setGit);
+  }, [gitDir, sessionId]);
 
   if (!data) {
     return <div className="lc-pane-status" style={{ height: 24 }} />;
@@ -639,9 +640,8 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
             }${
               // B338: a settings file with `disableAllHooks: true` turns Claude Code's statusLine off
               // too (2.1.309), so the pane gets no feed and nothing said why.
-              data.hasReading
-                ? ""
-                : "\nNo status-line reading from Claude Code for this session yet. A settings file with disableAllHooks: true turns Claude Code's status line off as well, and then none comes."
+              // B675: and a session started outside Mizar keeps the status line it started with
+              noReadingNote(data.hasReading, Boolean(ctxTokens))
             }`}
             data-testid="statusline-ctx"
           >

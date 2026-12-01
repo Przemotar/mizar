@@ -2,7 +2,7 @@
 // and the interrupt confirmation on a quiet buffer (s813). The turn's end is the turn owner's
 // (pane-machine.ts): the tick and the agents' wait ending are signals; the clock is its lastStreamAt.
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { Tab } from "@/stores/tabsStore";
 import type { PtyStatus } from "@/lib/pty-activity";
@@ -84,6 +84,9 @@ export function useTurnWatchdog({
   quietExpectedRef,
   screenHeldRef,
 }: UseTurnWatchdogArgs) {
+  // the 3 s interval reads the newest notice writer, so a new one does not restart the interval
+  const appendRef = useRef(appendSystemMsg);
+  appendRef.current = appendSystemMsg;
   // T607: stuck-turn watchdog. A turn in-progress with NO stream event for STUCK_MS
   // likely means the agent is waiting on something the launcher didn't handle (e.g.
   // an interactive tool we don't intercept) — surface it instead of hanging silently.
@@ -161,7 +164,7 @@ export function useTurnWatchdog({
       if (endedBy(turnSignal(tab.tabId, { kind: "tick", now: Date.now() })) === "interrupt") {
         setPtyActivity(null);
         setStuckTurn(false);
-        appendSystemMsg("⎯ Interrupted — claude went quiet without a completion event; turn cleared.");
+        appendRef.current("⎯ Interrupted — claude went quiet without a completion event; turn cleared.");
         // s813 (user-caught): interrupting an auto-compact leaves "/compact " RESTORED in claude's
         // composer (observed live; undocumented), so the next queued message submitted as
         // "/compact <text>" and re-triggered compaction. Cleared exactly once per confirmed
@@ -175,5 +178,5 @@ export function useTurnWatchdog({
       }
     }, 3000);
     return () => clearInterval(id);
-  }, [tab.tabId, sessionId]);
+  }, [tab.tabId, sessionId, quietExpectedRef, screenHeldRef, setPtyActivity, setStuckTurn, turnInProgressRef]);
 }

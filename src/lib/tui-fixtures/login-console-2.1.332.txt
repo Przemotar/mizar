@@ -1,0 +1,31 @@
+# surface: login-console
+# parser: parseLoginScreen (src/lib/cc-login.ts)
+# cc-version: 2.1.332
+# captured: SEC E probe 2026-11-27 - a real claude 2.1.332 (haiku, throwaway folder, BROWSER set to a program that opens nothing) driven through node-pty: /login, method 2 (Anthropic Console account), Enter on Sign in with your Console account, Esc; read from @xterm/headless at 140x45; the packed sign-in query replaced by a mock of the same length
+# anchors: Paste code here if prompted | Esc to cancel
+# expect: the browser step: the short sign-in link on one row, the empty code field in a box
+---
+ ▐▛███▛█   Claude Code v2.1.332
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   C:\work\demo
+
+
+❯ /login                                                                                                                                    
+  ⎿  Login interrupted
+                                                                                                                                            
+❯ /login                                                                                                                                    
+                                                                                                                                            
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Login
+  
+  Browser didn't open? Use the URL below to sign in (c to copy)
+
+https://platform.claude.com/oauth/authorize?mockpackedmockpackedmockpackedmockpackedmock
+
+  Paste code here if prompted
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+  │                                                                                                                                      │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  Esc to cancel
+─────────────────────────────────────────────────────────────────────────────────────────────── claude-launcher · Mizar publiczny do 30.11 ─

@@ -104,6 +104,7 @@ describe("toasts: session name + what happened, folded", () => {
       body: "Finished its turn",
       tabId: "t1",
       project: null,
+      needsYou: false,
     });
   });
 
@@ -126,6 +127,7 @@ describe("toasts: session name + what happened, folded", () => {
       body: "Merge into main now, or keep the branch for review?",
       tabId: "t1",
       project: { id: "beta-id", name: "beta" },
+      needsYou: true,
     });
   });
 
@@ -147,21 +149,6 @@ describe("toasts: session name + what happened, folded", () => {
     expect(sent[1]!.body).toBe("Waiting for your answer (a question or a tool permission)");
   });
 
-  it("several projects fold under their names; two sessions of one project add the session", () => {
-    const t = foldToasts([
-      { tabId: "t1", session: "docs pass", project: "gamma", projectId: "g", event: "turn_done" },
-      { tabId: "t2", session: "perf trace", project: "delta", projectId: "d", event: "decision" },
-    ])!;
-    expect(t.body).toBe("delta: asks you · gamma: finished");
-    expect(t.project).toBeNull();
-    const same = foldToasts([
-      { tabId: "t1", session: "one", project: "alpha", projectId: "a", event: "turn_done" },
-      { tabId: "t2", session: "two", project: "alpha", projectId: "a", event: "error" },
-    ])!;
-    expect(same.body).toBe("alpha · two: error · alpha · one: finished");
-    expect(same.project).toEqual({ id: "a", name: "alpha" });
-  });
-
   it("two events of one session: one toast, most urgent first", () => {
     const t = foldToasts([
       { tabId: "t1", session: "web", event: "turn_done" },
@@ -169,17 +156,6 @@ describe("toasts: session name + what happened, folded", () => {
     ])!;
     expect(t.title).toBe("web asks");
     expect(t.body).toBe("Waiting for your answer (a question or a tool permission) · Finished its turn");
-  });
-
-  it("three sessions: '3 sessions need you', the click goes to the one that asks", () => {
-    const t = foldToasts([
-      { tabId: "t1", session: "web", event: "turn_done" },
-      { tabId: "t2", session: "docs", event: "decision" },
-      { tabId: "t3", session: "api", event: "error" },
-    ])!;
-    expect(t.title).toBe("3 sessions need you");
-    expect(t.body).toBe("docs: asks you · api: error · web: finished");
-    expect(t.tabId).toBe("t2");
   });
 
   it("the quota crossing reported by every pane is said once", () => {
@@ -190,13 +166,16 @@ describe("toasts: session name + what happened, folded", () => {
       body: "85% of the 5-hour limit used",
       tabId: null,
       project: null,
+      needsYou: false,
     });
     expect(foldToasts([q("web"), { tabId: "t2", session: "docs", event: "decision" }, q("docs")])!.body).toBe(
       "Waiting for your answer (a question or a tool permission) · 85% of the 5-hour limit used",
     );
   });
 
-  it("the folder sends one toast per window, and none when the window got focus meanwhile", () => {
+  // B629 (variant 2, E20): one toast per pane per window, never "N sessions need you" - the
+  // Notification Center groups them per project and opening a pane takes back its own.
+  it("the folder sends one toast per pane per window, and none when the window got focus meanwhile", () => {
     const sent: FoldedToast[] = [];
     const timers: { fn: () => void; ms: number }[] = [];
     let focused = false;
@@ -206,17 +185,21 @@ describe("toasts: session name + what happened, folded", () => {
       schedule: (fn, ms) => timers.push({ fn, ms }),
     });
     folder.push({ tabId: "t1", session: "web", event: "turn_done" });
-    folder.push({ tabId: "t2", session: "docs", event: "worker_done" });
-    expect(timers).toHaveLength(1);
+    folder.push({ tabId: "t1", session: "web", event: "error" });
+    folder.push({ tabId: "t2", session: "docs", event: "decision" });
+    expect(timers).toHaveLength(2);
     expect(timers[0]!.ms).toBe(TOAST_FOLD_MS);
     timers[0]!.fn();
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.title).toBe("2 sessions need you");
+    timers[1]!.fn();
+    expect(sent.map((t) => [t.tabId, t.title, t.needsYou])).toEqual([
+      ["t1", "web stopped with an error", true],
+      ["t2", "docs asks", true],
+    ]);
 
     focused = true;
     folder.push({ tabId: "t1", session: "web", event: "turn_done" });
-    timers[1]!.fn();
-    expect(sent).toHaveLength(1);
+    timers[2]!.fn();
+    expect(sent).toHaveLength(2);
   });
 });
 

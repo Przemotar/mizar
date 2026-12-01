@@ -15,6 +15,7 @@ import type { AuqMenu } from "@/lib/pty-auq";
 import type { PaneActivity } from "@/stores/paneActivityStore";
 import { summarizeToolInput } from "@/lib/conversation-export";
 import { hookBlock } from "@/lib/tool-result-extras";
+import { normPath } from "@/lib/background-sessions";
 
 /** The newest tool row of a pane's transcript. */
 export interface ActivityTool {
@@ -77,13 +78,10 @@ export function oneLine(s: string, max = ARG_MAX): string {
 /** A path under the session's folder reads relative to it ("src/app.ts"), as the stream view's rows
  *  do; any other path stays whole. Slashes and (on Windows) case are not told apart. */
 export function relativeToCwd(path: string, cwd: string | null | undefined): string {
-  if (!cwd) return path;
-  const norm = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
-  const p = norm(path);
-  const c = norm(cwd);
+  const c = cwd ? normPath(cwd) : "";
   if (!c) return path;
-  if (p.length > c.length && p.toLowerCase().startsWith(`${c.toLowerCase()}/`)) return p.slice(c.length + 1);
-  return path;
+  const p = path.replace(/\\/g, "/");
+  return normPath(p).startsWith(`${c}/`) ? p.slice(c.length + 1) : path;
 }
 
 const PATH_TOOLS = new Set(["Read", "Edit", "Write", "NotebookEdit", "MultiEdit"]);

@@ -36,6 +36,10 @@ for (const [theme, width] of [["dark", 1440], ["light", 760]]) {
       await ensureSidebar(p);
       await p.locator(".lc-sb-recent [data-testid='resume-row']").first().click({ force: true });
       await settle(p, 900);
+      // B628 (his variant 2): Open sessions folds working panes under "N working" - open it to read the row
+      const fold = p.locator("[data-testid='inbox-fold-working'][aria-expanded='false']");
+      if (await fold.count()) await fold.first().click();
+      await settle(p, 300);
       const early = await read(p);
       console.log(`    b337 ${theme} at resume: ${JSON.stringify(early)}`);
       if (early.header !== TITLE) throw new Error(`b337: the resumed pane's header reads ${JSON.stringify(early.header)}, not the session's title`);

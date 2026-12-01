@@ -12,55 +12,16 @@
 // The first test pins that the fixture really carries the two notifications.
 
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { TranscriptBlock, TranscriptMessage } from "@/lib/tauri";
 import type { RenderedMessage } from "@/lib/claude-session";
+import { loadFixture, toTranscript } from "@/__tests__/helpers/transcript-fixture";
 import { transcriptToRenderedMessages } from "@/lib/message-reducers";
 import { groupActions, computeUnitKeys, type RenderUnit } from "@/lib/action-grouping";
 import { buildDisplayRows, collapseBackgroundTurns, findBackgroundTurns, type ListRow } from "@/lib/background-turns";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const raw: any[] = readFileSync(join(HERE, "fixtures", "background-turns-s849.jsonl"), "utf8")
-  .split(/\r?\n/)
-  .filter(Boolean)
-  .map((l) => JSON.parse(l));
-
-/** The transcript reader's shape (`resume.rs` parse_transcript_file), for the fields used here. */
-function toTranscript(rows: any[]): TranscriptMessage[] {
-  const block = (b: Partial<TranscriptBlock> & { kind: string }): TranscriptBlock => ({
-    text: null,
-    tool_use_id: null,
-    tool_name: null,
-    tool_input: null,
-    tool_result_content: null,
-    is_error: null,
-    ...b,
-  });
-  return rows.map((r) => {
-    const c = r.message.content;
-    const blocks: TranscriptBlock[] =
-      typeof c === "string"
-        ? [block({ kind: "text", text: c })]
-        : c.map((b: any) =>
-            b.type === "text"
-              ? block({ kind: "text", text: b.text })
-              : b.type === "thinking"
-                ? block({ kind: "thinking", text: b.thinking })
-                : b.type === "tool_use"
-                  ? block({ kind: "tool_use", tool_use_id: b.id, tool_name: b.name, tool_input: b.input })
-                  : block({ kind: "tool_result", tool_use_id: b.tool_use_id, tool_result_content: b.content, is_error: b.is_error ?? null }),
-          );
-    return {
-      role: r.message.role,
-      blocks,
-      timestamp: r.timestamp,
-      ...(r.isMeta ? { is_meta: true } : {}),
-      ...(r.origin?.kind ? { origin_kind: r.origin.kind } : {}),
-    };
-  });
-}
+const raw = loadFixture(join(HERE, "fixtures", "background-turns-s849.jsonl"));
 
 function pipeline(messages: RenderedMessage[], expanded: ReadonlySet<string> = new Set()) {
   const units = groupActions(messages);

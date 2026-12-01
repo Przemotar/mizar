@@ -6,6 +6,8 @@
 // (`element.animate`), so JS-driven motion calls `motionEnabled()` before it plays anything.
 // The constants below mirror the tokens; a unit test keeps the two in step.
 
+import { emitEvent, listenEvent } from "@/lib/tauri";
+
 export const MOTION_FAST_MS = 120;
 export const MOTION_MOVE_MS = 180;
 export const EASE_OUT = "cubic-bezier(0.2, 0, 0, 1)";
@@ -56,9 +58,7 @@ export function applyMotionPref(pref: MotionPref, persist = true): void {
   } catch {
     /* the window still follows it for this run */
   }
-  void import("@tauri-apps/api/event")
-    .then(({ emit }) => emit(BROADCAST, pref))
-    .catch(() => {});
+  emitEvent(BROADCAST, pref).catch(() => {});
 }
 
 /**
@@ -76,18 +76,9 @@ export function initMotionPref(): () => void {
     if (e.key === STORAGE_KEY) apply(e.newValue);
   };
   window.addEventListener("storage", onStorage);
-  let unlisten: (() => void) | null = null;
-  let disposed = false;
-  void import("@tauri-apps/api/event")
-    .then(({ listen }) => listen<string>(BROADCAST, (e) => apply(e.payload)))
-    .then((u) => {
-      if (disposed) u();
-      else unlisten = u;
-    })
-    .catch(() => {});
+  const unlisten = listenEvent<string>(BROADCAST, apply, () => {});
   return () => {
-    disposed = true;
     window.removeEventListener("storage", onStorage);
-    unlisten?.();
+    unlisten();
   };
 }

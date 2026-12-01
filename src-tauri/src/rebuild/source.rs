@@ -100,13 +100,31 @@ pub(super) fn configured_source_agent(app: &tauri::AppHandle) -> Option<String> 
 /// on its own) or `<checkout>/tools/claude-launcher` (the launcher vendored into a larger repo).
 /// Recognised by `src-tauri/tauri.conf.json` plus a `package.json` named `claude-launcher`, so
 /// some other Tauri project in an agent's folder is never mistaken for it.
+/// The package names the launcher's checkout has carried: `mizar` since 2026-11-27 (fd9d0bc7), the
+/// old `claude-launcher` for checkouts not yet past that commit. The rename left only the old name here,
+/// so from 27.11 no checkout was found: reports went to app data and Update had no source (B719).
+const LAUNCHER_PACKAGE_NAMES: [&str; 2] = ["mizar", "claude-launcher"];
+
+/// B696 (security review 27.11, review 2 #10): a folder that merely LOOKS like the launcher's source
+/// (a package named mizar or claude-launcher beside a src-tauri/tauri.conf.json - anyone's repository
+/// can) is the rebuild source only when the running binary sits inside it (its build output,
+/// `<checkout>/src-tauri/target/...`). Otherwise Update would build and start a stranger's code, and
+/// a public install (from an installer) never auto-detects a source at all; launcher.source_agent
+/// still names one explicitly. Pure.
+pub(crate) fn built_from(exe: &Path, source_dir: &Path) -> bool {
+    let canon = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    exe.starts_with(source_dir) || canon(exe).starts_with(canon(source_dir))
+}
+
 pub(crate) fn launcher_dir_under(root: &Path) -> Option<PathBuf> {
     [root.to_path_buf(), root.join("tools").join("claude-launcher")]
         .into_iter()
         .find(|dir| {
             dir.join("src-tauri").join("tauri.conf.json").is_file()
                 && std::fs::read_to_string(dir.join("package.json"))
-                    .map(|p| p.contains("\"name\": \"claude-launcher\""))
+                    .ok()
+                    .and_then(|p| serde_json::from_str::<serde_json::Value>(&p).ok())
+                    .and_then(|v| v["name"].as_str().map(|n| LAUNCHER_PACKAGE_NAMES.contains(&n)))
                     .unwrap_or(false)
         })
 }
@@ -131,7 +149,9 @@ pub(crate) fn launcher_source_dir(app: &tauri::AppHandle) -> Result<PathBuf, Str
             let root = crate::path::resolve_working_dir(&a.working_dir);
             SourceCandidate {
                 id: a.id.clone(),
-                has_launcher_source: launcher_dir_under(&root).is_some(),
+                // B696: auto-detected only when this running copy was built from that checkout
+                has_launcher_source: launcher_dir_under(&root)
+                    .is_some_and(|src| std::env::current_exe().is_ok_and(|exe| built_from(&exe, &src))),
             }
         })
         .collect();
@@ -179,10 +199,8 @@ pub(crate) fn product_name(conf: &str) -> Option<String> {
 /// worktree branch is fine; it just has to be visible.
 pub(super) fn source_ref(dir: &Path) -> String {
     let run = |args: &[&str]| {
-        crate::git_command()
-            .args(args)
-            .current_dir(dir)
-            .output()
+        // B702: bounded like every local git read
+        crate::git_cmds::git_out(dir, args)
             .ok()
             .filter(|o| o.status.success())
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
@@ -212,13 +230,12 @@ pub(crate) fn pull_refusal_message(branch: &str, behind: u32, git_message: &str)
     format!("local {branch} is {behind} commit(s) behind origin and cannot fast-forward: {tail}")
 }
 
+/// B702: the longest a `git pull --ff-only` before a rebuild may take.
+const PULL_CEILING: std::time::Duration = std::time::Duration::from_secs(300);
+
 /// Which branch the repo root is on, or `None` for a detached HEAD (which cannot be pulled).
 pub(super) fn current_branch(root: &Path) -> Option<String> {
-    let out = crate::git_command()
-        .args(["rev-parse", "--abbrev-ref", "HEAD"])
-        .current_dir(root)
-        .output()
-        .ok()?;
+    let out = crate::git_cmds::git_out(root, &["rev-parse", "--abbrev-ref", "HEAD"]).ok()?;
     if !out.status.success() {
         return None;
     }
@@ -251,7 +268,8 @@ pub(super) fn pull_before_build(root: &Path, on: &Reporter, log: &mut std::fs::F
     cmd.args(["pull", "--ff-only", "origin", &branch])
         .current_dir(root);
     augment_path(&mut cmd);
-    let out = cmd.output().map_err(|e| format!("spawn `{pretty}`: {e}"))?;
+    // B702: a pull talks to the network; a dead remote must not hang the rebuild for ever
+    let out = crate::git_diff::output_bounded(cmd, PULL_CEILING).map_err(|e| format!("`{pretty}`: {e}"))?;
 
     let mut text = String::from_utf8_lossy(&out.stdout).to_string();
     text.push_str(&String::from_utf8_lossy(&out.stderr));

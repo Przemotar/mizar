@@ -16,6 +16,7 @@ export function AssistantBlock({
   isTranscriptMode,
   isBackground = false,
   timestamp,
+  apiError = false,
 }: {
   block: RenderedBlock;
   isFirst: boolean;
@@ -25,6 +26,8 @@ export function AssistantBlock({
   isBackground?: boolean;
   /** T604 #11 — owning message timestamp (ms) → on-hover "X min temu". */
   timestamp?: number;
+  /** B622: the message is a request Claude Code gave up on - its words are the error line. */
+  apiError?: boolean;
 }) {
   if (block.type === "text") {
     const inner = (
@@ -34,6 +37,7 @@ export function AssistantBlock({
         shouldShowDot={isFirst}
         verbose={verbose}
         timestamp={timestamp}
+        apiError={apiError}
       />
     );
     // T1876 item 2a: prose is plain text behind a thin rule, never a card. B168: intermediate prose

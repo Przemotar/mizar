@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { OUT } from "../env.mjs";
 import { sid, convo, SUBAGENTS, B30_SCREENS, B14_BG_START, sandboxSubagent, B129_RECENT, TRAY_8_DONE } from "../fixtures.mjs";
 import { step, footerOneRow, spawnAgent, spawnAndStream, settle } from "../harness.mjs";
-import { emit } from "../helpers.mjs";
+import { emit, openInboxFolds } from "../helpers.mjs";
 
 // ============================================================================ B155 (A4, 2026-10-13)
 // The window redesign, built from docs/redesign/b155/A4.html. Every state is at his Mac window
@@ -124,7 +124,7 @@ await step("177-b155-1-windows-dark", {
 
 // B155 stage 2: the sidebar (A4). Usage over pace on day 3 (63 % against 43 %), an account, twelve
 // saved sessions, three panes with the third minimized.
-const B155_USAGE = (stale = false) => `window.__mockUsageQuota = { available: true, reason: ${stale ? '"the last refresh failed (the usage endpoint answered 429)"' : "null"}, five_hour_pct: 7, five_hour_resets_at: new Date(Date.now() + (3 * 60 + 4) * 60000).toISOString(), seven_day_pct: 63, seven_day_resets_at: new Date(Date.now() + 108 * 3600000).toISOString(), age_seconds: ${stale ? 23 * 60 : 20}, stale: ${stale} };
+const B155_USAGE = (stale = false) => `localStorage.setItem("cl-usage-api-v1", "true"); window.__mockUsageQuota = { available: true, reason: ${stale ? '"the last refresh failed (the usage endpoint answered 429)"' : "null"}, five_hour_pct: 7, five_hour_resets_at: new Date(Date.now() + (3 * 60 + 4) * 60000).toISOString(), seven_day_pct: 63, seven_day_resets_at: new Date(Date.now() + 108 * 3600000).toISOString(), age_seconds: ${stale ? 23 * 60 : 20}, stale: ${stale} };
 window.__mockAccount = { display_name: "Owner", email: null, plan: "Max", initials: "OW" };`;
 
 const b155Sidebar = (p) => p.evaluate(() => {
@@ -139,6 +139,10 @@ const b155Sidebar = (p) => p.evaluate(() => {
     aside: r(aside),
     open: r(document.querySelector("[data-testid='sidebar-open-sessions']")),
     rows,
+    // B628: the working rows fold into one row ("N working")
+    // mizar-running-list (his pick C, 27.11): Working is expanded by default, its rows are already
+    // rows; only a folded group hides them
+    folded: document.querySelector("[data-testid='inbox-fold-working'][aria-expanded='false']") ? Number((document.querySelector("[data-testid='inbox-fold-working']")?.textContent ?? "").match(/(\d+) working/)?.[1] ?? 0) : 0,
     count: document.querySelector("[data-testid='open-count']")?.textContent ?? null,
     prows,
     addRows: document.querySelectorAll(".lc-sidebar-add").length,
@@ -167,7 +171,7 @@ const b155Sidebar = (p) => p.evaluate(() => {
 // the usage where the search icon was - B236 (F30, owner 2026-10-19 "change it as the critic
 // recommends"): ONE line "5h N% · 7d N%" at the header's text size (it was two stacked 9 px lines). Mac dark over the week's pace (the 7d line red),
 // Windows light within it; the top-left header's first control stays right of the cluster.
-const B225_CALM = `window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: 30, five_hour_resets_at: new Date(Date.now() + 126 * 60000).toISOString(), seven_day_pct: 12, seven_day_resets_at: new Date(Date.now() + 130 * 3600000).toISOString(), age_seconds: 20, stale: false };`;
+const B225_CALM = `localStorage.setItem("cl-usage-api-v1", "true"); window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: 30, five_hour_resets_at: new Date(Date.now() + 126 * 60000).toISOString(), seven_day_pct: 12, seven_day_resets_at: new Date(Date.now() + 130 * 3600000).toISOString(), age_seconds: 20, stale: false };`;
 for (const [theme, platform, init, want7, red7] of [["dark", "mac", B155_USAGE(), "63%", true], ["light", "win", B225_CALM, "12%", false]]) {
   await step(`177-b225-corner-usage-${theme}`, {
     theme,
@@ -343,8 +347,9 @@ for (const theme of ["dark", "light"]) {
       // B203 (owner pick A): both bars the same length, the values in one column, with the pace badge on
       if (g.meters.length !== 2 || new Set(g.meters.map((m) => `${m.barL}/${m.barW}`)).size !== 1 || g.meters[0].vR !== g.meters[1].vR || !g.pill) throw new Error(`b203: the meters do not line up: ${JSON.stringify({ meters: g.meters, pill: g.pill })}`);
       if (g.open?.t !== 48) throw new Error(`b155-2: Open sessions does not lead the panel (top ${g.open?.t})`);
-      // B437: a row with an activity line (working, asking, his turn, a subagent wait) is 44 px
-      if (g.rows.length !== 3 || g.rows.some((x) => x.h !== (x.act ? 44 : 32))) throw new Error(`b155-2: open-session rows: ${JSON.stringify(g.rows)}`);
+      // B437: a row with an activity line (working, asking, his turn, a subagent wait) is 44 px.
+      // B628 (his pick 2026-11-24, Inbox): every session is a row or inside the "N working" fold.
+      if (g.rows.length + g.folded !== 3 || g.rows.some((x) => x.h !== (x.act ? 44 : 32))) throw new Error(`b155-2: open-session rows: ${JSON.stringify({ rows: g.rows, folded: g.folded })}`);
       if (g.rows.some((x) => /ready/.test(x.state))) throw new Error("b155-2: a row still says ready");
       // B236 (F1): a long state never takes the name - the name stays whole, the state gives way
       const names = await p.evaluate(() => [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((r) => {
@@ -395,6 +400,26 @@ await step("177-b155-2-sidebar-stale-dark", {
     if (!g.limitsStale || Number(g.barOpacity) > 0.5) throw new Error(`b155-2: a stale reading does not dim the bars: ${g.barOpacity}`);
     if (!/Read 23m ago/.test(g.meterTitle)) throw new Error(`b155-2: the tooltip does not say when the figures were read: ${g.meterTitle}`);
     if (g.rateLimited) throw new Error("b155-2: the rate-limited badge is back");
+  },
+});
+
+// B657 (his question 2026-11-26, "7d ~98% +27pp"): the endpoint answered 429 for hours, its cache still
+// says 98 %; Claude Code's own statusline said 8 % half an hour ago (after his banked reset). The 7d meter
+// shows the newer reading, marked, and its tooltip names Claude Code and the endpoint's failure.
+const B657_CC = `window.__mockStatuslineReadings = [{ at: new Date(Date.now() - 1800000).toISOString(), session_uuid: "b657-0000-4000-8000-000000000000", age_seconds: 1800, stale: true, rate_limits: { five_hour: { pct: null, resets_at: null }, seven_day: { pct: 8, resets_at: new Date(Date.now() + 66 * 3600000).toISOString() } } }];`;
+await step("177-b657-sidebar-7d-from-cc-dark", {
+  width: 1512,
+  height: 900,
+  extraInit: B129_RECENT + B155_USAGE(true).replace("seven_day_pct: 63", "seven_day_pct: 98").replace("age_seconds: 1380", "age_seconds: 10800") + B657_CC,
+  drive: async (p) => {
+    await spawnAndStream(convo.slice(0, 4), sid)(p);
+    await settle(p, 600);
+    const g = await b155Sidebar(p);
+    const seven = await p.evaluate(() => document.querySelector("[data-testid='meter-7d']")?.textContent ?? "");
+    console.log(`    b657: ${JSON.stringify({ seven, stale: g.limitsStale, title: g.meterTitle })}`);
+    if (!/~8%/.test(seven) || /98/.test(seven)) throw new Error(`b657: the 7d meter does not show Claude Code's newer reading: ${seven}`);
+    if (!/Claude Code wrote/.test(g.meterTitle) || !/rate-limited/.test(g.meterTitle)) throw new Error(`b657: the tooltip does not name the source and the endpoint's failure: ${g.meterTitle}`);
+    if (!g.limitsStale) throw new Error("b657: a half-hour-old reading is not shown as old");
   },
 });
 
@@ -518,15 +543,19 @@ await step("177-b155-2-sidebar-many-dark", {
       const list = document.querySelector("[data-testid='sidebar-open-list']");
       return {
         rows: document.querySelectorAll("[data-testid='sidebar-session-row']").length,
+        // mizar-running-list (his pick C, 27.11): Working is expanded by default, its rows are already
+    // rows; only a folded group hides them
+    folded: document.querySelector("[data-testid='inbox-fold-working'][aria-expanded='false']") ? Number((document.querySelector("[data-testid='inbox-fold-working']")?.textContent ?? "").match(/(\d+) working/)?.[1] ?? 0) : 0,
         count: document.querySelector("[data-testid='open-count']")?.textContent ?? null,
         listH: list ? Math.round(list.clientHeight) : null,
         scrolls: list ? list.scrollHeight > list.clientHeight : false,
       };
     });
     console.log(`    b155-2 many: ${JSON.stringify(g)}`);
-    if (g.rows !== 10 || g.count !== "10/12") throw new Error(`b155-2: ten sessions: ${JSON.stringify(g)}`);
-    // B232 (owner 2026-10-18) replaces "scrolls from the 7th row": every open session shows
-    if (g.listH !== 10 * 32 || g.scrolls) throw new Error(`b232: the ten sessions do not all show without a scroll: ${JSON.stringify(g)}`);
+    if (g.rows + g.folded !== 10 || g.count !== "10/12") throw new Error(`b155-2: ten sessions: ${JSON.stringify(g)}`);
+    // B232 (owner 2026-10-18) replaces "scrolls from the 7th row": every open session shows (B628:
+    // as a row, or inside the "N working" fold), with no scroll
+    if (g.scrolls) throw new Error(`b232: the ten sessions do not all show without a scroll: ${JSON.stringify(g)}`);
   },
 });
 
@@ -590,9 +619,17 @@ for (const theme of ["dark", "light"]) {
     drive: async (p) => {
       await b155Attention(p);
       const panes = await b155Panes(p);
-      const rows = await p.evaluate(() => [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((e) => ({ agent: e.querySelector(".lc-sb-session-agent")?.textContent ?? "", attn: e.getAttribute("data-attention"), state: e.querySelector(".lc-sb-session-state")?.textContent ?? "" })));
-      // review finding 7: the rows keep the grid's order (A4), the waiting ones included
-      if (rows.map((x) => x.agent).join(",") !== "alpha,beta,sandbox,repo") throw new Error(`b155-3: the session rows are not in grid order: ${JSON.stringify(rows)}`);
+      let rows = await p.evaluate(() => [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((e) => ({ agent: e.querySelector(".lc-sb-session-agent")?.textContent ?? "", attn: e.getAttribute("data-attention"), state: e.querySelector(".lc-sb-session-state")?.textContent ?? "" })));
+      // B628 (his pick 2026-11-24, Inbox; replaces review finding 7's grid order): what came back to
+      // him first (the newest return on top, the failed one with no time last), the working fold under it
+      const back = rows.map((x) => x.agent);
+      const folded = await p.evaluate(() => document.querySelector("[data-testid='inbox-fold-working']")?.textContent ?? "");
+      // his pick C (27.11): Working is expanded by default, so its one row follows the three that came back
+      const expanded = await p.evaluate(() => document.querySelector("[data-testid='inbox-fold-working']")?.getAttribute("aria-expanded") !== "false");
+      if (back.length !== (expanded ? 4 : 3) || [...back.slice(0, 2)].sort().join(",") !== "alpha,beta" || back[2] !== "repo" || !/1 working/.test(folded)) throw new Error(`b155-3: the inbox's order: ${JSON.stringify({ rows, folded })}`);
+      // the checks below read every row: the working fold opened
+      await openInboxFolds(p);
+      rows = await p.evaluate(() => [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((e) => ({ agent: e.querySelector(".lc-sb-session-agent")?.textContent ?? "", attn: e.getAttribute("data-attention"), state: e.querySelector(".lc-sb-session-state")?.textContent ?? "" })));
       console.log(`    b155-3 ${theme}: ${JSON.stringify(panes.map((x) => ({ ...x, accent: undefined })))} rows ${JSON.stringify(rows)}`);
       const by = (a) => panes.find((x) => x.agent === a);
       const al = by("AL"), be = by("BE"), sa = by("SA"), re = by("RE");
@@ -975,7 +1012,7 @@ await step("177-b155-5-plan-dark", {
 
 // B206 (owner pick A, docs/redesign/b206/; sign-in only): the initials open the account popover;
 // near a usage limit a Switch chip sits beside them. Mock account; 5h at 94 % for the chip.
-const B206_USAGE = (five) => `window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: ${five}, five_hour_resets_at: new Date(Date.now() + 72 * 60000).toISOString(), seven_day_pct: 63, seven_day_resets_at: new Date(Date.now() + 108 * 3600000).toISOString(), age_seconds: 20, stale: false };
+const B206_USAGE = (five) => `localStorage.setItem("cl-usage-api-v1", "true"); window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: ${five}, five_hour_resets_at: new Date(Date.now() + 72 * 60000).toISOString(), seven_day_pct: 63, seven_day_resets_at: new Date(Date.now() + 108 * 3600000).toISOString(), age_seconds: 20, stale: false };
 window.__mockAccount = { display_name: "Alpha Owner", email: "alpha@example.com", plan: "Max 20×", initials: "AO" };`;
 
 const b206Popover = (p) => p.evaluate(() => {

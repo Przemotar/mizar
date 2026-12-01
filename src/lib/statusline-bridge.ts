@@ -3,7 +3,7 @@
 // 5h / 7d windows come from the launcher's usage-API reader instead.
 
 // B377: the footer names the clock time the cache holds until, as the sidebar row does.
-import { clockLabel } from "./limits-pace";
+import { clockOf } from "./session-changes";
 import { catalogPrice, describingRow } from "@/generated/cc-capabilities";
 import PRICES from "@/data/model-prices.json";
 
@@ -149,7 +149,7 @@ export function buildStatusline(input: {
     if (msgColor === "cache-miss") msgColor = "yellow";
     const left = Number.isFinite(expiresMs) ? Math.round((expiresMs - nowMs) / 60_000) : NaN;
     cacheNote = Number.isFinite(left) && left > 0
-      ? `Prompt cache: warm (Claude Code's own report) until ${clockLabel(expiresMs)}, ${left} min from now without a request.`
+      ? `Prompt cache: warm (Claude Code's own report) until ${clockOf(expiresMs)}, ${left} min from now without a request.`
       : "Prompt cache: warm (Claude Code's own report).";
   }
   return {
@@ -198,11 +198,13 @@ export function paneReadingOf(r: {
   };
 }
 
-/** Compact token count for a bar seat: `36.8k`, `1.2M`, `940`. */
+/** O0094 (his words 27.11): a token count stays a whole number in code and data; the screen spells
+ *  it one way everywhere: `940`, `36.8k`, `200k`, `1.2M` (a trailing `.0` goes). */
 export function formatTokensCompact(n: number): string {
-  if (n < 1000) return String(Math.round(n));
-  if (n < 1_000_000) return `${(n / 1000).toFixed(1)}k`;
-  return `${(n / 1_000_000).toFixed(1)}M`;
+  const a = Math.abs(n);
+  if (a < 999.5) return String(Math.round(n));
+  const [d, unit] = a < 999_950 ? [1000, "k"] : [1_000_000, "M"];
+  return `${(n / d).toFixed(1).replace(/\.0$/, "")}${unit}`;
 }
 
 /** The window this model runs, or `null` when unknown (T1769). T1810: from Claude Code's own catalog

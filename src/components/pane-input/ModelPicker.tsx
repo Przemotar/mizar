@@ -216,31 +216,35 @@ export function ModelPicker({
     onClose();
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const sinceMount = Date.now() - mountedAt.current;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        cancel();
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setSelected((i) => (i + 1) % MODELS.length);
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setSelected((i) => (i - 1 + MODELS.length) % MODELS.length);
-      } else if (e.key === "Enter") {
-        if (sinceMount < 300) {
-          // Race protection — same Enter co opened picker would auto-select
-          return;
-        }
-        e.preventDefault();
-        void selectAndRestart(MODELS[selected]!);
+  // the handler is read when a key comes: it sees this render's selection and callbacks while
+  // the listener is added once
+  const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  onKeyRef.current = (e: KeyboardEvent) => {
+    const sinceMount = Date.now() - mountedAt.current;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      cancel();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setSelected((i) => (i + 1) % MODELS.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setSelected((i) => (i - 1 + MODELS.length) % MODELS.length);
+    } else if (e.key === "Enter") {
+      if (sinceMount < 300) {
+        // Race protection — same Enter co opened picker would auto-select
+        return;
       }
-    };
+      e.preventDefault();
+      void selectAndRestart(MODELS[selected]!);
+    }
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => onKeyRef.current(e);
     // R03: capture phase, so this overlay's Esc is handled before a pane's interrupt listener.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [selected]);
+  }, []);
 
   const selectAndRestart = async (modelId: string) => {
     // s668: a synchronous re-entry guard (a double click spawned twice).

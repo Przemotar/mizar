@@ -28,9 +28,9 @@ pull request reviewable:
   something you see, a gate state (`scripts/gate/states/`) with its screenshots before and after,
   at a narrow pane and in both themes; for speed or memory, the numbers before and after and how
   they were measured. A fix with no evidence waits.
-- **Run the checks yourself.** `pnpm verify` and `pnpm build && pnpm gate --changed` on your machine;
-  nothing runs on GitHub by itself (the workflow starts only by hand), so the pull request says what
-  you ran and on which OS. Mizar runs on Windows and macOS: a change that is platform-specific says
+- **Run the checks yourself.** `pnpm verify` and `pnpm build && pnpm gate --changed` on your machine,
+  and say in the pull request what you ran and on which OS. CI (`.github/workflows/ci.yml`) runs the
+  same checks on Windows and macOS on every push to `main` and every pull request. Mizar runs on Windows and macOS: a change that is platform-specific says
   how it behaves on the other one.
 - **At most two open pull requests per person.** More are closed with a note; reopen one when an
   earlier one is merged or closed.
@@ -201,8 +201,10 @@ console window, so a failed start is on screen (`rebuild.rs`, `self_update.rs`).
 app asks before a restart interrupts a pane that is still mid-turn.
 
 Which checkout gets built is resolved from the project list: the one whose working dir holds the
-launcher's source. Pin it explicitly with `launcher: { source_agent: <agent-id> }` in
-`agents-config.yaml` when more than one checkout carries the source.
+launcher's source AND the running binary (its build output under `src-tauri/target`), so a folder
+that only looks like the source (anyone's repository can) is never built and started. Pin it
+explicitly with `launcher: { source_agent: <agent-id> }` in `agents-config.yaml` when more than one
+checkout carries the source, or when the binary runs from somewhere else.
 
 ## Release updates (installed copies)
 
@@ -225,6 +227,28 @@ losing it means installed copies can never take another update - keep a backup. 
 come from `release.config.json` (`repo`, the public repository) or `--base-url`; then upload the
 files and `latest.json` to that release. `plugins.updater.endpoints` in `tauri.conf.json` names the
 feed (the public repository's `releases/latest/download/latest.json`).
+
+**The beta channel (B630).** Settings > Updates > Channel: Stable (the default) or Beta, which a user
+opts into. A copy on Beta reads the beta feed beside the stable one and takes the newer version
+(semver: `0.2.1` passes `0.2.1-beta.3`, which passes `0.2.0`); a stable copy never reads it. The beta
+feed is the public repository's moving `beta` release - a prerelease, so `releases/latest` stays the
+stable feed: `releases/download/beta/latest.json`, derived from the stable address
+(`LC_UPDATE_BETA_ENDPOINT` points a test build at a local one). A beta is cut as
+`pnpm release:cut x.y.z-beta.N --title "..."`: its CHANGELOG section takes a copy of § Unreleased
+(the notes stay there for the stable) and the backlog's DONE lines wait for the stable;
+`pnpm release:bundle` then says to upload its files to the `vx.y.z-beta.N` prerelease and its
+`latest.json` to the `beta` release. **A stable is a build a beta already ran:** once a
+`vx.y.z-beta.N` tag exists, `release:cut x.y.z` refuses unless `--from-beta` names the newest of them
+and HEAD's code is that tag's code (only the release files, the backlog, `*.md`, `docs/` and the
+root's hidden tool folders may differ). A version with no beta (0.2.0 itself) is cut as before.
+Nothing is published or run on GitHub by any of this: the uploads are the maintainer's.
+
+**A stored format changes: copy, never convert (B630).** A format the app stores lives under a
+versioned key (`lib/versioned-storage.ts`: `<base>-v<N>`). A change of its shape bumps N; the first
+read of the new version copies the newest older one, migrates the copy and writes the new key, and
+the old key is never written again, so a rolled-back Mizar (or a copy back on Stable after a beta)
+reads its own data as it left it. The attention settings are the first (`cl-attention-v1` -> `-v2`,
+B629's notification rules).
 
 **Dead code by tool.** `pnpm knip` (config `knip.json`: the tests, `scripts/`, `e2e/` and the maintainer's design mockups, where present, are entry points; an export used in its own file is not reported) lists unused files, exports, types and dependencies. Since B269 (1) the list is empty and `pnpm knip` is a step of `release-check`: a new finding fails the suite, so a dead export is removed or un-exported in the change that orphans it.
 
@@ -341,11 +365,52 @@ cd src-tauri && cargo clippy --all-targets -- -D warnings   # the Rust half of t
 pnpm cc:drift                  # re-extract Claude Code's enums and diff the manifest
 pnpm build && pnpm gate        # visual/UX gate — it serves dist/, so the build comes first (needs a browser, see below)
 pnpm perf-check                # nine panes and the window actions (x1 and CPU x4) against this machine's baseline (see below)
+pnpm send-check                # every message reaches Claude Code once: real Claude Code in the audit instance (see below)
 pnpm export:check              # every path here is whitelisted for publication, or deferred with a reason
 pnpm identity:check            # no agent name, owner path or Polish text inside the files that ship
 node e2e/smoke-mac.mjs --no-spawn   # macOS live smoke against a running app
 node e2e/smoke.mjs                  # Windows CDP smoke (DOM-level)
 ```
+
+### `pnpm send-check` — every message reaches Claude Code once
+
+The check after any change to the send path (`src-tauri/src/sessions/write.rs`,
+`src/components/pane-input/send-message.ts` and what they call) and a step of every `release-check`.
+It builds the audit instance (incremental; `--no-build` skips it), then drives the cases of
+`docs/qa/send/CATALOG.json` against real Claude Code with `e2e/qa-run.mjs --count-sends`: the first
+message to a new session and one sent mid-turn, a pane closed with Keep running and opened again,
+a long conversation resumed into a fresh attach, a slash command sent mid-turn (held to the turn's
+end, B621), and a Stop right after a mid-turn message went in (never read: it comes back to the box;
+timing-bound, the Stop must land within 1-3 s), and Retry under a turn that ended on a 529 (B622: the
+case appends the measured API-error record to the session transcript, `append_transcript`; the retried
+message counts twice). Each sent message must be in Claude Code's
+transcript exactly once (a user row, the `queued_command` attachment of a mid-turn send, or a
+command's `local_command` record) and show as exactly one bubble (`e2e/send-count.mjs`), unless
+its step says otherwise (`expect`); any other count fails it. Steps may also check the box
+(`expect_box`) and fail the case on a missed wait (`must`). A few Haiku turns, about $0.25. `--only S1,S3` runs some of them.
+
+`docs/qa/attention/CATALOG.json` (B628 + B629) runs the same way (`node e2e/qa-run.mjs --catalog
+docs/qa/attention/CATALOG.json --port 1447 --cdp 9334 --out <dir>`): a turn end announced only after
+its grace, Settle (E) and Undo (Ctrl+Z) in the Inbox, and the in-app notice for a minimized pane. Its
+steps read the page with `eval` (a script, its value logged) and `expect_eval` (a condition the page
+must reach within `timeout_s`, else the case fails). The Windows toast itself (its tag, its project's
+group, its removal when the pane is opened) is measured by hand:
+`cargo test --lib live_toast -- --ignored` puts one real toast on screen for a moment.
+
+`docs/qa/perf-a/CATALOG.json` (B680, same command) checks that a pane reads on change, not on a
+clock: an Edit shows as `1 mod` in the status line, a finished subagent's row carries its tokens,
+and 60 s at rest make under 0.5 IPC calls a second with no `git status` and no subagent read. Its
+mock twin, without Claude Code: `pnpm gate --jobs 1 --states scripts/perf/idle-ipc.mjs` (six idle
+panes, IPC calls per command).
+
+### `pnpm lag` — what slows the running app
+
+A dev run and a `pnpm build:exe` copy keep a flight recorder (`<app log dir>/flight-recorder.jsonl`,
+capped and rolled; public installers carry none): IPC calls by command every 30 s, each slow IPC call,
+the main thread's stalls, long frames and the script behind them, the process's memory, handles and
+spawns, and a dump of the main thread when it hangs. `pnpm lag` sums the last 20 minutes of the copy
+running now (`--min N` another window, `--watch` a new summary every 30 s, `--file <path>` another
+copy's recorder, `--json` for a before / after). At rest the IPC figure should stay under 0.5 a second.
 
 ### `pnpm perf-check` — the perf gate with budgets
 
@@ -452,8 +517,8 @@ on a fresh export of the tree with a cold `target/`. The tree grew since the tab
 The two tables above are historical measurements (September 2026); `pnpm release-check` prints
 the current figures.
 
-CI (`.github/workflows/launcher.yml`) runs these when started by hand (`workflow_dispatch`; nothing
-runs on GitHub by itself), on Windows and macOS, the same commands in the same order; `export:check` scores this repository in
+CI (`.github/workflows/ci.yml`) runs these on every push to `main` and every pull request, on Windows
+and macOS, the same commands in the same order; `export:check` scores this repository in
 `--exported` mode. The steps are: `export:check`, `identity:check` (each preceded by its own `--self-test`), `pnpm lint`,
 `tsc`, the frontend suite, `cargo fmt --check`, `cargo test`, `cargo clippy -- -D warnings`,
 `pnpm build`, `pnpm gate` (preceded by `pnpm gate --self-test`). Three things are deliberately
@@ -666,7 +731,9 @@ an agent needs no reply. Two gates stand in front of that:
   tab of such a session keeps the lock), and as unknown when Claude Code's default mode cannot be
   read (managed settings and `CLAUDE_CONFIG_DIR` included). `/orchestrator/write` also refuses, 400
   `TEXT_REFUSED`, text that starts with `!` (Claude Code's shell mode) or carries a control
-  character other than newline and tab. Every spawned session's per-spawn `--settings` also denies
+  character other than newline and tab; and, while the same setting is off, 409 `SESSION_ASKS`
+  answers a write into a session whose pane shows a question or a permission prompt (its Enter would
+  answer it; the app's own screen state decides, not the text). Every spawned session's per-spawn `--settings` also denies
   Read and Edit of the whole app config dir and of the session-host folder (its pipe token)
   (permission rules, plus the sandbox's `filesystem.denyRead` / `denyWrite` for a user who runs
   Claude Code's sandbox).

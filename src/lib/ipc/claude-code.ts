@@ -104,6 +104,40 @@ export async function installClaudeCode(): Promise<void> {
   return invoke<void>("install_claude_code");
 }
 
+/** B627: the installed Claude Code and the newest one on its update channel (cc_update.rs). */
+export interface CcUpdateInfo {
+  installed: string | null;
+  channel: string;
+  available: string | null;
+  error: string | null;
+}
+
+export async function ccUpdateCheck(): Promise<CcUpdateInfo> {
+  return invoke<CcUpdateInfo>("cc_update_check");
+}
+
+/** B627: what Claude Code's own `claude update` said, and the version after it. */
+export interface CcUpdateRun {
+  ok: boolean;
+  summary: string;
+  installed: string | null;
+}
+
+export async function ccUpdateRun(): Promise<CcUpdateRun> {
+  return invoke<CcUpdateRun>("cc_update_run");
+}
+
+/** B627: a folder Claude Code worked in over the last 90 days (cc_recent_folders.rs). */
+export interface CcRecentFolder {
+  path: string;
+  sessions: number;
+  last_ms: number;
+}
+
+export async function ccRecentFolders(): Promise<CcRecentFolder[]> {
+  return invoke<CcRecentFolder[]>("cc_recent_folders");
+}
+
 // s804 — READ-ONLY views of Claude Code's own configuration, backing the inspector screens that
 // `/permissions`, `/hooks`, `/mcp` and `/skills` open. Reading only is the design, not a shortcut:
 // mutation stays with CC's own command so the launcher never becomes a second source of truth.
@@ -138,13 +172,43 @@ export async function ccHooks(workingDir?: string | null): Promise<HooksState> {
   return invoke<HooksState>("cc_hooks", { workingDir: workingDir ?? null });
 }
 
-export interface McpServer { name: string; url: string | null; status: string }
+export interface McpServer { name: string; url: string | null; transport?: string | null; status: string }
 
 export interface McpState { servers: McpServer[]; error: string | null }
 
 /** Visual audit r2 C4: run in the pane's folder, so its project-scoped servers are listed too. */
 export async function ccMcpServers(workingDir?: string | null): Promise<McpState> {
   return invoke<McpState>("cc_mcp_servers", { workingDir: workingDir ?? null });
+}
+
+// B632: add and remove go through Claude Code's own `claude mcp add / get / remove` (src-tauri mcp.rs).
+export type McpScope = "local" | "project" | "user";
+export type McpTransport = "stdio" | "http" | "sse";
+
+export interface McpServerScope { scope_label: string | null; removable_scope: McpScope | null; error: string | null }
+
+export async function ccMcpGet(name: string, workingDir?: string | null): Promise<McpServerScope> {
+  return invoke<McpServerScope>("cc_mcp_get", { name, workingDir: workingDir ?? null });
+}
+
+export interface McpAddSpec {
+  name: string;
+  transport: McpTransport;
+  scope: McpScope;
+  target: string;
+  args: string[];
+  env: string[];
+  headers: string[];
+}
+
+export interface McpWriteResult { ok: boolean; message: string }
+
+export async function ccMcpAdd(spec: McpAddSpec, workingDir?: string | null): Promise<McpWriteResult> {
+  return invoke<McpWriteResult>("cc_mcp_add", { spec, workingDir: workingDir ?? null });
+}
+
+export async function ccMcpRemove(name: string, scope: McpScope, workingDir?: string | null): Promise<McpWriteResult> {
+  return invoke<McpWriteResult>("cc_mcp_remove", { name, scope, workingDir: workingDir ?? null });
 }
 
 export interface SkillEntry { name: string; scope: string; description: string }

@@ -687,7 +687,7 @@ pub(crate) fn known_models_from_claude_json(doc: &serde_json::Value) -> Vec<Stri
     out
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn known_models() -> Result<Vec<String>, String> {
     // s804: the ORDER of the sources is the point; merged as equals they made a picker of twenty
     // unusable entries. PRIMARY = what this machine can run: the models it has RUN
@@ -766,7 +766,7 @@ pub(crate) fn model_from_settings_doc(doc: &serde_json::Value) -> Option<String>
 
 /// The model Claude Code runs when the launcher passes no `--model`: its `model` setting (e.g.
 /// `opus[1m]`). Same precedence as `cc_default_effort`; `None` = unknown, never an invented default.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn cc_default_model(working_dir: Option<String>) -> Option<String> {
     for path in cc_settings_chain(working_dir.as_deref()) {
         let Ok(text) = std::fs::read_to_string(&path) else {
@@ -868,6 +868,11 @@ pub(crate) fn default_mode_from_sources(
         }
     }
     Ok(None)
+}
+
+/// B627: the user's home folder, through this one helper (owners.json `home-dir`).
+pub(crate) fn user_home() -> Option<std::path::PathBuf> {
+    dirs::home_dir()
 }
 
 /// B419 review: the user's Claude Code folder - `CLAUDE_CONFIG_DIR` when set, else `~/.claude`.
@@ -1021,7 +1026,7 @@ pub(crate) fn effort_from_settings_docs(
 /// s845 L14: with `model` given, its `modelSettings` entry wins over the top-level key in the same
 /// file (CC's order), and the answer says which. T1803: on Opus 5.5 the user file's top-level key
 /// does not apply, and with no source the registry default is the answer, flagged `model_default`.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn cc_default_effort(working_dir: Option<String>, model: Option<String>) -> Option<CcEffort> {
     let user_dir = cc_user_dir();
     let docs: Vec<(serde_json::Value, bool)> = cc_settings_chain(working_dir.as_deref())

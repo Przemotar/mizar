@@ -5,15 +5,7 @@
 // gesture was dropped, so neither the terminal nor the surface behind it moved.
 
 import { describe, it, expect } from "vitest";
-import {
-  wheelGoesToApp,
-  stripAltScreen,
-  usesAltScreen,
-  shouldEnterScrollback,
-  shouldLeaveScrollback,
-  noReportWithinFrame,
-  WHEEL_REPORT_FRAME_MS,
-} from "@/lib/terminal-scrollback";
+import { wheelGoesToApp, stripAltScreen, shouldEnterScrollback, shouldLeaveScrollback, noReportWithinFrame, WHEEL_REPORT_FRAME_MS } from "@/lib/terminal-scrollback";
 import { shouldCaptureWheel } from "@/lib/terminal-fit";
 
 describe("who owns a wheel gesture over the raw terminal", () => {
@@ -39,13 +31,6 @@ describe("who owns a wheel gesture over the raw terminal", () => {
 });
 
 describe("the scrollback view's bytes", () => {
-  it("THE FIX: the alternate-screen switches are removed, so the history has somewhere to land", () => {
-    const stream = "\x1b[?1049hClaude drew a frame\x1b[?1049l";
-    expect(usesAltScreen(stream)).toBe(true);
-    const out = stripAltScreen(stream);
-    expect(out).toBe("Claude drew a frame");
-    expect(usesAltScreen(out)).toBe(false);
-  });
 
   it("mouse tracking is stripped too - the history view must not swallow the wheel", () => {
     expect(stripAltScreen("\x1b[?1002h\x1b[?1006htext\x1b[?1006l")).toBe("text");

@@ -5,8 +5,8 @@
 //   · permissions -> the settings chain (`settings.local.json`, then `settings.json`; project before
 //     user);
 //   · hooks       -> the same chain, `hooks` (CC's own screen is read-only too);
-//   · MCP         -> `claude mcp list`, NOT a file: `~/.claude.json`'s `mcpServers` was EMPTY with three
-//     account-level servers live, whose status exists only as a live answer;
+//   · MCP         -> `claude mcp list` (B632: now in mcp.rs, with add / remove through the same CLI),
+//     NOT a file: `~/.claude.json`'s `mcpServers` was EMPTY with three account-level servers live;
 //   · skills      -> the skill directories; the `/skills` on / off state has NO local store (only
 //     `skillUsage` counters), so this reports what EXISTS and never what is on.
 
@@ -56,7 +56,7 @@ pub(crate) struct PermissionsState {
     pub sources_read: Vec<String>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn cc_permissions(working_dir: Option<String>) -> PermissionsState {
     let mut out = PermissionsState {
         default_mode: None,
@@ -167,111 +167,6 @@ fn cc_hooks_blocking(working_dir: Option<String>) -> HooksState {
         out.entries.extend(hooks_from_doc(&doc, &label));
     }
     out
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub(crate) struct McpServer {
-    pub name: String,
-    pub url: Option<String>,
-    /// Verbatim status text from the CLI (e.g. "✔ Connected", "△ needs authentication").
-    pub status: String,
-}
-
-/// Parse `claude mcp list`, lines like
-///   `claude.ai Google Drive: https://drivemcp.googleapis.com/mcp/v1 - ✔ Connected`
-/// The name may hold spaces and the URL a colon: split on the FIRST `": "` and the LAST ` - `; a line
-/// that does not fit is skipped, never half-parsed.
-pub(crate) fn parse_mcp_list(stdout: &str) -> Vec<McpServer> {
-    let mut out = Vec::new();
-    for line in stdout.lines() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with("Checking") {
-            continue;
-        }
-        let Some((name, rest)) = line.split_once(": ") else {
-            continue;
-        };
-        if name.is_empty() {
-            continue;
-        }
-        let (url, status) = match rest.rfind(" - ") {
-            Some(i) => (
-                Some(rest[..i].trim().to_string()),
-                rest[i + 3..].trim().to_string(),
-            ),
-            None => (None, rest.trim().to_string()),
-        };
-        if status.is_empty() {
-            continue;
-        }
-        out.push(McpServer {
-            name: name.trim().to_string(),
-            url,
-            status,
-        });
-    }
-    out
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub(crate) struct McpState {
-    pub servers: Vec<McpServer>,
-    /// Present when the CLI could not be run at all — the screen must distinguish "no servers"
-    /// from "could not ask".
-    pub error: Option<String>,
-}
-
-/// Audit r2 C4: the folder `claude mcp list` runs in - CC reads a project's `.mcp.json` from the
-/// CURRENT directory. `None` (or a missing folder) = the launcher's own directory.
-pub(crate) fn mcp_list_dir(working_dir: Option<&str>) -> Option<PathBuf> {
-    let dir = working_dir.map(str::trim).filter(|d| !d.is_empty())?;
-    let p = PathBuf::from(dir);
-    p.is_dir().then_some(p)
-}
-
-#[tauri::command]
-pub(crate) async fn cc_mcp_servers(working_dir: Option<String>) -> McpState {
-    // `claude mcp list` performs a health check over the network, so it must not run on the UI
-    // thread (the recurring freeze class in this codebase).
-    tauri::async_runtime::spawn_blocking(move || {
-        let path = match crate::path::resolve_claude_path() {
-            Ok(p) => p,
-            Err(e) => {
-                return McpState {
-                    servers: Vec::new(),
-                    error: Some(e),
-                }
-            }
-        };
-        let mut cmd = std::process::Command::new(&path);
-        cmd.arg("mcp").arg("list");
-        if let Some(dir) = mcp_list_dir(working_dir.as_deref()) {
-            cmd.current_dir(dir);
-        }
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW — no console flash
-        }
-        match cmd.output() {
-            Err(e) => McpState {
-                servers: Vec::new(),
-                error: Some(format!("claude mcp list: {e}")),
-            },
-            Ok(o) => {
-                let text = String::from_utf8_lossy(&o.stdout);
-                McpState {
-                    servers: parse_mcp_list(&text),
-                    error: None,
-                }
-            }
-        }
-    })
-    .await
-    .unwrap_or(McpState {
-        servers: Vec::new(),
-        error: Some("claude mcp list: task join failed".into()),
-    })
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -410,7 +305,7 @@ pub(crate) struct ThinkingDisplayState {
     pub sources_read: Vec<String>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn cc_thinking_display(working_dir: Option<String>) -> ThinkingDisplayState {
     let mut chain = Vec::new();
     let mut sources_read = Vec::new();
@@ -488,7 +383,7 @@ fn flatten_settings(doc: &Value, prefix: &str, out: &mut Vec<(String, String)>) 
 /// T1789: what `/config` answers with: CC's OWN settings from its files, with its precedence
 /// (project-local, project, user-local, user). Launcher UI for a CC-owned screen, never a pointer to
 /// an editor; read-only like the rest of this module.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn cc_config(working_dir: Option<String>) -> CcConfigState {
     let mut out = CcConfigState {
         entries: Vec::new(),
@@ -574,68 +469,6 @@ mod tests {
             ("b".to_string(), doc(r#"{"showThinkingSummaries":true}"#)),
         ];
         assert_eq!(pick_show_thinking_summaries(&chain).1.as_deref(), Some("b"));
-    }
-
-    #[test]
-    fn parse_mcp_list_reads_the_real_cli_output() {
-        // VERBATIM from `claude mcp list` on this machine, 2026-07-31.
-        let out = parse_mcp_list(
-            "Checking MCP server health…\n\n\
-             claude.ai Google Drive: https://drivemcp.googleapis.com/mcp/v1 - ✔ Connected\n\
-             claude.ai Gmail: https://gmailmcp.googleapis.com/mcp/v1 - ✔ Connected\n",
-        );
-        assert_eq!(out.len(), 2);
-        // The name contains spaces and the URL contains a colon — the reason this splits on the
-        // first ": " and the last " - " instead of naive whitespace.
-        assert_eq!(out[0].name, "claude.ai Google Drive");
-        assert_eq!(
-            out[0].url.as_deref(),
-            Some("https://drivemcp.googleapis.com/mcp/v1")
-        );
-        assert_eq!(out[0].status, "✔ Connected");
-    }
-
-    /// Audit r2: the warning shape MEASURED from `claude mcp list` (CC 2.1.281; neutral names): the
-    /// status is CC's own, kept whole.
-    #[test]
-    fn parse_mcp_list_keeps_a_warning_status_whole() {
-        let out = parse_mcp_list(
-            "claude.ai Notes: https://notes.example.workers.dev/mcp - ! Connected · tools fetch failed — Invalid result for tools/list: missing required resultType — servers implementing protocol revision 2026-07-28 MUST include it (the absent-means-complete bridge applies only to earlier-revision servers)\n",
-        );
-        assert_eq!(out.len(), 1);
-        assert_eq!(out[0].name, "claude.ai Notes");
-        assert_eq!(
-            out[0].url.as_deref(),
-            Some("https://notes.example.workers.dev/mcp")
-        );
-        assert!(
-            out[0].status.starts_with("! Connected · tools fetch failed"),
-            "{}",
-            out[0].status
-        );
-    }
-
-    /// Visual audit r2 C4: `claude mcp list` runs in the pane's folder when there is one.
-    #[test]
-    fn mcp_list_runs_in_the_panes_folder_only_when_it_exists() {
-        let here = std::env::temp_dir();
-        assert_eq!(mcp_list_dir(Some(&here.to_string_lossy())), Some(here.clone()));
-        assert_eq!(mcp_list_dir(Some("  ")), None);
-        assert_eq!(mcp_list_dir(None), None);
-        assert_eq!(mcp_list_dir(Some("Z:/definitely/not/here/s852")), None);
-    }
-
-    #[test]
-    fn parse_mcp_list_skips_what_it_cannot_read_rather_than_half_reading_it() {
-        assert!(parse_mcp_list("").is_empty());
-        assert!(parse_mcp_list("Checking MCP server health…").is_empty());
-        assert!(parse_mcp_list("no colon here").is_empty());
-        assert!(parse_mcp_list("name: ").is_empty()); // no status → not a server row
-                                                      // A server with no URL still counts: the status is the load-bearing part.
-        let one = parse_mcp_list("local-thing: ✔ Connected");
-        assert_eq!(one.len(), 1);
-        assert_eq!(one[0].url, None);
-        assert_eq!(one[0].status, "✔ Connected");
     }
 
     #[test]

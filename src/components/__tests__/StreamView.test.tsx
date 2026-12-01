@@ -83,7 +83,7 @@ import { StreamView } from "../stream-view/StreamView";
 import { turnSignal } from "../stream-view/pane-machine";
 import { useComposerStore, __resetComposerStore } from "@/stores/composerStore";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
-import { flushingStreamListener } from "@/test-utils/stream-records";
+import { flushingStreamListener } from "@/__tests__/helpers/stream-records";
 
 const SESSION_ID = "sess-stream-1";
 const TAB: Tab = {

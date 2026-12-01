@@ -192,13 +192,6 @@ export function pluginSelectPlan(delta: number): AuqKeyStep[] {
   return steps;
 }
 
-/** Keys that move the TUI between its tabs (→ / ←), by how many tabs to travel. */
-export function pluginTabPlan(delta: number): AuqKeyStep[] {
-  if (delta === 0) return [];
-  const key = delta > 0 ? "\x1b[C" : "\x1b[D";
-  return [{ keys: key.repeat(Math.abs(delta)), delayMs: 0 }];
-}
-
 /** Esc — Claude Code's own way out of the plugin TUI ("Esc to go back"). One key, CC's own. */
 export function pluginBackPlan(): AuqKeyStep[] {
   return [{ keys: "\x1b", delayMs: 0 }];

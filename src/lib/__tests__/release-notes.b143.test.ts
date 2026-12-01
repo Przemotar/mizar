@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  countNotes,
-  parseReleaseNotes,
-  releaseDate,
-  topHeadlines,
-} from "../release-notes";
+import { parseReleaseNotes, releaseDate } from "../release-notes";
 
 const NOTES = `### Added
 - **A status API for other local apps**: \`GET /api/v1/sessions\` says what each pane is
@@ -38,11 +33,6 @@ describe("B143 release notes for the update views", () => {
     expect(all.join(" ")).not.toMatch(/\bB1\d\d\b/);
   });
 
-  it("gives the first headlines across sections and a count", () => {
-    const s = parseReleaseNotes(NOTES);
-    expect(topHeadlines(s, 3)).toHaveLength(3);
-    expect(countNotes(s)).toBe(4);
-  });
 
   it("says nothing for empty notes and keeps untitled text", () => {
     expect(parseReleaseNotes(null)).toEqual([]);

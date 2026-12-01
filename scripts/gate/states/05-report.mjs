@@ -317,6 +317,28 @@ for (const [theme, platform] of [["dark", "win"], ["light", "mac"]]) {
     },
   });
 }
+// B742 (report 2026-11-27-1944): Report from the freeze row opens a dialog that says what froze by
+// itself; the words are optional and the file is named after the freeze.
+await step("178-b742-freeze-report-dark", {
+  theme: "dark",
+  width: 1100,
+  drive: async (p) => {
+    await spawnAgent(p, "alpha");
+    await settle(p, 600);
+    await p.evaluate(() => window.dispatchEvent(new CustomEvent("lc-view-stall", { detail: { ms: 10240, at: Date.now() - 20000, doing: "TimerHandler:setTimeout index.js" } })));
+    await settle(p, 400);
+    await p.locator("[data-testid='stall-notice-report']").click();
+    await settle(p, 900);
+    await mustSee(p, "[data-testid='report-freeze']", "the freeze block in the report dialog");
+    const t = (await p.locator("[data-testid='report-freeze']").innerText()).replace(/\s+/g, " ");
+    console.log(`    b742 freeze block: ${t}`);
+    if (!/froze for 10\.2 s while running TimerHandler:setTimeout index\.js/.test(t)) throw new Error(`b742: the freeze block says ${t}`);
+    if ((await p.locator("[data-testid='report-words']").inputValue()) !== "") throw new Error("b742: the words were prefilled");
+    if (await p.locator("[data-testid='report-send']").isDisabled()) throw new Error("b742: Save is off without words on a freeze report");
+    const files = (await p.locator("[data-testid='report-files']").innerText()).trim();
+    if (!/-freeze\.md/.test(files)) throw new Error(`b742: the file is named ${files}`);
+  },
+});
 await step("177-b609-crash-report-prefilled-dark", {
   theme: "dark",
   width: 1100,

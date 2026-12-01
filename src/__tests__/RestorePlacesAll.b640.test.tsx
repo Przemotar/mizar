@@ -15,13 +15,15 @@ const spawnSession = vi.fn(
 vi.mock("@/lib/tauri", () => ({
   spawnSession: (agentId: string) => spawnSession(agentId),
   closeSession: vi.fn(async () => undefined),
+  ccRecentFolders: vi.fn(async () => []),
 }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(async (cmd: string) => (cmd === "pty_host_status" ? { detached: true } : null)),
 }));
 vi.mock("@/lib/agent-extras", () => ({ readAgentExtras: () => Promise.resolve([]) }));
 
-import { EmptyState } from "@/components/app/EmptyState";
+import { EmptyState, resetStartupRestoreForTests } from "@/components/app/EmptyState";
+import { useUiPrefsStore } from "@/stores/uiPrefsStore";
 import { useTabsStore } from "@/stores/tabsStore";
 
 afterEach(cleanup);
@@ -38,6 +40,9 @@ describe("E11 B640: Restore places every pane, then spawns them in turn", () => 
     }));
     // (an empty grid clears the saved snapshot, so the store is reset first)
     useTabsStore.setState({ tabs: [], activeTabId: null, tabsLimit: 6 });
+    // B741: this test is about the card's button, so the start-up restore is off
+    useUiPrefsStore.setState({ restoreOnStart: false });
+    resetStartupRestoreForTests();
     window.localStorage.setItem("claude-launcher:last-tabs", JSON.stringify(snap));
     render(<EmptyState agentsExt={[]} />);
     fireEvent.click(screen.getByRole("button", { name: /Restore/ }));

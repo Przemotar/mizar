@@ -1,3 +1,4 @@
+import { openResumePicker } from "@/components/session/ResumeModal";
 import { useState, useRef, useEffect } from "react";
 import { tabInitials, tabAgentName, inkOn } from "@/lib/agent-initials";
 import {
@@ -154,7 +155,25 @@ export function PaneHeader({
           </span>
           <span className="sep-slash">/</span>
           <SessionTitleEditable tab={tab} agentNames={[tabAgentName(tab), agent?.id ?? tab.agentId]} />
-          <span className="chevron"><ChevronDown size={12} aria-hidden /></span>
+          {/* MZ-4 2b (the scorecard's S2 / S9: a newcomer clicks this chevron for the project's past
+              sessions, and it did nothing): it opens the project's past sessions; a pick opens beside. */}
+          {(tab.kind ?? "session") === "session" ? (
+            <button
+              type="button"
+              className="chevron lc-chevron-btn"
+              data-testid="pane-past-sessions"
+              aria-label={`Past sessions of ${tabAgentName(tab)}`}
+              title={`Past sessions of ${tabAgentName(tab)}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                openResumePicker(tab.agentId);
+              }}
+            >
+              <ChevronDown size={12} aria-hidden />
+            </button>
+          ) : (
+            <span className="chevron"><ChevronDown size={12} aria-hidden /></span>
+          )}
           {/* B155 (A4): the one status after the title (PaneShell always computes it). */}
           <PaneAttention attention={attention} signal={signal} />
           {/* B414: the crumb is display: contents (shell.css), so its parts give way one by one

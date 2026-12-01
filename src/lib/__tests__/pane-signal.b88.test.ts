@@ -1,14 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  FIVE_MIN_MS,
-  cacheLeftShare,
-  cacheLine,
-  cacheTtlFromUsage,
-  formatAge,
-  formatClock,
-  paneSignal,
-  waitTone,
-} from "@/lib/pane-signal";
+import { FIVE_MIN_MS, cacheLine, cacheTtlFromUsage, formatClock, paneSignal, waitTone } from "@/lib/pane-signal";
 
 const HOUR_MS = 60 * 60 * 1000;
 import type { PaneActivity } from "@/stores/paneActivityStore";
@@ -45,15 +36,7 @@ describe("B88 - the colour against the cache", () => {
     expect(cacheLine(12 * MIN, HOUR_MS)).toContain("48m left");
     expect(cacheLine(65 * MIN, HOUR_MS)).toContain("expired 5m ago");
   });
-  it("the ring's share drains to zero", () => {
-    expect(cacheLeftShare(0, HOUR_MS)).toBe(1);
-    expect(cacheLeftShare(30 * MIN, HOUR_MS)).toBeCloseTo(0.5);
-    expect(cacheLeftShare(90 * MIN, HOUR_MS)).toBe(0);
-  });
-  it("formats ages and clocks", () => {
-    expect(formatAge(42_000)).toBe("42s");
-    expect(formatAge(12 * MIN)).toBe("12m");
-    expect(formatAge(65 * MIN)).toBe("1h 05m");
+  it("formats clocks", () => {
     expect(formatClock(125_000)).toBe("2:05");
     expect(formatClock(HOUR_MS + 125_000)).toBe("1:02:05");
   });

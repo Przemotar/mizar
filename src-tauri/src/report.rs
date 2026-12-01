@@ -170,7 +170,7 @@ fn resolve_report_folder(app: &tauri::AppHandle) -> Result<(PathBuf, bool), Stri
 /// A file stem that is free in `dir` for the `.md` and every image type: `stem`, then `stem-2`...
 pub(crate) fn free_stem(dir: &Path, stem: &str) -> String {
     let taken = |s: &str| {
-        ["md", "png", "jpg", "webp", "gif"]
+        ["md", "png", "jpg", "webp", "gif", "json"]
             .iter()
             .any(|ext| dir.join(format!("{s}.{ext}")).exists() || dir.join(format!("{s}-1.{ext}")).exists())
             || dir.join(format!("{s}-clip.png")).exists()
@@ -588,6 +588,8 @@ pub(crate) struct ReportWritten {
     png_paths: Vec<String>,
     /// B81: the clip next to the report, when one was recorded and kept.
     clip_path: Option<String>,
+    /// B691.8: the JSON attachment next to the report (the profiler's data), when one was given.
+    json_path: Option<String>,
 }
 
 /// B81: the Clip section, after everything the frontend wrote.
@@ -615,6 +617,7 @@ pub(crate) async fn write_report(
     markdown: String,
     shots: Vec<u32>,
     with_clip: Option<bool>,
+    attachment: Option<String>,
 ) -> Result<ReportWritten, String> {
     crate::path::reject_unsafe_component(&stem, "report name")?;
     let images = crate::report_shots::ordered(&shots)?;
@@ -634,6 +637,7 @@ pub(crate) async fn write_report(
                 .map(|s| (s.bytes.as_slice(), s.ext))
                 .collect::<Vec<_>>(),
             clip.as_ref(),
+            attachment.as_deref(),
         )
     })
     .await
@@ -650,6 +654,7 @@ pub(crate) fn write_report_files(
     markdown: &str,
     images: &[(&[u8], &str)],
     clip: Option<&Clip>,
+    attachment: Option<&str>,
 ) -> Result<ReportWritten, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
     let stem = free_stem(dir, stem);
@@ -675,17 +680,30 @@ pub(crate) fn write_report_files(
         Some(c) => Some(write(&clip_name, &c.apng)?),
         None => None,
     };
+    // B691.8: the profiler's data beside the report, named after it and linked from it
+    let json_name = format!("{stem}.json");
+    let json_path = match attachment {
+        Some(text) => Some(write(&json_name, text.as_bytes())?),
+        None => None,
+    };
     let md_path = dir.join(format!("{stem}.md"));
-    let body = append_clip(
+    let mut body = append_clip(
         &finalize_report(markdown, &names),
         clip.map(|c| (clip_name.as_str(), c.frames, c.duration_ms)),
     );
+    if json_path.is_some() {
+        body = format!(
+            "{}\n\n## Attachment\n\nFile: `{json_name}` (next to this report): the profiler's data at that moment.\n",
+            body.trim_end()
+        );
+    }
     std::fs::write(&md_path, body).map_err(|e| format!("Could not write {}: {e}", md_path.display()))?;
     log::info!("report written: {}", md_path.display());
     Ok(ReportWritten {
         md_path: md_path.to_string_lossy().into_owned(),
         png_paths,
         clip_path: clip_path.map(|p| p.to_string_lossy().into_owned()),
+        json_path: json_path.map(|p| p.to_string_lossy().into_owned()),
     })
 }
 
@@ -791,7 +809,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("lc-report-clip-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let clip = build_apng(&[(frame(4, 4, [1, 2, 3], png::ColorType::Rgba), 0)]).unwrap();
-        let written = write_report_files(&dir, "2026-10-07-0934-x", "# r", &[], Some(&clip)).unwrap();
+        let written = write_report_files(&dir, "2026-10-07-0934-x", "# r", &[], Some(&clip), None).unwrap();
         let clip_path = written.clip_path.expect("a clip path");
         assert!(clip_path.ends_with("2026-10-07-0934-x-clip.png"));
         let md = std::fs::read_to_string(&written.md_path).unwrap();
@@ -861,23 +879,31 @@ mod tests {
     #[test]
     fn writes_both_files_and_never_overwrites() {
         let dir = tmp().join("nested");
-        let first =
-            write_report_files(&dir, "2026-09-23-1705-x", "# one", &[(&[1, 2, 3], "png")], None).unwrap();
+        let first = write_report_files(
+            &dir,
+            "2026-09-23-1705-x",
+            "# one",
+            &[(&[1, 2, 3], "png")],
+            None,
+            None,
+        )
+        .unwrap();
         assert!(first.md_path.ends_with("2026-09-23-1705-x.md"));
         assert_eq!(std::fs::read(&first.png_paths[0]).unwrap(), vec![1, 2, 3]);
-        let second = write_report_files(&dir, "2026-09-23-1705-x", "# two", &[], None).unwrap();
+        let second = write_report_files(&dir, "2026-09-23-1705-x", "# two", &[], None, None).unwrap();
         assert!(second.md_path.ends_with("2026-09-23-1705-x-2.md"));
         assert!(second.png_paths.is_empty());
         assert!(std::fs::read_to_string(&first.md_path)
             .unwrap()
             .starts_with("# one"));
         // an own JPEG keeps its type, and a taken .jpg stem is skipped too
-        let third = write_report_files(&dir, "2026-09-23-1705-y", "# three", &[(&[9], "jpg")], None).unwrap();
+        let third =
+            write_report_files(&dir, "2026-09-23-1705-y", "# three", &[(&[9], "jpg")], None, None).unwrap();
         assert!(third.png_paths[0].ends_with("2026-09-23-1705-y.jpg"));
         assert!(std::fs::read_to_string(&third.md_path)
             .unwrap()
             .contains("![Screenshot](2026-09-23-1705-y.jpg)"));
-        let fourth = write_report_files(&dir, "2026-09-23-1705-y", "# four", &[], None).unwrap();
+        let fourth = write_report_files(&dir, "2026-09-23-1705-y", "# four", &[], None, None).unwrap();
         assert!(fourth.md_path.ends_with("2026-09-23-1705-y-2.md"));
         let _ = std::fs::remove_dir_all(dir.parent().unwrap());
     }
@@ -893,6 +919,7 @@ mod tests {
             &format!("# R\n\n## Screenshot\n\n{SCREENSHOT_MARKER}\n"),
             &[(&[1], "png"), (&[2], "jpg")],
             None,
+            None,
         )
         .unwrap();
         assert_eq!(w.png_paths.len(), 2);
@@ -902,9 +929,37 @@ mod tests {
         let md = std::fs::read_to_string(&w.md_path).unwrap();
         assert!(md.contains("### Screenshot 1\n\n![Screenshot 1](2026-11-24-1107-x-1.png)"));
         assert!(md.contains("### Screenshot 2\n\n![Screenshot 2](2026-11-24-1107-x-2.jpg)"));
-        let again = write_report_files(&dir, "2026-11-24-1107-x", "# R2", &[(&[3], "png")], None).unwrap();
+        let again =
+            write_report_files(&dir, "2026-11-24-1107-x", "# R2", &[(&[3], "png")], None, None).unwrap();
         // not "-2": that name is the first report's second shot
         assert!(again.md_path.ends_with("2026-11-24-1107-x-3.md"));
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+    }
+
+    /// B691.8: the profiler's data is written beside its report, linked from it, and a later report
+    /// of the same name never takes the JSON's name.
+    #[test]
+    fn b691_8_the_attachment_is_written_beside_the_report() {
+        let dir = tmp().join("json");
+        let w = write_report_files(
+            &dir,
+            "2026-11-28-2100-profiler-x",
+            "# P",
+            &[],
+            None,
+            Some("{\"format\":1}"),
+        )
+        .unwrap();
+        let json = w.json_path.clone().unwrap();
+        assert!(json.ends_with("2026-11-28-2100-profiler-x.json"));
+        assert_eq!(std::fs::read_to_string(&json).unwrap(), "{\"format\":1}");
+        assert!(std::fs::read_to_string(&w.md_path)
+            .unwrap()
+            .contains("File: `2026-11-28-2100-profiler-x.json`"));
+        std::fs::remove_file(&w.md_path).unwrap();
+        let again = write_report_files(&dir, "2026-11-28-2100-profiler-x", "# Q", &[], None, None).unwrap();
+        assert!(again.md_path.ends_with("2026-11-28-2100-profiler-x-2.md"));
+        assert!(again.json_path.is_none());
         let _ = std::fs::remove_dir_all(dir.parent().unwrap());
     }
 }

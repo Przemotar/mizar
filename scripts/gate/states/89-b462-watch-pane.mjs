@@ -10,7 +10,7 @@ import { mustSee } from "../helpers.mjs";
 const MOCK = `(() => {
   const now = Date.now(), M = 60000, block = (text) => [{ kind: "text", text }];
   window.__mockMachineSessions = [
-    { session_uuid: "bbbbbbbb-0000-4000-8000-000000000001", pid: 501, cwd: "/mock/repo/projects/alpha/.claude/worktrees/phone_1", status: "busy", name: "alpha-1", kind: "interactive", entrypoint: "sdk-cli", started_at: now - 67 * M, title: "Reset the fader module and keep the second dial in the same pass over the whole board" },
+    { session_uuid: "bbbbbbbb-0000-4000-8000-000000000001", pid: 501, cwd: "/mock/repo/projects/alpha/.claude/worktrees/phone_1", status: "busy", state: "working", name: "alpha-1", kind: "interactive", entrypoint: "sdk-cli", started_at: now - 67 * M, title: "Reset the fader module and keep the second dial in the same pass over the whole board" },
   ];
   window.__mockResumeTranscript = [
     { role: "user", blocks: block("Reset the fader module and keep the second dial working"), timestamp: null },

@@ -3,6 +3,7 @@
 // newest waiting message. B643 part 2: moved out of StreamView.tsx unchanged.
 
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { draftToBox } from "@/lib/stop-draft";
 import type { RenderedMessage } from "@/lib/claude-session";
 import type { CcQueueScreen } from "@/lib/pty-queue";
 import { inputClearKeys, ptyClearInputLine } from "@/lib/pty-auto-write";
@@ -11,7 +12,6 @@ import { CC_EDIT_KEYS, CC_SEND_NOW_KEYS, ledgerHas, ledgerRemove, messageText, q
 import { composerHoldsBubble } from "@/lib/stranded-send";
 import { registerTakeBack } from "@/lib/esc-confirm";
 import { useQueueStore } from "@/stores/queueStore";
-import { useAttachmentsStore } from "@/stores/attachmentsStore";
 
 export function useCcTray({
   tabId,
@@ -97,8 +97,7 @@ export function useCcTray({
         window.dispatchEvent(new CustomEvent("lc-edit-queued", { detail: { tabId: tabId, id: last.id } }));
       } else {
         useQueueStore.getState().remove(tabId, last.id);
-        if (last.attachmentPaths?.length) useAttachmentsStore.getState().add(tabId, last.attachmentPaths, { restored: true });
-        window.dispatchEvent(new CustomEvent("lc-insert-prompt", { detail: { name: "queued", content: last.text, tabId: tabId } }));
+        draftToBox(tabId, { text: last.text, attachmentPaths: last.attachmentPaths ?? [] }, "queued");
       }
       return true;
     }

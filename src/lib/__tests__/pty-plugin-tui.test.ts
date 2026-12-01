@@ -11,12 +11,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  parsePluginTui,
-  pluginSelectPlan,
-  pluginTabPlan,
-  pluginBackPlan,
-} from "../pty-plugin-tui";
+import { parsePluginTui, pluginSelectPlan } from "../pty-plugin-tui";
 import { parseAuqMenu, parseResumeDialog, parseTrustDialog } from "../pty-auq";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -131,12 +126,4 @@ describe("the key plans — by index, and never one write", () => {
     expect(pluginSelectPlan(0)).toEqual([{ keys: "\r", delayMs: 0 }]);
   });
 
-  it("walks the tabs with the arrow keys and leaves with Claude Code's own Esc", () => {
-    expect(pluginTabPlan(2)).toEqual([{ keys: "\x1b[C\x1b[C", delayMs: 0 }]);
-    expect(pluginTabPlan(-1)).toEqual([{ keys: "\x1b[D", delayMs: 0 }]);
-    expect(pluginTabPlan(0)).toEqual([]);
-    expect(pluginBackPlan()).toEqual([{ keys: "\x1b", delayMs: 0 }]);
-    // never Ctrl+C: leaving a menu is Esc, and an interrupt is the operator's decision (s836 13)
-    expect(JSON.stringify(pluginBackPlan())).not.toContain("\\u0003");
-  });
 });

@@ -37,6 +37,13 @@ describe("resolveWindowRoute", () => {
     expect(resolveWindowRoute("?subagent=worker", "")).toEqual({ kind: "main" });
   });
 
+  // B691: the profiler window is its own route and adopts no session
+  it("routes ?profiler=1 to the profiler window", () => {
+    expect(resolveWindowRoute("?profiler=1", "")).toEqual({ kind: "profiler" });
+    expect(resolveWindowRoute("?profiler=1&detached=sess-1", "")).toEqual({ kind: "profiler" });
+    expect(resolveWindowRoute("?profiler=0", "")).toEqual({ kind: "main" });
+  });
+
   it("falls back to the main shell only when nothing else matches", () => {
     expect(resolveWindowRoute("", "")).toEqual({ kind: "main" });
     expect(resolveWindowRoute("?detached=", "")).toEqual({ kind: "main" });

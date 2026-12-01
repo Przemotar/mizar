@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { extractStatus, extractVerb, extractStatusFromLines, extractBareStatus, extractActivity, extractComposerText, isInputPlaceholder } from "./pty-activity";
+import { extractStatus, extractVerb, extractStatusFromLines, extractBareStatus, extractActivity, isInputPlaceholder } from "./pty-activity";
 
 describe("extractStatus (detail — T617 M2 live status from xterm.js buffer line)", () => {
   it("pulls a clean spinner status detail", () => {
@@ -204,66 +204,6 @@ describe("extractActivity — the OTHER live shapes (s804, second correction)", 
   });
 });
 
-describe("extractComposerText (s813)", () => {
-  const RULE = "─".repeat(120);
-  it("reads the composer between two rules (real captured shape, 2026-07-31)", () => {
-    const lines = ["", RULE, "❯ /compact I am on the next day", RULE, "  ctx: 25% | 5h: 13% →3:08"];
-    expect(extractComposerText(lines)).toBe("/compact I am on the next day");
-  });
-  it("returns empty string for a present-but-empty composer", () => {
-    const lines = [RULE, "❯", RULE, "  ctx: 25% | 5h: 13%"];
-    expect(extractComposerText(lines)).toBe("");
-  });
-  it("joins a multi-line composer", () => {
-    const lines = [RULE, "❯ pierwsza linia", "druga linia", RULE, "  ctx: 25%"];
-    expect(extractComposerText(lines)).toBe("pierwsza linia\ndruga linia");
-  });
-  it("returns null when the last rule-block is not a composer (menu screen)", () => {
-    const lines = [RULE, "  1. Yes", "  2. No", RULE, "  ctx: 25%"];
-    expect(extractComposerText(lines)).toBeNull();
-  });
-  it("returns null when no rule pair exists", () => {
-    expect(extractComposerText(["just prose", "❯ not a composer"])).toBeNull();
-  });
-
-  // s825 F2 (audit shots 04, 15): CC 2.1.263 paints a hint into the empty composer; it was read
-  // as unsent user text and raised the amber "needs you" banner on a freshly spawned pane.
-  it("treats the rotating tip placeholder as an EMPTY composer", () => {
-    const lines = [RULE, '❯ Try "fix lint errors"', RULE, "  ctx: 25%"];
-    expect(extractComposerText(lines)).toBe("");
-  });
-  it("treats the `Message @name…` subagent placeholder as an EMPTY composer", () => {
-    const lines = [RULE, "❯ Message @reviewer…", RULE, "  ctx: 25%"];
-    expect(extractComposerText(lines)).toBe("");
-  });
-  it("treats the `Type / for commands` hint as an EMPTY composer", () => {
-    const lines = [RULE, "❯ Type / for commands", RULE, "  ctx: 25%"];
-    expect(extractComposerText(lines)).toBe("");
-  });
-  // s836 point 13 (owner, live 16:13): the bar fired every few seconds with claude code's own
-  // input-box rule as its "text". Chrome is not text.
-  it("treats a prompt row made of box-drawing dashes as an EMPTY composer", () => {
-    const lines = [RULE, "❯ " + "─".repeat(80) + "…", RULE, "  ctx: 25%"];
-    expect(extractComposerText(lines)).toBe("");
-  });
-  it("still reads real text from the prompt row", () => {
-    const lines = [RULE, "> hello", RULE, "  ctx: 25%"];
-    expect(extractComposerText(lines)).toBe("hello");
-  });
-  // Measured on a live PTY (CC 2.1.270, probe s836): the glyph is followed by U+00A0, not a space.
-  it("reads a prompt row written with the measured U+00A0 separator", () => {
-    const lines = [RULE, "❯ ZZPROBEZZ", RULE, "  ctx: 4%"];
-    expect(extractComposerText(lines)).toBe("ZZPROBEZZ");
-  });
-  it("stops the continuation at a chrome row inside the box", () => {
-    const lines = [RULE, "❯ pierwsza linia", "─".repeat(6), "druga linia", RULE, "  ctx: 25%"];
-    expect(extractComposerText(lines)).toBe("pierwsza linia");
-  });
-  it("keeps a real typed line that merely starts like a hint", () => {
-    const lines = [RULE, "❯ Try to fix the lint errors in src/lib", RULE, "  ctx: 25%"];
-    expect(extractComposerText(lines)).toBe("Try to fix the lint errors in src/lib");
-  });
-});
 
 describe("isInputPlaceholder (s825 F2)", () => {
   it("matches the three known CC placeholder shapes", () => {

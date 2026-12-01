@@ -3,8 +3,12 @@
 // each hook is called where its state and effects stood, so the effect order is the same.
 
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { draftToBox } from "@/lib/stop-draft";
 import { useTabsStore } from "@/stores/tabsStore";
 import { NARROW_COMPOSER_PX } from "@/lib/narrow-layout";
+import { useQueueStore } from "@/stores/queueStore";
+import { COMPOSER_SEND_EVENT, type ComposerSendDetail } from "@/lib/composer-send";
+import type { ParkedAttachment } from "@/lib/waiting-room";
 
 export function useAutoGrow(inputRef: RefObject<HTMLTextAreaElement | null>, text: string, remount?: unknown) {
   // Auto-grow textarea to fit content (1 line → up to CSS max-height, then scrolls).
@@ -61,12 +65,12 @@ export function useAutoGrow(inputRef: RefObject<HTMLTextAreaElement | null>, tex
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [text, remount]);
+  }, [text, remount, inputRef]);
 }
 
 /** Inserts that hand his own words back (an interrupt's rewind, a refused send, a queued message,
  *  an unknown command, Claude Code's input line moved over). */
-const GIVE_BACK = new Set(["interrupted", "refused-send", "queued", "unknown-command", "tui-composer"]);
+const GIVE_BACK = new Set(["interrupted", "refused-send", "queued", "unknown-command", "tui-composer", "stop-draft", "rewind"]);
 
 const squash = (s: string) => s.replace(/\s+/g, "");
 
@@ -135,7 +139,7 @@ export function useInsertPrompt(
       window.removeEventListener("lc-insert-prompt", onInsert);
       window.removeEventListener("lc-remove-insert", onRemove);
     };
-  }, [tabId]);
+  }, [tabId, inputRef, setText]);
 }
 
 /** R07: `skipped` = panes left out because a question was open or a turn was running. */
@@ -189,4 +193,43 @@ export function useNarrowComposer() {
     return () => ro.disconnect();
   }, []);
   return { composerRef, narrowComposer };
+}
+
+/** B621 / B622 (lib/composer-send.ts): a message sent for him from outside the box - a held slash
+ *  command at the turn's end, a Retry of his last message - goes through this pane's own send path
+ *  (Mizar's handling of a command, its bubble), its files with it. Not while a subagent's view is
+ *  open (the box's words are for that subagent there; the caller writes it raw, as before). Refused,
+ *  it goes into the box (nothing of his is lost, nothing loops); a failed write puts it back at the
+ *  queue head; taken, the caller goes on. */
+export function useComposerSendRunner(
+  tabId: string,
+  send: (text: string, attachments: ParkedAttachment[]) => Promise<boolean>,
+  relaying: boolean,
+) {
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  const relayingRef = useRef(relaying);
+  relayingRef.current = relaying;
+  useEffect(() => {
+    const onRun = (e: Event) => {
+      const detail = (e as CustomEvent<ComposerSendDetail>).detail;
+      if (!detail || detail.tabId !== tabId || relayingRef.current) return;
+      detail.handled = true;
+      const { item } = detail;
+      const files = (item.attachmentPaths ?? []).map((path) => ({ path, name: path.split(/[\\/]/).pop() ?? path }));
+      sendRef.current(item.text, files).then(
+        (taken) => {
+          if (taken) return detail.done();
+          draftToBox(tabId, { text: item.text, attachmentPaths: item.attachmentPaths ?? [] }, "queued");
+          detail.refused?.();
+        },
+        (err) => {
+          console.warn("[held command] send failed", err);
+          useQueueStore.getState().unshift(tabId, item);
+        },
+      );
+    };
+    window.addEventListener(COMPOSER_SEND_EVENT, onRun);
+    return () => window.removeEventListener(COMPOSER_SEND_EVENT, onRun);
+  }, [tabId]);
 }

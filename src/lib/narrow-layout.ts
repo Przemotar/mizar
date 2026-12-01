@@ -28,11 +28,6 @@ export function rightPaneMode(windowWidth: number): RightPaneMode {
   return windowWidth < NARROW_BREAKPOINT_PX ? "overlay" : "split";
 }
 
-/** True when the window is narrow enough that the right pane must not take a column. */
-export function isNarrowWindow(windowWidth: number): boolean {
-  return rightPaneMode(windowWidth) === "overlay";
-}
-
 /** T1843 visual audit H6 (s850): below this PANE width the pane's side panel (Context, Files, ...)
  *  stops taking a 300 px column and floats over the conversation instead. Measured in the audit: a
  *  quarter pane of a 4-pane grid kept ~250 px of conversation next to the rail, and with the file

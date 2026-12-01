@@ -3,6 +3,7 @@
 // the Alt+Enter send-mode override (T1875; it was Shift+Enter). Moved out of PaneInput.tsx unchanged: PaneInput builds the
 // handler every render with that render's values, as the inline function had them.
 
+import { useColdSendStore } from "@/lib/cold-send";
 import type { Dispatch, KeyboardEvent, RefObject, SetStateAction } from "react";
 import type { Tab } from "@/stores/tabsStore";
 import type { QueueItem } from "@/stores/queueStore";
@@ -154,6 +155,13 @@ export function makeComposerKeyHandler({
           return;
         }
       }
+    }
+    // B635: Esc on the cold-cache line takes it down; the draft stays (nothing else of Esc happens)
+    if (e.key === "Escape" && useColdSendStore.getState().shown[tab.tabId]) {
+      e.preventDefault();
+      e.stopPropagation(); // the pane's own Esc (an interrupt, a card's decline) must not see it
+      useColdSendStore.getState().dismiss(tab.tabId);
+      return;
     }
     // s836 point T: Esc with a queued message in the field puts it back, unchanged.
     if (e.key === "Escape" && editingQueued) {
@@ -322,6 +330,8 @@ export function makeComposerKeyHandler({
     // textarea's own newline in every state, as in Claude Code, Slack and ChatGPT (T1875).
     if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
+      // B635: a held-down Enter's repeat never confirms the cold-cache line he has not read
+      if (e.repeat && useColdSendStore.getState().shown[tab.tabId]) return;
       void send();
     }
   };

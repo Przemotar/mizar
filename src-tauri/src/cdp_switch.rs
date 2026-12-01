@@ -18,13 +18,24 @@ pub fn port(value: Option<&str>) -> Option<u16> {
     (p >= 1024).then_some(p)
 }
 
+/// WebView2's browser arguments for the main window, the same string as `additionalBrowserArgs` in
+/// tauri.conf.json (a test holds the two together). wry's defaults (no mini menu, no SmartScreen)
+/// plus B686: no native window occlusion tracking - in his lag's stalls (28.11, two separate dumps)
+/// the WebView2 browser's UI thread sat in GetAncestor / GetMonitorInfo walking the desktop's
+/// windows while every IPC call of the app waited behind it, the app's own threads idle. WebView2
+/// never hid a minimized window's page anyway (app-hidden.ts), so nothing the app uses is lost.
+pub const BROWSER_ARGS: &str =
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion";
+
 /// WebView2's extra browser arguments with the debugging port added, keeping what was already set.
+/// Nothing set: the window's own arguments ([`BROWSER_ARGS`]) ride along, since the variable can
+/// take the place of the configured ones.
 pub fn browser_args(existing: Option<&str>, port: u16) -> String {
     let flag = format!("--remote-debugging-port={port}");
     match existing.map(str::trim).filter(|s| !s.is_empty()) {
         Some(e) if e.contains("--remote-debugging-port=") => e.to_string(),
         Some(e) => format!("{e} {flag}"),
-        None => flag,
+        None => format!("{BROWSER_ARGS} {flag}"),
     }
 }
 
@@ -152,10 +163,32 @@ mod tests {
         let _ = std::fs::remove_file(&f);
     }
 
+    /// B686: the configured window arguments and the profiling switch's carry the same flags.
+    #[test]
+    fn the_window_config_carries_the_browser_args() {
+        let conf: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tauri.conf.json"),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            conf["app"]["windows"][0]["additionalBrowserArgs"].as_str(),
+            Some(BROWSER_ARGS)
+        );
+    }
+
     #[test]
     fn the_flag_joins_existing_args_once() {
-        assert_eq!(browser_args(None, 9229), "--remote-debugging-port=9229");
-        assert_eq!(browser_args(Some("  "), 9229), "--remote-debugging-port=9229");
+        assert_eq!(
+            browser_args(None, 9229),
+            format!("{BROWSER_ARGS} --remote-debugging-port=9229")
+        );
+        assert_eq!(
+            browser_args(Some("  "), 9229),
+            format!("{BROWSER_ARGS} --remote-debugging-port=9229")
+        );
         assert_eq!(
             browser_args(Some("--disable-gpu"), 9229),
             "--disable-gpu --remote-debugging-port=9229"

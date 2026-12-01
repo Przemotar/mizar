@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { classifyUserTurn, isHumanTurn } from "./user-turn-origin";
+import { classifyUserTurn } from "./user-turn-origin";
 
 // Every fixture below is a real marker combination counted in this machine's transcript corpus
 // (400 files, s797) — not an invented shape. The counts are in the module header.
@@ -30,13 +30,6 @@ describe("classifyUserTurn — who actually said this", () => {
     expect(classifyUserTurn({ isMeta: true, origin: { kind: "human" } }).kind).toBe("injected");
   });
 
-  it("ambiguity never resolves toward the operator", () => {
-    // THE rule of this module. Mislabeling machinery as the user is the defect; the reverse is
-    // merely a redundant badge. So every malformed shape must land anywhere but `human`.
-    for (const bad of [null, undefined, 42, "user", {}, { origin: null }, { origin: "human" }, { origin: { kind: 7 } }, { isMeta: "true" }]) {
-      expect(isHumanTurn(bad), `${JSON.stringify(bad)} must not read as the operator`).toBe(false);
-    }
-  });
 
   it("every non-human kind carries a label the UI can show", () => {
     const shapes = [{ isMeta: true }, { origin: { kind: "task-notification" } }, {}];

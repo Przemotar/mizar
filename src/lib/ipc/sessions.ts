@@ -168,15 +168,22 @@ export async function notifyPaneReady(
   subtitle?: string | null,
   /** B455: the one project it is about: its "Quiet <project> for 1 h" button (Windows). */
   project?: { id: string; name: string } | null,
+  /** B629: group under the project in the Notification Center; keep a "needs you" toast on screen. */
+  how?: { group: boolean; keep: boolean },
 ): Promise<void> {
   return invoke<void>("notify_pane_ready", {
     title,
     body,
     tabId: tabId ?? null,
     subtitle: subtitle ?? null,
-    projectId: project?.id ?? null,
-    projectName: project?.name ?? null,
+    project: project ?? null,
+    how: how ?? null,
   });
+}
+
+/** B629: take a pane's notifications back out of the Notification Center (the pane was opened). */
+export async function clearPaneToasts(tabId: string): Promise<void> {
+  return invoke<void>("clear_pane_toasts", { tabId });
 }
 
 export async function spawnSession(
@@ -198,6 +205,12 @@ export async function writeSession(sessionId: string, data: string): Promise<voi
  *  bracketed-paste wrap, no trailing CR. Measured (live boot, HR_RAW_TRACE): claude asks for the
  *  cursor position at 20ms but only enables bracketed paste at 739ms, so routing these through the
  *  submit path meant the early reply was refused and later ones were submitted as if typed. */
+/** SEC F (security review 27.11, D0028): this pane's session shows a question or a permission
+ *  prompt (true) or no longer does (false); Rust refuses text from outside while any pane says so. */
+export async function setSessionAsking(sessionId: string, pane: string, asking: boolean): Promise<void> {
+  return invoke("set_session_asking", { sessionId, pane, asking });
+}
+
 export async function writeSessionProtocol(sessionId: string, data: string): Promise<void> {
   return invoke("write_session", { sessionId, data, protocol: true });
 }
@@ -248,6 +261,8 @@ export interface HostedSession {
   in_cc_background?: boolean;
   /** B540: the session's own name (its /rename or Claude Code's title); null = none yet. */
   title?: string | null;
+  /** B619: what it is doing, from the one status source (Rust `cc_status`); null = no witness. */
+  cc_state?: string | null;
 }
 
 /** B459: a live Claude Code process this launcher did not start (Rust `MachineSession`). */
@@ -263,6 +278,8 @@ export interface MachineSession {
   /** Epoch ms; 0 = the registry does not say. */
   started_at: number;
   title: string | null;
+  /** B619: what it is doing, from the one status source (Rust `cc_status`); null = only `status`. */
+  state?: string | null;
 }
 
 export async function listMachineSessions(): Promise<MachineSession[]> {

@@ -193,16 +193,6 @@ export function startedInThisProcess(c: Pick<RunningBackgroundCommand, "startedA
   return spawnedAtMs === null || !Number.isFinite(spawnedAtMs) || c.startedAt >= spawnedAtMs;
 }
 
-export function runningBackgroundCommands(messages: ReadonlyArray<RenderedMessage>): RunningBackgroundCommand[] {
-  const { started, ended } = backgroundStartsAndEnds(messages);
-  const seen = new Set<string>();
-  return started.filter((c) => {
-    if (ended.has(c.taskId) || seen.has(c.taskId)) return false;
-    seen.add(c.taskId);
-    return true;
-  });
-}
-
 /**
  * B250 B17: the description a background command's row names. The row already says "Background
  * command", so the model's own "... in background" at the end of it is dropped ("Sleep 40 seconds

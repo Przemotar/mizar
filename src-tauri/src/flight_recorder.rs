@@ -5,7 +5,8 @@
 //! - Built in only where it is wanted: a debug build (`pnpm tauri dev`) and a release built with the
 //!   `flight-recorder` Cargo feature (`pnpm build:exe`, his copy). A public installer is a release
 //!   built without it: [`ENABLED`] is a compile-time `false` there and every entry point below
-//!   returns at once (the compiler drops the rest); no file is ever written.
+//!   returns at once - unless (B697) its user turned "Record performance on this computer" on in
+//!   Settings, read at start ([`enabled`]); with that off no file is ever written.
 //! - The file: `<app log dir>/flight-recorder.jsonl`, one JSON object a line (`t` ISO time, `k` the
 //!   kind, then its fields). Past [`MAX_BYTES`] it becomes `flight-recorder.1.jsonl` (the one before
 //!   is dropped): at most twice that on disk.
@@ -28,6 +29,60 @@ use std::time::{Duration, Instant};
 
 /// Compiled in: a debug build, or a release with the `flight-recorder` feature (his `build:exe`).
 pub const ENABLED: bool = cfg!(any(debug_assertions, feature = "flight-recorder"));
+
+/// B697 (his question 28.11: may the public version record its own performance too, "safely, without
+/// breaking the user's rules"; his yes 1.12 to the recommendation): a public build records only when its
+/// user turned "Record performance on this computer" on in Settings - a marker file in the state folder,
+/// read at start. The file stays on the user's disk; only a Report a problem the user writes carries
+/// its last minutes. Off by default.
+pub const OPT_IN_FILE: &str = "record-performance";
+static OPTED_IN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn opt_in_file() -> Option<PathBuf> {
+    crate::app_identity::state_dir().map(|d| d.join(OPT_IN_FILE))
+}
+
+/// Recording in this run: compiled in, or (B697) the user opted in before this start.
+pub fn enabled() -> bool {
+    ENABLED || OPTED_IN.load(Ordering::Relaxed)
+}
+
+/// B697: what Settings shows - built in (dev, his copy: always on, no switch) and the user's choice.
+#[derive(serde::Serialize)]
+pub struct RecordingState {
+    built_in: bool,
+    on: bool,
+}
+
+#[tauri::command(async)]
+pub fn recording_get() -> RecordingState {
+    RecordingState {
+        built_in: ENABLED,
+        on: ENABLED || opt_in_file().is_some_and(|f| f.is_file()),
+    }
+}
+
+/// B697: turn recording on or off for the next start (the marker file written or removed).
+#[tauri::command(async)]
+pub fn recording_set(on: bool) -> Result<(), String> {
+    set_opt_in(&opt_in_file().ok_or("no state folder for this launcher")?, on)
+}
+
+/// B697: the opt-in marker at `f`, written (on) or removed (off). Pure but for the file.
+pub fn set_opt_in(f: &Path, on: bool) -> Result<(), String> {
+    if on {
+        if let Some(dir) = f.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("could not create {}: {e}", dir.display()))?;
+        }
+        std::fs::write(f, "on").map_err(|e| format!("could not write {}: {e}", f.display()))
+    } else {
+        match std::fs::remove_file(f) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(format!("could not remove {}: {e}", f.display())),
+        }
+    }
+}
 pub const FILE: &str = "flight-recorder.jsonl";
 const OLD_FILE: &str = "flight-recorder.1.jsonl";
 pub const MAX_BYTES: u64 = 4 * 1024 * 1024;
@@ -43,7 +98,7 @@ static SPAWNS: AtomicU64 = AtomicU64::new(0);
 
 /// One process started through the spawn helper (`silent_command`).
 pub fn count_spawn() {
-    if ENABLED {
+    if enabled() {
         SPAWNS.fetch_add(1, Ordering::Relaxed);
     }
 }
@@ -74,7 +129,7 @@ pub fn line(kind: &str, fields: Value) -> String {
 
 /// Record one note (nothing when not compiled in, or before `start`).
 pub fn note(kind: &str, fields: Value) {
-    if !ENABLED {
+    if !enabled() {
         return;
     }
     if let Some(tx) = TX.get() {
@@ -110,40 +165,59 @@ pub fn append_rolling(dir: &Path, file: &str, old: &str, lines: &[String], max: 
     f.write_all(buf.as_bytes())
 }
 
-/// The lines of the last `minutes` (read from the file's last 512 KB; lines without a time skipped).
+/// The lines of the last `minutes` (read from the last 512 KB; lines without a time skipped).
 pub fn tail_minutes(dir: &Path, minutes: i64) -> Vec<String> {
-    if !ENABLED {
-        return Vec::new();
-    }
-    const MAX: u64 = 512 * 1024;
-    let Ok(mut f) = std::fs::File::open(dir.join(FILE)) else {
-        return Vec::new();
-    };
-    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
-    let start = len.saturating_sub(MAX);
-    if f.seek(SeekFrom::Start(start)).is_err() {
-        return Vec::new();
-    }
-    let mut buf = Vec::new();
-    if f.read_to_end(&mut buf).is_err() {
-        return Vec::new();
-    }
     let from = chrono::Utc::now() - chrono::Duration::minutes(minutes);
-    String::from_utf8_lossy(&buf)
-        .lines()
-        .skip(usize::from(start > 0))
+    recent_lines(dir, 512 * 1024)
+        .into_iter()
         .filter(|l| {
             serde_json::from_str::<Value>(l)
                 .ok()
-                .and_then(|v| {
-                    v["t"]
-                        .as_str()
-                        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
-                })
+                .and_then(|v| line_time(&v))
                 .is_some_and(|t| t >= from)
         })
-        .map(str::to_string)
         .collect()
+}
+
+/// A parsed line's own time (`t`), None for a line without one (I0056: the one reader of it).
+pub fn line_time(v: &Value) -> Option<chrono::DateTime<chrono::FixedOffset>> {
+    chrono::DateTime::parse_from_rfc3339(v["t"].as_str()?).ok()
+}
+
+/// The newest lines, at most `max` bytes of them, oldest first: the current file's tail, and the
+/// rolled file's tail before it when the current one is shorter (B691.2: just after a roll the last
+/// minutes are split between the two). A line cut by the byte limit is dropped.
+pub fn recent_lines(dir: &Path, max: u64) -> Vec<String> {
+    if !enabled() {
+        return Vec::new();
+    }
+    let current = tail_text(&dir.join(FILE), max);
+    let left = max.saturating_sub(current.len() as u64);
+    let older = if left > 0 {
+        tail_text(&dir.join(OLD_FILE), left)
+    } else {
+        String::new()
+    };
+    older.lines().chain(current.lines()).map(str::to_string).collect()
+}
+
+/// The last `max` bytes of a file from a whole line on ("" when it cannot be read).
+fn tail_text(path: &Path, max: u64) -> String {
+    let Ok(mut f) = std::fs::File::open(path) else {
+        return String::new();
+    };
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let start = len.saturating_sub(max);
+    let mut buf = Vec::new();
+    if f.seek(SeekFrom::Start(start)).is_err() || f.read_to_end(&mut buf).is_err() {
+        return String::new();
+    }
+    let text = String::from_utf8_lossy(&buf);
+    match (start > 0, text.find('\n')) {
+        (true, Some(nl)) => text[nl + 1..].to_string(),
+        (true, None) => String::new(),
+        (false, _) => text.into_owned(),
+    }
 }
 
 /// The process's own memory and handles (Windows; elsewhere the web view's heap says enough).
@@ -171,6 +245,10 @@ fn process_sample() -> Value {
 /// Start the writer (and the 30 s sample) for this app's log folder. Nothing when not compiled in.
 pub fn start(dir: Option<PathBuf>) {
     if !ENABLED {
+        // B697: a public build records only on its user's opt-in, read once here
+        OPTED_IN.store(opt_in_file().is_some_and(|f| f.is_file()), Ordering::Relaxed);
+    }
+    if !enabled() {
         return;
     }
     let Some(dir) = dir else { return };
@@ -218,7 +296,7 @@ pub fn start(dir: Option<PathBuf>) {
 /// The web view's batch (each an object with its own `k`). Nothing when not compiled in.
 #[tauri::command]
 pub async fn flight_notes(notes: Vec<Value>) -> Result<(), String> {
-    if !ENABLED {
+    if !enabled() {
         return Ok(());
     }
     for n in notes.into_iter().take(MAX_BATCH) {
@@ -262,6 +340,22 @@ mod tests {
         if ENABLED {
             assert_eq!(tail_minutes(&d, 5), vec![fresh]);
         }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// B697: a public build records only on its user's opt-in - the marker file written and removed,
+    /// and the compiled-in constant unchanged (a dev build and his copy record anyway).
+    #[test]
+    fn b697_the_opt_in_marker_is_written_and_removed() {
+        let d = dir("optin");
+        let f = d.join(OPT_IN_FILE);
+        set_opt_in(&f, true).unwrap();
+        assert!(f.is_file());
+        set_opt_in(&f, true).unwrap();
+        set_opt_in(&f, false).unwrap();
+        assert!(!f.exists());
+        set_opt_in(&f, false).unwrap(); // off twice is fine
+        assert!(enabled() || !ENABLED, "compiled in means enabled");
         let _ = std::fs::remove_dir_all(&d);
     }
 

@@ -141,7 +141,8 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
 
 // B53 (owner report 2026-10-05 06:32): the session hit the context limit. Claude Code 2.1.28x
 // records `Prompt is too long` (no period, `isApiErrorMessage`); the pane says what Claude Code
-// says, under the last tool rows. Both themes, the light one narrow.
+// says, under the last tool rows. Both themes, the light one narrow. B622: his next try ends on a
+// 529 (dark: Retry) or the usage limit (light: its reset, Resume at reset, Snooze until reset).
 for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
   await step(`112-b53-context-limit-${theme}`, {
     theme,
@@ -151,10 +152,32 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
         ...convo.slice(0, 6),
         { type: "assistant", isApiErrorMessage: true, error: "invalid_request", message: { id: "b53-e", role: "assistant", model: "<synthetic>", stop_reason: "stop_sequence", content: [{ type: "text", text: "Prompt is too long" }] } },
       ], sid)(p);
+      // B622: then his shorter try (sent from the box) ends on an error a later try can fix (dark) / on
+      // the usage limit (light)
+      const B622_TRY = "Try again with only the summary of the release notes";
+      await p.evaluate(([s2, text]) => window.dispatchEvent(new CustomEvent("lc-local-user-msg", { detail: { sessionId: s2, text, msgId: "b622-try" } })), [sid, B622_TRY]);
+      await settle(p, 300);
+      const emit = (ev) => p.evaluate(([s2, line]) => window.__mockEmit("claude-stream:" + s2, { type: "stdout", line }), [sid, JSON.stringify(ev)]);
+      await emit({ type: "user", message: { role: "user", content: B622_TRY } });
+      await emit(theme === "dark"
+          ? { type: "assistant", isApiErrorMessage: true, error: "server_error", apiErrorStatus: "529", message: { id: "b622-e", role: "assistant", model: "<synthetic>", content: [{ type: "text", text: "API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment." }] } }
+          : { type: "assistant", isApiErrorMessage: true, error: "rate_limit", apiErrorStatus: "429", quotaLimits: { status: "rejected", resetsAt: Math.floor(Date.now() / 1000) + 2 * 3600, rateLimitType: "five_hour" }, message: { id: "b622-e", role: "assistant", model: "<synthetic>", content: [{ type: "text", text: "You've hit your session limit · resets 6:10pm" }] } });
       await settle(p, 800);
       const txt = await p.evaluate(() => document.querySelector(".lc-pane")?.textContent ?? "");
       if (!/Context limit reached · \/compact or \/clear to continue/.test(txt)) throw new Error("b53: the context-limit message is not shown");
       if (/Prompt is too long/.test(txt)) throw new Error("b53: the bare 'Prompt is too long' is still drawn");
+      // B622: actions only under the newest turn end; the context limit (final) has none
+      const acts = await p.locator("[data-testid='api-error-actions']").count();
+      if (acts !== 1) throw new Error(`b622: ${acts} action rows (one expected, under the newest error)`);
+      if (theme === "dark") {
+        await mustSee(p, "[data-testid='api-error-retry']", "Retry under the 529");
+      } else {
+        await mustSee(p, "[data-testid='api-error-resume']", "Resume at reset");
+        await mustSee(p, "[data-testid='api-error-snooze']", "Snooze until reset");
+        if (await p.locator("[data-testid='api-error-retry']").count()) throw new Error("b622: a usage limit offers Retry");
+        const reset = await p.locator("[data-testid='api-error-reset']").innerText();
+        if (!/^Session limit · resets .+\(in (1 h 59 min|2 h)\)$/.test(reset)) throw new Error(`b622: the reset line reads "${reset}"`);
+      }
     },
   });
 }
@@ -474,10 +497,10 @@ const B105_TABLE = [
   "┌──────────────────┬──────────────────────┬──────────────────────────────────┐",
   "│ Layout           │ Modules (24 slots)   │ What for                         │",
   "├──────────────────┼──────────────────────┼──────────────────────────────────┤",
-  "│ A: agent desk    │ keys + dial +        │ fleet board, Claude Code, Unity, │",
+  "│ A: writing desk  │ keys + dial +        │ notes, Claude Code, an editor,   │",
   "│ (default)        │ knobs + rollers      │ scrolling logs and timelines     │",
   "├──────────────────┼──────────────────────┼──────────────────────────────────┤",
-  "│ B: mixer / astro │ keys + sliders +     │ app volume, PixInsight, editing  │",
+  "│ B: audio mixer   │ keys + sliders +     │ app volume, playback, editing    │",
   "│                  │ dial                 │                                  │",
   "└──────────────────┴──────────────────────┴──────────────────────────────────┘",
 ].join("\n");

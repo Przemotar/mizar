@@ -6,10 +6,10 @@
 
 import { AlarmClock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { WAKEUP_POLL_MS, sessionWakeup, wakeupView, type WakeupTurn, type WakeupView } from "@/lib/wakeup";
+import { sessionWakeup, wakeupView, type WakeupTurn, type WakeupView } from "@/lib/wakeup";
 import { useWakeupStore } from "@/stores/wakeupStore";
 import { derivePaneState, usePaneActivityStore, type PaneActivity } from "@/stores/paneActivityStore";
-import { pollWhileVisible } from "@/lib/visible-poll";
+import { onSessionChange } from "@/lib/session-change";
 
 const PROMPT_PREVIEW_CHARS = 240;
 
@@ -55,7 +55,7 @@ const chipStyle = (v: WakeupView): React.CSSProperties => ({
   flexShrink: 0,
 });
 
-/** Pane header: polls this session's transcript, publishes to the store, draws the chip. */
+/** Pane header: reads this session's transcript on change, publishes to the store, draws the chip. */
 export function WakeupChip({ sessionId, workingDir, tabId }: { sessionId: string; workingDir: string; tabId: string }) {
   const facts = useWakeupStore((s) => s.bySession[sessionId]);
   const activity = usePaneActivityStore((s) => s.byTab[tabId]);
@@ -73,8 +73,11 @@ export function WakeupChip({ sessionId, workingDir, tabId }: { sessionId: string
         })
         .catch(() => {});
     };
-    // B273: rests while the window is hidden.
-    const stop = pollWhileVisible(read, WAKEUP_POLL_MS);
+    // Perf A: read now and when the session's transcript changes, never on a clock (a change held
+    // while the window is hidden is read when it shows).
+    read();
+    // it reads the whole transcript: at most every 30 s while the session keeps writing (the old beat)
+    const stop = onSessionChange(sessionId, read, { minGapMs: 30_000 });
     return () => {
       cancelled = true;
       stop();

@@ -10,7 +10,8 @@
 import { useMemo } from "react";
 import type { ObservabilityEvent } from "@/lib/tauri";
 import type { SubagentContextBreakdown } from "@/lib/subagent-view";
-import { charsPerTokenOf, formatTok } from "@/lib/conversation-new";
+import { charsPerTokenOf } from "@/lib/conversation-new";
+import { formatTokensCompact } from "@/lib/statusline-bridge";
 
 const h3: React.CSSProperties = {
   fontSize: 11,
@@ -33,12 +34,12 @@ const muted: React.CSSProperties = { color: "var(--fg-muted)" };
 
 /** Measured tokens, or "unknown" when the transcript does not carry them. */
 function tokOrUnknown(n: number | null): string {
-  return n === null ? "unknown" : formatTok(n);
+  return n === null ? "unknown" : formatTokensCompact(n);
 }
 
 function chars(n: number | null): string {
   if (n === null) return "unknown";
-  return `${formatTok(n)} ch`;
+  return `${formatTokensCompact(n)} ch`;
 }
 
 function Kpi({ value, label, title, testId }: { value: string; label: string; title: string; testId: string }) {
@@ -75,7 +76,7 @@ export function SubagentContextPanel({
   error: string | null;
 }) {
   const { cpt } = useMemo(() => charsPerTokenOf(events), [events]);
-  const approx = (c: number | null) => (c === null ? "unknown" : `≈${formatTok(Math.round(c / cpt))}`);
+  const approx = (c: number | null) => (c === null ? "unknown" : `≈${formatTokensCompact(Math.round(c / cpt))}`);
   return (
     <aside
       data-testid="subagent-context-panel"
@@ -107,7 +108,7 @@ function Body({ context: c, approx, cpt }: { context: SubagentContextBreakdown; 
         <Kpi testId="sa-ctx-calls" value={String(c.api_calls)} label="API calls" title="Measured: distinct model calls in this subagent's transcript" />
       </div>
       <div style={{ ...muted, fontSize: 11 }} data-testid="sa-ctx-writes">
-        cache writes {formatTok(c.cache_writes)} · output {formatTok(c.output_tokens)} tok (measured)
+        cache writes {formatTokensCompact(c.cache_writes)} · output {formatTokensCompact(c.output_tokens)} tok (measured)
       </div>
 
       <div style={h3}>Growth over the run (per call)</div>
@@ -118,7 +119,7 @@ function Body({ context: c, approx, cpt }: { context: SubagentContextBreakdown; 
           {c.growth.map((p, i) => (
             <i
               key={i}
-              title={`Call ${i + 1}: ${formatTok(p.context)} (measured)${p.ts_ms ? ` · ${new Date(p.ts_ms).toLocaleTimeString()}` : ""}`}
+              title={`Call ${i + 1}: ${formatTokensCompact(p.context)} (measured)${p.ts_ms ? ` · ${new Date(p.ts_ms).toLocaleTimeString()}` : ""}`}
               style={{
                 flex: 1,
                 minWidth: 1,
@@ -178,7 +179,7 @@ function Body({ context: c, approx, cpt }: { context: SubagentContextBreakdown; 
         label="Images"
         sub={`x${c.images}`}
         right={c.images_unsized > 0 ? `${c.images_unsized} unsized` : ""}
-        tokens={c.image_tokens_est === null ? "unknown" : `≈${formatTok(c.image_tokens_est)}`}
+        tokens={c.image_tokens_est === null ? "unknown" : `≈${formatTokensCompact(c.image_tokens_est)}`}
         title={
           c.image_tokens_est === null
             ? "The transcript carries no token count per image and no image size could be read"

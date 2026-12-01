@@ -112,7 +112,7 @@ mod line_events_tests {
 
 /// Get the observability events for a specific session (or all of them when session_id=None).
 /// Sorted chronologically, ascending by timestamp.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_observability_log(
     state: State<'_, ObservabilityState>,
     session_id: Option<String>,

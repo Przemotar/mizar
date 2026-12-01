@@ -1,19 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import {
-  upsertPartialMessage,
-  mergeBlocks,
-  finalizeAssistantMessage,
-  attachToolResult,
-  attachSkillBody,
-  transcriptToRenderedMessages,
-  mergeConsecutiveSameRole,
-  splitLiveOverflow,
-  isLocalUserEcho,
-  normalizeUserEchoText,
-} from "../message-reducers";
+import { upsertPartialMessage, mergeBlocks, finalizeAssistantMessage, attachToolResult, attachSkillBody, transcriptToRenderedMessages, mergeConsecutiveSameRole, splitLiveOverflow, normalizeUserEchoText } from "../message-reducers";
 import { isImageDimsNote } from "../image-record";
 import type { RenderedMessage, RenderedBlock } from "../claude-session";
 import type { TranscriptBlock, TranscriptMessage } from "../tauri";
+import type { RawContentBlock } from "@/lib/claude-session";
 
 // These reducers log diagnostics via console.* (relied on by the dogfood loop).
 // Silence them in tests for clean output.
@@ -97,7 +87,7 @@ describe("mergeBlocks", () => {
 });
 
 describe("finalizeAssistantMessage", () => {
-  const evt = (id: string, content: any[]) => ({ type: "assistant" as const, message: { id, content } });
+  const evt = (id: string, content: RawContentBlock[]) => ({ type: "assistant" as const, message: { id, content } });
 
   it("maps content blocks (text/tool_use/thinking) and marks finalized", () => {
     const out = finalizeAssistantMessage([], evt("m1", [
@@ -382,68 +372,6 @@ describe("splitLiveOverflow", () => {
   });
 });
 
-// s827 — the operator's prompt must render ONCE. The composer's optimistic bubble
-// (`user-local-…`) and Claude Code's own transcript row carry the same text; the transcript rows
-// used to be dropped (string `content`), so normalizing them for `!` bash mode revealed the
-// duplicate on a live pane.
-describe("isLocalUserEcho", () => {
-  const local = (text: string): RenderedMessage => ({
-    id: `user-local-${text}`,
-    role: "user",
-    contentBlocks: [{ type: "text", text }],
-    timestamp: 1,
-    finalized: true,
-  });
-  const fromTranscript = (text: string): RenderedMessage => ({
-    id: `user-${text}`,
-    role: "user",
-    contentBlocks: [{ type: "text", text }],
-    timestamp: 1,
-    finalized: true,
-  });
-
-  it("claims the echo of a bubble the composer already painted (whitespace-insensitive)", () => {
-    expect(isLocalUserEcho([local("Reply about blue.")], "  Reply about blue.  ")).toBe(true);
-  });
-
-  it("lets a transcript row through when no local bubble carries it", () => {
-    expect(isLocalUserEcho([fromTranscript("Reply about blue.")], "Reply about blue.")).toBe(false);
-    expect(isLocalUserEcho([], "Reply about blue.")).toBe(false);
-    expect(isLocalUserEcho([local("Reply about blue.")], "Reply about red.")).toBe(false);
-  });
-
-  it("only looks at the recent window, so a genuine repeat later still renders", () => {
-    const older = [local("same"), ...Array.from({ length: 6 }, (_, i) => fromTranscript(`filler ${i}`))];
-    expect(isLocalUserEcho(older, "same")).toBe(false);
-  });
-
-  // s835 (owner, live): a message with a PASTED IMAGE rendered twice. The two sides never matched
-  // char-for-char, because Claude Code rewrites the saved temp path into its own `[Image #N]`
-  // marker. Both shapes below are verbatim from his screen.
-  describe("a message that carried a pasted image", () => {
-    const typed = "I also fired up that raw debug terminal - ...";
-    const localText = `${typed}\n/var/folders/r1/1d6fg4ks3nx6vpgyw5_k7kgc0000gn/T/claude-launcher-images/clipboard-1789373328468.png`;
-    const transcriptText = `[Image #2]${typed}`;
-
-    it("is recognised as the echo of the composer's own bubble", () => {
-      expect(isLocalUserEcho([local(localText)], transcriptText)).toBe(true);
-    });
-
-    it("but a DIFFERENT prompt with an image is still a new message", () => {
-      expect(isLocalUserEcho([local(localText)], "[Image #2]something else entirely")).toBe(false);
-    });
-
-    it("survives several attachments and a Windows path", () => {
-      const many = `look at these\nC:\\Temp\\claude-launcher-images\\clipboard-1.png C:\\Temp\\claude-launcher-images\\clipboard-2.png`;
-      expect(isLocalUserEcho([local(many)], "[Image #1][Image #2]look at these")).toBe(true);
-    });
-
-    it("an attachment-only message (no typed text) is not matched by an empty needle", () => {
-      // Normalizing both sides to "" must not make every row an echo of it.
-      expect(isLocalUserEcho([local("/tmp/a.png")], "[Image #1]")).toBe(false);
-    });
-  });
-});
 
 // T1785 (s847) — THE CAPTION-LESS IMAGE ON THE REPLAY PATH.
 //
@@ -483,53 +411,6 @@ describe("a caption-less image on the replay path (T1785)", () => {
   });
 });
 
-// s835 (owner, live) — a MID-TURN message rendered twice.
-//
-// MEASURED on this session's jsonl: Claude Code writes such a message TWICE — line N is
-// `{"type":"queue-operation","operation":"enqueue","content":"<text>"}` and line N+2 is
-// `{"type":"user","message":{"content":"<identical text>"}}` (lines 654 and 656, both 3632 chars).
-// The launcher paints the enqueue as a `queued-…` bubble tagged "sent mid-turn" and then painted
-// the user row again, because the echo check only matched ids starting `user-local-`.
-describe("isLocalUserEcho — the mid-turn pair", () => {
-  const queued = (text: string): RenderedMessage => ({
-    id: `queued-1789373328468-ab12`,
-    role: "user",
-    contentBlocks: [{ type: "text", text }],
-    timestamp: 1,
-    finalized: true,
-    originLabel: "sent mid-turn",
-  });
-
-  it("claims the user row that repeats a bubble already painted from the enqueue", () => {
-    const text = "FIX 7 added to your batch (owner request, s835, same commit contract)…";
-    expect(isLocalUserEcho([queued(text)], text)).toBe(true);
-  });
-
-  it("a task-notification pair is deduped the same way (the report card is built once)", () => {
-    const notification =
-      "<task-notification><task-id>a71e2a154c1447f21</task-id>" +
-      "<tool-use-id>toolu_018J</tool-use-id><status>completed</status></task-notification>";
-    expect(isLocalUserEcho([queued(notification)], notification)).toBe(true);
-  });
-
-  it("a different mid-turn message is not swallowed by the previous one", () => {
-    expect(isLocalUserEcho([queued("first message")], "second message")).toBe(false);
-  });
-
-  it("a genuine repeat later in the conversation still renders", () => {
-    const older = [
-      queued("same text"),
-      ...Array.from({ length: 6 }, (_, i) => ({
-        id: `user-${i}`,
-        role: "user" as const,
-        contentBlocks: [{ type: "text" as const, text: `filler ${i}` }],
-        timestamp: 1,
-        finalized: true,
-      })),
-    ];
-    expect(isLocalUserEcho(older, "same text")).toBe(false);
-  });
-});
 
 // s835 — the normalizer the echo test leans on, on its own.
 describe("normalizeUserEchoText", () => {

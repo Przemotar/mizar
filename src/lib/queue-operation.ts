@@ -79,9 +79,3 @@ export function findDuplicateQueuedMessage(
   );
 }
 
-export function isDuplicateQueuedMessage(
-  existing: Array<{ text: string; timestamp: number }>,
-  candidate: { text: string; timestamp: number },
-): boolean {
-  return findDuplicateQueuedMessage(existing, candidate) >= 0;
-}

@@ -7,12 +7,23 @@ import { Plus } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { restoreOverrides, useTabsStore } from "@/stores/tabsStore";
 import { uuidsWithTranscript } from "@/lib/restore-transcripts";
+import { carryFromPreviousRun } from "@/lib/draft-store";
 import { listResumableSessions } from "@/lib/ipc/resume";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { resolveProjectColor } from "@/lib/project-prefs";
 import { readAgentExtras, type AgentExtended } from "@/lib/agent-extras";
 import { Kbd } from "@/components/ui/Kbd";
 import { PRODUCT } from "@/lib/product";
+import { FirstRunFolders } from "./FirstRunFolders";
+import { useUiPrefsStore } from "@/stores/uiPrefsStore";
+
+/** B741: the last run's panes come back by themselves once per start of the app, never when the
+ *  launcher is emptied later (closing the last pane must not bring the others back). */
+let startupRestoreTried = false;
+/** Tests only: a fresh start of the app. */
+export function resetStartupRestoreForTests(): void {
+  startupRestoreTried = false;
+}
 
 export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] } = {}) {
   const openTab = useTabsStore((s) => s.openTab);
@@ -69,7 +80,7 @@ export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] }
         // s829 (backlog #4): carry a USER rename across the restore. `openTab` resolves void, so the
         // new pane is identified by diffing the tab ids around its synchronous placement.
         const before = new Set(useTabsStore.getState().tabs.map((t) => t.tabId));
-        const spawned = openTab(snap.agentId, snap.label, restoreOverrides(snap, sessionsSurvive, !!snap.sessionUuid && onDisk.has(snap.sessionUuid)), undefined, { after: previous })
+        const spawned = openTab(snap.agentId, snap.label, restoreOverrides(snap, sessionsSurvive, !!snap.sessionUuid && onDisk.has(snap.sessionUuid)), carryFromPreviousRun(snap.tabId), { after: previous })
           .catch((err) => console.warn(`restore: openTab(${snap.agentId}) failed`, err));
         spawns.push(spawned);
         previous = spawned;
@@ -88,6 +99,17 @@ export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] }
       setSnapshot([]);
     }
   };
+
+  // B741 (report 2026-11-27-1335: "by default just always open them"): on start the last
+  // run's panes reopen without a click unless the setting is off; the card stays for the off case.
+  const restoreOnStart = useUiPrefsStore((s) => s.restoreOnStart);
+  useEffect(() => {
+    if (startupRestoreTried) return;
+    startupRestoreTried = true;
+    if (restoreOnStart && snapshot.length > 0) void restore();
+    // once per start: the first render's snapshot and setting decide
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const dismiss = () => {
     clearRecoverySnapshot();
@@ -136,9 +158,8 @@ export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] }
             <ol className="lc-first-steps">
               <li>
                 <span className="n">1</span>
-                <span>
-                  <strong>Add a project</strong> - a folder on this computer, or a new empty one.
-                  {addButtons}
+                <span className="min-w-0 flex-1">
+                  <FirstRunFolders addButtons={addButtons} />
                 </span>
               </li>
               <li>

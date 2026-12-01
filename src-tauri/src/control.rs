@@ -26,6 +26,9 @@ pub(crate) enum ControlCommand {
     /// B138: `--focus <slot|session id>` or a `mizar://focus/<…>` link - bring the window forward
     /// on that pane (`status_api.rs`).
     Focus(String),
+    /// B623: `--resume <session id>` - the command Claude Code's exit hint names in a Mizar pane:
+    /// that session in a pane (the one showing it, else a new one in its folder).
+    Resume(String),
 }
 
 /// Payload of `--spawn`: the `POST /orchestrator/spawn` shape, so callers change transport only.
@@ -80,6 +83,16 @@ pub(crate) fn parse_argv(argv: &[String]) -> Option<ControlCommand> {
         if let Some(rest) = arg.strip_prefix("--spawn=") {
             return Some(ControlCommand::Spawn(rest.to_string()));
         }
+        if let Some(rest) = arg.strip_prefix("--resume=") {
+            return crate::host_protocol::is_session_uuid(rest)
+                .then(|| ControlCommand::Resume(rest.to_string()));
+        }
+        if arg == "--resume" {
+            return it
+                .next()
+                .filter(|v| crate::host_protocol::is_session_uuid(v))
+                .map(|v| ControlCommand::Resume(v.to_string()));
+        }
         if arg == "--spawn" {
             // A `--spawn` with nothing after it is a caller bug: report it, do not silently start.
             return it.next().map(|v| ControlCommand::Spawn(v.to_string()));
@@ -102,7 +115,27 @@ pub(crate) fn dispatch(app: &tauri::AppHandle, cmd: ControlCommand) {
             });
         }
         ControlCommand::Focus(target) => crate::status_api::focus(app, target),
+        ControlCommand::Resume(uuid) => resume(app, uuid),
     }
+}
+
+/// B623: raise the window and hand the session (with its folder, from its transcript) to the UI, which
+/// shows it in a pane.
+fn resume(app: &tauri::AppHandle, uuid: String) {
+    use tauri::Emitter;
+    let cwd = crate::model::cc_user_dir()
+        .map(|d| d.join("projects"))
+        .and_then(|root| crate::host_client::cwd_from_transcript(&root, &uuid));
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if crate::raise_main_window(&handle) {
+            let _ = handle.emit_to(
+                "main",
+                "control-resume",
+                serde_json::json!({ "uuid": uuid, "cwd": cwd }),
+            );
+        }
+    });
 }
 
 fn spawn_from_json(app: &tauri::AppHandle, json: &str) -> Result<(), String> {
@@ -161,6 +194,22 @@ mod tests {
             parse_argv(&a),
             Some(ControlCommand::Spawn(r#"{"agent_id":"alpha"}"#.to_string()))
         );
+    }
+
+    // B623: the command Claude Code's exit hint names in a Mizar pane - only a session id is taken
+    #[test]
+    fn b623_resume_takes_a_session_id() {
+        let id = "13e9603d-4a07-47c2-b6fa-18106429c30c";
+        assert_eq!(
+            parse_argv(&argv(&["--resume", id])),
+            Some(ControlCommand::Resume(id.to_string()))
+        );
+        assert_eq!(
+            parse_argv(&argv(&[&format!("--resume={id}")])),
+            Some(ControlCommand::Resume(id.to_string()))
+        );
+        assert_eq!(parse_argv(&argv(&["--resume", "not-a-session"])), None);
+        assert_eq!(parse_argv(&argv(&["--resume"])), None);
     }
 
     #[test]

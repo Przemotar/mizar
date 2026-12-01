@@ -40,8 +40,14 @@ pub(crate) fn write_atomic_via(
         std::process::id(),
         SEQ.fetch_add(1, Ordering::Relaxed)
     ));
+    // B696 (security review 27.11): the replacement keeps the old file's permissions - a 0600 file
+    // (a credential, ~/.claude.json) must not come back world-readable under the umask's 0644.
+    let old_perms = fs::metadata(&target).ok().map(|m| m.permissions());
     let result = (|| {
         let mut f = File::create(&tmp)?;
+        if let Some(p) = &old_perms {
+            f.set_permissions(p.clone())?;
+        }
         fill(&mut f)?;
         f.sync_all()?;
         drop(f);
@@ -65,6 +71,29 @@ fn resolve_link(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B696: a 0600 file stays 0600 after an atomic write (Unix; Windows has no mode bits to keep).
+    #[cfg(unix)]
+    #[test]
+    fn b696_the_old_files_mode_is_kept() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = scratch("b696-mode");
+        let f = d.join("secret.json");
+        fs::write(&f, "{}").unwrap();
+        fs::set_permissions(&f, fs::Permissions::from_mode(0o600)).unwrap();
+        write_atomic(&f, "{\"a\":1}").unwrap();
+        assert_eq!(fs::metadata(&f).unwrap().permissions().mode() & 0o777, 0o600);
+    }
+
+    /// B696: the permissions carried over never stop the write (Windows: the read-only flag aside).
+    #[test]
+    fn b696_a_rewrite_keeps_working_with_permissions_carried() {
+        let d = scratch("b696-rw");
+        let f = d.join("plain.txt");
+        fs::write(&f, "old").unwrap();
+        write_atomic(&f, "new").unwrap();
+        assert_eq!(fs::read_to_string(&f).unwrap(), "new");
+    }
 
     fn scratch(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("lc-atomic-{tag}-{}", std::process::id()));

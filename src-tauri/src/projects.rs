@@ -299,7 +299,7 @@ fn write_overlay(path: &Path, agents: Vec<AgentConfig>) -> Result<(), String> {
 // ---- Tauri commands ----------------------------------------------------------------------------
 
 /// Inspect a folder the user picked → marker report for the Add dialog. No mutation.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn detect_project_markers(path: String) -> Result<ProjectMarkers, String> {
     let path = expand_home(&path, dirs::home_dir().as_deref());
     Ok(detect_markers_at(Path::new(&path)))
@@ -307,7 +307,7 @@ pub fn detect_project_markers(path: String) -> Result<ProjectMarkers, String> {
 
 /// Add a folder as a project: derive a unique id from its name, persist to the APPCONFIG overlay,
 /// return the new entry. The caller refreshes the agent list (list_agents) to show it.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn add_project(
     app: tauri::AppHandle,
     path: String,
@@ -368,7 +368,7 @@ pub async fn create_empty_project(
 }
 
 /// Remove a project from the APPCONFIG overlay by id.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn remove_project(app: tauri::AppHandle, id: String) -> Result<(), String> {
     let cfg_path = writable_config_path(&app)?;
     let mut agents = read_overlay(&cfg_path)?;
@@ -379,7 +379,7 @@ pub fn remove_project(app: tauri::AppHandle, id: String) -> Result<(), String> {
 }
 
 /// Patch an existing project's label / defaults in the APPCONFIG overlay.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn update_project(app: tauri::AppHandle, id: String, patch: ProjectPatch) -> Result<AgentConfig, String> {
     let cfg_path = writable_config_path(&app)?;
     let mut agents = read_overlay(&cfg_path)?;

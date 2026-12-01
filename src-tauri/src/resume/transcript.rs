@@ -180,6 +180,23 @@ pub(crate) fn parse_transcript_lines<I>(lines: I) -> Result<Vec<TranscriptMessag
 where
     I: Iterator<Item = std::io::Result<String>>,
 {
+    // B633: a branch Claude Code's /rewind left behind is not part of the conversation (its own
+    // resume follows the parent chain); those lines are dropped before the messages are built.
+    let lines: Vec<std::io::Result<String>> = lines.collect();
+    let abandoned = super::branches::abandoned_branch_lines(&lines);
+    parse_kept_lines(
+        lines
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| !abandoned.contains(i))
+            .map(|(_, l)| l),
+    )
+}
+
+fn parse_kept_lines<I>(lines: I) -> Result<Vec<TranscriptMessage>, String>
+where
+    I: Iterator<Item = std::io::Result<String>>,
+{
     let mut messages: Vec<TranscriptMessage> = Vec::new();
     let mut skipped_roles: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
     // T350 fix #9: CC splits a prompt with an attachment over 3 lines (a queue-operation with the

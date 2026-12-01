@@ -59,7 +59,7 @@ import { useMessageDeliveryStore, __resetDeliveryStoreForTests } from "@/stores/
 import { __resetQueueLedgerForTests } from "@/lib/mid-turn-queue";
 import { findCombinedUserEcho } from "@/lib/message-reducers";
 import type { RenderedMessage } from "@/lib/claude-session";
-import { flushingStreamListener } from "@/test-utils/stream-records";
+import { flushingStreamListener } from "@/__tests__/helpers/stream-records";
 
 const SESSION_ID = "sess-t1875";
 const TAB: Tab = {

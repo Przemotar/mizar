@@ -3,9 +3,11 @@
 //! list / prune / merge worktrees + `create_worktree_for_agent` (spawn an agent into its own
 //! worktree) + `compute_worktree_agent_path`. Extracted from lib.rs. Behavior preserved 1:1.
 
+pub(crate) mod setup; // B634: a worktree's setup command (a token says it finished) and its safe cleanup
+
 use crate::agents::load_agents_config;
+use crate::ensure_external_workspace;
 use crate::path::{find_repo_root_from, resolve_working_dir};
-use crate::{ensure_external_workspace, git_command};
 
 // ============================ Worktree Manager (T302c, design 2026-05-03) ============================
 
@@ -13,12 +15,13 @@ use crate::{ensure_external_workspace, git_command};
 /// Session 122 worktree manager - the name differs from the existing `find_repo_root() -> Option<PathBuf>`
 /// (line 216) so that it can return a Result for `?` propagation in the worktree commands.
 /// Run `git -C <path> <args>` and return (stdout, stderr, exit_code).
+/// B702: the longest a worktree command may take.
+const WORKTREE_CEILING: std::time::Duration = std::time::Duration::from_secs(120);
+
 fn git_exec(repo: &std::path::Path, args: &[&str]) -> Result<String, String> {
-    let out = git_command()
-        .args(args)
-        .current_dir(repo)
-        .output()
-        .map_err(|e| format!("git spawn failed: {e}"))?;
+    // B702: a `worktree add` checks out a whole tree, so its ceiling is longer than a read's
+    let out = crate::git_diff::output_bounded(crate::git_cmds::git_in_dir(repo, args), WORKTREE_CEILING)
+        .map_err(|e| format!("git: {e}"))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr).to_string();
         return Err(format!("git {} failed: {}", args.join(" "), err));

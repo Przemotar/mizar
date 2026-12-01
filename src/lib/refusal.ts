@@ -28,12 +28,6 @@ export function classifyRefusal(errorMessage?: string): RefusalKind | null {
   return null;
 }
 
-/** Is this tab's error state merely "somebody else has it", rather than a failure? */
-export function isOccupancyRefusal(errorMessage?: string): boolean {
-  const kind = classifyRefusal(errorMessage);
-  return kind !== null && kind !== "missing";
-}
-
 export interface ProjectStatus {
   /** the quiet text next to the project name; null = nothing to say */
   text: string | null;

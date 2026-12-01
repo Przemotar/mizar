@@ -12,9 +12,13 @@
 //! backlog is never read there, so it can never draw a second answer). The pane's xterm.js only
 //! reads the states that follow.
 //!
-//! Stage 1 answers on the Unix direct path only. tmux swallows the OSC; on Windows (direct ConPTY
-//! and the session host) the pass-through of the query and of the reply is unmeasured, so nothing
-//! answers there until it is (this module is platform-neutral for that step).
+//! Stage 1 answered on the Unix direct path only. B620, MEASURED on 2.1.332 (2026-11-26, Windows 11
+//! ConPTY): the query comes out of a ConPTY - from `claude attach <job>` (a pane on a background
+//! session) and from a plain `claude` alike - and the reply goes in cleanly (the states follow:
+//! idle, working, done, clear; the next prompt reached Claude Code with no stray character). So the
+//! direct reader answers on Windows too, and the session host answers in its own reader (it answers
+//! the start-up DA itself, so a reply from the launcher would come after it, too late). tmux still
+//! swallows the OSC.
 
 /// The terminal's reply: "OSC 7501 supported". Byte for byte what the cc-update probe answers
 /// (`.claude/skills/cc-update/probe.mjs`), the reply that made Claude Code send its states.
@@ -120,7 +124,7 @@ fn contains(hay: &[u8], needle: &[u8]) -> bool {
 /// start-up window (`startup`), the cursor-position and device-attributes replies, each only when
 /// `admit` (the query ledger) lets it through. Claude Code ends its probe batch with the DA query,
 /// so the 7501 answer must go out before the DA reply or it counts as no answer.
-pub(crate) fn reader_replies(
+pub fn reader_replies(
     chunk: &[u8],
     osc7501_asked: u32,
     startup: bool,

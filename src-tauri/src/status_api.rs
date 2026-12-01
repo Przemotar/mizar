@@ -51,9 +51,64 @@ pub struct StatusSlot {
 
 static SNAPSHOT: Mutex<Vec<StatusSlot>> = Mutex::new(Vec::new());
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_status_snapshot(slots: Vec<StatusSlot>) {
     *SNAPSHOT.lock() = slots;
+}
+
+/// SEC F (security review 27.11, D0028): the sessions whose pane shows a question or a permission
+/// prompt now, each with the panes (`<window label>/<tab id>`) that show it. Every pane reports its
+/// own session from its screen state (a menu read from a fresh frame of Claude Code's screen, a
+/// read-only report excluded; `use-tui-screen-state.ts`), in whichever window it is: the grid
+/// snapshot above covers only the main window, and an outside spawn opens a detached one (MEASURED
+/// 27.11 on the audit instance: `/api/v1/sessions` was empty while the detached pane asked).
+pub type AskingPanes = std::collections::BTreeMap<String, std::collections::BTreeSet<String>>;
+static ASKING: Mutex<AskingPanes> = Mutex::new(std::collections::BTreeMap::new());
+
+/// A pane says whether its session shows a question or a permission prompt (false on unmount).
+#[tauri::command(async)]
+pub fn set_session_asking(window: tauri::Window, session_id: String, pane: String, asking: bool) {
+    record_asking(
+        &mut ASKING.lock(),
+        &session_id,
+        &format!("{}/{pane}", window.label()),
+        asking,
+    );
+}
+
+/// A closed window's panes ask nothing any more (its React cleanup may not run).
+pub fn forget_window(label: &str) {
+    let prefix = format!("{label}/");
+    let mut map = ASKING.lock();
+    for panes in map.values_mut() {
+        panes.retain(|p| !p.starts_with(&prefix));
+    }
+    map.retain(|_, panes| !panes.is_empty());
+}
+
+/// [`set_session_asking`] on a given map. Pure.
+pub fn record_asking(map: &mut AskingPanes, session_id: &str, pane: &str, asking: bool) {
+    if asking {
+        map.entry(session_id.to_string())
+            .or_default()
+            .insert(pane.to_string());
+    } else if let Some(panes) = map.get_mut(session_id) {
+        panes.remove(pane);
+        if panes.is_empty() {
+            map.remove(session_id);
+        }
+    }
+}
+
+/// Does any pane of this session show a question or a permission prompt now? A session with no pane
+/// is not known to ask.
+pub fn session_asks(session_id: &str) -> bool {
+    asks_in(&ASKING.lock(), session_id)
+}
+
+/// [`session_asks`] on a given map. Pure.
+pub fn asks_in(map: &AskingPanes, session_id: &str) -> bool {
+    map.get(session_id).is_some_and(|panes| !panes.is_empty())
 }
 
 fn empty_slot(slot: u32) -> serde_json::Value {
@@ -191,13 +246,10 @@ pub(crate) fn is_app_scheme(scheme: &str) -> bool {
 /// Bring the main window forward and tell its grid which pane to show. Runs on the main thread
 /// (window work off it aborted the surviving instance, see `control.rs`).
 pub(crate) fn focus(app: &tauri::AppHandle, target: String) {
-    use tauri::{Emitter, Manager};
+    use tauri::Emitter;
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
-        if let Some(win) = handle.get_webview_window("main") {
-            let _ = win.unminimize();
-            let _ = win.show();
-            let _ = win.set_focus();
+        if crate::raise_main_window(&handle) {
             let _ = handle.emit_to("main", "status-api-focus", target);
         }
     });

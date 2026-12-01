@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { LAUNCHER } from "../env.mjs";
 import { sid, convo, B14_BG_START, sandboxSubagent } from "../fixtures.mjs";
 import { step, spawnAgent, spawnAndStream, settle, ensureSidebar } from "../harness.mjs";
-import { emit } from "../helpers.mjs";
+import { emit, openInboxFolds, sessionRowOf } from "../helpers.mjs";
 
 const LONG_Q = "Merge the pane resize fix into main now, or keep the branch open for a review by the second machine first?";
 const LONG_CMD = "pnpm test --filter auth -- --reporter=verbose --coverage --run src/auth/session.test.ts src/auth/tokens.test.ts";
@@ -27,7 +27,7 @@ const done = (s) => ({ type: "result", result: "done", total_cost_usd: 0, durati
 const pane = (p, i) => p.locator(".lc-grid > .lc-pane").nth(i);
 const pressIn = (p, i) => pane(p, i).locator("[data-testid='transcript']").first().click({ position: { x: 40, y: 40 }, force: true });
 const goTo = async (p, i) => {
-  await p.locator("[data-testid='sidebar-session-row']").nth(i).click({ force: true });
+  await (await sessionRowOf(p, i)).click({ force: true });
   await settle(p, 300);
 };
 const send = async (p, i, text) => {
@@ -93,7 +93,12 @@ const sixSessions = async (p) => {
 
 const rowsNow = (p) =>
   p.evaluate(() =>
-    [...document.querySelectorAll(".lc-sidebar [data-testid='sidebar-session-row']")].map((r) => {
+    [...document.querySelectorAll(".lc-sidebar [data-testid='sidebar-session-row']")].sort((a, b) => {
+      // B628: the Inbox orders rows by what came back to him; these checks read them in grid order
+      const order = [...document.querySelectorAll(".lc-grid > .lc-pane [data-tab-id]")].map((e) => e.getAttribute("data-tab-id"));
+      const pos = (r) => order.indexOf(r.closest("[data-row]")?.getAttribute("data-row") ?? "");
+      return pos(a) - pos(b);
+    }).map((r) => {
       const b = r.getBoundingClientRect();
       const act = r.querySelector("[data-testid='sidebar-session-act']");
       const text = act?.querySelector(".lc-act-text");
@@ -135,6 +140,7 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "win"]]) {
     drive: async (p) => {
       await sixSessions(p);
       await ensureSidebar(p);
+      await openInboxFolds(p);
       await settle(p, 600);
       const rows = await rowsNow(p);
       console.log(`    b437 ${theme}: ${JSON.stringify(rows.map((r) => [r.h, r.state, r.act, r.cut]))}`);
@@ -155,7 +161,12 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "win"]]) {
       // off: a question row's breathing animation (B241) sets its opacity and hides the rule while it runs.
       const dim = await p.evaluate(() => {
         document.documentElement.setAttribute("data-motion", "off");
-        const out = [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((r) => getComputedStyle(r).opacity);
+        const out = [...document.querySelectorAll("[data-testid='sidebar-session-row']")].sort((a, b) => {
+      // B628: the Inbox orders rows by what came back to him; these checks read them in grid order
+      const order = [...document.querySelectorAll(".lc-grid > .lc-pane [data-tab-id]")].map((e) => e.getAttribute("data-tab-id"));
+      const pos = (r) => order.indexOf(r.closest("[data-row]")?.getAttribute("data-row") ?? "");
+      return pos(a) - pos(b);
+    }).map((r) => getComputedStyle(r).opacity);
         document.documentElement.removeAttribute("data-motion");
         return out;
       });
@@ -186,7 +197,10 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "win"]]) {
         await settle(p, 600);
         const blocked = (await rowsNow(p))[3];
         const tone = await p.evaluate(() => {
-          const lead = document.querySelectorAll(".lc-sidebar [data-testid='sidebar-session-row']")[3]?.querySelector(".lc-act-lead");
+          // B628: the rows in grid order (the Inbox orders them by what came back to him)
+          const order = [...document.querySelectorAll(".lc-grid > .lc-pane [data-tab-id]")].map((e) => e.getAttribute("data-tab-id"));
+          const pos = (r) => order.indexOf(r.closest("[data-row]")?.getAttribute("data-row") ?? "");
+          const lead = [...document.querySelectorAll(".lc-sidebar [data-testid='sidebar-session-row']")].sort((a, b) => pos(a) - pos(b))[3]?.querySelector(".lc-act-lead");
           return lead ? { tone: lead.getAttribute("data-tone"), color: getComputedStyle(lead).color } : null;
         });
         console.log(`    b573 ${theme} blocked: ${JSON.stringify({ blocked, tone })}`);

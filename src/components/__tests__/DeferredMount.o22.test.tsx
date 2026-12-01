@@ -8,7 +8,7 @@
 
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, act } from "@testing-library/react";
-import { DeferredMount, rememberedHeight } from "../claude/tools/DeferredMount";
+import { DeferredMount } from "../claude/tools/DeferredMount";
 
 let intersect: ((v: boolean) => void) | null = null;
 class FakeIO {
@@ -33,26 +33,6 @@ afterEach(() => {
 });
 
 describe("O22: a deferred body reserves the height it drew last time", () => {
-  it("remembers the drawn height and reserves it when the row comes back", () => {
-    const first = render(
-      <DeferredMount minHeight={80} heightKey="tu_1">
-        <div>body</div>
-      </DeferredMount>,
-    );
-    expect(screen.getByTestId("diff-deferred").style.minHeight).toBe("80px");
-    act(() => intersect!(true));
-    expect(screen.getByText("body")).toBeTruthy();
-    expect(rememberedHeight("tu_1")).toBe(312);
-    first.unmount();
-
-    // Virtuoso mounts the row again, off screen: the placeholder is the body's own height.
-    render(
-      <DeferredMount minHeight={80} heightKey="tu_1">
-        <div>body</div>
-      </DeferredMount>,
-    );
-    expect(screen.getByTestId("diff-deferred").style.minHeight).toBe("312px");
-  });
 
   it("without a key it keeps the estimate and adds no wrapper", () => {
     const { container } = render(

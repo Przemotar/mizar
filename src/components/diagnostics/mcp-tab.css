@@ -1,0 +1,39 @@
+/* The MCP servers tab of the Claude Code configuration dialog (McpTab.tsx): visual audit r2 C2 / C3
+   rows (name + status chip, the URL cut in the middle, Claude Code's detail) and B632's add form and
+   inline remove question. Moved whole out of shell.css with B632: one owner for the lc-mcp family. */
+.lc-mcp-row { padding: 8px 0; border-top: 1px solid var(--border); min-width: 0; }
+.lc-mcp-row:first-child { border-top: 0; }
+.lc-mcp-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lc-mcp-name { font-size: 13px; color: var(--fg-primary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-mcp-chip {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px;
+  border: 1px solid var(--border); border-radius: 4px; font-size: 11px; color: var(--fg-secondary);
+}
+.lc-mcp-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--fg-muted); }
+.lc-mcp-chip.is-connected .dot { background: var(--lc-success); }
+.lc-mcp-chip.is-warning .dot { background: var(--lc-warning); }
+.lc-mcp-chip.is-failed .dot { background: var(--lc-error); }
+.lc-mcp-url { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 2px; }
+.lc-mcp-url .u { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px/1.5 var(--font-mono); color: var(--fg-muted); }
+.lc-mcp-detail { margin-top: 4px; font-size: 11px; line-height: 1.45; color: var(--fg-secondary); overflow-wrap: anywhere; }
+.lc-mcp-msg { margin: 0; padding: 8px 2px; font-size: 12px; color: var(--fg-muted); }
+.lc-mcp-head { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 4px 0; }
+.lc-mcp-count { flex: 1; min-width: 0; font-size: 12px; color: var(--fg-muted); }
+.lc-mcp-list { list-style: none; margin: 0; padding: 0; }
+.lc-mcp-type { flex: none; font: 10px/1.5 var(--font-mono); color: var(--fg-muted); }
+.lc-mcp-spacer { flex: 1; }
+.lc-mcp-line > .btn-ghost { flex: none; }
+.lc-mcp-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-elevated); }
+.lc-mcp-confirm-text { flex: 1 1 200px; min-width: 0; font-size: 12px; color: var(--fg-primary); overflow-wrap: anywhere; }
+.lc-mcp-confirm-text.is-error { color: var(--lc-error); }
+.lc-mcp-notice { margin: 4px 0; padding: 6px 8px; border-left: 2px solid var(--lc-success); font-size: 12px; color: var(--fg-secondary); overflow-wrap: anywhere; }
+.lc-mcp-add { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 10px; padding: 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-surface); }
+.lc-mcp-add-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.lc-mcp-add-name { flex: 1 1 200px; min-width: 0; }
+.lc-mcp-add .lc-seg { align-self: flex-start; }
+.lc-mcp-add .lc-seg > button:disabled { opacity: 0.45; cursor: not-allowed; background: transparent; }
+.lc-mcp-add textarea.lc-field { resize: vertical; min-height: 44px; }
+.lc-mcp-hint { font-size: 11px; line-height: 1.45; color: var(--fg-muted); overflow-wrap: anywhere; }
+.lc-mcp-add-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.lc-mcp-add-actions > .lc-mcp-hint { flex: 1 1 160px; min-width: 0; }
+.lc-mcp-foot { margin: 10px 0 0; font-size: 11px; line-height: 1.45; color: var(--fg-muted); }

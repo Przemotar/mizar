@@ -11,7 +11,8 @@ import { Terminal } from "@xterm/xterm";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
-import { listenSessionStream, ptySendKeys, ptyResize, readSessionBacklog } from "@/lib/tauri";
+import { emitEvent, listenSessionStream, ptySendKeys, ptyResize, readSessionBacklog } from "@/lib/tauri";
+import { syncStop } from "@/lib/ipc/events";
 import {
   stripAltScreen,
   wheelGoesToApp,
@@ -247,9 +248,9 @@ export function RawTerminal({ sessionId, onGridSize, onRenderer, onGrid, mode, o
         if (domEvent.ctrlKey && domEvent.shiftKey && (domEvent.key === "B" || domEvent.key === "b")) {
           // The capture hotkey. The handler (PtyLiveStatus) lives in the MAIN window, so a DOM
           // CustomEvent would die in a separate webview — it goes over the Tauri event bus instead.
-          void import("@tauri-apps/api/event")
-            .then(({ emit }) => emit("lc-capture-pty-buffer", { sessionId, fromKey: true }))
-            .catch((e) => console.warn("capture hotkey emit failed", e));
+          emitEvent("lc-capture-pty-buffer", { sessionId, fromKey: true }).catch((e) =>
+            console.warn("capture hotkey emit failed", e),
+          );
           return;
         }
         // RAW pass-through (writeSession appends \r + bracketed paste and would submit per key).
@@ -263,15 +264,16 @@ export function RawTerminal({ sessionId, onGridSize, onRenderer, onGrid, mode, o
       const queued: { chunk: string; seq?: number }[] = [];
       let replayed = false;
       let replaySeq = 0;
-      listenSessionStream(sessionId, (evt) => {
+      const stream = syncStop(listenSessionStream(sessionId, (evt) => {
         if (cancelled) return;
         if (evt.type === "data") {
           if (!replayed) queued.push({ chunk: evt.chunk, seq: evt.seq });
           else t.write(evt.chunk);
         } else if (evt.type === "end") t.writeln("\r\n\x1b[2m[session ended]\x1b[0m");
-      }).then((un) => {
-        if (cancelled) un();
-        else unlisten = un;
+      }), (e) => console.warn("RawTerminal stream listener failed", e));
+      unlisten = stream;
+      void stream.ready.then((ok) => {
+        if (!ok) return;
         void readSessionBacklog(sessionId)
           .then((backlog) => {
             if (cancelled) return;

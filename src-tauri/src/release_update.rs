@@ -18,6 +18,68 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 /// Test-only feed override (a URL). Documented in the README's contributor section.
 pub const ENDPOINT_ENV: &str = "LC_UPDATE_ENDPOINT";
+/// B630: the same for the beta feed (a local test feed).
+pub const BETA_ENDPOINT_ENV: &str = "LC_UPDATE_BETA_ENDPOINT";
+
+/// B630 (T3 plan, his word 2026-11-24): which feed a copy follows. Stable by default; Beta is his
+/// opt-in in Settings > Updates and reads the beta feed beside the stable one.
+#[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum UpdateChannel {
+    #[default]
+    Stable,
+    Beta,
+}
+
+/// B630: the beta feed beside a stable one - GitHub's moving `beta` release (a prerelease, so
+/// `releases/latest` stays the stable feed): `.../releases/latest/download/latest.json` becomes
+/// `.../releases/download/beta/latest.json`. None for a feed of another shape.
+pub fn beta_feed_url(stable: &str) -> Option<String> {
+    stable
+        .contains("/releases/latest/download/")
+        .then(|| stable.replacen("/releases/latest/download/", "/releases/download/beta/", 1))
+}
+
+/// B630: is `candidate` a newer version than `than`? Semver, so 0.2.1 (the promoted stable) is newer
+/// than 0.2.1-beta.3 and 0.2.1-beta.3 newer than 0.2.0. An unreadable version is never newer.
+pub fn newer_version(candidate: &str, than: &str) -> bool {
+    match (semver::Version::parse(candidate), semver::Version::parse(than)) {
+        (Ok(c), Ok(t)) => c > t,
+        (Ok(_), Err(_)) => true,
+        _ => false,
+    }
+}
+
+/// B630: what a channel asks. Stable: the stable feed. Beta: both, and the newer answer wins; a beta
+/// feed that fails (no beta published yet) leaves the stable answer; only both failing is an error.
+pub async fn check_channel<R: Runtime>(
+    app: &tauri::AppHandle<R>,
+    stable: Vec<Url>,
+    beta: Option<Vec<Url>>,
+) -> Result<Option<Update>, String> {
+    let Some(beta) = beta else {
+        return check_feed(app, stable).await;
+    };
+    let from_beta = check_feed(app, beta).await;
+    let from_stable = check_feed(app, stable).await;
+    match (from_beta, from_stable) {
+        (Err(b), Err(s)) => Err(format!("{s} (beta feed: {b})")),
+        (Err(b), Ok(s)) => {
+            log::info!("beta feed not read ({b}); the stable answer stands");
+            Ok(s)
+        }
+        (Ok(b), Err(s)) => {
+            log::info!("stable feed not read ({s}); the beta answer stands");
+            Ok(b)
+        }
+        (Ok(Some(b)), Ok(Some(s))) => Ok(Some(if newer_version(&s.version, &b.version) {
+            s
+        } else {
+            b
+        })),
+        (Ok(b), Ok(s)) => Ok(b.or(s)),
+    }
+}
 const CHECK_TIMEOUT: Duration = Duration::from_secs(20);
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -180,10 +242,25 @@ pub async fn download_verified(
     })
 }
 
+/// B630: the beta channel's feed: its override, else the beta release beside each stable feed.
+/// Err = this build has no beta feed (a stable copy is unaffected).
+pub fn beta_plan(
+    configured: &[String],
+    pubkey: &str,
+    override_url: Option<&str>,
+) -> Result<Vec<Url>, String> {
+    let derived: Vec<String> = configured.iter().filter_map(|u| beta_feed_url(u)).collect();
+    if !override_url.map(str::trim).is_some_and(|u| !u.is_empty()) && derived.is_empty() {
+        return Err("this build has no beta feed".into());
+    }
+    feed_plan(&derived, pubkey, override_url)
+}
+
 #[tauri::command]
 pub(crate) async fn update_check(
     app: tauri::AppHandle,
     pending: tauri::State<'_, PendingUpdate>,
+    channel: Option<UpdateChannel>,
 ) -> Result<UpdateCheck, String> {
     let current = app.package_info().version.to_string();
     let (configured, pubkey) = configured_feed(&app);
@@ -192,8 +269,19 @@ pub(crate) async fn update_check(
         Ok(e) => e,
         Err(reason) => return Ok(UpdateCheck::Unconfigured { current, reason }),
     };
+    // B630: the beta channel reads the beta feed beside the stable one
+    let beta = match channel.unwrap_or_default() {
+        UpdateChannel::Stable => None,
+        UpdateChannel::Beta => {
+            let beta_override = std::env::var(BETA_ENDPOINT_ENV).ok();
+            match beta_plan(&configured, &pubkey, beta_override.as_deref()) {
+                Ok(b) => Some(b),
+                Err(reason) => return Ok(UpdateCheck::Unconfigured { current, reason }),
+            }
+        }
+    };
     // B424: a quiet automatic check that failed said nothing anywhere; the log says why now.
-    let found = check_feed(&app, endpoints)
+    let found = check_channel(&app, endpoints, beta)
         .await
         .inspect_err(|e| log::warn!("update check failed: {e}"))?;
     let failed_install = attempt_dir(&app).and_then(|d| crate::update_outcome::take_failed(&d, &current));
@@ -336,6 +424,33 @@ pub(crate) async fn update_channels(app: tauri::AppHandle) -> Result<UpdateChann
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn b630_the_beta_feed_is_the_moving_beta_release_beside_the_stable_one() {
+        assert_eq!(
+            beta_feed_url("https://github.com/alpha/mizar/releases/latest/download/latest.json").as_deref(),
+            Some("https://github.com/alpha/mizar/releases/download/beta/latest.json")
+        );
+        assert_eq!(beta_feed_url("http://127.0.0.1:4317/latest.json"), None);
+        assert_eq!(
+            beta_plan(&[], "key", None).unwrap_err(),
+            "this build has no beta feed"
+        );
+        let shipped = vec!["https://github.com/alpha/mizar/releases/latest/download/latest.json".to_string()];
+        assert_eq!(
+            beta_plan(&shipped, "key", None).unwrap()[0].as_str(),
+            "https://github.com/alpha/mizar/releases/download/beta/latest.json"
+        );
+    }
+
+    #[test]
+    fn b630_a_promoted_stable_passes_its_betas_and_a_beta_passes_the_last_stable() {
+        assert!(newer_version("0.2.1", "0.2.1-beta.3"));
+        assert!(newer_version("0.2.1-beta.3", "0.2.0"));
+        assert!(newer_version("0.2.1-beta.10", "0.2.1-beta.9"));
+        assert!(!newer_version("0.2.0", "0.2.1-beta.1"));
+        assert!(!newer_version("garbage", "0.2.0"));
+    }
 
     #[test]
     fn a_stranger_without_a_source_checkout_sees_only_releases() {

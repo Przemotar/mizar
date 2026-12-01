@@ -1,0 +1,43 @@
+[
+  {
+    "id": "A1",
+    "area": "attention",
+    "title": "One attention model: a turn end held for its grace, Settle and Undo in the Inbox, the in-app notice for a minimized pane",
+    "why": "B628 + B629 (his picks 2026-11-24, variant 2 each): a finished turn notifies only after its 5 s grace; the Open sessions list is an inbox whose rows settle (E) and come back (Ctrl+Z); a pane not on screen while Mizar is in front gets a notice in the corner.",
+    "setup": "base",
+    "steps": [
+      { "eval": "window.__a1 = []; window.addEventListener('lc-attention', (e) => window.__a1.push({ event: e.detail.event, desktop: e.detail.desktop, notice: e.detail.notice, t: Date.now() })); 'listening'" },
+      { "send": "Reply with exactly one word: alpha" },
+      { "wait_for": "· done \\d", "must": true },
+      { "eval": "window.__doneAt = Date.now(); 'done seen'" },
+      {
+        "expect_eval": "(() => { const e = (window.__a1 || []).find((x) => x.event === 'turn_done'); return e && e.t - window.__doneAt > 2500 ? { desktop: e.desktop, afterDoneMs: e.t - window.__doneAt } : null; })()",
+        "what": "the turn end announced after its grace, as a desktop notification (the window is in the background)",
+        "timeout_s": 15
+      },
+      { "expect_eval": "document.querySelectorAll('[data-testid=session-inbox] [data-testid=inbox-row]').length === 1", "what": "the session is one Inbox row" },
+      { "eval": "document.querySelector('[data-testid=inbox-row] [data-testid=sidebar-session-row]').focus(); document.activeElement?.getAttribute('data-testid')" },
+      { "key": "e" },
+      { "eval": "document.activeElement?.tagName ?? null" },
+      {
+        "expect_eval": "(document.querySelector('[data-testid=inbox-fold-settled]')?.textContent ?? '').includes('1 settled') && !!document.querySelector('[data-testid=inbox-undo]')",
+        "what": "E settled the row: it moved to the settled fold and the Undo shows"
+      },
+      { "key": "mod-z" },
+      {
+        "expect_eval": "!document.querySelector('[data-testid=inbox-fold-settled]') && document.querySelectorAll('[data-testid=inbox-row]').length === 1",
+        "what": "Ctrl+Z put the row back"
+      },
+      { "send": "Run `sleep 8` with the Bash tool, then reply with the single word slept." },
+      { "wait_for": "sleep 8" },
+      { "click": ".lc-grid > .lc-pane [data-testid=pane-minimize]" },
+      { "eval": "window.dispatchEvent(new Event('focus')); 'Mizar in front'" },
+      {
+        "expect_eval": "(() => { const n = document.querySelector('[data-testid=in-app-notice]'); return n && /finished/.test(n.textContent) ? n.textContent : null; })()",
+        "what": "the minimized pane's finished turn: a notice in the window's corner",
+        "timeout_s": 45
+      }
+    ],
+    "cost": "S"
+  }
+]

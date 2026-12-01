@@ -185,22 +185,10 @@ pub(crate) fn run_text_tracked(
     }
     let out = child.stdout.take();
     let err = child.stderr.take();
-    let deadline = std::time::Instant::now() + timeout;
     let (o, e, status) = std::thread::scope(|s| {
         let a = s.spawn(|| read_all(out));
         let b = s.spawn(|| read_all(err));
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(st)) => break Some(st),
-                Ok(None) if std::time::Instant::now() >= deadline => {
-                    kill_tree(pid);
-                    let _ = child.wait();
-                    break None;
-                }
-                Ok(None) => std::thread::sleep(std::time::Duration::from_millis(20)),
-                Err(_) => break None,
-            }
-        };
+        let status = crate::diagnostics::wait_within(&mut child, timeout, |_| kill_tree(pid));
         (a.join().unwrap_or_default(), b.join().unwrap_or_default(), status)
     });
     let stopped = tracker.lock().map(|mut t| {

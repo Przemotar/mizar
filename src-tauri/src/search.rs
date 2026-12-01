@@ -1,5 +1,5 @@
 // Cross-pane session search — extracted from lib.rs (god-module split, command module, s276, per
-// docs/lib-rs-module-split-plan.md). Linear scan over each agent's ~/.claude/projects/<id>/*.jsonl
+// docs/hub/lib-rs-module-split-plan.md). Linear scan over each agent's ~/.claude/projects/<id>/*.jsonl
 // logs (per-session cap 5, total cap 100, sessions <30 days). The `SearchHit` struct stays in lib.rs;
 // reached here via `use crate::SearchHit` (descendant of the crate root). Registered full-path in
 // generate_handler! (`search::search_sessions`).

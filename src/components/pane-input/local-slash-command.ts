@@ -2,6 +2,8 @@
 // /help, /status, /model, /effort, the inspector screens ...), the full-screen commands it forwards
 // and reports.
 
+import { DESKTOP_COMMAND_NOTE } from "@/lib/session-end";
+import { openResumePicker } from "@/components/session/ResumeModal";
 import { openFilePreviewIn } from "@/lib/file-preview-origin";
 import { EFFORT_LEVELS, writeSession } from "@/lib/tauri";
 import { sendSessionOnly } from "@/lib/cc-global-default";
@@ -9,16 +11,19 @@ import { aliasTarget, modelCapability } from "@/generated/cc-capabilities";
 import { requestEffortChange } from "@/lib/effort-handoff";
 import { toCliModelId } from "@/lib/model-id";
 import { useUnreadScreenStore } from "@/stores/unreadScreenStore";
-import { isForwardedToCc, isFullScreenTuiCommand, hasLauncherCard, FULLSCREEN_SENT_EVENT, CARD_PROMISE } from "@/lib/slash-fullscreen";
+import { isForwardedToCc, isFullScreenTuiCommand, hasLauncherCard, FULLSCREEN_SENT_EVENT, CARD_PROMISE, answersInPane } from "@/lib/slash-fullscreen";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import type { SlashCommandItem } from "./SlashCommandPopover";
 import { PRODUCT } from "@/lib/product";
 import { formatShortcut } from "@/lib/platform-keys";
 import { LOCAL_CLEAR_NOTICE, markLocalClear } from "@/lib/conversation-cleared";
 
-/** B250 B15: built-ins Claude Code answers with a `local_command` block the pane draws. B516 (reports
- *  2026-11-16): `/advisor [model]` answers "Advisor set to ..." the same way, with no screen to open. */
-const PRINTS_A_BLOCK: ReadonlySet<string> = new Set(["context", "diff", "advisor"]);
+
+/** B621: what Mizar answers by itself, in its own window, without writing to the session (they run at
+ *  once mid-turn); the four CC config screens the inspector renders natively are among them (s804). */
+export const RUNS_IN_MIZAR = ["help", "status", "memory", "config", "resume", "permissions", "hooks", "mcp", "skills", "exit"] as const;
+/** Bare, they open Mizar's picker; with an argument they go to Claude Code. */
+export const MIZAR_PICKERS = ["model", "effort"] as const;
 
 /** Local slash commands (stream-json claude does not run TUI commands): built-ins act or hint;
  *  agent-cmd / user / skill send the .md content as a prompt. True = intercepted (the caller skips
@@ -32,14 +37,8 @@ export async function handleLocalSlashCommand(
   // T328: a hardcoded builtin list (the async command list is empty right after a spawn).
   // B270: `/review` is no longer here - Claude Code made it an alias of its `/code-review`, and
   // the launcher does not override Claude Code's commands (the old local review prompt went).
-  const HARDCODED_BUILTINS = new Set([
-    "help", "clear", "memory", "model", "resume",
-    "init", "status", "plan", "exit", "config",
-    // s804: `/effort` MUST be intercepted (see its case).
-    "effort",
-    // s804: the four CC config screens the inspector renders natively (interactive in the TUI).
-    "permissions", "hooks", "mcp", "skills",
-  ]);
+  // s804: `/effort` MUST be intercepted (see its case).
+  const HARDCODED_BUILTINS = new Set<string>([...RUNS_IN_MIZAR, ...MIZAR_PICKERS, "clear", "init", "plan"]);
 
   let cmd = allCmds.find((c) => c.name === typed);
   if (!cmd && HARDCODED_BUILTINS.has(typed)) {
@@ -233,10 +232,7 @@ export async function handleLocalSlashCommand(
         return true;
       }
       case "resume": {
-        // T328: open the ResumeModal picker.
-        window.dispatchEvent(new CustomEvent("lc-open-resume-picker", {
-          detail: { agentId: tab.agentId, tabId: tab.tabId },
-        }));
+        openResumePicker(tab.agentId, tab.tabId);
         return true;
       }
       case "init": {
@@ -287,7 +283,12 @@ export async function handleLocalSlashCommand(
     }
     // B250 B15 (QA run C39): a command whose answer comes back as a block in the pane (`/context`,
     // `/diff`) gets no "no UI of its own / open the raw terminal" note above its bubble.
-    if (PRINTS_A_BLOCK.has(name)) return false;
+    if (answersInPane(name)) return false;
+    // B733: /desktop moves the session to Claude Desktop; say so instead of "no UI of its own"
+    if (name === "desktop") {
+      showSystem(DESKTOP_COMMAND_NOTE);
+      return false;
+    }
     // B270: the note below is for the commands the launcher has always known as Claude Code TUI
     // commands (`tui`); a bundled skill (`/simplify`, `/code-review`) or a command new to the
     // captured list goes to Claude Code silently, as it did before the list carried them.

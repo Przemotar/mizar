@@ -36,6 +36,14 @@ export interface PaneWatch {
   tabId: string;
 }
 
+/** B747 (the user 2026-12-01): the session a focus report goes to - none while another window holds
+ *  it (the pane's terminal is gone: each write failed, re-ended the pane and said '[session shared]'
+ *  again, 10 times in an afternoon of window switches) or once the pane has ended. */
+export function focusReportTarget(t: { status: string; sharedSince?: number; session?: { session_id: string } | null }): string | null {
+  if (t.sharedSince !== undefined || t.status === "ended") return null;
+  return t.session?.session_id ?? null;
+}
+
 /** He can see this pane: the window has focus and is not hidden, the pane is on screen. */
 export function paneWatched(w: PaneWatch): boolean {
   return w.windowFocused && !w.appHidden && !w.minimized && (w.soloTabId === null || w.soloTabId === w.tabId);

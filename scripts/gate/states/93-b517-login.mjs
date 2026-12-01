@@ -5,6 +5,8 @@
 //   93-b517-method-*      Claude Code's method screen (fixture login-method-2.1.326) as the card
 //   93-b517-browser-*     the browser step: the URL, Copy / Open, the code field
 //   93-b517-refused-*     the same after a refused code: Claude Code's reason under the field
+//   93-b517-foreign-*     SEC E: a look-alike Login block whose address is not Anthropic's (2.1.332's screen,
+//                         the host swapped): no URL, no Copy / Open, the host named and the terminal left to him
 // Dark Windows wide (1440), light Mac narrow (900: two panes, the card in a ~440 px pane).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -38,6 +40,7 @@ const SCREENS = {
   method: fixture("login-method-2.1.326.txt"),
   browser: fixture("login-code-2.1.326.txt"),
   refused: fixture("login-code-rejected-2.1.326.txt"),
+  foreign: fixture("login-code-2.1.332.txt").map((l) => l.replace("https://claude.ai/oauth/authorize?", "https://claude-ai.example/oauth/authorize?")),
 };
 
 for (const [what, rows] of Object.entries(SCREENS)) {
@@ -87,12 +90,14 @@ for (const [what, rows] of Object.entries(SCREENS)) {
             methods: document.querySelectorAll("[data-testid='login-method']").length,
             url: url ? { text: url.textContent ?? "", scrollW: url.scrollWidth, clientW: url.clientWidth } : null,
             error: document.querySelector("[data-testid='login-error']")?.textContent ?? null,
+            foreign: document.querySelector("[data-testid='login-foreign-url']")?.textContent ?? null,
+            openCopy: document.querySelectorAll("[data-testid='login-open'], [data-testid='login-copy']").length,
             body: document.body.innerText,
             rowsText,
           };
         });
         console.log(`    b517 ${what} ${theme}: ${JSON.stringify({ ...g, body: undefined })}`);
-        const want = { "signed-out": "signed-out", method: "method", browser: "browser", refused: "browser" }[what];
+        const want = { "signed-out": "signed-out", method: "method", browser: "browser", refused: "browser", foreign: "browser" }[what];
         if (g.step !== want) throw new Error(`b517 ${what}: the card's step is ${g.step}, want ${want}`);
         if (g.cards !== 1) throw new Error(`b517 ${what}: ${g.cards} login cards (beta must have none)`);
         if (g.inside === false) throw new Error(`b517 ${what}: the card runs out of alpha's pane`);
@@ -101,6 +106,8 @@ for (const [what, rows] of Object.entries(SCREENS)) {
         if (what === "method" && g.methods !== 3) throw new Error(`b517 method: ${g.methods} method rows, want 3`);
         if ((what === "browser" || what === "refused") && !g.url?.text.startsWith("https://claude.com/cai/oauth/authorize")) throw new Error(`b517 ${what}: no sign-in URL on the card`);
         if (g.url && g.url.scrollW > g.url.clientW + 1) throw new Error(`b517 ${what}: the URL runs out sideways`);
+        if (what === "foreign" && (g.url || g.openCopy || !/claude-ai\.example/.test(g.foreign ?? ""))) throw new Error(`b517 foreign: a non-Anthropic sign-in address is offered (url ${JSON.stringify(g.url)}, open/copy ${g.openCopy}, note ${JSON.stringify(g.foreign)})`);
+        if (what !== "foreign" && g.foreign) throw new Error(`b517 ${what}: the not-Anthropic note shows on an Anthropic address`);
         if (what === "refused" && !/full code/.test(g.error ?? "")) throw new Error("b517 refused: Claude Code's reason is not under the field");
         // Audit 2026-11-20: the box under the card speaks of the sign-in, not of a question.
         if (/Answer the question/.test(g.body)) throw new Error(`b517 ${what}: the box under the sign-in card says "Answer the question"`);

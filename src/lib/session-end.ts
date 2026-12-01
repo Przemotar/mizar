@@ -89,6 +89,12 @@ export function openedElsewhere(end: PtyEnd): boolean {
  *  here live (the header's chip holds Take back). */
 export const SHARED_NOTE = "[session shared] Another window opened this session (your phone, claude agents or another app). It goes on here live; a message you send here takes it back.";
 
+/** B747 (the user 2026-12-01: six '[session shared]' rows while another app held the
+ *  session): the row is said once per shared spell - not again while the pane is already shared. */
+export function sharedNoteDue(sharedSince: number | undefined): boolean {
+  return sharedSince === undefined;
+}
+
 export type SessionEndKind = "outside" | "other";
 
 /** How the child ended, as the PTY "end" event reports it. */
@@ -122,3 +128,20 @@ export function sessionEndKind(end: PtyEnd, opts: { hadTranscript: boolean; wind
 /** B417: the pane's row for a session that went on elsewhere (its card says the same and offers Resume). */
 export const ENDED_OUTSIDE_TITLE = `Session ended outside ${PRODUCT}`;
 export const ENDED_OUTSIDE_NOTE = `[session ended] ${ENDED_OUTSIDE_TITLE}: another program took it over (exit 1, no resume line). Resume continues it here.`;
+
+// B733 (measured on Claude Code 2.1.332, B722's probe): `/desktop` hands the session to the Claude
+// Desktop app and ends it here, its last lines "Opening this session in Claude Desktop" and "Resume
+// this session with: claude --resume <id>". The pane says where it went and offers Resume (the
+// ended-outside card), instead of a bare exit.
+const HANDED_TO_DESKTOP_RE = /Opening this session in Claude Desktop/i;
+
+/** Where Claude Code handed the session on its way out ("in Claude Desktop"), or null. Pure. */
+export function handedOffTo(tail: string[]): string | null {
+  return tail.some((l) => HANDED_TO_DESKTOP_RE.test(l)) ? "in Claude Desktop" : null;
+}
+
+/** The pane's line when the session went to Claude Desktop. */
+export const HANDED_TO_DESKTOP_NOTE = "[session moved] Claude Code opened this session in the Claude Desktop app and ended it here. It goes on there; Resume continues it here.";
+
+/** The note under a typed `/desktop`, before Claude Code runs it. */
+export const DESKTOP_COMMAND_NOTE = "/desktop - Claude Code hands this session to the Claude Desktop app and ends it in this pane; Resume here takes it back.";

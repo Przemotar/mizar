@@ -9,6 +9,7 @@
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { syncStop } from "@/lib/ipc/events";
 import {
   runUiDriverCommand,
   shouldHandleDriverCommand,
@@ -24,17 +25,18 @@ interface DriverEvent {
 
 export function UiDriverBridge() {
   useEffect(() => {
-    let unlisten: (() => void) | null = null;
-    let cancelled = false;
-    void (async () => {
+    let unmounted = false;
+    const off = () => {};
+    // O0101: the stop drops a listener that attaches after the unmount
+    const stop = syncStop((async () => {
       let enabled = false;
       try {
         enabled = await invoke<boolean>("ui_driver_enabled");
       } catch {
         // Not Tauri (a browser-served shot driver) -- there is no channel to attach to.
-        return;
+        return off;
       }
-      if (!enabled || cancelled) return;
+      if (!enabled || unmounted) return off;
       // A marker for the probe: "the bridge is live", distinct from "the flag is set".
       (window as unknown as { __LC_UI_DRIVER__?: boolean }).__LC_UI_DRIVER__ = true;
       // s839 obs 5: which webview this bridge speaks for. A `listen()` listener is registered on
@@ -46,7 +48,7 @@ export function UiDriverBridge() {
       } catch {
         // No backend answer — behave as the main window, which is the documented default target.
       }
-      const un = await listen<DriverEvent>("lc:ui-driver", (event) => {
+      return listen<DriverEvent>("lc:ui-driver", (event) => {
         const { request_id, verb, payload } = event.payload;
         if (!shouldHandleDriverCommand(payload?.label as string | undefined, myLabel)) return;
         let result;
@@ -59,12 +61,10 @@ export function UiDriverBridge() {
         }
         void invoke("ui_driver_result", { requestId: request_id, result });
       });
-      if (cancelled) un();
-      else unlisten = un;
-    })();
+    })());
     return () => {
-      cancelled = true;
-      unlisten?.();
+      unmounted = true;
+      stop();
     };
   }, []);
   return null;

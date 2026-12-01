@@ -12,6 +12,7 @@ import { agentDispatchResult } from "@/lib/tool-result-extras";
 import { openSubagentWindow } from "@/lib/subagent-window";
 import { usePaneSessionId } from "../pane-session-context";
 import { DispatchFold } from "./DispatchFold";
+import type { RawContentBlock } from "@/lib/claude-session";
 
 interface Props {
   input: Record<string, unknown>;
@@ -141,7 +142,7 @@ function AgentResult({ result }: { result: { content: string | unknown[] } }) {
   const content = typeof result.content === "string"
     ? result.content
     : Array.isArray(result.content)
-    ? result.content.map((c: any) => c?.text ?? JSON.stringify(c)).join("\n")
+    ? (result.content as (RawContentBlock | null)[]).map((c) => c?.text ?? JSON.stringify(c)).join("\n")
     : JSON.stringify(result.content, null, 2);
 
   return (

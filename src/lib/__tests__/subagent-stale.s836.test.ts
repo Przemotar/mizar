@@ -9,15 +9,7 @@
 // past the stale window is "stopped / unknown", never a ticking clock.
 
 import { describe, it, expect } from "vitest";
-import {
-  subagentDot,
-  dotIsRunning,
-  subagentHeader,
-  DOT_GLYPH,
-  DOT_TITLE,
-  STALE_WINDOW_MS,
-  WRITING_WINDOW_MS,
-} from "../subagent-row";
+import { subagentDot, dotIsRunning, DOT_GLYPH, DOT_TITLE, STALE_WINDOW_MS, WRITING_WINDOW_MS } from "../subagent-row";
 
 const NOW = Date.UTC(2026, 8, 14, 20, 18, 0);
 const HOURS = 3_600_000;
@@ -47,8 +39,4 @@ describe("a subagent whose transcript went silent is not running", () => {
     expect(subagentDot({ failed: true, lastActivityMs: NOW - 4 * HOURS, now: NOW })).toBe("failed");
   });
 
-  it("the header counts stale rows apart instead of calling them running", () => {
-    expect(subagentHeader(0, 2, 1)).toBe("SUBAGENTS · 0 running · 1 stopped / unknown · 2 finished");
-    expect(subagentHeader(1, 0, 0)).toBe("SUBAGENTS · 1 running");
-  });
 });

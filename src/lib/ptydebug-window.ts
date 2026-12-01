@@ -8,17 +8,7 @@
 // T1793 (s847): the mechanism (the `detached_` label rule, the query-param URL rule, open-or-focus)
 // is `detached-window.ts`. Only this window's data stays here.
 
-import { openDetachedWindow, detachedWindowLabel, detachedWindowUrl } from "./detached-window";
-
-/** Window label for one session's raw terminal — stable, so a second click focuses. */
-export function ptyDebugWindowLabel(sessionId: string): string {
-  return detachedWindowLabel("ptydebug", sessionId);
-}
-
-/** The in-app URL the detached window loads. `App.tsx` branches on `?ptydebug=`. */
-export function ptyDebugWindowUrl(sessionId: string): string {
-  return detachedWindowUrl({ ptydebug: sessionId });
-}
+import { openDetachedWindow } from "./detached-window";
 
 /**
  * Open (or focus) the raw terminal's own window. Resolves to the label used.

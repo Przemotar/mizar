@@ -22,7 +22,7 @@ import {
 import { useStatuslineFeedStore, accountLimits } from "@/stores/statuslineFeedStore";
 import { useSpendRateStore } from "@/stores/spendRateStore";
 import { fiveHourPace, type FiveHourPace } from "@/lib/limits-pace";
-import { QUOTA_GAUGE_FLAG, type UsageQuotaState } from "@/lib/app-quota";
+import { QUOTA_GAUGE_FLAG, usageApiEnabled, type UsageQuotaState } from "@/lib/app-quota";
 import { createUsagePoller } from "@/lib/usage-poller";
 import { PRODUCT } from "@/lib/product";
 
@@ -73,9 +73,11 @@ export function staleAfterError(prev: UsageQuotaState | null, reason: string, ag
 const poller = createUsagePoller<UsageQuotaState | null>({
   fetch: () => {
     refreshReadings();
-    return readUsageQuota();
+    // B598 / I0037: the user's switch goes to Rust, which reads the token only when it is on; off is
+    // an answer, not a failure.
+    return readUsageQuota(usageApiEnabled());
   },
-  isFailure: (u) => !u || !u.available || !!u.stale,
+  isFailure: (u) => !u || (!u.available && !u.off) || !!u.stale,
   onValue: (u) => {
     // B381: an account switch is noticed here (the reader names the signed-in account)
     if (u?.account_id) {
@@ -143,12 +145,17 @@ let unlistenPush: (() => void) | null = null;
 /** B299 (4): which `start()` a pending `listen()` belongs to; a stale one unlistens at once. */
 let generation = 0;
 const onWake = () => poller.pollNow();
+/** B598: the usage-request switch flipped in Settings - ask (or stop asking) at once. */
+const onPref = (e: Event) => {
+  if ((e as CustomEvent<{ key?: string }>).detail?.key === "usage-api") poller.pollNow();
+};
 
 function start(): void {
   if (started) return;
   started = true;
   const gen = ++generation;
   window.addEventListener("focus", onWake);
+  window.addEventListener("lc-pref-changed", onPref);
   document.addEventListener("visibilitychange", onWake);
   poller.start();
   // B299 (2): the poll never fetches while the gauge switch is off, but the pane bars still need
@@ -173,6 +180,7 @@ function stop(): void {
   started = false;
   poller.stop();
   window.removeEventListener("focus", onWake);
+  window.removeEventListener("lc-pref-changed", onPref);
   document.removeEventListener("visibilitychange", onWake);
   if (unlistenPush) {
     unlistenPush();

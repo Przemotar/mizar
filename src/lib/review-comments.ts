@@ -129,12 +129,6 @@ export function composeReview(comments: readonly ReviewComment[], fileOrder: rea
   return parts.join("\n\n");
 }
 
-/** "14:02". */
-export function clockOfMs(ms: number): string {
-  const d = new Date(ms);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-
 /** Where a comment sits in the drawn diff now; `why` when it has no row. */
 export interface Placement<C> {
   c: C;

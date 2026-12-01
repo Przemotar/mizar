@@ -124,6 +124,8 @@ export function renderTurnFooter({
                         turnSignal(tab.tabId, { kind: "interrupt", now: Date.now() }); // s813: the watchdog confirms it
                         flushStreamRecordsFor(sessionId); // B373: earlier records land above the row
                         appendSystemMsg("⎯ Interrupt sent");
+                        // B621: the same moment as an Esc stop (held messages back to the box, the rewind watch)
+                        window.dispatchEvent(new CustomEvent("lc-interrupt-sent", { detail: { sessionId } }));
                       })
                       .catch((err) => console.warn("interrupt failed:", err))
                   }

@@ -12,6 +12,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { RawTerminal } from "@/components/terminal/RawTerminal";
+import { emitEvent } from "@/lib/tauri";
 
 // The terminal moved to RawTerminal (s835) but this is still where callers reach for it.
 export { resolveThemeColor } from "@/components/terminal/RawTerminal";
@@ -53,8 +54,7 @@ export function PtyDebugWindow({ sessionId }: { sessionId: string }) {
 
   const dock = () => {
     // The pane lives in the MAIN window, so this goes over the Tauri event bus, not a DOM event.
-    void import("@tauri-apps/api/event")
-      .then(({ emit }) => emit("lc-dock-raw-terminal", { sessionId }))
+    void emitEvent("lc-dock-raw-terminal", { sessionId })
       .then(() => import("@tauri-apps/api/window"))
       .then(({ getCurrentWindow }) => getCurrentWindow().close())
       .catch((e) => console.warn("dock request failed", e));

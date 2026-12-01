@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { syncStop } from "@/lib/ipc/events";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import { parseStreamLine, type StreamJsonEvent } from "@/lib/stream-json";
 import type { RenderedMessage } from "@/lib/claude-session";
@@ -15,7 +16,7 @@ import { useMessageDeliveryStore } from "@/stores/messageDeliveryStore";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { escapeInterruptsPane } from "@/lib/interrupt-target";
 import { ESC_CONFIRM_STOP_EVENT, escDecision, takeBackWaiting, useEscConfirmStore } from "@/lib/esc-confirm";
-import { formatSessionEnd, sessionEndKind, ENDED_OUTSIDE_NOTE, openedElsewhere, SHARED_NOTE } from "@/lib/session-end";
+import { formatSessionEnd, sessionEndKind, ENDED_OUTSIDE_NOTE, openedElsewhere, SHARED_NOTE, sharedNoteDue, handedOffTo, HANDED_TO_DESKTOP_NOTE } from "@/lib/session-end";
 import { followShared, unfollowShared } from "@/lib/tauri";
 import { isWindowsPlatform } from "@/lib/platform-keys";
 import { stripAttachmentPaths, appendLocalUserEcho } from "@/lib/message-reducers";
@@ -79,9 +80,6 @@ export function useStreamListeners({
   handleEventRef.current = handleEvent;
   useEffect(() => {
     if (!sessionId || tab.status !== "ready") return;
-    // s382: if the effect tears down before listen() resolves, unlisten at once (no zombie listener).
-    let cancelled = false;
-    let unsubscribe: (() => void) | null = null;
     // B373: the records are applied once per animation frame, in arrival order (one commit for what
     // a frame brought); which ones are applied at once, and why: stream-record-batch.ts. Every other
     // event of this pane flushes the queue first, so it never overtakes a record that came before it.
@@ -97,7 +95,8 @@ export function useStreamListeners({
     // B417: the session has a transcript - a record came through the tail, or (B417 review) a resume
     // read one from disk. A resume_uuid alone proves nothing: "No conversation found" dies at start.
     let sawRecord = false;
-    listen<StreamPayload>(`claude-stream:${sessionId}`, (event) => {
+    // s382 / O0101: a teardown before listen() resolves unlistens the moment it does (no zombie listener)
+    const unsubscribe = syncStop(listen<StreamPayload>(`claude-stream:${sessionId}`, (event) => {
       const payload = event.payload;
       turnSignal(tab.tabId, { kind: "streamActivity", now: Date.now() }); // T607: the stuck-turn clock resets
       if (payload.type === "stdout" && payload.line) {
@@ -124,10 +123,19 @@ export function useStreamListeners({
         // (his phone): it keeps running there, and here it goes on live - its transcript is followed
         // on this same stream; the header's chip holds Take back.
         if (openedElsewhere(end)) {
-          appendSystemMsg(SHARED_NOTE);
+          // B747: once per shared spell; a reopen by the same other window says nothing new
+          const now = useTabsStore.getState().tabs.find((t) => t.tabId === tab.tabId);
+          if (sharedNoteDue(now?.sharedSince)) appendSystemMsg(SHARED_NOTE);
           useTabsStore.getState().markEndedOutside(tab.tabId, "in another window", true);
           const cwd = tab.session?.working_dir;
           if (cwd) void followShared(cwd, sessionId).catch((e) => appendSystemMsg(`[error] could not follow the session: ${String(e)}`));
+          return;
+        }
+        // B733: /desktop handed it to Claude Desktop - it goes on there, Resume takes it back
+        const handedTo = handedOffTo(end.tail);
+        if (handedTo) {
+          appendSystemMsg(HANDED_TO_DESKTOP_NOTE);
+          useTabsStore.getState().markEndedOutside(tab.tabId, handedTo);
           return;
         }
         if (sessionEndKind(end, { hadTranscript, windows: isWindowsPlatform() }) === "outside") {
@@ -144,16 +152,15 @@ export function useStreamListeners({
         partialBuffer.current.clear();
         appendSystemMsg(`[error] ${payload.message ?? "unknown"}`);
       }
-    }).then((un) => { if (cancelled) un(); else unsubscribe = un; });
+    }));
 
     // T611: live PTY activity between batched transcript flushes; it resets the stuck-turn watchdog.
-    let unsubActivity: (() => void) | null = null;
-    listen<Record<string, never>>(`claude-pty-activity:${sessionId}`, () => {
+    const unsubActivity = syncStop(listen<Record<string, never>>(`claude-pty-activity:${sessionId}`, () => {
       // T617: the DISPLAYED status comes from PtyLiveStatus; this Rust-parsed activity is only a
       // watchdog reset and busy signal (T616: busy through batched xhigh thinking).
       turnSignal(tab.tabId, { kind: "heartbeat", now: Date.now(), stream: true });
       setStuckTurn(false);
-    }).then((un) => { if (cancelled) un(); else unsubActivity = un; });
+    }));
 
     // T320 / T328: the optimistic bubble on send (lc-local-user-msg) and the spinner at once.
     const onLocalUserMsg = (e: Event) => {
@@ -320,8 +327,7 @@ export function useStreamListeners({
     window.addEventListener(ESC_CONFIRM_STOP_EVENT, onEscConfirmStop);
 
     return () => {
-      cancelled = true;
-      if (unsubscribe) unsubscribe();
+      unsubscribe();
       void unfollowShared(sessionId).catch(() => {}); // B610: a followed session stops with its pane
       document.removeEventListener("visibilitychange", onVisibility);
       offAppHidden();
@@ -331,7 +337,7 @@ export function useStreamListeners({
       // change in a live pane applies it.
       const closed = !useTabsStore.getState().tabs.some((t) => t.tabId === tab.tabId);
       batch.dispose({ drop: closed });
-      if (unsubActivity) unsubActivity();
+      unsubActivity();
       window.removeEventListener("lc-local-user-msg", onLocalUserMsg);
       window.removeEventListener("lc-probe-stream-line", onProbeStreamLine);
       window.removeEventListener("lc-probe-live-reply", onProbeLiveReply);

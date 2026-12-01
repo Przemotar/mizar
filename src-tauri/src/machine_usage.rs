@@ -17,6 +17,9 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use tauri::Emitter;
 
+// Perf A: the same watcher tells the panes which sessions' files changed.
+pub(crate) mod projects_change;
+
 /// Pushed with a batch of new records.
 pub const EVENT: &str = "lc-machine-usage";
 /// The rate's longest look-back (its minute buckets keep 75 min): older usage is not read.
@@ -276,8 +279,6 @@ fn projects_dir() -> Option<PathBuf> {
 }
 
 static TAILER: std::sync::OnceLock<parking_lot::Mutex<Tailer>> = std::sync::OnceLock::new();
-static WATCHER: std::sync::OnceLock<parking_lot::Mutex<Option<notify::RecommendedWatcher>>> =
-    std::sync::OnceLock::new();
 
 fn tailer() -> &'static parking_lot::Mutex<Tailer> {
     TAILER.get_or_init(|| parking_lot::Mutex::new(Tailer::default()))
@@ -309,53 +310,40 @@ pub(crate) fn start(app: tauri::AppHandle) {
                     first.extend(t.read_file(f, now));
                 }
             }
-            log::info!("machine usage: {} transcript(s) of the last 75 min, {} call(s)", files.len(), first.len());
+            log::info!(
+                "machine usage: {} transcript(s) of the last 75 min, {} call(s)",
+                files.len(),
+                first.len()
+            );
             if !first.is_empty() {
                 let _ = app.emit(EVENT, &first);
             }
-            let (tx, rx) = std::sync::mpsc::channel::<PathBuf>();
-            let watcher = notify::recommended_watcher(move |res: Result<notify::Event, notify::Error>| {
-                if let Ok(ev) = res {
-                    for p in ev.paths {
-                        if p.extension().is_some_and(|x| x == "jsonl") {
-                            let _ = tx.send(p);
-                        }
+            let root = dir.clone();
+            let watched = crate::statusline_feed::watch_folder(
+                "machine-usage-watch",
+                &dir,
+                notify::RecursiveMode::Recursive,
+                std::time::Duration::from_millis(DEBOUNCE_MS),
+                projects_change::is_session_file,
+                move |changed| {
+                    // Perf A: the panes re-read a session's git status and subagents on this.
+                    projects_change::emit(&app, &root, &changed);
+                    let batch = {
+                        let mut t = tailer().lock();
+                        let now = now_ms();
+                        changed
+                            .iter()
+                            .filter(|p| p.extension().is_some_and(|x| x == "jsonl"))
+                            .flat_map(|p| t.read_file(p, now))
+                            .collect::<Vec<_>>()
+                    };
+                    if !batch.is_empty() {
+                        let _ = app.emit(EVENT, &batch);
                     }
-                }
-            });
-            let mut watcher = match watcher {
-                Ok(w) => w,
-                Err(e) => {
-                    log::warn!("machine usage: watcher did not start ({e}); the rate shows Mizar's start-up read only");
-                    return;
-                }
-            };
-            if let Err(e) = notify::Watcher::watch(&mut watcher, &dir, notify::RecursiveMode::Recursive) {
-                log::warn!("machine usage: cannot watch {} ({e})", dir.display());
-                return;
-            }
-            let _ = WATCHER.set(parking_lot::Mutex::new(Some(watcher)));
-            while let Ok(first_path) = rx.recv() {
-                let mut changed = vec![first_path];
-                let deadline = std::time::Instant::now() + std::time::Duration::from_millis(DEBOUNCE_MS);
-                while let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) {
-                    match rx.recv_timeout(left) {
-                        Ok(p) => {
-                            if !changed.contains(&p) {
-                                changed.push(p);
-                            }
-                        }
-                        Err(_) => break,
-                    }
-                }
-                let batch = {
-                    let mut t = tailer().lock();
-                    let now = now_ms();
-                    changed.iter().flat_map(|p| t.read_file(p, now)).collect::<Vec<_>>()
-                };
-                if !batch.is_empty() {
-                    let _ = app.emit(EVENT, &batch);
-                }
+                },
+            );
+            if let Err(e) = watched {
+                log::warn!("machine usage: {e}; the rate shows Mizar's start-up read only");
             }
         })
         .ok();

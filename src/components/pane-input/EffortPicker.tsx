@@ -113,33 +113,37 @@ export function EffortPicker({
     say(`effort → ${level} (recorded for this tab; a restart applies it on this transport)`);
   };
 
+  // the handler is read when a key comes: it sees this render's selection and callbacks while
+  // the listener is added once
+  const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  onKeyRef.current = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onClose();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      movedRef.current = true;
+      // `% 0` is NaN — an empty list (a model without effort) must not break the highlight.
+      if (LEVELS.length) setSelected((i) => (i + 1) % LEVELS.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      movedRef.current = true;
+      if (LEVELS.length) setSelected((i) => (i - 1 + LEVELS.length) % LEVELS.length);
+    } else if (e.key === "Enter") {
+      if (Date.now() - mountedAt.current < 300) return;
+      e.preventDefault();
+      // A model with no effort capability has an EMPTY list — there is nothing to apply, and
+      // `LEVELS[selected]` would be undefined.
+      const level = LEVELS[selected];
+      if (level) void apply(level);
+    }
+  };
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        movedRef.current = true;
-        // `% 0` is NaN — an empty list (a model without effort) must not break the highlight.
-        if (LEVELS.length) setSelected((i) => (i + 1) % LEVELS.length);
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        movedRef.current = true;
-        if (LEVELS.length) setSelected((i) => (i - 1 + LEVELS.length) % LEVELS.length);
-      } else if (e.key === "Enter") {
-        if (Date.now() - mountedAt.current < 300) return;
-        e.preventDefault();
-        // A model with no effort capability has an EMPTY list — there is nothing to apply, and
-        // `LEVELS[selected]` would be undefined.
-        const level = LEVELS[selected];
-        if (level) void apply(level);
-      }
-    };
+    const onKey = (e: KeyboardEvent) => onKeyRef.current(e);
     // R03: capture phase, so this overlay's Esc is handled before a pane's interrupt listener.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [selected, LEVELS]);
+  }, []);
 
   // R12: modal layer - focus moves in, Tab stays in, focus returns on close; counted by anyDialogOpen.
   const layerRef = useRef<HTMLDivElement | null>(null);

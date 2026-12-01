@@ -216,11 +216,17 @@ pub struct SessionHandle {
     /// session dropped (SessionStart hooks still running, an attach just begun) and sends the
     /// Enter only once the text shows.
     pub input_unconfirmed: Arc<std::sync::atomic::AtomicBool>,
+    /// B656: one echo-confirmed submit at a time per session (a second send pasted while the first
+    /// waited for its echo joined the same input line and went in as one message).
+    pub echo_gate: Arc<parking_lot::Mutex<()>>,
     /// T1371: capped ring buffer of raw PTY output for late subscribers (a detached window): they
     /// read it with `read_session_backlog`, then apply live events with `seq > last_seq`.
     pub out_backlog: Arc<parking_lot::Mutex<Vec<u8>>>,
     /// T1371: chunk counter paired with `out_backlog`; each `session:` event carries its `seq`.
     pub out_seq: Arc<std::sync::atomic::AtomicU64>,
+    /// B655: every byte ever appended to `out_backlog` (the ring drops its oldest bytes at its cap,
+    /// so an index into it stops marking a moment once it is full; this total does not).
+    pub out_bytes: Arc<std::sync::atomic::AtomicU64>,
     /// Epoch-ms of the last PTY byte (0 = none yet), for the perf HUD and liveness diagnostics.
     pub last_out_ms: Arc<std::sync::atomic::AtomicU64>,
     /// s849: the terminal questions this PTY asked and has not had answered, one answer each across

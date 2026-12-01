@@ -161,18 +161,3 @@ function parseBannerRow(lines: string[]): CcUsageLimit | null {
   return null;
 }
 
-/**
- * `"0:52"` (hours:minutes REMAINING, as CC's statusline prints after `→`) + a clock → the wall time
- * the window resets, 24-hour. Returns null for anything that is not that shape, so a drifted
- * statusline yields "unknown" rather than a plausible wrong time.
- */
-export function resetClockFromCountdown(countdown: string | null, now: Date): string | null {
-  if (!countdown) return null;
-  const m = countdown.trim().match(/^(\d{1,2}):([0-5]\d)$/);
-  if (!m) return null;
-  const mins = Number(m[1]) * 60 + Number(m[2]);
-  if (!Number.isFinite(mins)) return null;
-  const at = new Date(now.getTime() + mins * 60_000);
-  return `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
-}
-

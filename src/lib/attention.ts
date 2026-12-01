@@ -6,6 +6,8 @@
 
 import type { PaneActivity } from "@/stores/paneActivityStore";
 import type { AskText } from "@/lib/ask-text";
+import { DEFAULT_GRACE_MS, DEFAULT_NOTIFY_ON, GRACE_OPTIONS_MS, eventNotifies, type NotifyOn } from "@/lib/notify-rules";
+import { readVersioned, writeVersioned } from "@/lib/versioned-storage";
 
 /**
  * "The ball is in the user's court": the session is alive and claude's last completed
@@ -74,8 +76,6 @@ export function waitingTabs(
 // s825 — attention MODEL for sound / desktop / look (the s825 design round). The helpers above
 // (isAwaitingUser / waitingTabs) feed the top-bar chip; the ones below decide how loudly to say it.
 // ---------------------------------------------------------------------------
-export type AttentionState = "working" | "waiting_input" | "needs_decision" | "idle";
-
 /** s829 worker AC — `quota` is the third: the 5-hour window is close to full. It is an attention
  *  event, not a UI chirp, because it is the launcher telling the operator to come and look.
  *  T1850 (owner s850): `error` (the session stopped with an error) and `worker_done` (a subagent
@@ -121,26 +121,72 @@ export interface AttentionSettings {
    *  permission is about). Off = the project and what happened only (a locked screen shows toasts).
    *  Absent = on. */
   toastWords?: boolean;
+  /** B629 (his pick 2026-11-24, variant 2): which events make a notification ("Notify me when"). */
+  notifyOn: NotifyOn;
+  /** B629: how long a turn end is held before it counts as done (a subagent wakes it again). */
+  graceMs: number;
+  /** B629: a session first seen finished (the app's start, a take over) does not notify. */
+  skipFirstSighting: boolean;
+  /** B629: one group per project in the Notification Center. */
+  groupByProject: boolean;
+  /** B629: a pane's notifications leave the Notification Center once the pane is opened. */
+  clearOnOpen: boolean;
+  /** B629: Mizar in front, the session not on screen: a small notice in the window's corner. */
+  inAppNotice: boolean;
+  /** B629: a "needs you" toast stays on screen until he answers or opens the pane. */
+  keepNeedsYou: boolean;
 }
 
-export const DEFAULT_ATTENTION_SETTINGS: AttentionSettings = { soundPolicy: "always", desktop: true, muted: false, toastWords: true };
+export const DEFAULT_ATTENTION_SETTINGS: AttentionSettings = {
+  soundPolicy: "always",
+  desktop: true,
+  muted: false,
+  toastWords: true,
+  notifyOn: DEFAULT_NOTIFY_ON,
+  graceMs: DEFAULT_GRACE_MS,
+  skipFirstSighting: true,
+  groupByProject: true,
+  clearOnOpen: true,
+  inAppNotice: true,
+  keepNeedsYou: true,
+};
 
-const KEY = "cl-attention-v1";
+/** B630: the settings' stored format (lib/versioned-storage.ts). v2 = B629's notification rules
+ *  added; v1 (before them) is copied once and stays for a rolled-back Mizar. */
+const KEY = "cl-attention";
+const VERSION = 2;
+/** v1 -> v2 adds fields only: the copy keeps every v1 value, the new ones come from the defaults. */
+const migrateAttention = (_from: number, value: unknown) => value;
 
 export function loadAttentionSettings(): AttentionSettings {
   try {
-    const raw = window.localStorage.getItem(KEY);
-    if (!raw) return DEFAULT_ATTENTION_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<AttentionSettings>;
+    const stored = readVersioned(KEY, VERSION, migrateAttention);
+    if (!stored || typeof stored !== "object") return DEFAULT_ATTENTION_SETTINGS;
+    const parsed = stored as Partial<AttentionSettings>;
     const soundPolicy: SoundPolicy =
       parsed.soundPolicy === "always" || parsed.soundPolicy === "unattended" || parsed.soundPolicy === "off"
         ? parsed.soundPolicy
         : DEFAULT_ATTENTION_SETTINGS.soundPolicy;
+    const d = DEFAULT_ATTENTION_SETTINGS;
+    const on = (parsed.notifyOn ?? {}) as Partial<NotifyOn>;
+    const flag = (v: unknown, dflt: boolean) => (typeof v === "boolean" ? v : dflt);
     return {
       soundPolicy,
-      desktop: parsed.desktop ?? DEFAULT_ATTENTION_SETTINGS.desktop,
+      desktop: parsed.desktop ?? d.desktop,
       muted: parsed.muted === true,
       toastWords: parsed.toastWords !== false,
+      notifyOn: {
+        decision: flag(on.decision, d.notifyOn.decision),
+        turn_done: flag(on.turn_done, d.notifyOn.turn_done),
+        error: flag(on.error, d.notifyOn.error),
+        worker_done: flag(on.worker_done, d.notifyOn.worker_done),
+      },
+      graceMs: (GRACE_OPTIONS_MS as readonly number[]).includes(parsed.graceMs as number) ? (parsed.graceMs as number) : d.graceMs,
+      skipFirstSighting: flag(parsed.skipFirstSighting, d.skipFirstSighting),
+      groupByProject: flag(parsed.groupByProject, d.groupByProject),
+      clearOnOpen: flag(parsed.clearOnOpen, d.clearOnOpen),
+      inAppNotice: flag(parsed.inAppNotice, d.inAppNotice),
+      keepNeedsYou: flag(parsed.keepNeedsYou, d.keepNeedsYou),
     };
   } catch {
     return DEFAULT_ATTENTION_SETTINGS;
@@ -157,22 +203,11 @@ export function toggleSoundsMuted(): boolean {
 
 export function saveAttentionSettings(s: AttentionSettings): void {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(s));
+    writeVersioned(KEY, VERSION, s);
     window.dispatchEvent(new CustomEvent("lc-attention-settings", { detail: s }));
   } catch {
     /* storage unavailable — settings stay in memory for this run */
   }
-}
-
-/**
- * The pane's attention state. `menuOpen` = a TUI menu (AskUserQuestion / permission / plan) is on
- * screen — the agent is BLOCKED on the operator, which outranks a merely finished turn.
- */
-export function deriveAttention(paneState: "busy" | "ready" | "idle" | string, menuOpen: boolean): AttentionState {
-  if (menuOpen) return "needs_decision";
-  if (paneState === "busy") return "working";
-  if (paneState === "ready") return "waiting_input";
-  return "idle";
 }
 
 export interface NotifyContext {
@@ -204,8 +239,12 @@ export function shouldNotify(c: NotifyContext): NotifyVerdict {
   let sound = false;
   if (c.settings.soundPolicy === "always") sound = true;
   else if (c.settings.soundPolicy === "unattended") sound = !attended;
+  // B629: "Notify me when" decides which events reach the desktop; the sound keeps its own policy.
   const desktop =
-    c.settings.desktop && !c.windowFocused && c.now - c.lastDesktopTs >= DESKTOP_THROTTLE_MS;
+    c.settings.desktop &&
+    eventNotifies(c.event, c.settings.notifyOn ?? DEFAULT_NOTIFY_ON) &&
+    !c.windowFocused &&
+    c.now - c.lastDesktopTs >= DESKTOP_THROTTLE_MS;
   return { sound, desktop };
 }
 

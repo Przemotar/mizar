@@ -911,10 +911,18 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
     expect(m?.login?.step, "the method step no longer parses").toBe("method");
     expect(m!.options.map((o) => o.label)).toEqual(["Claude account with subscription", "Anthropic Console account", "3rd-party platform"]);
   },
+  // SEC E (2026-11-27, CC 2.1.332, driven live): 2.1.332 prints a short claude.ai link; the card keeps
+  // only an Anthropic sign-in address.
   "login-code": (f) => {
     const m = parseLoginScreen(f.lines);
     expect(m?.login?.step, "the browser step no longer parses").toBe("browser");
-    expect(m!.login!.url).toMatch(/^https:\/\/\S+state=\S+$/);
+    expect(m!.login!.url, "the sign-in address is no longer an Anthropic one the card accepts").toMatch(/^https:\/\/\S+\?\S+$/);
+    expect(m!.login!.foreignHost).toBeUndefined();
+  },
+  "login-console": (f) => {
+    const m = parseLoginScreen(f.lines);
+    expect(m?.login?.step, "the Console browser step no longer parses").toBe("browser");
+    expect(m!.login!.url).toMatch(/^https:\/\/platform\.claude\.com\/oauth\/authorize\?\S+$/);
   },
   "login-code-rejected": (f) => {
     expect(parseLoginScreen(f.lines)?.login?.error).toMatch(/full code/);

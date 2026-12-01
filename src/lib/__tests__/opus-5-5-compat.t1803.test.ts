@@ -18,12 +18,16 @@ import { calcCredits, getContextLimit, priceFor } from "@/lib/statusline-bridge"
 import { effortLevelsForModel, modelCapability } from "@/generated/cc-capabilities";
 import { prettyModel } from "@/lib/subagent-list";
 import { modelFamily } from "@/lib/subagent-row";
+import type { FixtureRecord } from "@/__tests__/helpers/transcript-fixture";
+import type { RawContentBlock } from "@/lib/claude-session";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const lines = readFileSync(join(HERE, "fixtures", "opus-5-5-session.jsonl"), "utf8")
   .split(/\r?\n/)
   .filter(Boolean);
-const rows: any[] = lines.map((l) => JSON.parse(l));
+/** This fixture's records: assistant messages with their model and usage. */
+type Row = Omit<FixtureRecord, "message"> & { message: { id: string; role: string; model: string; content: RawContentBlock[]; usage: Parameters<typeof calcCredits>[0] } };
+const rows = lines.map((l) => JSON.parse(l) as Row);
 const MODEL = rows[0].message.model as string;
 
 describe("T1803 - the fixture is a real Opus 5.5 transcript", () => {

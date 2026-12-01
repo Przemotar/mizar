@@ -5,6 +5,7 @@
 // resets to zero anyway).
 
 import { SAME_WINDOW_MS, type LimitsSample } from "@/stores/statuslineFeedStore";
+import { clockOf } from "./session-changes";
 
 export interface FiveHourPace {
   /** Percent per hour over the fitted samples. */
@@ -116,18 +117,11 @@ export function fiveHourPace(samples: LimitsSample[], resetsAt: string | null | 
   };
 }
 
-/** `14:30` in the viewer's local time. */
-export function clockLabel(ms: number): string {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
 /** The tooltip sentence, or "" when there is nothing to say. */
 export function paceSentence(pace: FiveHourPace | null): string {
   if (!pace || !pace.beforeReset || pace.hitsAtMs === null) return "";
-  const reset = pace.resetsAtMs !== null ? `, the window resets at ${clockLabel(pace.resetsAtMs)}` : "";
-  return ` At this pace (${pace.pctPerHour.toFixed(0)} %/h over ${pace.samples} readings) the 5-hour limit is reached at ${clockLabel(pace.hitsAtMs)}${reset}.`;
+  const reset = pace.resetsAtMs !== null ? `, the window resets at ${clockOf(pace.resetsAtMs)}` : "";
+  return ` At this pace (${pace.pctPerHour.toFixed(0)} %/h over ${pace.samples} readings) the 5-hour limit is reached at ${clockOf(pace.hitsAtMs)}${reset}.`;
 }
 
 /** The tone the pace forces: red within `RED_WITHIN_MIN`, yellow when before the reset, else none. */

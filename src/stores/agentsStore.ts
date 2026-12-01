@@ -8,7 +8,7 @@ interface AgentsState {
   refresh: () => Promise<void>;
 }
 
-export const useAgentsStore = create<AgentsState>((set) => ({
+export const useAgentsStore = create<AgentsState>((set, get) => ({
   agents: [],
   loading: false,
   error: null,
@@ -16,7 +16,11 @@ export const useAgentsStore = create<AgentsState>((set) => ({
     set({ loading: true, error: null });
     try {
       const agents = await listAgents();
-      set({ agents, loading: false });
+      // B688 (his RAM question 28.11): the list is re-read on every return to the window (B216),
+      // and a new array with the same projects re-ran every reader of it - the resume list swept
+      // all ~25 projects' transcripts (24 calls a minute measured). Same content, same array.
+      const same = JSON.stringify(agents) === JSON.stringify(get().agents);
+      set(same ? { loading: false } : { agents, loading: false });
     } catch (err) {
       set({ error: err instanceof Error ? err.message : String(err), loading: false });
     }

@@ -10,7 +10,7 @@ import { drawRate } from "@/lib/spend-rate-view";
 import { SPEND_REFERENCE_KEY, writeReference } from "@/lib/spend-reference";
 import { __publishSpendViewForTests, __resetSpendRateDriverForTests } from "@/lib/use-spend-rate";
 import type { AppQuota } from "@/lib/app-quota";
-import { clockLabel } from "@/lib/limits-pace";
+import { clockOf } from "@/lib/session-changes";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(() => Promise.resolve(null)) }));
 
@@ -85,7 +85,7 @@ describe("FiveHourRow (a plan with a 5-hour limit)", () => {
     act(() => __publishSpendViewForTests({ snap: SNAP, known: true }));
     expect(screen.getByTestId("rate-card").id).toBe(row.getAttribute("aria-describedby"));
     expect(screen.getAllByTestId("rate-card-row")[0]!.textContent).toMatch(/^beta · /);
-    expect(screen.getByTestId("rate-card-forecast").textContent).toBe(`At this pace the 5-hour limit hits at ${clockLabel(hits)} (resets ${clockLabel(reset)}).`);
+    expect(screen.getByTestId("rate-card-forecast").textContent).toBe(`At this pace the 5-hour limit hits at ${clockOf(hits)} (resets ${clockOf(reset)}).`);
     fireEvent.keyDown(row, { key: "Escape" });
     expect(row.hasAttribute("data-dismissed")).toBe(true);
     fireEvent.mouseLeave(row);

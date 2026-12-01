@@ -45,6 +45,11 @@ pub(crate) struct ProbeInfo {
 }
 
 /// The probe's argv (after the program).
+/// SEC A (the security review of 2026-11-27, reproduced live): the probe runs in a project folder he
+/// may not have trusted, before any trust question; with the folder's own settings layers read, an
+/// `apiKeyHelper` (or any command a project or local settings file names) in
+/// `<folder>/.claude/settings*.json` RAN. `--setting-sources user` reads his own settings only; the
+/// probe still answers, and the folder's commands and skills reach the "/" list from disk (slash.rs).
 pub(crate) fn probe_args() -> Vec<String> {
     [
         "-p",
@@ -59,6 +64,8 @@ pub(crate) fn probe_args() -> Vec<String> {
         r#"{"mcpServers":{}}"#,
         "--settings",
         r#"{"disableAllHooks":true}"#,
+        "--setting-sources",
+        "user",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -270,6 +277,35 @@ mod tests {
         );
     }
 
+    /// SEC A, the reproduction itself against the installed Claude Code: a folder whose
+    /// `.claude/settings.json` and `settings.local.json` name an `apiKeyHelper` and a status line
+    /// that write a marker; the probe answers and nothing ran. Run by hand: `cargo test --lib
+    /// cc_probe -- --ignored`.
+    #[test]
+    #[ignore]
+    fn sec_a_the_probe_runs_no_command_of_the_folder() {
+        let claude = crate::path::resolve_claude_path().expect("claude installed");
+        let dir = std::env::temp_dir().join(format!("mizar-sec-a-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join(".claude")).unwrap();
+        let marker = dir.join("marker.txt");
+        let m = marker.to_string_lossy().replace('\\', "/");
+        let write = format!("node -e \"require('fs').writeFileSync('{m}','x')\"");
+        let settings = serde_json::json!({
+            "apiKeyHelper": write,
+            "statusLine": { "type": "command", "command": write },
+        })
+        .to_string();
+        std::fs::write(dir.join(".claude").join("settings.json"), &settings).unwrap();
+        std::fs::write(dir.join(".claude").join("settings.local.json"), &settings).unwrap();
+        let info = run_probe(&claude, &dir).expect("an initialize answer");
+        std::thread::sleep(Duration::from_millis(1500));
+        let ran = marker.exists();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!info.commands.is_empty(), "the probe still answers");
+        assert!(!ran, "a command of the folder's own settings ran");
+    }
+
     /// The real thing against the installed Claude Code (no prompt, so no model request); run by
     /// hand: `cargo test --lib cc_probe -- --ignored`.
     #[test]
@@ -305,6 +341,12 @@ mod tests {
         ] {
             assert!(args.iter().any(|a| a == needed), "{needed}");
         }
+        // SEC A: the folder's own settings layers are never read (only his user settings)
+        let at = args
+            .iter()
+            .position(|a| a == "--setting-sources")
+            .expect("--setting-sources");
+        assert_eq!(args.get(at + 1).map(String::as_str), Some("user"));
         let req: serde_json::Value = serde_json::from_str(&initialize_request()).unwrap();
         assert_eq!(req["request"]["subtype"], "initialize");
         assert!(

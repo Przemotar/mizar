@@ -18,11 +18,6 @@ import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import { usePtyAgentsStore } from "@/stores/ptyAgentsStore";
 import { PRODUCT } from "@/lib/product";
 
-export interface BusyCount {
-  sessions: number;
-  subagents: number;
-}
-
 type PaneTab = Pick<Tab, "tabId" | "status" | "session" | "label" | "sessionTitle">;
 
 /** One pane an update or a window close would interrupt. */
@@ -56,20 +51,6 @@ export function workingPanes(
     }
   }
   return out;
-}
-
-/** How many panes are mid-turn, and how many subagents their TUIs report as live. */
-export function countBusy(
-  tabs: PaneTab[],
-  activity: Record<string, PaneActivity>,
-  agents: Record<string, PtyAgentsStrip>,
-  now: number = Date.now(),
-): BusyCount {
-  const panes = workingPanes(tabs, activity, agents, now);
-  return {
-    sessions: panes.filter((p) => p.turn).length,
-    subagents: panes.reduce((n, p) => n + p.subagents, 0),
-  };
 }
 
 /** The same list, read from the live stores. */

@@ -7,6 +7,7 @@
 
 import { create } from "zustand";
 import type { ProgramStatus, ProgramStatusRecord } from "@/lib/osc7501";
+import { writeInfoToAppLog } from "@/lib/crash-log";
 
 interface ProgramStatusState {
   bySession: Record<string, ProgramStatusRecord>;
@@ -21,6 +22,8 @@ export const useProgramStatusStore = create<ProgramStatusState>((set, get) => ({
   note: (sessionId, status, at, replayed) => {
     const prev = get().bySession[sessionId];
     if (replayed && prev && !prev.replayed) return;
+    // B620: the first live state a session sends says the channel works on this platform and host
+    if (!replayed && !prev) writeInfoToAppLog(`[osc7501] first live state ${status.state} (session ${sessionId.slice(0, 8)})`);
     set((s) => ({ bySession: { ...s.bySession, [sessionId]: { status, at, replayed } } }));
   },
   clearSession: (sessionId) =>

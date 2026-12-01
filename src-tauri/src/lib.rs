@@ -8,6 +8,7 @@ mod app_log; // T1805 (s848): the previous run's log survives a restart; fronten
 mod app_menu; // B333: the macOS app menu without ⌘W / ⌘M, so the page gets those keys.
 mod atomic_write; // T1856 row 3 (s850): temp + fsync + rename for every file the user owns.
 mod auth;
+mod aux_window; // B691/B686: the auxiliary windows, built with the main window's browser arguments.
 mod background_window; // T1900 (s853): the audit instance's window never steals focus.
 #[cfg(test)]
 mod build_identifier; // B340: build.rs's identifier resolution, compiled here for its tests.
@@ -15,15 +16,21 @@ mod cc_capabilities_manifest; // GENERATED: the include_str! path of the version
 mod cc_default_guard; // B255: puts CC's user-wide model / effort default back after a launcher /model or /effort.
 mod cc_default_prompt; // B22: Claude Code's default system prompt, kept per version
 mod cc_probe; // B611: the headless `initialize` probe (the real `/` list per folder), no model request
+mod cc_recent_folders; // B627: the folders Claude Code worked in recently, offered on the first run.
 mod cc_slash_lists; // GENERATED: Claude Code's own `/` list per version (scripts/cc-slash-commands.mjs).
+mod cc_update; // B627: the installed vs the newest Claude Code, and `claude update` on a click.
 mod cdp_switch; // B380: MIZAR_CDP_PORT opens the window's DevTools protocol port for one run (Windows).
 pub mod console_size; // B571 part 2 / B586: a child's console-resize request, put back on the viewer's grid (host and direct reader).
 pub mod host_client; // T1819 H3 (s849): the launcher's client of the Windows session host.
 pub mod host_protocol;
-mod observability; // T1819 H1 (s849): the Windows session host wire protocol (pure; the host bin uses it).
+mod observability;
+#[cfg(test)]
+mod scenario_replay_tests; // B626: scenario recordings through the PTY tail and the Rust screen model. // T1819 H1 (s849): the Windows session host wire protocol (pure; the host bin uses it).
 
-// B94: the terminal's half of OSC 7501 (pure; the PTY reader answers the query with it).
-mod program_status;
+// B94: the terminal's half of OSC 7501 (pure; the PTY reader and, B620, the session host answer the query with it).
+pub mod program_status;
+// B619 + B620: one status source for the sidebar's sessions (claude agents --json, the registry as the fallback).
+mod cc_status;
 // T611: off-`-p` PTY transport — transcript emit-filter + incremental tailer + ANSI strip
 pub mod pty_transcript;
 // s276: model / CLI-arg resolution (pure).
@@ -33,13 +40,13 @@ mod model_catalog;
 // s276: path / binary resolution (pure).
 mod path;
 mod perf; // s839 obs 14: the debug perf HUD's per-process CPU/RSS sampler + snapshot writer.
+mod profiler; // B691.2: the profiler window's snapshot (the process tree + the recorder's last minutes).
 use path::{convert_msys_path, resolve_claude_path};
 // s276: agent config loading.
 mod agents;
 mod bash_reads; // s841 point 7: the files a Bash command reads (obs 19)
 mod projects; // T223: Add-Project UX backend (detect/add/remove/update — full-path in generate_handler!)
-              // git status / diff. Registered full-path in generate_handler! (`git_cmds::git_status`): a `use`
-              // imports the fn but not the generated `__cmd__` macro.
+              // git status / diff, registered full-path in generate_handler!: a `use` imports the fn, not its `__cmd__` macro.
 mod git_cmds;
 // s836 point H: `git diff -- <file>` for a file a Bash command wrote.
 mod git_diff;
@@ -59,6 +66,7 @@ mod crash_note; // B609: after a dead view, a prefilled Report a problem.
 mod death_capture; // T1833 (s849): evidence when a session ends without an exit code
 mod diagnostics;
 mod drop_paths; // R19: paths of files dropped from Explorer, through WebView2 (Windows)
+mod file_prune; // B696: pasted images and mod logs a week old are dropped.
 mod files;
 mod flight_recorder; // B642: a capped rolling file of what the app did (dev + his build:exe copy).
 mod hooks;
@@ -66,10 +74,13 @@ mod identifier_migration; // B279: the old identifier's folders are copied to th
 mod idle_exit; // B378: the screen check before `/exit` is typed into an idle background session.
 mod machine_usage; // B452: every Claude Code session's API-call usage on the machine, for the spend rate.
 mod main_thread_watch; // B506
+mod mcp; // B632: Claude Code's MCP servers through its own `claude mcp list / get / add / remove`.
+mod mizar_mod; // B618: Mizar's own Claude Code mod (--plugin-dir): the permission prompt, the turn's end.
 mod navigation; // B273 (audit 5): every window stays on the app's origin; web links open in the browser.
 mod net_allow; // B612: the hosts Mizar may contact, checked by both callers and the tests
 mod occupancy; // T1411 (s702): live-session guard — never spawn into a checkout someone is using.
 mod open_default; // T1848: the file preview's "Open in default app".
+mod path_command; // O0067: Settings > Interface "Add the mizar command to PATH" (off by default).
 mod previous_instance; // B590 review: a launch of the renamed app goes to a running older identity first.
 mod projects_root; // T1843: the per-identity projects root (replaced ~/.lab/repo-root).
 mod pty;
@@ -206,6 +217,22 @@ pub(crate) fn now_epoch_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
+}
+
+/// The one way the main window comes forward; false with no main window. Main thread only (the
+/// single-instance callback in `run` says why).
+pub(crate) fn raise_main_window(app: &tauri::AppHandle) -> bool {
+    use tauri::Manager;
+    let win = app.get_webview_window("main");
+    if let Some(w) = &win {
+        raise_window(w);
+    }
+    win.is_some()
+}
+
+/// B691: the one place a window is raised by hand (I0023): unminimized, shown, focused.
+pub(crate) fn raise_window(w: &tauri::WebviewWindow) {
+    let _ = (w.unminimize(), w.show(), w.set_focus());
 }
 
 pub(crate) fn chrono_now_rfc3339() -> String {
@@ -365,16 +392,10 @@ pub fn run() {
                         control::dispatch(app, cmd);
                     }
                     None => {
-                        // A plain second launch = "show me the launcher". Marshal to the main thread
-                        // for the reason above.
-                        use tauri::Manager;
+                        // A plain second launch = "show me the launcher", on the main thread (above).
                         let handle = app.clone();
                         let _ = app.run_on_main_thread(move || {
-                            if let Some(win) = handle.get_webview_window("main") {
-                                let _ = win.unminimize();
-                                let _ = win.show();
-                                let _ = win.set_focus();
-                            }
+                            raise_main_window(&handle);
                         });
                     }
                 }
@@ -409,6 +430,9 @@ pub fn run() {
         .on_window_event(|w, e| {
             traffic_lights::on_window_event(w, e);
             window_icon::on_window_event(w, e);
+            if matches!(e, tauri::WindowEvent::Destroyed) {
+                status_api::forget_window(w.label());
+            }
         })
         .setup(move |app| {
             identifier_migration::log_report();
@@ -420,11 +444,16 @@ pub fn run() {
             tmux_host::sweep_stale_env_files();
             // B297: a new statusline reading reaches the window the moment the shim writes it.
             statusline_feed::start_watcher(app.handle().clone());
+            // B618: the lines Mizar's own mod writes (a permission prompt, a turn's end)
+            mizar_mod::start_watcher(app.handle().clone());
+            // O0067: a mizar command written by a Mizar that moved names this one
+            std::thread::spawn(path_command::refresh);
             // B452: the spend rate counts every session on the machine (its transcripts' usage).
             machine_usage::start(app.handle().clone());
             // B506: a frozen main thread is logged at once, with the threads' stacks on Windows.
             main_thread_watch::start(app.handle().clone(), tauri::Manager::path(app).app_log_dir().ok());
             flight_recorder::start(tauri::Manager::path(app).app_log_dir().ok());
+            profiler::start_page_sampler(app.handle().clone()); // B691.9: the page's memory low points
             view_history::note(
                 app.handle(),
                 "start",
@@ -498,9 +527,13 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            host_client::launch_warning,
+            flight_recorder::recording_get,
+            flight_recorder::recording_set,
             app_log::log_frontend_error,
             app_log::log_frontend_info,
             status_api::set_status_snapshot,
+            status_api::set_session_asking,
             traffic_lights::set_window_title,
             window_fill::window_fill_get,
             window_fill::window_fill_set,
@@ -545,6 +578,8 @@ pub fn run() {
             pty::save_pty_capture,
             perf::perf_sample,
             perf::perf_save_snapshot,
+            profiler::profiler_snapshot,
+            profiler::profiler_page_memory,
             sessions::close_session,
             sessions::list_background_sessions,
             sessions::end_background_session,
@@ -557,16 +592,25 @@ pub fn run() {
             sessions::enable_session_host,
             sessions::restart_launcher,
             sessions::detach_tab_to_window,
+            aux_window::open_aux_window,
             sessions::read_session_backlog,
             diagnostics::claude_version,
             diagnostics::session_cc_version,
             diagnostics::claude_install_status,
             claude_install::install_claude_code,
+            cc_recent_folders::cc_recent_folders,
+            cc_update::cc_update_check,
+            cc_update::cc_update_run,
             ccstate::cc_config,
             ccstate::cc_permissions,
             ccstate::cc_thinking_display,
             ccstate::cc_hooks,
-            ccstate::cc_mcp_servers,
+            mcp::cc_mcp_servers,
+            mcp::cc_mcp_get,
+            mcp::cc_mcp_add,
+            mcp::cc_mcp_remove,
+            worktree::setup::run_worktree_setup, // B634: a worktree's setup command and its cleanup
+            worktree::setup::cleanup_worktree,
             ccstate::cc_skills,
             ccstate::cc_agent_definitions,
             diagnostics::claude_help,
@@ -602,6 +646,8 @@ pub fn run() {
             cdp_switch::live_profiling_active,
             cdp_switch::live_profiling_get,
             cdp_switch::live_profiling_set,
+            path_command::path_command_get,
+            path_command::path_command_set,
             open_default::open_url,
             files::path_exists,
             files::preview_path_exists,
@@ -628,6 +674,7 @@ pub fn run() {
             slash::list_slash_commands,
             resume::list_resumable_sessions,
             resume::resume_session_stats,
+            resume::session_last_lines,
             resume::read_resume_transcript,
             resume::read_watch_transcript,
             resume::read_resume_state,
@@ -651,6 +698,7 @@ pub fn run() {
             wakeup::session_wakeup,
             search::search_sessions,
             sessions::notify_pane_ready,
+            sessions::clear_pane_toasts,
             sessions::interrupt_session,
             worktree::create_worktree_for_agent,
             quota::read_usage_quota,

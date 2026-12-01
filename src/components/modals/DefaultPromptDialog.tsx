@@ -53,11 +53,12 @@ export function DefaultPromptDialog({ onClose }: { onClose: () => void }) {
     setText(null);
     void readDefaultPrompt(version).then(setText).catch((e) => setError(String(e)));
   }, [version]);
+  const previousVersion = previous?.version;
   useEffect(() => {
     setPrevText(null);
-    if (!previous) return;
-    void readDefaultPrompt(previous.version).then(setPrevText).catch(() => setPrevText(null));
-  }, [previous?.version]);
+    if (!previousVersion) return;
+    void readDefaultPrompt(previousVersion).then(setPrevText).catch(() => setPrevText(null));
+  }, [previousVersion]);
 
   // B171: the shell's form body; the version picker is a small shell field, the prompt a data well.
   return (

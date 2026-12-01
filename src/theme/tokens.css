@@ -117,6 +117,13 @@ html.dark,
   --fg-warn: var(--color-amber-600);
   --fg-danger: oklch(0.72 0.16 25);
   --fg-thinking: oklch(0.72 0.12 280);
+  /* B691.6: a chart's categorical series, in this order (blue, aqua, violet, magenta; validated as a
+     set on each theme's surface: lightness band, chroma, CVD and normal-vision separation). Amber is
+     not among them: it stays "needs you" and the profiler's flags. */
+  --chart-s1: #338ced;
+  --chart-s2: #00a888;
+  --chart-s3: #9887ef;
+  --chart-s4: #e24d8b;
   /* T1843 visual audit H2: code (fenced blocks + the file editor) is themed from these roles,
      never from a library palette - oneDark kept code dark on white paper. Hues are the cold set;
      each clears AA on --code-bg. */
@@ -165,6 +172,10 @@ html:not(.dark),
   --fg-warn: oklch(0.50 0.12 55);
   --fg-danger: oklch(0.50 0.19 25);
   --fg-thinking: oklch(0.50 0.14 280);
+  --chart-s1: #257de0;
+  --chart-s2: #00b894;
+  --chart-s3: #6a4ce2;
+  --chart-s4: #ee7fac;
   /* s836 point 14 / F15 (s835 audit, `pnpm gate` scan): `--chip-on` was declared ONCE, in :root,
      so the light theme inherited a blue tuned for a near-black background. Measured on the light
      scan: "skip perms" 2.66:1 in ALL 20 states, "claudemd-only" 2.55:1 - the chip sits in fixed

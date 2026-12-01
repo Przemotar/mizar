@@ -165,6 +165,23 @@ pub fn outside_write_text_refusal(text: &str) -> Option<String> {
     })
 }
 
+/// SEC F (security review 27.11, D0028): text typed in from outside while the session shows a
+/// question or a permission prompt would answer it (its Enter picks the row under the caret), so it
+/// is refused unless the user turned the outside setting on. Pure.
+pub fn outside_write_asking_refusal(asking: bool, allowed: bool) -> Option<String> {
+    (asking && !allowed).then(|| {
+        format!(
+            "this session shows a question or a permission prompt, and text from outside the app \
+             would answer it; answer it in the app, or {TURN_ON}"
+        )
+    })
+}
+
+/// The 409 body for [`outside_write_asking_refusal`].
+pub fn asking_refusal_json(reason: &str) -> String {
+    serde_json::json!({ "error": "SESSION_ASKS", "reason": reason, "setting": SETTING_NAME }).to_string()
+}
+
 /// The 400 body for [`outside_write_text_refusal`].
 pub fn text_refusal_json(reason: &str) -> String {
     serde_json::json!({ "error": "TEXT_REFUSED", "reason": reason }).to_string()
@@ -377,10 +394,14 @@ pub(crate) fn protected_files(app: &tauri::AppHandle) -> ProtectedFiles {
     let host = crate::sessions::session_host_home(app);
     // B476: the file that opens the DevTools port lives in the state folder, outside these two
     let profiling = crate::cdp_switch::profiling_file();
+    // B696 (security review 27.11): the mod folder holds the hook code every Mizar session loads; a
+    // session that could edit it would run its code in all the others
+    let mod_dir = crate::mizar_mod::mod_dir();
     let dirs: Vec<&Path> = config
         .iter()
         .chain(host.iter())
         .chain(profiling.iter())
+        .chain(mod_dir.iter())
         .map(PathBuf::as_path)
         .collect();
     protected_files_in(&dirs)

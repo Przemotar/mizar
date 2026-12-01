@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // T1777 (owner s847 08:38, screenshot `clipboard-1789886301944.png`) — an AskUserQuestion whose
-// options carry a `preview` broke the card: option 2 read "Serwis podpinany przy │ EventSystem │",
+// options carry a `preview` broke the card: option 2 read "Service registered at │ EventSystem │",
 // i.e. a slice of the TUI's preview PANEL, `Chat about this` was not a row at all, and ↑/↓ did
 // nothing. Cause: with a preview Claude Code switches its TUI to a side-by-side layout, and a card
 // built from SCREEN ROWS then maps rows to options wrongly.
@@ -22,16 +22,16 @@ afterEach(cleanup);
 
 const noop = { onSelect: vi.fn(), onSubmitText: vi.fn(), onSubmit: vi.fn() };
 
-/** The owner's question: three options, each with its own ASCII schematic. */
+/** A question of the shape that broke it: three options, each with its own ASCII schematic. */
 const INPUT = {
   questions: [
     {
-      question: "How should touch detection be wired?",
-      header: "Touch",
+      question: "How should the cache be warmed?",
+      header: "Cache",
       options: [
         {
-          label: "Serwis podpinany przy starcie",
-          description: "jeden serwis, rejestrowany raz",
+          label: "Service registered at start",
+          description: "one service, registered once",
           preview: "┌───────────┐\n│ EventSystem │\n└───────────┘",
         },
         {
@@ -50,7 +50,7 @@ describe("T1777 — the preview card is built from the tool_use data", () => {
     const menu = cardMenu(INPUT);
     expect(menu).toBeTruthy();
     expect(menu!.options.map((o) => o.label)).toEqual([
-      "Serwis podpinany przy starcie",
+      "Service registered at start",
       "Editor sweep",
       "Change nothing",
       "Chat about this",

@@ -38,11 +38,6 @@ function rememberHeight(key: string, h: number) {
   if (seenHeights.size > SEEN_CAP) seenHeights.delete(seenHeights.keys().next().value!);
 }
 
-/** Test seam: the height remembered for a key, if any. */
-export function rememberedHeight(key: string): number | undefined {
-  return seenHeights.get(key);
-}
-
 /** One screen of pre-mount: the body is ready before the operator's scroll reaches it. */
 const ROOT_MARGIN = "800px 0px";
 

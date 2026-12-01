@@ -97,9 +97,3 @@ export function shouldLeaveScrollback(atBottom: boolean, deltaY: number): boolea
   return atBottom && deltaY > 0;
 }
 
-/** Does this chunk contain anything the scrollback view has to strip? (Used by the tests + the UI
- *  hint that explains why the two views differ.) */
-export function usesAltScreen(data: string): boolean {
-  // eslint-disable-next-line no-control-regex -- see above: the ESC byte is what is being matched
-  return /\x1b\[\?(?:1049|1047|47)h/.test(data);
-}

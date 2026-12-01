@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useColorOverrides, useProjectFileStore } from "@/stores/projectFileStore";
-import { GripVertical, Pencil, X, Check, RotateCcw, Eye, EyeOff } from "lucide-react";
+import { GripVertical, Pencil, X, Check, RotateCcw, Eye, EyeOff, GitBranch } from "lucide-react";
+import { WorktreeSetupPanel } from "./WorktreeSetupPanel";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { useProjectPrefsStore } from "@/stores/projectPrefsStore";
 import { updateProject, type AgentConfig } from "@/lib/tauri";
@@ -32,6 +33,8 @@ export function ProjectSettingsDialog({ onClose, configColors }: Props) {
   // B148: a project's `.mizar.json` colour wins over this machine's pick.
   const colors = useColorOverrides();
   const [pickerFor, setPickerFor] = useState<string | null>(null);
+  // B634: the project whose worktree setup is open under its row
+  const [setupFor, setSetupFor] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -214,6 +217,16 @@ export function ProjectSettingsDialog({ onClose, configColors }: Props) {
                     )}
 
                     <button
+                      onClick={() => setSetupFor(setupFor === id ? null : id)}
+                      className="lc-icon-btn is-sm"
+                      title="Worktree setup: a command run in each new worktree, and its cleanup"
+                      aria-expanded={setupFor === id}
+                      data-testid="worktree-setup-open"
+                      type="button"
+                    >
+                      <GitBranch size={12} />
+                    </button>
+                    <button
                       onClick={() => setHidden(id, !isHidden)}
                       className="lc-icon-btn is-sm"
                       title={isHidden ? "Show project in the sidebar" : "Hide project from the sidebar (stays configured)"}
@@ -239,6 +252,7 @@ export function ProjectSettingsDialog({ onClose, configColors }: Props) {
                     </button>
                   </div>
 
+                  {setupFor === id && <WorktreeSetupPanel projectId={id} />}
                   {pickerOpen && (
                     <div className="lc-pset-swatches">
                       {/* B155: a project already set to a reserved colour (amber / orange) keeps it - shown

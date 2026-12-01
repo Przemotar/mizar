@@ -4,6 +4,7 @@
 // the hook and effect order of PaneInput is the same.
 
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { draftToBox } from "@/lib/stop-draft";
 import type { Tab } from "@/stores/tabsStore";
 import { useQueueStore, type QueueItem } from "@/stores/queueStore";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
@@ -40,14 +41,12 @@ export function useQueuedEdit({ tab, setText, setCursorPos, inputRef }: QueuedEd
       // point 25) and used to stay there while the words went to the composer — so editing a
       // message silently dropped its attachments, and re-sending it delivered less than the
       // operator had queued.
-      if (taken.item.attachmentPaths?.length) {
-        useAttachmentsStore.getState().add(tab.tabId, taken.item.attachmentPaths, { restored: true });
-      }
+      draftToBox(tab.tabId, { text: "", attachmentPaths: taken.item.attachmentPaths ?? [] }, "queued");
       inputRef.current?.focus();
     };
     window.addEventListener("lc-edit-queued", onEdit);
     return () => window.removeEventListener("lc-edit-queued", onEdit);
-  }, [tab.tabId]);
+  }, [tab.tabId, inputRef, setCursorPos, setText]);
   /** Put the message back exactly as it was - Esc, or the pane closing mid-edit. */
   const cancelQueuedEdit = () => {
     const current = editingRef.current;

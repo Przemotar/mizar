@@ -3,7 +3,7 @@
 import { describe, it, expect } from "vitest";
 import { cacheLabel, cacheTitle, sessionCache, CACHE_ENDING_MS } from "../session-cache";
 import { rowStateText, type SessionRow } from "@/components/sidebar/SidebarSessions";
-import { clockLabel } from "../limits-pace";
+import { clockOf } from "../session-changes";
 
 const NOW = Date.parse("2026-10-27T10:00:00Z");
 const MIN = 60_000;
@@ -34,7 +34,7 @@ describe("B377: the session's cache", () => {
   it("the words and the tooltip", () => {
     const warm = sessionCache({ reading: cc(true, 42), lastEndTurnTs: NOW - 18 * MIN, now: NOW })!;
     expect(cacheLabel(warm, NOW)).toBe("18m · warm");
-    expect(cacheTitle(warm, NOW)).toBe(`Last message 18m ago. Prompt cache warm until ${clockLabel(NOW + 42 * MIN)} (Claude Code's report) - a message before then reuses it.`);
+    expect(cacheTitle(warm, NOW)).toBe(`Last message 18m ago. Prompt cache warm until ${clockOf(NOW + 42 * MIN)} (Claude Code's report) - a message before then reuses it.`);
     const cold = sessionCache({ lastEndTurnTs: NOW - 185 * MIN, now: NOW })!;
     expect(cacheLabel(cold, NOW)).toBe("3h 05m · cold");
     expect(cacheTitle(cold, NOW)).toMatch(/^Last message 3h 05m ago\. Prompt cache cold since \S+ - the next message re-reads the whole context\.$/);

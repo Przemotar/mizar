@@ -28,6 +28,7 @@ import { ExpandCaret } from "@/components/ui/icons";
 import { ToolHeader } from "./ToolHeader";
 import { MessageResponse } from "../MessageResponse";
 import { FallbackToolUseErrorMessage } from "./FallbackToolUseErrorMessage";
+import type { RawContentBlock } from "@/lib/claude-session";
 
 interface Props {
   input: Record<string, unknown>;
@@ -59,7 +60,7 @@ function contentText(content: string | unknown[] | undefined): string {
   return typeof content === "string"
     ? content
     : Array.isArray(content)
-      ? content.map((c: any) => (typeof c?.text === "string" ? c.text : "")).join("")
+      ? (content as (RawContentBlock | null)[]).map((c) => (typeof c?.text === "string" ? c.text : "")).join("")
       : "";
 }
 

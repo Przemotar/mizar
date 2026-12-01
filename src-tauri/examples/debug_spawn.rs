@@ -81,7 +81,7 @@ fn run_test(no_console: bool) {
     logger.log(&format!("no_console mode: {}", no_console));
     logger.log(&format!("log path: {:?}", log_path));
 
-    let cwd = "D:\\AI\\Work\\Lab Fin\\projects\\alpha";
+    let cwd = "C:\\mock\\old-checkout\\projects\\alpha";
     logger.log(&format!("cwd: {}", cwd));
 
     let pty_system = native_pty_system();

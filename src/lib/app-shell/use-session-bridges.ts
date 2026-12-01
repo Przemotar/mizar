@@ -3,6 +3,7 @@
 
 import { useEffect } from "react";
 import { listActiveSessions, listenObservabilityEvents, captureDefaultPrompt } from "@/lib/tauri";
+import { syncStop } from "@/lib/ipc/events";
 import { quietForAnHour } from "@/lib/quiet-rules";
 import { toastActivationTarget } from "@/lib/toast-fold";
 import { useTabsStore } from "@/stores/tabsStore";
@@ -94,10 +95,9 @@ export function useSessionBridges(): void {
   // The frontend listens + appends to the Zustand store; the Context panel reads it (B72: the Trace
   // panel that first showed it is gone). Through the `lib/tauri` wrapper, which tests mock.
   useEffect(() => {
-    let unlisten: (() => void) | null = null;
-    let cancelled = false; // s668 L4: KNOWN_ISSUES class #1 guard
     const appendEvent = useObservabilityStore.getState().appendEvent;
-    listenObservabilityEvents((event) => {
+    // s668 L4 / O0101: the stop drops a listener that attaches after the unmount (KNOWN_ISSUES class #1)
+    return syncStop(listenObservabilityEvents((event) => {
       appendEvent(event);
       // B22: a session on Claude Code's default prompt (no prompt file) - keep its snapshot as
       // that version's default. The backend saves once per version and ignores the rest.
@@ -107,13 +107,6 @@ export function useSessionBridges(): void {
           void captureDefaultPrompt(tab.session.working_dir, event.session_id, event.record_uuid).catch(() => {});
         }
       }
-    }).then((fn) => {
-      if (cancelled) fn();
-      else unlisten = fn;
-    });
-    return () => {
-      cancelled = true;
-      if (unlisten) unlisten();
-    };
+    }));
   }, []);
 }

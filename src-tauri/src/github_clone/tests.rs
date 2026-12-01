@@ -270,7 +270,6 @@ fn a_sign_in_can_be_cancelled_while_it_waits() {
     let gh = fake_tool(t.path(), "gh", &fake_login(&format!("  {HANG}")));
     let ctl = Arc::new(Ctl::default());
     let c2 = ctl.clone();
-    let started = Instant::now();
     let e = run_login(&gh, &ctl, &move |e| {
         if matches!(e, LoginEvent::Code { .. }) {
             let c3 = c2.clone();
@@ -281,8 +280,9 @@ fn a_sign_in_can_be_cancelled_while_it_waits() {
         }
     })
     .unwrap_err();
+    // the cancel's own answer: a sign-in waited out would end with gh's exit, not this (B681: a
+    // wall-clock bound here measured the machine's load, not the cancel)
     assert_eq!(e, "Sign-in cancelled.");
-    assert!(started.elapsed() < Duration::from_secs(25));
 }
 
 // ---- git, for real, on local folders ----
@@ -563,19 +563,14 @@ fn a_query_that_hangs_is_stopped_at_its_time() {
     let t = Tmp::new("hang");
     let gh = fake_tool(t.path(), "gh", HANG);
     let tracker = StdMutex::new(Vec::new());
-    let started = Instant::now();
     let r = run_text_tracked(
         std::process::Command::new(&gh),
         Duration::from_millis(300),
         &tracker,
     );
+    // Stopped is the time limit's own answer: a query waited out ends with the fake's exit instead
+    // (B681: a 25 s wall-clock bound failed twice under load - it measured the machine, not the stop)
     assert!(matches!(r, Err(RunError::Stopped(_))), "{r:?}");
-    // Well under the fake's 30 s sleep: it was stopped, not waited out. The margin is for process
-    // creation, which took ~1 s per process on a loaded Windows machine (2026-11-03: cmd /c echo
-    // 1.0 s, taskkill 1.0 s) - a 5 s bound measured the machine, not the stop. B489: 15 s failed once
-    // in the full suite beside repo_view's real-repository test; 25 s (as the cancel test above)
-    // still proves the fake's 30 s sleep was stopped, not waited out.
-    assert!(started.elapsed() < Duration::from_secs(25));
     assert!(tracker.lock().unwrap().is_empty());
 }
 

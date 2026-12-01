@@ -1,0 +1,6 @@
+/* B629 / B630: a labelled group in Settings (Notifications' checkboxes and grace picker, Updates' channel), between
+   the toggle rows (same rule line as .lc-set-toggle). */
+.lc-set-sub { padding: 8px 0; border-bottom: 1px solid var(--border); display: grid; gap: 6px; }
+.lc-set-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fg-secondary); cursor: pointer; }
+.lc-set-check input { margin: 0; }
+.lc-set-check:has(input:disabled) { opacity: 0.5; cursor: default; }

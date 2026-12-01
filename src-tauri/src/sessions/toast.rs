@@ -18,22 +18,24 @@ pub fn notify_pane_ready(
     body: String,
     tab_id: Option<String>,
     subtitle: Option<String>,
-    project_id: Option<String>,
-    project_name: Option<String>,
+    project: Option<ToastProject>,
+    how: Option<ToastHow>,
 ) -> Result<(), String> {
     // B433: the session under the title; an empty one is none.
     let subtitle = subtitle.filter(|s| !s.trim().is_empty());
     // B455: the one project a toast is about; its buttons are built on Windows (the Mac half waits
     // for a Mac session: NSUserNotification action buttons cannot be compiled here).
-    let project = project_id
-        .zip(project_name)
+    let project = project
+        .map(|p| (p.id, p.name))
         .filter(|(id, name)| !id.is_empty() && !name.is_empty());
+    // B629 (variant 2): grouped under its project, kept on screen while it waits for him.
+    let how = how.unwrap_or_default();
     #[cfg(windows)]
     if let Some(tab_id) = tab_id {
-        return show_clickable_toast(app, title, body, subtitle, tab_id, project);
+        return show_clickable_toast(app, title, body, subtitle, tab_id, project, how);
     }
     #[cfg(not(windows))]
-    let _ = project;
+    let _ = (project, how);
     // B336 review: a toast with no pane (the quota-only fold, toast-fold.ts) goes the same way with
     // an empty tab id - its click only raises the window - so the plugin never replaces our
     // notification-center delegate (it would, from a tokio worker, on each of its toasts).
@@ -97,6 +99,213 @@ pub(crate) fn mac_click_tab_id(user_info_tab_id: Option<String>) -> Option<Strin
 #[cfg(any(target_os = "macos", test))]
 pub(crate) const MAC_BANNER_TAB_KEY: &str = "tabId";
 
+/// B455: the one project a toast is about (its "Quiet ... for 1 h", B629: its header).
+#[derive(serde::Deserialize, Clone, Debug)]
+pub struct ToastProject {
+    pub id: String,
+    pub name: String,
+}
+
+/// B629: how a toast is shown - under its project's header, and kept on screen ("needs you").
+#[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ToastHow {
+    pub group: bool,
+    pub keep: bool,
+}
+
+/// B629: take a pane's toasts back out of the Notification Center (the pane was opened). Windows
+/// only: the macOS half (remove the delivered banners of the pane) waits for a Mac session.
+#[tauri::command]
+pub async fn clear_pane_toasts(app: tauri::AppHandle, tab_id: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let Some((tag, group)) = shown_toasts().lock().remove(&tab_id) else {
+            return Ok(());
+        };
+        let exe = tauri::utils::platform::current_exe().map_err(|e| e.to_string())?;
+        let exe_dir = exe.parent().ok_or_else(|| "no exe directory".to_string())?;
+        let app_id =
+            toast_app_id(exe_dir, &app.config().identifier).unwrap_or_else(|| POWERSHELL_APP_ID.to_string());
+        // a WinRT call: off the main thread (command_threading)
+        tauri::async_runtime::spawn_blocking(move || {
+            win_toast::remove(&app_id, &tag, &group).map_err(|e| e.to_string())
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (app, tab_id);
+        Ok(())
+    }
+}
+
+/// B629: the tag a pane's toasts carry (Windows allows 64 characters): a later toast of the same
+/// pane replaces its earlier one, and opening the pane removes it.
+#[cfg(any(windows, test))]
+pub(crate) fn toast_tag(tab_id: &str) -> String {
+    tab_id.chars().take(64).collect()
+}
+
+/// B629: the group a pane's toasts carry - its project's id when grouped, else one group for all.
+#[cfg(any(windows, test))]
+pub(crate) fn toast_group(project: Option<&(String, String)>, how: ToastHow) -> String {
+    match project {
+        Some((id, _)) if how.group => id.chars().take(64).collect(),
+        _ => "mizar".to_string(),
+    }
+}
+
+/// B629: the toast's XML. `<header>` makes the Notification Center stack a project's toasts under
+/// its name; the reminder scenario keeps a "needs you" toast on screen until he acts (Windows wants
+/// a button for it, so only a toast with buttons gets it). Every text is escaped.
+#[cfg(any(windows, test))]
+pub(crate) fn toast_xml(
+    title: &str,
+    body: &str,
+    subtitle: Option<&str>,
+    project: Option<&(String, String)>,
+    how: ToastHow,
+) -> String {
+    let buttons = project.map(|(id, name)| toast_buttons(id, name));
+    let scenario = if how.keep && buttons.is_some() {
+        r#" scenario="reminder""#
+    } else {
+        ""
+    };
+    let header = match project {
+        Some((id, name)) if how.group => format!(
+            r#"<header id="{}" title="{}" arguments="open"/>"#,
+            xml_attr(&id.chars().take(64).collect::<String>()),
+            xml_attr(name)
+        ),
+        _ => String::new(),
+    };
+    let sub = subtitle
+        .map(|t| format!("<text>{}</text>", xml_attr(t)))
+        .unwrap_or_default();
+    let actions = buttons
+        .map(|bs| {
+            let inner: String = bs
+                .iter()
+                .map(|(text, action)| format!(r#"<action content="{text}" arguments="{action}"/>"#))
+                .collect();
+            format!("<actions>{inner}</actions>")
+        })
+        .unwrap_or_default();
+    format!(
+        r#"<toast{scenario}>{header}<visual><binding template="ToastGeneric"><text>{}</text><text>{}</text>{sub}</binding></visual>{actions}</toast>"#,
+        xml_attr(title),
+        xml_attr(body)
+    )
+}
+
+/// The app id Windows accepts for a binary it does not know (what the toast library falls back to).
+#[cfg(windows)]
+const POWERSHELL_APP_ID: &str =
+    "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe";
+
+/// B629: the tag and group each pane's last toast went out with, for `clear_pane_toasts`.
+#[cfg(windows)]
+fn shown_toasts() -> &'static parking_lot::Mutex<std::collections::HashMap<String, (String, String)>> {
+    static SHOWN: std::sync::OnceLock<
+        parking_lot::Mutex<std::collections::HashMap<String, (String, String)>>,
+    > = std::sync::OnceLock::new();
+    SHOWN.get_or_init(Default::default)
+}
+
+/// B629: the toast through WinRT itself - the library Mizar used before cannot set a tag, a group
+/// or a header.
+#[cfg(windows)]
+mod win_toast {
+    use windows::core::{IInspectable, Interface, HSTRING};
+    use windows::Data::Xml::Dom::XmlDocument;
+    use windows::Foundation::TypedEventHandler;
+    use windows::UI::Notifications::{ToastActivatedEventArgs, ToastNotification, ToastNotificationManager};
+
+    /// What the system hands back on a click: the button's arguments, or none for the body.
+    fn activated_action(insp: &Option<IInspectable>) -> Option<String> {
+        let args = insp.as_ref()?.cast::<ToastActivatedEventArgs>().ok()?;
+        let a = args.Arguments().ok()?.to_string();
+        (!a.is_empty()).then_some(a)
+    }
+
+    pub(super) fn show(
+        app_id: &str,
+        xml: &str,
+        tag: &str,
+        group: &str,
+        on_click: impl Fn(Option<String>) + Send + 'static,
+    ) -> windows::core::Result<()> {
+        let doc = XmlDocument::new()?;
+        doc.LoadXml(&HSTRING::from(xml))?;
+        let toast = ToastNotification::CreateToastNotification(&doc)?;
+        toast.SetTag(&HSTRING::from(tag))?;
+        toast.SetGroup(&HSTRING::from(group))?;
+        toast.Activated(&TypedEventHandler::new(move |_, insp| {
+            on_click(activated_action(&insp));
+            Ok(())
+        }))?;
+        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?.Show(&toast)
+    }
+
+    pub(super) fn remove(app_id: &str, tag: &str, group: &str) -> windows::core::Result<()> {
+        ToastNotificationManager::History()?.RemoveGroupedTagWithId(
+            &HSTRING::from(tag),
+            &HSTRING::from(group),
+            &HSTRING::from(app_id),
+        )
+    }
+
+    /// The (tag, group) pairs this app id has in the Notification Center (the live probe below).
+    #[cfg(test)]
+    pub(super) fn in_center(app_id: &str) -> windows::core::Result<Vec<(String, String)>> {
+        let list = ToastNotificationManager::History()?.GetHistoryWithId(&HSTRING::from(app_id))?;
+        (0..list.Size()?)
+            .map(|i| {
+                let t = list.GetAt(i)?;
+                Ok((t.Tag()?.to_string(), t.Group()?.to_string()))
+            })
+            .collect()
+    }
+
+    /// B629, measured by hand (it puts a real toast on this machine's screen for a moment):
+    /// `cargo test --lib live_toast -- --ignored`. A toast with its pane's tag and its project's
+    /// group reaches the Notification Center, and the removal `clear_pane_toasts` uses takes it out.
+    #[cfg(test)]
+    #[test]
+    #[ignore]
+    fn b629_live_toast_is_tagged_grouped_and_taken_back() {
+        let app = super::POWERSHELL_APP_ID;
+        let p = ("mock-alpha".to_string(), "alpha".to_string());
+        let how = super::ToastHow {
+            group: true,
+            keep: false,
+        };
+        let xml = super::toast_xml(
+            "alpha finished",
+            "Finished its turn",
+            Some("B629 probe"),
+            Some(&p),
+            how,
+        );
+        show(app, &xml, "b629-probe-tab", "mock-alpha", |_| {}).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        let before = in_center(app).unwrap();
+        assert!(
+            before.contains(&("b629-probe-tab".into(), "mock-alpha".into())),
+            "not in the center: {before:?}"
+        );
+        remove(app, "b629-probe-tab", "mock-alpha").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let after = in_center(app).unwrap();
+        assert!(
+            !after.iter().any(|(t, _)| t == "b629-probe-tab"),
+            "still there: {after:?}"
+        );
+    }
+}
+
 /// T1850: the toast's app id, chosen the way tauri-plugin-notification chooses it: the app's own
 /// identifier for an installed build, `None` (= the PowerShell id, which Windows always accepts)
 /// for a binary running out of `target/debug` or `target/release`, whose identifier is not
@@ -118,7 +327,7 @@ pub(crate) fn toast_activation_payload(tab_id: &str) -> serde_json::Value {
     serde_json::json!({ "tabId": tab_id })
 }
 
-/// B455: the library writes a button's text and action into XML attributes as they are.
+/// B455 / B629: text and attribute values, escaped for the toast's XML.
 #[cfg(any(windows, test))]
 fn xml_attr(text: &str) -> String {
     text.replace('&', "&amp;")
@@ -165,49 +374,38 @@ pub(super) fn show_clickable_toast(
     subtitle: Option<String>,
     tab_id: String,
     project: Option<(String, String)>,
+    how: ToastHow,
 ) -> Result<(), String> {
-    use tauri_winrt_notification::Toast;
     let exe = tauri::utils::platform::current_exe().map_err(|e| e.to_string())?;
     let exe_dir = exe.parent().ok_or_else(|| "no exe directory".to_string())?;
-    let app_id = toast_app_id(exe_dir, &app.config().identifier)
-        .unwrap_or_else(|| Toast::POWERSHELL_APP_ID.to_string());
-    // Shown off the calling thread, as the plugin does; the click arrives on a WinRT thread and
-    // must not touch a window there (the single-instance scar, lib.rs), so it is marshalled.
+    let app_id =
+        toast_app_id(exe_dir, &app.config().identifier).unwrap_or_else(|| POWERSHELL_APP_ID.to_string());
+    let xml = toast_xml(&title, &body, subtitle.as_deref(), project.as_ref(), how);
+    let tag = toast_tag(&tab_id);
+    let group = toast_group(project.as_ref(), how);
+    shown_toasts()
+        .lock()
+        .insert(tab_id.clone(), (tag.clone(), group.clone()));
+    // Shown off the calling thread; the click arrives on a WinRT thread and must not touch a
+    // window there (the single-instance scar, lib.rs), so it is marshalled.
     tauri::async_runtime::spawn(async move {
         let handle = app.clone();
-        let mut toast = Toast::new(&app_id).title(&title).text1(&body);
-        // B433: the session, grey under the body (the mockup's attribution line).
-        if let Some(sub) = subtitle.as_deref() {
-            toast = toast.text2(sub);
-        }
-        if let Some((id, name)) = project.as_ref() {
-            for (text, action) in toast_buttons(id, name) {
-                toast = toast.add_button(&text, &action);
-            }
-        }
-        let shown = toast
-            .on_activated(move |action| {
-                use tauri::{Emitter, Manager};
-                let h = handle.clone();
-                if let ToastClick::Quiet(id) = toast_click(action.as_deref()) {
-                    let _ = handle.run_on_main_thread(move || {
-                        let _ = h.emit("lc-toast-quiet", serde_json::json!({ "projectId": id }));
-                    });
-                    return Ok(());
-                }
-                let payload = toast_activation_payload(&tab_id);
+        let on_click = move |action: Option<String>| {
+            use tauri::Emitter;
+            let h = handle.clone();
+            if let ToastClick::Quiet(id) = toast_click(action.as_deref()) {
                 let _ = handle.run_on_main_thread(move || {
-                    if let Some(win) = h.get_webview_window("main") {
-                        let _ = win.unminimize();
-                        let _ = win.show();
-                        let _ = win.set_focus();
-                    }
-                    let _ = h.emit("lc-toast-activated", payload);
+                    let _ = h.emit("lc-toast-quiet", serde_json::json!({ "projectId": id }));
                 });
-                Ok(())
-            })
-            .show();
-        if let Err(e) = shown {
+                return;
+            }
+            let payload = toast_activation_payload(&tab_id);
+            let _ = handle.run_on_main_thread(move || {
+                crate::raise_main_window(&h);
+                let _ = h.emit("lc-toast-activated", payload);
+            });
+        };
+        if let Err(e) = win_toast::show(&app_id, &xml, &tag, &group, on_click) {
             log::warn!("clickable toast failed: {e:?}");
         }
     });
@@ -293,12 +491,8 @@ mod mac_banner {
                     .map(|s| s.to_string());
                 center.removeDeliveredNotification(notification);
                 let Some(app) = APP.get() else { return };
-                use tauri::{Emitter, Manager};
-                if let Some(win) = app.get_webview_window("main") {
-                    let _ = win.unminimize();
-                    let _ = win.show();
-                    let _ = win.set_focus();
-                }
+                use tauri::Emitter;
+                crate::raise_main_window(app);
                 // A banner about no pane (empty tab id) only raises the window.
                 if let Some(tab) = super::mac_click_tab_id(tab) {
                     let _ = app.emit("lc-toast-activated", super::toast_activation_payload(&tab));
@@ -380,6 +574,82 @@ release notes"
         assert_eq!(open, ("Open".to_string(), "open".to_string()));
         assert_eq!(quiet.0, "Quiet Tom&apos;s &lt;R&amp;D&gt; for 1 h");
         assert_eq!(quiet.1, "quiet:p&amp;1");
+    }
+
+    /// B629 (E20, variant 2): a project's toasts stack under its header; a "needs you" one stays.
+    #[test]
+    fn b629_a_toast_is_grouped_under_its_project_and_a_waiting_one_stays() {
+        let p = ("alpha-id".to_string(), "alpha".to_string());
+        let on = ToastHow {
+            group: true,
+            keep: true,
+        };
+        let xml = toast_xml("alpha asks", "Merge <now>?", Some("Fix login"), Some(&p), on);
+        assert!(
+            xml.starts_with(
+                r#"<toast scenario="reminder"><header id="alpha-id" title="alpha" arguments="open"/>"#
+            ),
+            "{xml}"
+        );
+        assert!(
+            xml.contains("<text>Merge &lt;now&gt;?</text><text>Fix login</text>"),
+            "{xml}"
+        );
+        assert!(
+            xml.contains(r#"<action content="Quiet alpha for 1 h" arguments="quiet:alpha-id"/>"#),
+            "{xml}"
+        );
+        // a finished turn: no reminder; grouping off: no header
+        let done = toast_xml(
+            "alpha finished",
+            "Finished its turn",
+            None,
+            Some(&p),
+            ToastHow {
+                group: false,
+                keep: false,
+            },
+        );
+        assert!(done.starts_with("<toast><visual>"), "{done}");
+        // no buttons (no project): Windows keeps no reminder without one, so none is asked
+        assert!(toast_xml("t", "b", None, None, on).starts_with("<toast><visual>"));
+    }
+
+    #[test]
+    fn b629_a_panes_toasts_share_its_tag_and_its_projects_group() {
+        let p = ("alpha-id".to_string(), "alpha".to_string());
+        assert_eq!(toast_tag("tab-1"), "tab-1");
+        assert_eq!(toast_tag(&"x".repeat(80)).len(), 64);
+        assert_eq!(
+            toast_group(
+                Some(&p),
+                ToastHow {
+                    group: true,
+                    keep: false
+                }
+            ),
+            "alpha-id"
+        );
+        assert_eq!(
+            toast_group(
+                Some(&p),
+                ToastHow {
+                    group: false,
+                    keep: false
+                }
+            ),
+            "mizar"
+        );
+        assert_eq!(
+            toast_group(
+                None,
+                ToastHow {
+                    group: true,
+                    keep: false
+                }
+            ),
+            "mizar"
+        );
     }
 
     #[test]

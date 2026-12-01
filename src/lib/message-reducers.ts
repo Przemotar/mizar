@@ -2,7 +2,8 @@
 // assistant events share one msgId: `mergeBlocks` merges them (replacing lost 21 of 22 tool_use
 // blocks once).
 
-import type { RenderedMessage, RenderedBlock, ToolResultData } from "@/lib/claude-session";
+import { classifyApiError } from "@/lib/api-error-record";
+import type { RenderedMessage, RenderedBlock, ToolResultData, RawContentBlock } from "@/lib/claude-session";
 import type { TranscriptMessage } from "@/lib/tauri";
 import { classifyUserTurn, LABELS } from "@/lib/user-turn-origin";
 import { parsePastedContent, stripPastedContentTags } from "@/lib/paste-snippet";
@@ -12,6 +13,7 @@ import { PRODUCT } from "@/lib/product";
 import { replayedAuqMeta } from "@/lib/auq-history";
 import { historyTurnFooterText } from "@/lib/turn-duration";
 import { RECAP_TITLE } from "@/lib/recap";
+import { messageText } from "@/lib/mid-turn-queue";
 
 // T757: these run on the live-stream hot path (per token delta), so the diagnostic logging is
 // DEV-only; real protocol-drift warnings (unknown block / event types) stay unconditional.
@@ -105,32 +107,35 @@ export function mergeBlocks(existing: RenderedBlock[], incoming: RenderedBlock[]
 
 export function finalizeAssistantMessage(
   prev: RenderedMessage[],
-  evt: { type: "assistant"; message: { id: string; content: any[] }; thinkingDurationMs?: unknown },
+  evt: { type: "assistant"; message: { id: string; content: RawContentBlock[] }; thinkingDurationMs?: unknown },
   /** T1645: called for a block kind we cannot render, so the caller (it knows the session) can put
    *  it in the raw-protocol inspector. Keeps this reducer pure. */
   onUnknownBlock?: (kind: string, raw: unknown) => void,
 ): RenderedMessage[] {
   const msgId = evt.message.id;
   const durationMs = thinkingDuration(evt.thinkingDurationMs);
-  const blocks: RenderedBlock[] = evt.message.content.map((b: any): RenderedBlock => {
-    if (b.type === "text") return { type: "text", text: b.text };
+  // B622: what a request Claude Code gave up on lets him do (Retry, the reset) - from the record
+  const apiError = classifyApiError(evt);
+  const blocks: RenderedBlock[] = evt.message.content.map((b): RenderedBlock => {
+    if (b.type === "text") return { type: "text", text: b.text as string };
     // B516 (reports 2026-11-16, Claude Code 2.1.326): the advisor is a server tool. Claude asking it
     // is a `server_tool_use` named "advisor"; its answer an `advisor_tool_result`, sent to Claude
     // only (an `advisor_redacted_result`, encrypted) - Claude Code shows no text of it either.
     // Any other server tool stays a reported drift (below) until it is measured.
     if (b.type === "server_tool_use" && b.name === "advisor") return { type: "system", text: "Asked the advisor" };
     if (b.type === "advisor_tool_result") {
-      const text = typeof b.content?.text === "string" ? b.content.text.trim() : "";
+      const answer = (b.content as { text?: unknown } | undefined)?.text;
+      const text = typeof answer === "string" ? answer.trim() : "";
       return text
         ? { type: "system", text: `The advisor: ${text}` }
         : { type: "system", text: "The advisor answered Claude (the answer goes to Claude only)" };
     }
-    if (b.type === "tool_use") return { type: "tool_use", toolUseId: b.id, toolName: b.name, input: b.input };
+    if (b.type === "tool_use") return { type: "tool_use", toolUseId: b.id as string, toolName: b.name as string, input: b.input as Record<string, unknown> };
     // T1797: an Opus 5.5 progress note arrives as a thinking block; it is a message, not a fold.
     if (b.type === "thinking") {
-      return isNarrationSignature(b.signature)
-        ? { type: "text", text: b.thinking }
-        : thinkingBlock(b.thinking, durationMs);
+      return isNarrationSignature(b.signature as string | undefined)
+        ? { type: "text", text: b.thinking as string }
+        : thinkingBlock(b.thinking as string, durationMs);
     }
     // T607: an unknown content-block type (a future CC block, e.g. server_tool_use) is labelled,
     // kept inspectable and logged, never a bare JSON blob or a silent drop.
@@ -165,7 +170,7 @@ export function finalizeAssistantMessage(
       });
     }
     return cleaned.map((m) =>
-      m.id === msgId ? { ...m, contentBlocks: merged, finalized: true } : m
+      m.id === msgId ? { ...m, contentBlocks: merged, finalized: true, ...(apiError ? { apiError } : {}) } : m
     );
   }
   if (DEV) {
@@ -182,7 +187,7 @@ export function finalizeAssistantMessage(
   const ts = recordTime((evt as { timestamp?: unknown }).timestamp);
   return placeBeforeLaterSends(
     cleaned,
-    { id: msgId, role: "assistant", contentBlocks: blocks, timestamp: ts ?? Date.now(), finalized: true },
+    { id: msgId, role: "assistant", contentBlocks: blocks, timestamp: ts ?? Date.now(), finalized: true, ...(apiError ? { apiError } : {}) },
     ts,
   );
 }
@@ -532,20 +537,6 @@ export function mergeConsecutiveSameRole(messages: RenderedMessage[]): RenderedM
 }
 
 /**
- * s827: has the operator's own prompt already been painted by the composer? The composer's
- * optimistic `user-local-…` bubble and CC's transcript row (a STRING `content` on the PTY
- * transport) are one prompt. Only the last few messages are searched, so a real later repeat renders.
- */
-export function isLocalUserEcho(
-  prev: RenderedMessage[],
-  text: string,
-  lookBack = 6,
-  attachmentPaths: string[] = [],
-): boolean {
-  return findLocalUserEcho(prev, text, lookBack, attachmentPaths) >= 0;
-}
-
-/**
  * T1790: WHICH painted bubble this transcript row belongs to (an index), or -1. Guessing "the last
  * user message" put A's pictures on B when A's row arrived after B was sent.
  *
@@ -631,10 +622,7 @@ export function findCombinedUserEcho(prev: RenderedMessage[], text: string, look
       const m = prev[i]!;
       if (m.role !== "user") continue;
       if (!candidate(m)) break;
-      const words = normalizeUserEchoText(
-        m.contentBlocks.map((b) => (b.type === "text" ? b.text : "")).join("\n"),
-        m.attachmentPaths,
-      );
+      const words = normalizeUserEchoText(messageText(m), m.attachmentPaths);
       if (!words) break;
       acc = acc ? `${acc} ${words}` : words;
       picked.push(i);
@@ -722,6 +710,11 @@ export function normalizeUserEchoText(text: string, attachmentPaths: string[] = 
   // T1779: CC wraps a long input in `<pasted_content id="…">…</pasted_content id="…">`. Every
   // CC-side rewrite of the maintainer's words belongs in THIS function, each with a fixture.
   text = stripPastedContentTags(text);
+  // B658 (his screenshot 2026-11-26, Claude Code 2.1.332): a multi-line message TYPED into the
+  // terminal (no paste markers reach it, `pty::submit_is_typed`) gets each newline as `\` + Enter,
+  // and Claude Code keeps the `\` in its record ("words?\\\n\\\nC:\\…png"), so his bubble and its
+  // row never matched and both were drawn. A `\` that ends a line is the transport's, not his.
+  text = text.replace(/\\(?=\r?\n|$)/g, "");
   // B45: an attached path is removed WHOLE first (a folder has no extension; a path may hold a space).
   for (const p of [...known].sort((a, b) => b.length - a.length)) text = text.split(p).join(" ");
   const isAttachmentLine = (line: string): boolean => {

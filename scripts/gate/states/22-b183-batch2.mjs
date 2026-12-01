@@ -187,11 +187,13 @@ window.__mockSubagentUsage = { child_session_id: "c1", input_tokens: 50000, outp
         });
         mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-sweep-end"] });
       });
-      // the subagent stops: its transcript goes silent past the stale window (the next 3 s poll)
+      // the subagent stops: its transcript goes silent past the stale window (the mock jumps the
+      // clock by changing its answer, and says so as the watcher would: Perf A)
       await p.evaluate(() => {
         const old = Date.now() - 11 * 60_000;
         window.__mockSubagents[0].last_activity_ms = old;
         window.__mockSubagentUsage = { ...window.__mockSubagentUsage, last_activity_ms: old };
+        window.__mockFilesChanged();
       });
       await p.waitForFunction(() => window.__b183Sweep !== null, null, { timeout: 8000 }).catch(() => {});
       const g = {

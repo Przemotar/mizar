@@ -41,6 +41,19 @@ pub(crate) fn set(pane_uuid: &str, now: &str) {
     }
 }
 
+/// Every pane that follows conversation `now` (Perf A: a change of `now`'s files names them too).
+pub(crate) fn panes_following(now: &str) -> Vec<String> {
+    map()
+        .lock()
+        .map(|m| {
+            m.iter()
+                .filter(|(_, v)| v.as_str() == now)
+                .map(|(k, _)| k.clone())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// The pane closed: forget its mapping.
 pub(crate) fn forget(pane_uuid: &str) {
     if let Ok(mut m) = map().lock() {
@@ -190,6 +203,28 @@ impl ProcessFollow {
             Look::Same => None,
         }
     }
+}
+
+/// B736 (measured on 2.1.332): `/branch` forks the conversation and Claude Code's process goes on in
+/// the NEW session; its transcript starts with copies of the old one's records (same uuids) marked
+/// `forkedFrom: {sessionId: <old>, messageUuid}`. True when `new_path`'s first records say they were
+/// forked from `old_id` - the tail then continues (the copies skipped) instead of a /clear's fresh
+/// start. Reads at most the first 64 lines.
+pub(crate) fn branched_from(new_path: &std::path::Path, old_id: &str) -> bool {
+    use std::io::BufRead;
+    let Ok(f) = std::fs::File::open(new_path) else {
+        return false;
+    };
+    std::io::BufReader::new(f)
+        .lines()
+        .take(64)
+        .map_while(Result::ok)
+        .any(|l| {
+            serde_json::from_str::<serde_json::Value>(&l)
+                .ok()
+                .and_then(|v| v["forkedFrom"]["sessionId"].as_str().map(|s| s == old_id))
+                .unwrap_or(false)
+        })
 }
 
 #[cfg(test)]
@@ -360,5 +395,36 @@ mod tests {
         forget("pane-b483");
         assert_eq!(current("pane-b483"), "pane-b483");
         assert_eq!(current("never-seen"), "never-seen");
+    }
+
+    // B736 (measured on 2.1.332): a /branch's new transcript starts with the old one's records marked
+    // `forkedFrom: {sessionId: <old>}`; a /clear's starts fresh.
+    #[test]
+    fn b736_a_branch_is_told_from_a_clear_by_its_forked_from_records() {
+        let dir = std::env::temp_dir().join(format!("lc-b736-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let branch = dir.join("new-branch.jsonl");
+        std::fs::write(
+        &branch,
+        concat!(
+            "{\"type\":\"session-owner\",\"sessionId\":\"new-branch\"}\n",
+            "{\"type\":\"system\",\"subtype\":\"local_command\",\"uuid\":\"u1\",\"sessionId\":\"new-branch\",\"forkedFrom\":{\"sessionId\":\"old-id\",\"messageUuid\":\"u1\"}}\n",
+        ),
+    )
+    .unwrap();
+        let clear = dir.join("new-clear.jsonl");
+        std::fs::write(
+            &clear,
+            "{\"type\":\"session-owner\",\"sessionId\":\"new-clear\"}\n{\"type\":\"user\",\"uuid\":\"u9\"}\n",
+        )
+        .unwrap();
+        assert!(super::branched_from(&branch, "old-id"));
+        assert!(
+            !super::branched_from(&branch, "another-id"),
+            "forked from a different session"
+        );
+        assert!(!super::branched_from(&clear, "old-id"), "a /clear starts fresh");
+        assert!(!super::branched_from(&dir.join("missing.jsonl"), "old-id"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

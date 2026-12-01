@@ -21,6 +21,11 @@ import { projectTextColorCss } from "@/lib/project-prefs";
 import { compactAge } from "@/lib/relative-time";
 import { resumeContext, resumeContextText } from "@/lib/resume-rows";
 import { HeaderDropdown } from "../ui/HeaderDropdown";
+import { folderName, foldersOutsideProjects } from "@/lib/background-sessions";
+import { addFolderAsProject } from "@/lib/project-added";
+
+/** B659: the id prefix of a folder that is not a project, listed beside the projects. */
+const OUTSIDE_FOLDER = "folder:";
 import { Z } from "@/lib/z-layers";
 
 interface AggregateSession extends ResumeSession {
@@ -107,8 +112,14 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
       .catch(() => {
         /* a missing registry must not break the list — it only forfeits the badge */
       });
-    Promise.all(
-      agents.map(async (agent) => {
+    // B659: a folder a background session runs in that no project holds lists its sessions too
+    // (a row of it adds the folder as a project when it is resumed, `startResume`)
+    const outside = import("@/lib/tauri")
+      .then(({ listBackgroundSessions }) => listBackgroundSessions())
+      .then((hosted) => foldersOutsideProjects(agents, hosted.map((h) => h.cwd)).map((cwd) => ({ id: `${OUTSIDE_FOLDER}${cwd}`, label: folderName(cwd), working_dir: cwd })))
+      .catch(() => []);
+    outside.then((folders) => Promise.all(
+      [...agents, ...folders].map(async (agent) => {
         try {
           const sessions = await listResumableSessions(agent.working_dir);
           // Sort newest first (mtime DESC) — already done by the backend, but defensive
@@ -125,7 +136,7 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
           return [] as AggregateSession[];
         }
       }),
-    )
+    ))
       .then((perAgent) => {
         const merged = perAgent.flat();
         merged.sort((a, b) => b.mtime - a.mtime);
@@ -213,10 +224,12 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
   const startResume = async (s: AggregateSession) => {
     setResuming(s.uuid);
     try {
+      // B659: a row of a folder no project holds adds the folder as a project first
+      const project = s.agentId.startsWith(OUTSIDE_FOLDER) ? await addFolderAsProject(s.agentId.slice(OUTSIDE_FOLDER.length)) : null;
       // s387: a worktree session carries its own cwd — the resume must start in that same
       // worktree (`claude --resume` finds the session by the CURRENT cwd).
       // B337: the pane takes the title this row shows (its tail never re-reads the history's).
-      await openTab(s.agentId, s.agentLabel, {
+      await openTab(project?.id ?? s.agentId, project?.label ?? s.agentLabel, {
         resume_uuid: s.uuid,
         ...(s.cwd ? { working_dir_override: s.cwd } : {}),
       }, undefined, { title: s.ai_title });

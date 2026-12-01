@@ -344,7 +344,7 @@ pub async fn allow_artifact_preview(
     .map_err(|e| format!("spawn_blocking join: {e}"))?
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn release_artifact_previews(session_id: String) -> usize {
     release(&session_id)
 }

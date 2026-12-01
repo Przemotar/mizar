@@ -33,6 +33,8 @@ serde_json = "1.0"
 unicode-normalization = "0.1"
 serde = { version = "1.0", features = ["derive"] }
 serde_yaml = "0.9"
+# B630: the beta channel compares the two feeds' versions (already in the lock through the updater plugin).
+semver = "1"
 toml = "0.8"
 log = "0.4"
 # B274 (a), owner 2026-10-22: DevTools only in dev builds. Tauri opens them in every debug build by
@@ -71,9 +73,6 @@ chrono = "0.4"
 # B297: the statusline feed watches `~/.claude-launcher/statusline/` and pushes each reading to the
 # window as it lands, instead of a poll.
 notify = "8"
-# T1843 installer card 2: the signed-release update channel (`release_update.rs`). A new download
-# from crates.io (with its reqwest/rustls tree); no cost.
-tauri-plugin-updater = "2"
 tauri-plugin-deep-link = "2"
 # B411: the terminal emulator of the Rust screen model (`screen_model.rs`), fed by the PTY reader.
 # Stage 1 measured it equal to @xterm/headless on every raw capture (`examples/vt_parity_dump.rs` +
@@ -87,6 +86,14 @@ alacritty_terminal = { version = "0.26", default-features = false }
 # deps, so this adds no download.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+# T1843 installer card 2: the signed-release update channel (`release_update.rs`). B273 (cargo audit
+# 1.12): on Windows the update is the NSIS .exe, so the plugin's `zip` feature (zip 4.6.1, six
+# extraction advisories, fixed only in zip >= 9) is left out there; macOS keeps it - its update is a
+# .app.tar.gz, which the same feature's tar + flate2 unpack. The signature is checked before any
+# unpacking on both (Update::download, require_signed_version).
+[target.'cfg(not(windows))'.dependencies]
+tauri-plugin-updater = "2"
 
 # B145: the report's image on macOS is the app's own WKWebView snapshot (no Screen Recording
 # permission). The same crates and versions wry already compiles - no new download.
@@ -104,6 +111,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-app-kit", "WKWebView", "WKSnapshotConfiguration"] }
 
 [target.'cfg(windows)'.dependencies]
+tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
 # T1819 H2 (s849): Security + Pipes + IO + FileSystem are for the session host's named pipe (DACL,
 # overlapped I/O). Same crate and version, more features — no new download. H3: JobObjects is for
 # the launcher's own job flags (can a child break away?) and the host's `IsProcessInJob` line.
@@ -127,6 +135,8 @@ windows-sys = { version = "0.59", features = [
     # B204: GetModuleHandleW, to load the exe's own icon resource per DPI.
     "Win32_System_LibraryLoader",
     "Win32_System_Pipes",
+    # O0067: the user's PATH (HKCU\Environment) for the "mizar command" switch.
+    "Win32_System_Registry",
     # T1872: the memory a background session holds (its claude + host working sets).
     "Win32_System_ProcessStatus",
     "Win32_System_SystemInformation",
@@ -139,11 +149,10 @@ windows-sys = { version = "0.59", features = [
 # Same versions tauri/wry already resolve in the lock - no new download; the two features add the
 # COM stream the PNG is written into.
 webview2-com = "0.38"
-# T1850: a click on a desktop toast brings up the pane it is about. tauri-plugin-notification has
-# no click callback on desktop; the Windows toast library it uses underneath does (`on_activated`).
-# Same version the plugin already resolves in the lock - no new download.
-tauri-winrt-notification = "0.7"
-windows = { version = "0.61", features = ["Win32_System_Com", "Win32_System_Com_StructuredStorage"] }
+# T1850 / B629: a click on a desktop toast brings up the pane it is about, and the toast carries a
+# tag (its pane), a group and a header (its project): built through WinRT here (sessions/toast.rs),
+# the same windows 0.61 the notification plugin's toast library resolves - no new download.
+windows = { version = "0.61", features = ["Win32_System_Com", "Win32_System_Com_StructuredStorage", "Data_Xml_Dom", "Foundation", "Foundation_Collections", "UI_Notifications"] }
 
 [dev-dependencies]
 # T1843 installer card 2: `tests/release_update_feed.rs` makes a throwaway minisign key per test

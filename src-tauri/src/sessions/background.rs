@@ -73,6 +73,15 @@ async fn start_with_args(
     args: Vec<String>,
     known: Option<&str>,
 ) -> Result<BackgroundStart, String> {
+    // B618: which flags the background session got (the mod's --plugin-dir among them)
+    log::info!(
+        "B518: claude --bg flags: {}",
+        args.iter()
+            .filter(|a| a.starts_with("--"))
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
     let program = plan.program.clone();
     let env_remove = plan.env_remove.clone();
     let env = plan.env.clone();
@@ -139,24 +148,15 @@ async fn wait_for_uuid(job: &str, plan: &SpawnPlan) -> Option<String> {
         let cwd = plan.cwd.clone();
         let job = job.to_string();
         tokio::task::spawn_blocking(move || {
-            let mut cmd = std::process::Command::new(&program);
-            cmd.args(["agents", "--json"]).current_dir(&cwd);
+            let mut cmd = crate::silent_command(&program.to_string_lossy());
+            cmd.current_dir(&cwd);
             for k in &env_remove {
                 cmd.env_remove(k);
             }
             for (k, v) in &env {
                 cmd.env(k, v);
             }
-            cmd.stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::piped())
-                .stderr(std::process::Stdio::null());
-            #[cfg(windows)]
-            {
-                use std::os::windows::process::CommandExt;
-                cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW - no console flash
-            }
-            let out = cmd.output().ok()?;
-            uuid_from_agents_json(&String::from_utf8_lossy(&out.stdout), &job)
+            uuid_of_job(&crate::cc_status::agents_rows(cmd)?, &job)
         })
     };
     let mut agents = Some(agents);
@@ -184,15 +184,14 @@ async fn wait_for_uuid(job: &str, plan: &SpawnPlan) -> Option<String> {
     }
 }
 
-/// B532: the full session id of `job` in `claude agents --json` (MEASURED on 2.1.327: an array of
+/// B532: the full session id of `job` among `claude agents --json`'s rows (MEASURED on 2.1.327:
 /// `{id: <job>, sessionId: <uuid>, kind: "background", ...}`); only a uuid that starts with the job.
-pub(crate) fn uuid_from_agents_json(text: &str, job: &str) -> Option<String> {
-    let rows: Vec<serde_json::Value> = serde_json::from_str(text.trim()).ok()?;
+pub(crate) fn uuid_of_job(rows: &[crate::cc_status::AgentRow], job: &str) -> Option<String> {
     rows.iter()
-        .filter(|r| r.get("id").and_then(|v| v.as_str()) == Some(job))
-        .filter_map(|r| r.get("sessionId").and_then(|v| v.as_str()))
+        .filter(|r| r.id.as_deref() == Some(job))
+        .map(|r| &r.session_id)
         .find(|s| s.starts_with(job) && s.len() == 36)
-        .map(str::to_string)
+        .cloned()
 }
 
 /// The registry row whose `jobId` is `job` (or, for an older file with no `jobId`, whose uuid
@@ -280,13 +279,14 @@ pub(crate) fn cc_background_rows(
             last_activity_ms: (p.status_updated_at > 0).then(|| p.status_updated_at.saturating_mul(1000)),
             in_cc_background: true,
             title: None,
+            cc_state: None,
         })
         .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{cc_background_rows, idle_background_job, uuid_for_job, uuid_from_agents_json};
+    use super::{cc_background_rows, idle_background_job, uuid_for_job, uuid_of_job};
     use crate::occupancy::CcProcess;
 
     // E2 (B636): a wake of 547c2414 answered with job 547c2414 is 547c2414, whatever id the registry
@@ -410,6 +410,9 @@ mod tests {
           {"pid":1,"id":"939016e7","cwd":"/mock/alpha","kind":"background","sessionId":"939016e7-4e51-41e5-9a0a-8f96a3b9d33a","status":"busy"},
           {"pid":2,"id":"41026fca","cwd":"/mock/beta","kind":"background","sessionId":"41026fca-541e-41b1-ac7b-ab9c9423c2c3","status":"idle"}
         ]"#;
+        let uuid_from_agents_json = |t: &str, job: &str| {
+            crate::cc_status::parse_agents_json(t).and_then(|rows| uuid_of_job(&rows, job))
+        };
         assert_eq!(
             uuid_from_agents_json(text, "41026fca").as_deref(),
             Some("41026fca-541e-41b1-ac7b-ab9c9423c2c3")

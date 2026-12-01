@@ -6,13 +6,14 @@
 
 import { useState } from "react";
 import type { CompactCardData } from "@/lib/compact-card";
+import { formatTokensCompact } from "@/lib/statusline-bridge";
 
 export function CompactCard({ data }: { data: CompactCardData }) {
   const [open, setOpen] = useState(false);
   const { label, trigger, preTokens, postTokens, files, summary } = data;
   const tokens =
     preTokens !== null && postTokens !== null
-      ? `${formatTokens(preTokens)} → ${formatTokens(postTokens)} tokens`
+      ? `${formatTokensCompact(preTokens)} → ${formatTokensCompact(postTokens)} tokens`
       : null;
 
   return (
@@ -125,8 +126,4 @@ export function triggerLabel(trigger: string): string {
   if (trigger === "idle") return "while idle";
   if (trigger === "auto") return "automatic";
   return trigger;
-}
-
-function formatTokens(n: number): string {
-  return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
 }

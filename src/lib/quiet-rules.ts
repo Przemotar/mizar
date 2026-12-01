@@ -2,7 +2,7 @@
 // (Notifications) and from a toast's "Quiet <project> for 1 h". A rule silences toasts and sounds
 // only: the pane's glow, the sidebar's warmth and the title count stay (what waits stays lit until
 // picked up, DESIGN 3b). Kept per project id in the browser's storage, like the other attention
-// settings (`cl-attention-v1`).
+// settings (`cl-attention-v2`).
 
 import { create } from "zustand";
 import type { AttentionEvent } from "@/lib/attention";

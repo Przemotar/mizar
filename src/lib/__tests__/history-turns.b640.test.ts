@@ -5,7 +5,8 @@
 // the queue.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { drawHistoryInTurn } from "@/lib/history-turns";
+// a fresh copy per test: the fake clock starts over each test, his last key must too
+let drawHistoryInTurn: typeof import("@/lib/history-turns").drawHistoryInTurn;
 
 // the module's own numbers: a 300 ms pause in his typing lets a history draw; a turn waits at most 2 s
 const QUIET_MS = 300;
@@ -18,9 +19,11 @@ const frame = () => {
   run.forEach((f) => f());
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance", "Date"] });
-  // no key from an earlier test counts as recent
+  vi.resetModules();
+  ({ drawHistoryInTurn } = await import("@/lib/history-turns"));
+  (await import("@/lib/last-input")).msSinceInput(); // listening, as the app is once a pane opened
   vi.advanceTimersByTime(MAX_WAIT_MS);
   frames = [];
   vi.stubGlobal("requestAnimationFrame", (cb: () => void) => {
@@ -114,5 +117,51 @@ describe("E11 B640: one history per frame", () => {
       window.dispatchEvent(new Event("input"));
     }
     expect(drawn).toEqual(["a"]);
+  });
+});
+
+// B640 part 3 (2): a pane's list mounts in a later turn, behind its first paint
+const LATER_MAX_WAIT_MS = 8000;
+
+describe("E11 B640 part 3: a list mounts after every first paint", () => {
+  it("a later turn waits until no first paint is queued", () => {
+    const drawn: string[] = [];
+    drawHistoryInTurn(() => drawn.push("a"));
+    drawHistoryInTurn(() => drawn.push("list a"), { later: true });
+    drawHistoryInTurn(() => drawn.push("b"));
+    for (let i = 0; i < 4; i++) {
+      frame();
+      frame();
+      vi.advanceTimersByTime(0);
+    }
+    expect(drawn).toEqual(["a", "b", "list a"]);
+  });
+
+  it("a later turn waits through typing longer than a first paint, then draws", () => {
+    const drawn: string[] = [];
+    window.dispatchEvent(new Event("input"));
+    drawHistoryInTurn(() => drawn.push("list"), { later: true });
+    for (let t = 0; t < MAX_WAIT_MS + 500; t += 80) {
+      vi.advanceTimersByTime(80);
+      window.dispatchEvent(new Event("input"));
+    }
+    expect(drawn).toEqual([]);
+    for (let t = 0; t < LATER_MAX_WAIT_MS; t += 80) {
+      vi.advanceTimersByTime(80);
+      window.dispatchEvent(new Event("input"));
+    }
+    expect(drawn).toEqual(["list"]);
+  });
+
+  it("a cancelled later turn (the pane mounted its list on his reach) draws nothing", () => {
+    const drawn: string[] = [];
+    const cancel = drawHistoryInTurn(() => drawn.push("list"), { later: true });
+    expect(drawn).toEqual(["list"]); // nothing else queued, no typing: at once
+    cancel();
+    window.dispatchEvent(new Event("input"));
+    const cancel2 = drawHistoryInTurn(() => drawn.push("list 2"), { later: true });
+    cancel2();
+    vi.advanceTimersByTime(LATER_MAX_WAIT_MS);
+    expect(drawn).toEqual(["list"]);
   });
 });

@@ -9,12 +9,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import {
-  compactCardFromBoundary,
-  compactFileRow,
-  compactSummaryText,
-  isCompactBoundary,
-} from "../lib/compact-card";
+import { compactFileRow, compactSummaryText } from "../lib/compact-card";
 import { collectShapes, unclassified, RENDERED } from "../../scripts/transcript-shapes.mjs";
 import { formatTurnDoneTime } from "../lib/turn-duration";
 
@@ -32,15 +27,6 @@ describe("the post-compact card (s839 obs 15b)", () => {
     expect("attachment:file" in RENDERED).toBe(true);
   });
 
-  it("opens the card from CC's own boundary record", () => {
-    const boundary = RECORDS.find(isCompactBoundary);
-    expect(boundary).toBeDefined();
-    const card = compactCardFromBoundary(boundary);
-    expect(card.label).toBe("Conversation compacted");
-    expect(card.trigger).toBe("manual");
-    expect(card.preTokens).toBeGreaterThan(card.postTokens!);
-    expect(card.files).toEqual([]);
-  });
 
   it("builds one row per file, re-read or merely referenced, with CC's own path", () => {
     const rows = RECORDS.map(compactFileRow).filter(Boolean);

@@ -4,8 +4,8 @@
 // from Claude Code's own statusline report (prompt_cache.warm / expires_at) when there is one, else
 // from the clock: the last turn's end plus the cache's TTL. Pure, so every case is a unit test.
 
-import { formatAge, DEFAULT_CACHE_TTL_MS } from "@/lib/pane-signal";
-import { clockLabel } from "@/lib/limits-pace";
+import { DEFAULT_CACHE_TTL_MS, compactDuration } from "@/lib/pane-signal";
+import { clockOf } from "@/lib/session-changes";
 import type { StatuslineReading } from "@/lib/ipc/statusline-feed";
 
 export type CacheKind = "warm" | "ending" | "cold";
@@ -56,16 +56,16 @@ export function sessionCache(i: {
 /** The row's words: "18m · warm" / "52m · warm" (ending) / "3h 05m · cold"; no age when unknown. */
 export function cacheLabel(c: SessionCache, now: number): string {
   const word = c.kind === "cold" ? "cold" : "warm";
-  return c.lastMs === null ? word : `${formatAge(now - c.lastMs)} · ${word}`;
+  return c.lastMs === null ? word : `${compactDuration(now - c.lastMs)} · ${word}`;
 }
 
 /** The row's tooltip line: the last message and until when the cache holds. */
 export function cacheTitle(c: SessionCache, now: number): string {
-  const last = c.lastMs === null ? "" : `Last message ${formatAge(now - c.lastMs)} ago. `;
+  const last = c.lastMs === null ? "" : `Last message ${compactDuration(now - c.lastMs)} ago. `;
   const by = c.source === "cc" ? " (Claude Code's report)" : "";
   if (c.kind === "cold") {
-    const since = c.untilMs === null ? "" : ` since ${clockLabel(c.untilMs)}`;
+    const since = c.untilMs === null ? "" : ` since ${clockOf(c.untilMs)}`;
     return `${last}Prompt cache cold${since}${by} - the next message re-reads the whole context.`;
   }
-  return `${last}Prompt cache warm until ${clockLabel(c.untilMs!)}${by} - a message before then reuses it.`;
+  return `${last}Prompt cache warm until ${clockOf(c.untilMs!)}${by} - a message before then reuses it.`;
 }

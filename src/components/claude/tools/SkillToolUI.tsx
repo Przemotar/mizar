@@ -1,4 +1,5 @@
 import { Maximize2, Puzzle } from "lucide-react";
+import type { RawContentBlock } from "@/lib/claude-session";
 // T569 #2 session 226: compact Skill widget. The injected SKILL.md body used to render as
 // a full inline UserTextMessage (taking the whole window). Now: a chip "🧩 Skill: <name>"
 // (click → side-panel preview) + a ⛶ button (→ popup). Body travels via block.skillBody.
@@ -13,7 +14,7 @@ function resultToString(result?: { content: string | unknown[] }): string {
   if (!result) return "";
   if (typeof result.content === "string") return result.content;
   if (Array.isArray(result.content)) {
-    return result.content.map((c: any) => (typeof c?.text === "string" ? c.text : "")).join("");
+    return (result.content as (RawContentBlock | null)[]).map((c) => (typeof c?.text === "string" ? c.text : "")).join("");
   }
   return "";
 }

@@ -51,7 +51,7 @@ import { useObservabilityStore } from "@/stores/observabilityStore";
 import { blockOpen, groupDefaultOpen, rememberHand, rememberedHand, usePaneExpandStore, type HandToggle } from "@/stores/paneExpandStore";
 import { useConversationStyleStore } from "@/stores/conversationStyleStore";
 import { NewToolBody } from "./NewToolBody";
-import { PendingApprovalContext } from "./pending-approval";
+import { PendingApprovalCallContext, PendingApprovalContext } from "./pending-approval";
 import { BackgroundOutcomesContext } from "./background-outcomes";
 import { DeferredMount } from "../claude/tools/DeferredMount";
 import { AssistantThinkingMessage } from "../claude/messages/AssistantThinkingMessage";
@@ -96,7 +96,8 @@ export const NewActionRow = memo(function NewActionRow({ block, forceOpen = fals
   const Icon = block.result?.isError ? CircleX : ACTION_ICON[kind];
   // B250 A4: the call the permission card on screen asks about says so, in the present tense.
   const approvalText = useContext(PendingApprovalContext);
-  const title = rowTitle(block, { awaitingApproval: awaitsApproval(block, approvalText) });
+  const approvalCall = useContext(PendingApprovalCallContext);
+  const title = rowTitle(block, { awaitingApproval: awaitsApproval(block, approvalText, approvalCall) });
   // B581: a backgrounded subagent's row ends with its task notification.
   const backgroundOutcomes = useContext(BackgroundOutcomesContext);
   const stat = rowStat(block, backgroundOutcomes.get(block.toolUseId));

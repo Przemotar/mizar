@@ -122,7 +122,3 @@ export function classifyUserTurn(evt: unknown): UserTurnOrigin {
   return { kind: "machinery", label: LABELS.machinery };
 }
 
-/** Convenience for the render path: did the operator actually write this? */
-export function isHumanTurn(evt: unknown): boolean {
-  return classifyUserTurn(evt).kind === "human";
-}

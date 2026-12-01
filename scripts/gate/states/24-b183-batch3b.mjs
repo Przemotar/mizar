@@ -272,6 +272,9 @@ await step("24-b183-23-report-saved-off-dark", {
   extraInit: MOTION_OFF,
   drive: async (p) => {
     await saveReport(p);
+    // the save is async (the report's capture runs first): wait for its icon as the animated
+    // variant above does - checked at once, it was red in about two runs of three
+    await p.waitForSelector("[data-testid='report-saved-icon']", { timeout: 3000 }).catch(() => {});
     await mustSee(p, "[data-testid='report-saved-icon']", "the saved icon");
     const popped = await p.locator(".lc-b183-check").count();
     console.log(`    b183 (23) off: ${JSON.stringify({ popped })}`);

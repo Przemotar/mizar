@@ -170,3 +170,15 @@ export interface RestoredAgent {
 export async function readResumeState(workingDir: string, uuid: string): Promise<ResumeState> {
   return invoke<ResumeState>("read_resume_state", { workingDir, uuid });
 }
+
+/** mizar-running-list (his pick 27.11, point 4): the first line of each session's last message
+ *  (the transcript's tail only, cached by size and time on the Rust side); null = no text yet. */
+export interface SessionLastLine {
+  uuid: string;
+  line: string | null;
+  /** B682: the newest main-thread request in the tail (an assistant row with usage), epoch ms */
+  last_request_ms?: number | null;
+}
+export async function sessionLastLines(items: Array<[string, string]>): Promise<SessionLastLine[]> {
+  return invoke<SessionLastLine[]>("session_last_lines", { items });
+}

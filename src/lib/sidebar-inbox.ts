@@ -1,0 +1,87 @@
+// B628 (T3 plan, his pick 2026-11-24: variant 2, Inbox; the picked mockup): the Open sessions
+// list answers "what came back to me". Groups, in this order:
+//  - Came back to you: what waits for him (a permission, a question, his turn, an error, a limit),
+//    the newest return first, one status word each (the header's words, B217);
+//  - N working: folded into one row that carries the band;
+//  - Seen: quiet rows, the most recently looked-at first;
+//  - settled: folded at the end.
+// "your turn" and "failed" clear once he has seen the row; a permission or a question stays until
+// answered. Settle takes a row out of the list until it comes back to him again (D0033: only Settle;
+// the same rules for a session with and without a pane). Pure; stores/inboxStore.ts holds the marks.
+
+import type { AttentionState } from "@/lib/attention-state";
+
+export type InboxGroup = "back" | "working" | "seen";
+
+export interface InboxMarks {
+  /** When each row was settled (ms). */
+  settled: Record<string, number>;
+  /** Error rows he has opened since they failed ("failed" clears once seen). */
+  errorSeen: Record<string, boolean>;
+}
+
+export const NO_MARKS: InboxMarks = { settled: {}, errorSeen: {} };
+
+/** Where a row goes by its attention state alone. */
+export function inboxGroup(a: AttentionState | undefined, errorSeen = false): InboxGroup {
+  if (!a) return "seen";
+  if (a.kind === "needs-you" || a.kind === "limit") return "back";
+  if (a.kind === "error") return errorSeen ? "seen" : "back";
+  if (a.kind === "working" || a.kind === "background" || a.kind === "starting") return "working";
+  return "seen";
+}
+
+/** When the row's present state began (ms); 0 when unknown. */
+export function since(a: AttentionState | undefined, now: number): number {
+  return a && a.ageMs !== null ? now - a.ageMs : 0;
+}
+
+/** A settled row stays out until it comes back to him again: a wait that began after the settle. */
+export function isSettled(at: number | undefined, a: AttentionState | undefined, now: number): boolean {
+  if (at === undefined) return false;
+  return !(inboxGroup(a) === "back" && since(a, now) > at);
+}
+
+export interface InboxItem {
+  key: string;
+  attention?: AttentionState;
+  /** When he last looked at it (ms). */
+  seenAt: number;
+}
+
+export interface InboxLayout<T> {
+  back: T[];
+  working: T[];
+  seen: T[];
+  settled: T[];
+}
+
+/** The rows in their groups and orders. Working keeps the given (grid) order. */
+export function arrangeInbox<T extends InboxItem>(rows: readonly T[], marks: InboxMarks, now: number): InboxLayout<T> {
+  const out: InboxLayout<T> = { back: [], working: [], seen: [], settled: [] };
+  for (const r of rows) {
+    if (isSettled(marks.settled[r.key], r.attention, now)) out.settled.push(r);
+    else out[inboxGroup(r.attention, marks.errorSeen[r.key] === true)].push(r);
+  }
+  out.back.sort((a, b) => since(b.attention, now) - since(a.attention, now));
+  out.seen.sort((a, b) => b.seenAt - a.seenAt);
+  return out;
+}
+
+/** A finished turn of a session no pane shows lights in Came back to you at most this long. */
+const DONE_LIGHT_MS = 6 * 3600_000;
+
+/**
+ * I0038: a session no pane shows, as the attention its row joins the groups with - the same rules
+ * as a pane's row (Settle included): working, a decision waiting, a finished turn he has not opened
+ * (for 6 h at most), else quiet. `state` is the one vocabulary of Rust's cc_status.
+ */
+export function detachedAttention(state: string | null, lastActivityMs: number | null, seenAt: number, now: number): AttentionState {
+  const ageMs = lastActivityMs === null ? null : now - lastActivityMs;
+  if (state === "working") return { kind: "working", ageMs, label: "working", title: "Working" };
+  if (state === "needs-you") return { kind: "needs-you", why: "decision", ageMs, label: "needs you", title: "Waits for you" };
+  if (state === "done" && lastActivityMs !== null && lastActivityMs > seenAt && ageMs! < DONE_LIGHT_MS) {
+    return { kind: "needs-you", why: "your-turn", ageMs, label: "your turn", title: "Claude finished - your turn" };
+  }
+  return { kind: "quiet", ageMs, label: "", title: "" };
+}

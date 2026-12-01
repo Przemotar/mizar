@@ -14,9 +14,6 @@
 
 import { createContext, Fragment, useContext, useEffect, useState } from "react";
 import { keyActivate } from "@/lib/key-activate";
-import { Copy } from "lucide-react";
-import { useCopied } from "@/lib/use-copied";
-import { CopySwap } from "@/components/ui/CopySwap";
 import {
   ccAgentDefinitions, ccConfig, ccHooks, ccMcpServers, ccPermissions, ccSkills, writeSession,
   type CcConfigState, type HooksState, type McpState, type PermissionsState, type SkillEntry,
@@ -29,7 +26,8 @@ import {
 import { DebugDocPanel } from "@/components/files/SkillPreview";
 import { Dialog } from "../ui/Dialog";
 import { DialogHeader } from "../ui/DialogHeader";
-import { mcpStatusParts, middleTruncate, withSourceRuns } from "@/lib/cc-inspector-view";
+import { withSourceRuns } from "@/lib/cc-inspector-view";
+import { McpTab } from "./McpTab";
 
 export type CcInspectorTab = "config" | "permissions" | "hooks" | "mcp" | "skills" | "subagents";
 
@@ -62,6 +60,9 @@ export function CcInspector({ tab, sessionId, workingDir, onClose }: Props) {
   const [skills, setSkills] = useState<SkillEntry[] | null>(null);
   const [agentFiles, setAgentFiles] = useState<AgentDefinitionFile[] | null>(null);
   const [loading, setLoading] = useState(false);
+  // B632: a server added or removed asks `claude mcp list` again; Claude Code's own words stay above it.
+  const [reload, setReload] = useState(0);
+  const [mcpNotice, setMcpNotice] = useState<string | null>(null);
   // B236 (F17): why a read failed, per tab, so the screen can say it instead of "could not read".
   const [errors, setErrors] = useState<Partial<Record<CcInspectorTab, string>>>({});
 
@@ -98,7 +99,7 @@ export function CcInspector({ tab, sessionId, workingDir, onClose }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [active, workingDir]);
+  }, [active, workingDir, reload]);
 
   const handOff = () => {
     const cmd = TABS.find((t) => t.key === active)?.command;
@@ -134,7 +135,10 @@ export function CcInspector({ tab, sessionId, workingDir, onClose }: Props) {
               type="button"
               data-testid={`cc-inspector-tab-${t.key}`}
               aria-pressed={active === t.key}
-              onClick={() => setActive(t.key)}
+              onClick={() => {
+                setActive(t.key);
+                setMcpNotice(null);
+              }}
             >
               {t.label}
             </button>
@@ -148,7 +152,19 @@ export function CcInspector({ tab, sessionId, workingDir, onClose }: Props) {
         {!loading && active === "config" && <ConfigTab state={config} />}
         {!loading && active === "permissions" && <PermissionsTab state={perms} />}
         {!loading && active === "hooks" && <HooksTab state={hooks} />}
-        {!loading && active === "mcp" && <McpTab state={mcp} />}
+        {active === "mcp" && mcpNotice && (
+          <p className="lc-mcp-notice" role="status" data-testid="mcp-notice">{mcpNotice}</p>
+        )}
+        {!loading && active === "mcp" && (
+          <McpTab
+            state={mcp}
+            workingDir={workingDir}
+            onChanged={(m) => {
+              setMcpNotice(m);
+              setReload((n) => n + 1);
+            }}
+          />
+        )}
         {!loading && active === "skills" && <SkillsTab entries={skills} />}
         {!loading && active === "subagents" && <SubagentsTab files={agentFiles} />}
         </ReadContext.Provider>
@@ -159,7 +175,9 @@ export function CcInspector({ tab, sessionId, workingDir, onClose }: Props) {
           the x close it; one visible way to do a thing). */}
       <div className="lc-dialog-actions lc-cci-actions">
         <span className="lc-dialog-hint">
-          Read-only. Changes go through Claude Code itself, so this view can never disagree with it.
+          {active === "mcp"
+            ? "Adds and removes run Claude Code's own claude mcp: this view writes no config itself."
+            : "Read-only. Changes go through Claude Code itself, so this view can never disagree with it."}
         </span>
         {sessionId && (
           <button type="button" onClick={handOff} className="btn-ghost">
@@ -168,22 +186,6 @@ export function CcInspector({ tab, sessionId, workingDir, onClose }: Props) {
         )}
       </div>
     </Dialog>
-  );
-}
-
-/** B183 (12): an MCP server's URL copy; the icon turns into a popping check (the B103 morph). */
-function CopyUrlButton({ name, url }: { name: string; url: string }) {
-  const c = useCopied();
-  return (
-    <button
-      type="button"
-      className="lc-icon-btn"
-      aria-label={`Copy the URL of ${name}`}
-      title="Copy the URL"
-      onClick={() => void navigator.clipboard?.writeText(url).then(c.flash, () => {})}
-    >
-      <CopySwap copied={c.copied} swapClass={c.swapClass} iconOnly size={12} idle={<Copy size={12} aria-hidden />} />
-    </button>
   );
 }
 
@@ -416,57 +418,6 @@ function HooksTab({ state }: { state: HooksState | null }) {
         </tbody>
       </table>
       <Sources paths={state.sources_read} />
-    </div>
-  );
-}
-
-function McpTab({ state }: { state: McpState | null }) {
-  if (!state) return <Muted>Could not ask Claude Code for its MCP servers.</Muted>;
-  // "Could not ask" and "there are none" are different facts and must not share a screen.
-  if (state.error) {
-    return <Muted>Could not run `claude mcp list`: {state.error}</Muted>;
-  }
-  if (state.servers.length === 0) return <Muted>No MCP servers configured.</Muted>;
-  // Visual audit r2 C2 / C3 (owner s851 11:50: "the mcp window ... is out of line"): a two-line row - name and
-  // a status chip, then the URL cut in the middle with a Copy action - so nothing scrolls sideways
-  // at the dialog's width. The status is Claude Code's own `claude mcp list` health check (measured
-  // s852: the identical line in its output), so a detail it adds is labelled as ITS verdict.
-  return (
-    <div>
-      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-        {state.servers.map((s) => {
-          const st = mcpStatusParts(s.status);
-          return (
-            <li key={s.name} data-testid="mcp-server-row" className="lc-mcp-row">
-              <div className="lc-mcp-line">
-                <span className="lc-mcp-name">{s.name}</span>
-                <span className={`lc-mcp-chip is-${st.state}`} data-testid="mcp-status" title={s.status}>
-                  <span className="dot" aria-hidden />
-                  {st.label}
-                </span>
-              </div>
-              {s.url && (
-                <div className="lc-mcp-url">
-                  <span className="u" data-testid="mcp-url" title={s.url}>
-                    {middleTruncate(s.url, 72)}
-                  </span>
-                  <CopyUrlButton name={s.name} url={s.url ?? ""} />
-                </div>
-              )}
-              {st.detail && (
-                <div className="lc-mcp-detail" data-testid="mcp-detail">
-                  claude mcp list: {st.detail}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <div style={{ marginTop: 10, fontSize: 11, color: "var(--fg-muted)" }}>
-        Status from Claude Code&apos;s own health check (`claude mcp list`, run when this tab opens, in
-        this pane&apos;s folder). It checks each server separately: a running session may still have
-        loaded a server this check warns about.
-      </div>
     </div>
   );
 }

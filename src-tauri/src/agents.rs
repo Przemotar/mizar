@@ -1,5 +1,5 @@
 // Agent config loading — extracted from lib.rs (Phase-1 god-module split, s276, per
-// docs/lib-rs-module-split-plan.md).
+// docs/hub/lib-rs-module-split-plan.md).
 //
 // T1862 (s850): ONE source of projects, the launcher's own `agents-config.yaml`. A repo-root
 // `agents.toml` registry used to be merged in on every read, and its entries were locked in the UI
@@ -458,7 +458,7 @@ pub(crate) fn default_agents() -> Vec<AgentConfig> {
     }]
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn list_agents(app: tauri::AppHandle) -> Result<Vec<AgentConfig>, String> {
     load_agents_config(&app)
 }
@@ -466,7 +466,7 @@ pub(crate) fn list_agents(app: tauri::AppHandle) -> Result<Vec<AgentConfig>, Str
 /// Open `agents-config.yaml` in the OS default editor.
 /// Cross-platform: Windows (start), macOS (open), Linux (xdg-open).
 /// Session 106 — KNOWN_ISSUES fix "Command palette is missing open-agent-config".
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn open_agent_config(app: tauri::AppHandle) -> Result<String, String> {
     let candidates = app_config_candidates(&app);
     let target = candidates.iter().find(|p| p.exists()).cloned().ok_or_else(|| {

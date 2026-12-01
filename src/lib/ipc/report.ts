@@ -88,6 +88,8 @@ export interface ReportWritten {
   png_paths: string[];
   /** B81: the clip next to the report, when one was recorded and kept. */
   clip_path?: string | null;
+  /** B691.8: the JSON attachment next to the report (the profiler's data). */
+  json_path?: string | null;
 }
 
 export async function writeReport(args: {
@@ -96,6 +98,8 @@ export async function writeReport(args: {
   /** B607: the held shots to write, by id, in the dialog's order (empty = no screenshot). */
   shots: number[];
   withClip?: boolean;
+  /** B691.8: JSON text written beside the report as `<stem>.json` and linked from it. */
+  attachment?: string;
 }): Promise<ReportWritten> {
   return invoke<ReportWritten>("write_report", args);
 }

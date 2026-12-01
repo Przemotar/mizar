@@ -730,11 +730,6 @@ export function attributeComposer(
   return { typed: "", suggestion: read.suggestion ?? read.typed };
 }
 
-/** The typed content only: `null` = no composer on screen, `""` = empty or a suggestion. */
-export function extractComposerText(lines: string[], dimRows?: boolean[]): string | null {
-  return composerContent(lines, dimRows).typed;
-}
-
 /** Scan screen lines bottom-up; return the first clean {verb, detail} found. */
 export function extractStatusFromLines(lines: string[]): PtyStatus | null {
   // s804: the activity block is read alongside the spinner; they carry different facts.

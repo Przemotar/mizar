@@ -12,6 +12,7 @@ import { BashModeBlock } from "./BashModeBlock";
 import { LocalCommandRowBlock } from "./LocalCommandRowBlock";
 import { MID_TURN_LABEL } from "@/lib/queue-operation";
 import { INSERTED_NOTE } from "@/lib/mid-turn-queue";
+import { UNREAD_AT_STOP_NOTE } from "@/lib/stop-draft";
 import { ArrowDownToLine } from "lucide-react";
 import { parseAgentMessage } from "@/lib/agent-message";
 import { AgentMessageBlock } from "./AgentMessageBlock";
@@ -20,6 +21,7 @@ import { CrossSessionMessageBlock } from "./CrossSessionMessageBlock";
 import { PRODUCT } from "@/lib/product";
 import { LABELS, parsePluginPrompt } from "@/lib/user-turn-origin";
 import { interruptMarkerOf } from "@/lib/interrupt-marker";
+import { formatTokensCompact } from "@/lib/statusline-bridge";
 
 // s811 (user ask): an injected turn (system-reminder, hook output, skill body) can run to
 // kilobytes — rendered whole it drowns the conversation. Above this length it collapses to a
@@ -31,7 +33,7 @@ function injectedSize(text: string): string {
   const bytes = new TextEncoder().encode(text).length;
   const tok = Math.round(bytes / 3.5);
   const kb = bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} kB`;
-  return `${kb} · ~${tok < 1000 ? tok : `${(tok / 1000).toFixed(1)}k`} tok`;
+  return `${kb} · ~${formatTokensCompact(tok)} tok`;
 }
 
 interface Props {
@@ -52,6 +54,8 @@ interface Props {
   /** T1875: sent while a turn ran, and Claude Code took it into that turn at a pause - the bubble
    *  sits where it entered, with a small note saying so. */
   insertedMidTurn?: boolean;
+  /** B621: it went into the turn but the model never answered it before his Stop. */
+  unreadAtStop?: boolean;
   /** B282: a peer row (another agent's message) whose enqueue was involved - it arrived while a turn
    *  ran and was taken in at the next tool round. */
   peerMidTurn?: boolean;
@@ -60,7 +64,7 @@ interface Props {
   stoppedCall?: boolean;
 }
 
-export function UserTextMessage({ text, addMargin, timestamp, originLabel, deliveryState, insertedMidTurn, peerMidTurn, stoppedCall }: Props) {
+export function UserTextMessage({ text, addMargin, timestamp, originLabel, deliveryState, insertedMidTurn, unreadAtStop, peerMidTurn, stoppedCall }: Props) {
   // Hook order: declared before any early return (text can be empty on a malformed turn).
   const [expanded, setExpanded] = useState(false);
   if (!text) return null;
@@ -316,6 +320,7 @@ export function UserTextMessage({ text, addMargin, timestamp, originLabel, deliv
       {insertedMidTurn && (
         <div
           data-testid="inserted-mid-turn-note"
+          data-unread={unreadAtStop ? "1" : undefined}
           style={{
             marginTop: 3,
             fontSize: 11,
@@ -328,7 +333,7 @@ export function UserTextMessage({ text, addMargin, timestamp, originLabel, deliv
           }}
         >
           <ArrowDownToLine size={11} aria-hidden />
-          {INSERTED_NOTE}
+          {unreadAtStop ? UNREAD_AT_STOP_NOTE : INSERTED_NOTE}
         </div>
       )}
       {midTurn && !insertedMidTurn && (

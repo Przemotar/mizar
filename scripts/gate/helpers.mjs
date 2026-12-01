@@ -169,3 +169,27 @@ export const foldPictureGroups = async (p) => {
   for (let i = (await heads.count()) - 1; i >= 0; i--) await heads.nth(i).click();
   await p.waitForTimeout(400);
 };
+
+/** B628: the Open sessions row of grid pane i. The Inbox orders rows by what came back to him and
+ *  folds the working ones, so a row is found by its pane's tab id (opening a fold when it is in one). */
+export const sessionRowOf = async (p, i) => {
+  const tabId = await p.locator(".lc-grid > .lc-pane").nth(i).locator("[data-tab-id]").first().getAttribute("data-tab-id");
+  const row = p.locator(`[data-testid='inbox-row'][data-row='${tabId}'] [data-testid='sidebar-session-row']`);
+  if ((await row.count()) === 0) {
+    for (const f of ["working", "settled"]) {
+      const fold = p.locator(`[data-testid='inbox-fold-${f}'][aria-expanded='false']`);
+      if ((await fold.count()) > 0) await fold.first().click();
+    }
+    await settle(p, 200);
+  }
+  return row.first();
+};
+
+/** B628: open the Inbox's folds (working, settled), so every open session has its row. */
+export const openInboxFolds = async (p) => {
+  for (const f of ["working", "settled"]) {
+    const fold = p.locator(`[data-testid='inbox-fold-${f}'][aria-expanded='false']`);
+    if ((await fold.count()) > 0) await fold.first().click();
+  }
+  await settle(p, 200);
+};

@@ -36,7 +36,7 @@ describe("B209: the Requests view", () => {
     expect(sourceLabel("repl_main_thread")).toBe("conversation");
     expect(sourceLabel("compact")).toBe("compaction");
     expect(sourceLabel("side_question")).toBe("side question");
-    expect(estTokens(32000, 4)).toBe("~8.0k tok");
+    expect(estTokens(32000, 4)).toBe("~8k tok");
     expect(estTokens(300, 4)).toBe("~75 tok");
   });
 
@@ -47,7 +47,7 @@ describe("B209: the Requests view", () => {
     expect(last.textContent).toContain("claude-opus-5-5 · high");
     expect(last.textContent).toContain("128,000 tok");
     expect(last.textContent).toContain("32,000 chars");
-    expect(last.textContent).toContain("~8.0k tok");
+    expect(last.textContent).toContain("~8k tok");
     expect(last.textContent).toContain("2 · 12,000 chars");
     expect(screen.getByTestId("context-requests").textContent).toContain("3 requests · conversation 2 · compaction 1");
     expect(screen.getAllByTestId("context-requests-row")).toHaveLength(3);

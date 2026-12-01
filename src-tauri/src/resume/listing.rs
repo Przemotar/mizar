@@ -65,13 +65,7 @@ pub(crate) fn read_last_context_usage_within(
         // `take`: a transcript growing while it is read never stretches the window.
         (&mut file).take(window).read_to_end(&mut buf).ok()?;
         let text = String::from_utf8_lossy(&buf);
-        // A window that starts mid-file starts mid-record: drop that fragment.
-        let body = if start > 0 {
-            text.split_once('\n').map(|(_, rest)| rest).unwrap_or("")
-        } else {
-            &text
-        };
-        if let Some(found) = parse_last_context_usage(body) {
+        if let Some(found) = parse_last_context_usage(whole_rows(&text, start)) {
             return Some(found);
         }
         if start == 0 {
@@ -118,6 +112,14 @@ pub(crate) fn read_tail_text(path: &std::path::Path, window: u64) -> Option<(Str
     // `take`: a transcript growing while it is read never stretches the window.
     (&mut file).take(window).read_to_end(&mut buf).ok()?;
     Some((String::from_utf8_lossy(&buf).into_owned(), start))
+}
+
+/// A window that starts mid-file starts mid-record: its whole rows only (I0035, the one place).
+pub(crate) fn whole_rows(text: &str, start: u64) -> &str {
+    if start == 0 {
+        return text;
+    }
+    text.split_once('\n').map(|(_, rest)| rest).unwrap_or("")
 }
 
 /// T569 #9: last conversation activity (Unix secs) from the newest `"timestamp"` in the file tail,
@@ -210,12 +212,25 @@ pub(crate) fn parse_first_cwd(content: &str) -> Option<String> {
 
 /// s387: read the session's real cwd from the HEAD of its jsonl (first line carries it).
 pub(crate) fn read_first_cwd(path: &std::path::Path) -> Option<String> {
+    read_cwd_within(path, 8 * 1024)
+}
+
+/// Perf A: [`read_first_cwd`] for the Recent sweeps, read again only when the file changed.
+fn scan_first_cwd(path: &std::path::Path) -> Option<String> {
+    static FIRST: super::scan_cache::Memo<Option<String>> = super::scan_cache::Memo::new();
+    FIRST.get(path, read_first_cwd)
+}
+
+/// I0010: the same from the first `head` bytes - a reader that meets transcripts opening with big
+/// records that carry no cwd (snapshots, a pasted first message) reads further.
+pub(crate) fn read_cwd_within(path: &std::path::Path, head: u64) -> Option<String> {
     use std::io::Read;
-    const HEAD: usize = 8 * 1024;
-    let mut file = std::fs::File::open(path).ok()?;
-    let mut buf = vec![0u8; HEAD];
-    let n = file.read(&mut buf).ok()?;
-    buf.truncate(n);
+    let mut buf = Vec::new();
+    std::fs::File::open(path)
+        .ok()?
+        .take(head)
+        .read_to_end(&mut buf)
+        .ok()?;
     parse_first_cwd(&String::from_utf8_lossy(&buf))
 }
 
@@ -396,11 +411,12 @@ pub(crate) fn collect_moved_out_sessions(
                 continue;
             }
             let moved_out =
-                read_first_cwd(&path).is_some_and(|first| sanitize_claude_project_dir(&first) == sanitized);
+                scan_first_cwd(&path).is_some_and(|first| sanitize_claude_project_dir(&first) == sanitized);
             if !moved_out && !own_root {
                 continue;
             }
-            let Some(cwd) = cwd_filed_under(&path, &dir_name).filter(|c| std::path::Path::new(c).is_dir())
+            let Some(cwd) =
+                scan_cwd_filed_under(&path, &dir_name).filter(|c| std::path::Path::new(c).is_dir())
             else {
                 log::debug!("resume scan: skip moved {path:?} — its worktree cwd is gone");
                 continue;
@@ -416,6 +432,13 @@ pub(crate) fn collect_moved_out_sessions(
             out.push(resume_session_at(&path, Some(cwd)));
         }
     }
+}
+
+/// Perf A: [`cwd_filed_under`] for the Recent sweeps (it may read a whole transcript), read again
+/// only when the file changed. A file sits under one folder, so the path keys the folder too.
+fn scan_cwd_filed_under(path: &std::path::Path, dir_name: &str) -> Option<String> {
+    static FILED: super::scan_cache::Memo<Option<String>> = super::scan_cache::Memo::new();
+    FILED.get(path, |p| cwd_filed_under(p, dir_name))
 }
 
 /// The first `cwd` in a transcript that Claude Code would file under `dir_name`.
@@ -458,7 +481,7 @@ pub(crate) fn collect_resume_sessions(
             continue;
         }
         let cwd = if worktree_mode {
-            match read_first_cwd(&path) {
+            match scan_first_cwd(&path) {
                 Some(c) if std::path::Path::new(&c).is_dir() => Some(c),
                 Some(c) => {
                     log::debug!("resume scan: skip {path:?} — worktree cwd gone: {c}");
@@ -478,6 +501,15 @@ pub(crate) fn collect_resume_sessions(
 
 /// One resume-list row for the transcript at `path`.
 pub(super) fn resume_session_at(path: &std::path::Path, cwd: Option<String>) -> ResumeSession {
+    // Perf A: read again only when the file changed.
+    static ROWS: super::scan_cache::Memo<ResumeSession> = super::scan_cache::Memo::new();
+    ResumeSession {
+        cwd,
+        ..ROWS.get(path, |p| read_resume_row(p, None))
+    }
+}
+
+fn read_resume_row(path: &std::path::Path, cwd: Option<String>) -> ResumeSession {
     let uuid = path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -611,7 +643,7 @@ pub(crate) fn read_first_user_message(path: &std::path::Path) -> String {
             if cleaned.is_empty() {
                 continue;
             }
-            return cleaned.trim().chars().take(120).collect();
+            return crate::resume::truncate_120(cleaned.trim()); // I0053
         }
     }
     String::new()
@@ -659,7 +691,7 @@ pub struct ResumeStats {
     pub turns: u32,
     /// The newest model an assistant row names. `None` = no assistant reply yet.
     pub model: Option<String>,
-    /// The newest message (a prompt or a reply's text), cleaned and cut to ~140 chars.
+    /// The newest message (a prompt or a reply's text), cleaned and cut like every row (truncate_120).
     pub last_message: Option<String>,
     pub size_bytes: u64,
 }
@@ -710,7 +742,7 @@ pub(crate) fn resume_stats_from_jsonl(text: &str) -> (u32, Option<String>, Optio
             _ => {}
         }
     }
-    (turns, model, last.map(|t| t.chars().take(140).collect()))
+    (turns, model, last.map(|t| crate::resume::truncate_120(&t)))
 }
 
 /// T1879: the Resume dialog's per-row stats. `items` = (the transcript's folder, session uuid). An
@@ -1100,7 +1132,7 @@ mod cwd_and_timestamp_tests {
         assert!(!worktree_project_dir_matches("C--Repo-projects-alpha", root, rel));
         // A DIFFERENT repo root ending with the same rel (the old D: checkout) → no match.
         assert!(!worktree_project_dir_matches(
-            "D--AI-Work-Lab-Fin-projects-alpha",
+            "D--mock-old-checkout-projects-alpha",
             root,
             rel
         ));

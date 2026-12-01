@@ -33,18 +33,13 @@ const realSink: AlertSink = (alert, tabId) => {
     // the backend's own answer (the UI driver's command, registered in every build): reading the
     // label through the window API would need a capability the app does not grant
     windowLabel: () =>
-      import("@tauri-apps/api/core")
-        .then(({ invoke }) => invoke<string | null>("ui_driver_window_label"))
+      import("@/lib/tauri")
+        .then(({ uiDriverWindowLabel }) => uiDriverWindowLabel())
         .then((label) => label || "main"),
     windowFocused: () => useWindowFocusStore.getState().focused,
     playSound: () => attentionSound.play("quota"),
     notify: (title, body, tab) => {
-      void import("@/lib/tauri")
-        .then(({ notifyPaneReady }) => notifyPaneReady(title, body, tab))
-        .catch((err) => console.warn("[notify_pane_ready] failed", err));
-      void import("@tauri-apps/api/window")
-        .then(({ getCurrentWindow, UserAttentionType }) => getCurrentWindow().requestUserAttention(UserAttentionType.Informational))
-        .catch(() => { /* outside Tauri */ });
+      void import("@/components/pane/use-pane-attention").then(({ sendToast }) => sendToast({ title, body, tabId: tab }));
     },
     dispatch: (detail) => window.dispatchEvent(new CustomEvent("lc-attention", { detail })),
   });

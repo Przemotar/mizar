@@ -18,6 +18,8 @@ import { isHiddenTool } from "./inline-tools";
 import { hookBlock, type HookBlock } from "./tool-result-extras";
 import { interruptMarkerOf } from "./interrupt-marker";
 import { isAsyncLaunchAck, type AgentOutcome } from "./subagent-list";
+import { clockOf } from "./session-changes";
+import { compactDuration } from "@/lib/pane-signal";
 
 /** The longest error text a row's stat carries (the name before it must still show in a narrow pane). */
 const STAT_MAX = 60;
@@ -305,7 +307,9 @@ const squash = (s: string) => s.replace(/\s+/g, " ").trim();
  * B250 A4: is the permission card on screen (its question and the rows it shows) asking about this
  * call? Matched by what the card draws: the file's name, the command's first line, the URL.
  */
-export function awaitsApproval(block: ToolBlock, permissionText: string | null | undefined): boolean {
+export function awaitsApproval(block: ToolBlock, permissionText: string | null | undefined, provenUseId?: string | null): boolean {
+  // B618: Claude Code named the call its prompt asks about (Mizar's mod): that call, no other
+  if (provenUseId && permissionText) return block.toolUseId === provenUseId && !block.result;
   if (!permissionText || block.result) return false;
   const hay = squash(permissionText);
   const kind = actionKind(block);
@@ -433,18 +437,6 @@ function resultObject(block: ToolBlock): Record<string, unknown> | null {
   }
 }
 
-/** Seconds as the operator reads them: `45s`, `12m`, `1h 15m`. */
-export function formatDelay(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds <= 0) return "0s";
-  const s = Math.round(seconds);
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  const rem = m % 60;
-  return rem ? `${h}h ${rem}m` : `${h}h`;
-}
-
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
 /** "in 45m (clamped from 2h) · reason" - the delay that will REALLY happen (Claude Code may clamp
@@ -459,8 +451,8 @@ export function wakeupSummary(input: Record<string, unknown>, res: Record<string
   const reason = str(input?.reason) || null;
   if (actual === null) return reason ?? "scheduled";
   const clamped =
-    res?.wasClamped === true && requested !== null && requested !== actual ? ` (clamped from ${formatDelay(requested)})` : "";
-  return `in ${formatDelay(actual)}${clamped}${reason ? ` · ${reason}` : ""}`;
+    res?.wasClamped === true && requested !== null && requested !== actual ? ` (clamped from ${compactDuration(requested * 1000)})` : "";
+  return `in ${compactDuration(actual * 1000)}${clamped}${reason ? ` · ${reason}` : ""}`;
 }
 
 /** "scheduled: Every 30 minutes · recurring" in Claude Code's own words; without them the cron
@@ -488,7 +480,7 @@ function scheduleTitle(block: ToolBlock): RowTitle | null {
     case "ScheduleWakeup": {
       const name = wakeupSummary(input, res);
       const at = num(res?.scheduledFor);
-      const when = at && at > 0 ? new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : null;
+      const when = at && at > 0 ? clockOf(at) : null;
       return { verb: "ScheduleWakeup", name, full: when ? `${name}\nClaude Code wakes this session at ${when}` : name };
     }
     case "CronCreate": {
@@ -1034,14 +1026,6 @@ export function formatDuration(ms: number | null): string {
   if (s < 60) return `${Math.round(s)} s`;
   const m = Math.floor(s / 60);
   return `${m}m ${Math.round(s - m * 60)}s`;
-}
-
-/** "12.4k" / "842" - the token scale of the mock. */
-export function formatTok(n: number): string {
-  const a = Math.abs(n);
-  if (a < 1000) return `${Math.round(n)}`;
-  if (a < 1_000_000) return `${(n / 1000).toFixed(1)}k`;
-  return `${(n / 1_000_000).toFixed(1)}M`;
 }
 
 interface ToolTimes {

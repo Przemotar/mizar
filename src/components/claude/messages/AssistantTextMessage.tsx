@@ -26,6 +26,8 @@ interface Props {
   timestamp?: number;
   /** B108: a reply still streaming (the live fragment) - no copy buttons for half a message. */
   live?: boolean;
+  /** B622: the record is a request Claude Code gave up on (`isApiErrorMessage`). */
+  apiError?: boolean;
 }
 
 const API_ERROR_MESSAGE_PREFIX = "API Error";
@@ -111,7 +113,7 @@ function CopyChip({ label, title, getText }: { label: ReactNode; title: string; 
   );
 }
 
-export function AssistantTextMessage({ text, addMargin, shouldShowDot, verbose, isSelected, timestamp, live = false }: Props) {
+export function AssistantTextMessage({ text, addMargin, shouldShowDot, verbose, isSelected, timestamp, live = false, apiError = false }: Props) {
 
   if (isEmptyMessageText(text)) return null;
 
@@ -162,7 +164,9 @@ export function AssistantTextMessage({ text, addMargin, shouldShowDot, verbose, 
       );
   }
 
-  if (startsWithApiErrorPrefix(text)) {
+  // B622: a record Claude Code marked as a request it gave up on is an error line whatever its words
+  // (a usage limit reads "You've hit your session limit · resets 6:10pm")
+  if (apiError || startsWithApiErrorPrefix(text)) {
     return <ApiErrorBlock text={text} verbose={verbose} />;
   }
 

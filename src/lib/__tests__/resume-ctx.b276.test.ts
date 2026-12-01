@@ -9,8 +9,8 @@ describe("B276 the row's context figure", () => {
   it("rounds like a row reads it", () => {
     expect(approxTokens(940)).toBe("~940");
     expect(approxTokens(412_003)).toBe("~412k");
-    expect(approxTokens(999_400)).toBe("~999k");
-    expect(approxTokens(999_600)).toBe("~1M");
+    expect(approxTokens(999_400)).toBe("~999.4k");
+    expect(approxTokens(999_960)).toBe("~1M");
     expect(approxTokens(1_240_000)).toBe("~1.2M");
   });
 
@@ -24,7 +24,7 @@ describe("B276 the row's context figure", () => {
   it("an unknown window shows the tokens and claims no share", () => {
     const c = resumeContext({ context_tokens: 61_500, model: "mystery-model" })!;
     expect(c.share).toBeNull();
-    expect(resumeContextText(c)).toBe("~62k context");
+    expect(resumeContextText(c)).toBe("~61.5k context");
     expect(c.title).toContain("no share is claimed");
   });
 

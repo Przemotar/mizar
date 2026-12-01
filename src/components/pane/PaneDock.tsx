@@ -17,9 +17,9 @@ import { useCcStatusStore } from "@/stores/ccStatusStore";
 import { useLoginStore } from "@/stores/loginStore";
 import { closeTabWithConfirm } from "@/lib/close-guard";
 import { restoreFromDock } from "@/lib/dock-flight";
-import { DOCK_STATE_LABEL, dockChipState, dockStateSince, formatElapsed } from "@/lib/pane-dock";
+import { DOCK_STATE_LABEL, dockChipState, dockStateSince } from "@/lib/pane-dock";
 import { lastReplyAt, seenAt, usePaneSignalStore } from "@/stores/paneSignalStore";
-import { cacheLine, formatAge, isUnseen, paneSignal } from "@/lib/pane-signal";
+import { cacheLine, isUnseen, paneSignal, compactDuration } from "@/lib/pane-signal";
 import { attentionState } from "@/lib/attention-state";
 import { usePaneWarmthStore } from "@/stores/paneWarmthStore";
 import { activityLine } from "@/lib/activity-line";
@@ -103,14 +103,14 @@ export function PaneDock({ sidebarHidden }: { sidebarHidden?: boolean } = {}) {
                 }
               }}
               title={`${title}
-${attention.label || DOCK_STATE_LABEL[state]}${since ? ` ${formatElapsed(now - since)}` : ""}${waitAge !== null ? `
+${attention.label || DOCK_STATE_LABEL[state]}${since ? ` ${compactDuration(now - since)}` : ""}${waitAge !== null ? `
 ${cacheLine(waitAge, signal.ttlMs)}` : ""}
 Click to restore to the grid (middle click closes it)`}
             >
               <span className={`lc-dot lc-dot--${state}`} aria-hidden />
               <span className="lc-dock-chip-agent">{tab.agentId}</span>
               {word && <span className="lc-dock-chip-state">{word}</span>}
-              {showAge && waitAge !== null && <span className="lc-dock-chip-age" data-testid="dock-chip-age">{formatAge(waitAge)}</span>}
+              {showAge && waitAge !== null && <span className="lc-dock-chip-age" data-testid="dock-chip-age">{compactDuration(waitAge)}</span>}
               {act && <span className="lc-dock-chip-div" aria-hidden />}
               {act && <ActivityLineText line={act} className="lc-dock-chip-act" testId="dock-chip-act" />}
             </button>

@@ -35,7 +35,7 @@ import type { Tab } from "@/stores/tabsStore";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { useQueueStore } from "@/stores/queueStore";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
-import { resetStoresBetweenTests } from "@/test-utils/reset-stores";
+import { resetStoresBetweenTests } from "@/__tests__/helpers/reset-stores";
 
 resetStoresBetweenTests(usePaneActivityStore, useQueueStore, useAttachmentsStore);
 afterEach(cleanup);

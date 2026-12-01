@@ -32,6 +32,8 @@ pub(crate) fn check_openable(path: &str) -> Result<(), String> {
 
 /// B46: open an existing absolute FOLDER in the system file manager. ShellExecute's "open" on a
 /// folder is Explorer's double click; `open` on macOS shows it in Finder.
+/// SEC D (security review 2026-11-27, D0028): on macOS `open` on a bundle folder (`A.app`) LAUNCHES
+/// it, so a bundle is revealed (selected in Finder) instead.
 pub(crate) fn open_dir_with_os(dir: &Path) -> Result<(), String> {
     crate::path::refuse_remote_path(&dir.to_string_lossy())?;
     if !dir.is_absolute() {
@@ -40,49 +42,58 @@ pub(crate) fn open_dir_with_os(dir: &Path) -> Result<(), String> {
     if !dir.is_dir() {
         return Err(format!("Not a folder: {}", dir.display()));
     }
+    if cfg!(target_os = "macos") && is_mac_bundle(&dir.to_string_lossy()) {
+        return reveal_with_os(&dir.to_string_lossy());
+    }
     open_with_os(&dir.to_string_lossy())
 }
 
-/// B273: file types the OS would RUN rather than show. "Open in default app" on a file a model
-/// wrote must never execute it; such a file is revealed in its folder instead. Windows types are
-/// what ShellExecute's "open" executes or installs; macOS types are what `open` launches.
-const WINDOWS_EXECUTABLE: &[&str] = &[
-    "exe",
-    "bat",
-    "cmd",
-    "com",
-    "scr",
-    "ps1",
-    "psm1",
-    "vbs",
-    "vbe",
-    "js",
-    "jse",
-    "wsf",
-    "wsh",
-    "ws",
-    "msi",
-    "msp",
-    "lnk",
-    "url",
-    "hta",
-    "cpl",
-    "reg",
-    "pif",
-    "appref-ms",
-    "msc",
-    "jar",
-    "chm",
-    "scf",
-];
-const MAC_EXECUTABLE: &[&str] = &[
-    "app", "command", "tool", "sh", "pkg", "mpkg", "terminal", "workflow", "action", "jar",
+/// SEC D: folder types macOS treats as one launchable or installable item.
+const MAC_BUNDLES: &[&str] = &[
+    "app",
+    "bundle",
+    "framework",
+    "plugin",
+    "kext",
+    "pkg",
+    "mpkg",
+    "workflow",
+    "action",
+    "prefpane",
+    "saver",
+    "qlgenerator",
+    "appex",
+    "xpc",
+    "systemextension",
+    "mdimporter",
+    "service",
 ];
 
-/// Does opening `path` with the default app run it? `windows` picks the OS's list so the
-/// classifier is testable on either OS. Windows drops trailing dots and spaces from a name
-/// (`a.exe.` opens `a.exe`), so they are dropped here too; the match ignores case.
-pub(crate) fn is_executable_type_for(path: &str, windows: bool) -> bool {
+/// Is `path` (a folder) a macOS bundle? The extension decides, case-insensitive, a trailing slash
+/// allowed.
+pub(crate) fn is_mac_bundle(path: &str) -> bool {
+    extension_of(path, false).is_some_and(|e| MAC_BUNDLES.contains(&e.as_str()))
+}
+
+/// SEC D (security review 2026-11-27, D0028; B273 before it): "Open in default app" hands a file a
+/// model may have written to the OS. A list of what the OS would RUN always missed some (`.py` ran
+/// through an installed Python), so only types that are shown, never run, open directly: documents,
+/// images, plain text and media. Everything else - code, scripts, programs, archives, unknown or no
+/// extension - is revealed in its folder, selected, and nothing is run.
+const OPENS_DIRECTLY: &[&str] = &[
+    // documents (no macro-enabled Office types: .docm / .xlsm / .pptm are revealed)
+    "pdf", "docx", "doc", "xlsx", "xls", "pptx", "ppt", "odt", "ods", "odp", "rtf", "epub", "html", "htm",
+    // plain text
+    "md", "markdown", "txt", "json", "jsonl", "csv", "tsv", "log", "yaml", "yml", "toml", "xml",
+    // images
+    "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "ico", "tif", "tiff", "heic", "avif",
+    // media
+    "mp4", "webm", "mov", "m4v", "mkv", "mp3", "wav", "m4a", "ogg", "flac",
+];
+
+/// The lower-case extension of the last path segment. Windows drops trailing dots and spaces from
+/// a name (`a.exe.` opens `a.exe`), so they are dropped here too.
+fn extension_of(path: &str, windows: bool) -> Option<String> {
     let trimmed = path.trim().trim_end_matches(['/', '\\']);
     let name = trimmed.rsplit(['/', '\\']).next().unwrap_or("");
     let name = if windows {
@@ -90,35 +101,36 @@ pub(crate) fn is_executable_type_for(path: &str, windows: bool) -> bool {
     } else {
         name
     };
-    let Some((_, ext)) = name.rsplit_once('.') else {
-        return false;
-    };
-    let ext = ext.to_ascii_lowercase();
-    let list = if windows {
-        WINDOWS_EXECUTABLE
-    } else {
-        MAC_EXECUTABLE
-    };
-    list.contains(&ext.as_str())
+    let (stem, ext) = name.rsplit_once('.')?;
+    (!stem.is_empty() || !ext.is_empty()).then(|| ext.to_ascii_lowercase())
 }
 
-/// Open `path` with the OS default application for its type. An executable type is never run: its
-/// folder opens instead, and the returned message says so.
+/// Does "Open in default app" hand `path` to the OS (a type that is shown, never run)? `windows`
+/// picks the OS's name rules so the classifier is testable on either OS.
+pub(crate) fn opens_directly_for(path: &str, windows: bool) -> bool {
+    extension_of(path, windows).is_some_and(|e| OPENS_DIRECTLY.contains(&e.as_str()))
+}
+
+/// Open `path` with the OS default application for its type - only a document, an image, plain
+/// text or media; any other file is revealed in its folder (selected) and the message says so. A
+/// folder opens in the file manager (a macOS bundle is revealed: `open_dir_with_os`).
 #[tauri::command]
 pub(crate) async fn open_in_default_app(path: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let trimmed = path.trim();
         crate::path::refuse_remote_path(trimmed)?;
-        if is_executable_type_for(trimmed, cfg!(windows)) && Path::new(trimmed).exists() {
-            let parent = Path::new(trimmed.trim_end_matches(['/', '\\']))
-                .parent()
-                .ok_or_else(|| format!("No folder to show for {trimmed}"))?;
-            open_dir_with_os(parent)?;
-            return Err(format!(
-                "{trimmed} is a program or script, so it was not run; its folder was opened instead."
-            ));
+        let p = Path::new(trimmed);
+        if p.is_absolute() && p.is_dir() {
+            return open_dir_with_os(p);
         }
         check_openable(&path)?;
+        if !opens_directly_for(trimmed, cfg!(windows)) {
+            reveal_with_os(trimmed)?;
+            let name = trimmed.rsplit(['/', '\\']).next().unwrap_or(trimmed);
+            return Err(format!(
+                "{name} is not a document, image or plain text, so it was not opened; it is shown in its folder instead."
+            ));
+        }
         open_with_os(trimmed)
     })
     .await
@@ -331,44 +343,63 @@ mod tests {
     }
 
     #[test]
-    fn b273_executable_types_are_classified_per_os() {
-        for bad in [
-            "C:\\x\\a.exe",
-            "C:\\x\\a.EXE",
-            "C:\\x\\a.exe.",
-            "C:\\x\\a.exe . ",
-            "C:/x/run.bat",
-            "C:\\x\\s.ps1",
-            "C:\\x\\l.lnk",
-            "C:\\x\\i.msi",
-            "C:\\x\\a.appref-ms",
-            "C:\\x\\h.hta",
-        ] {
-            assert!(is_executable_type_for(bad, true), "windows: {bad:?}");
-        }
-        for bad in [
-            "/opt/x/A.app",
-            "/opt/x/A.app/",
-            "/opt/x/run.command",
-            "/opt/x/s.sh",
-            "/opt/x/i.pkg",
-            "/opt/x/t.terminal",
-            "/opt/x/w.workflow",
-            "/opt/x/t.tool",
-        ] {
-            assert!(is_executable_type_for(bad, false), "mac: {bad:?}");
-        }
+    fn sec_d_only_documents_images_plain_text_and_media_open_directly() {
         for ok in [
             "C:\\x\\a.md",
-            "C:\\x\\page.html",
-            "C:\\x\\noext",
-            "C:\\exe\\a.txt",
+            "C:\\x\\page.HTML",
+            "C:\\x\\notes.txt",
+            "C:\\x\\data.json",
             "C:\\x\\a.pdf",
+            "C:\\x\\shot.png",
+            "C:\\x\\clip.mp4",
+            "C:\\x\\a.md. ",
         ] {
-            assert!(!is_executable_type_for(ok, true), "windows: {ok:?}");
+            assert!(opens_directly_for(ok, true), "windows: {ok:?}");
         }
-        for ok in ["/opt/x/a.md", "/opt/x/a.js", "/opt/app/readme", "/opt/x/a.png"] {
-            assert!(!is_executable_type_for(ok, false), "mac: {ok:?}");
+        for ok in ["/opt/x/a.md", "/opt/x/a.svg", "/opt/x/r.docx"] {
+            assert!(opens_directly_for(ok, false), "mac: {ok:?}");
+        }
+        // code, scripts, programs, archives, macro documents, no extension: revealed, never opened
+        for no in [
+            "C:\\x\\run.py",
+            "C:\\x\\a.exe",
+            "C:\\x\\a.exe.",
+            "C:\\x\\s.ps1",
+            "C:\\x\\l.lnk",
+            "C:\\x\\app.js",
+            "C:\\x\\b.bat",
+            "C:\\x\\m.docm",
+            "C:\\x\\z.zip",
+            "C:\\x\\noext",
+            "C:\\x\\.env",
+        ] {
+            assert!(!opens_directly_for(no, true), "windows: {no:?}");
+        }
+        for no in [
+            "/opt/x/A.app",
+            "/opt/x/s.sh",
+            "/opt/x/run.command",
+            "/opt/x/i.pkg",
+            "/opt/x/t.rb",
+            "/opt/x/readme",
+        ] {
+            assert!(!opens_directly_for(no, false), "mac: {no:?}");
+        }
+    }
+
+    #[test]
+    fn sec_d_a_macos_bundle_folder_is_revealed_not_launched() {
+        for b in [
+            "/opt/x/A.app",
+            "/opt/x/A.APP/",
+            "/opt/x/i.pkg",
+            "/opt/x/w.workflow",
+            "/opt/x/P.prefPane",
+        ] {
+            assert!(is_mac_bundle(b), "{b:?}");
+        }
+        for f in ["/opt/x/folder", "/opt/x/my.project", "/opt/app/sub"] {
+            assert!(!is_mac_bundle(f), "{f:?}");
         }
     }
 

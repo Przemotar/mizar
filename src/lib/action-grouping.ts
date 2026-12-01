@@ -4,8 +4,6 @@
 import { fileDiffOf } from "@/lib/new-diff";
 import { SEND_USER_FILE } from "./sent-files";
 import type { RenderedMessage, RenderedBlock } from "./claude-session";
-import { summarizeBashEditDiff } from "./bash-edit-diff";
-import { parseBashWrittenPaths } from "./bash-written-paths";
 import { isHiddenTool } from "./inline-tools";
 
 export type RenderUnit =
@@ -35,30 +33,6 @@ export interface DiffStats {
   removed: number;
 }
 
-/**
- * s804: how much a `Read` row weighs, so a "Read 4 files" group shows which was the 200 KB one. The
- * SIZE OF WHAT WAS READ (the result), not a `stat`: no filesystem round-trip, and right for an
- * `offset` / `limit` read; `FileReadToolUI` prints the same figure. `null` when nothing truthful can
- * be shown: another tool, an error, a running call, or a summary result (image / PDF / notebook).
- */
-export function readResultBytes(
-  toolName: string,
-  result?: { content: string | unknown[]; isError: boolean },
-): number | null {
-  if (toolName !== "Read" || !result || result.isError) return null;
-  if (typeof result.content !== "string") return null;
-  const trimmed = result.content.trim();
-  if (!trimmed) return null;
-  if (
-    trimmed.startsWith("Read image") ||
-    trimmed.startsWith("Read PDF") ||
-    /^Read \d+ cells/.test(trimmed)
-  ) {
-    return null;
-  }
-  return new TextEncoder().encode(result.content).length;
-}
-
 /** A tool name -> its action category, for the "Created N, edited M, ..." header. */
 export function categorizeToolForCount(toolName: string): ToolCategory {
   switch (toolName) {
@@ -86,92 +60,6 @@ export function categorizeToolForCount(toolName: string): ToolCategory {
   }
 }
 
-/** The aggregated header of a group (tool items only), as Claude Desktop words it: "Created a
- *  file, edited 3 files, read a file, ran 9 commands". */
-export function buildSemanticHeader(items: GroupItem[]): string {
-  const toolItems = items.filter((it): it is Extract<GroupItem, { kind: "tool" }> => it.kind === "tool");
-  if (toolItems.length === 0) return "No actions";
-
-  const counts = new Map<ToolCategory, number>();
-  for (const item of toolItems) {
-    const cat = categorizeToolForCount(item.block.toolName);
-    counts.set(cat, (counts.get(cat) ?? 0) + 1);
-  }
-  // s835: files a Bash command edited count as edits, deduped against the paths the group's Edit
-  // calls claimed (one file, not two).
-  const bashEdited = bashEditedPathsInGroup(toolItems);
-  if (bashEdited.size > 0) {
-    const alreadyCounted = new Set<string>();
-    for (const item of toolItems) {
-      if (categorizeToolForCount(item.block.toolName) !== "edit") continue;
-      const p = item.block.input?.file_path;
-      if (typeof p === "string" && p) alreadyCounted.add(p);
-    }
-    const extra = [...bashEdited].filter((p) => !alreadyCounted.has(p)).length;
-    if (extra > 0) counts.set("edit", (counts.get("edit") ?? 0) + extra);
-  }
-
-  const parts: string[] = [];
-  // Order matters for natural reading
-  const order: ToolCategory[] = [
-    "create",
-    "edit",
-    "read",
-    "command",
-    "search",
-    "browse",
-    "delegate",
-    "other",
-  ];
-  // T1759: never a generic "used" - an uncategorised tool is named.
-  const otherNames = [
-    ...new Set(
-      toolItems
-        .filter((it) => categorizeToolForCount(it.block.toolName) === "other")
-        .map((it) => it.block.toolName.trim())
-        .filter(Boolean),
-    ),
-  ];
-  for (const cat of order) {
-    const n = counts.get(cat);
-    if (!n) continue;
-    parts.push(cat === "other" ? formatOtherPhrase(otherNames, n) : formatCategoryPhrase(cat, n));
-  }
-  return parts.join(", ");
-}
-
-/** The "other" bucket, named: one distinct tool -> its name; several -> the names, then a count. */
-function formatOtherPhrase(names: string[], n: number): string {
-  if (names.length === 0) return n === 1 ? "Used a tool" : `Used ${n} tools`;
-  if (names.length === 1) return n === 1 ? names[0]! : `${names[0]!} x${n}`;
-  if (names.length === 2) return `${names[0]!}, ${names[1]!}`;
-  return `${names[0]!}, ${names[1]!} +${names.length - 2} more`;
-}
-
-function formatCategoryPhrase(cat: ToolCategory, n: number): string {
-  // English-style phrasing matching Claude Desktop UX.
-  // Singular: "a file" / "a command", plural: "N files" / "N commands".
-  const singular = n === 1;
-  switch (cat) {
-    case "create":
-      return singular ? "Created a file" : `Created ${n} files`;
-    case "edit":
-      return singular ? "Edited a file" : `Edited ${n} files`;
-    case "read":
-      return singular ? "Read a file" : `Read ${n} files`;
-    case "command":
-      return singular ? "Ran a command" : `Ran ${n} commands`;
-    case "search":
-      return singular ? "Searched code" : `Searched code ${n} times`;
-    case "browse":
-      return singular ? "Browsed the web" : `Browsed the web ${n} times`;
-    case "delegate":
-      return singular ? "Delegated to a subagent" : `Delegated to ${n} sub-agents`;
-    case "other":
-      return singular ? "Used a tool" : `Used ${n} tools`;
-  }
-}
-
 /** `+added -removed` line counts of an Edit / Write input; null when the shape does not match. */
 export function computeEditDiffStats(
   toolName: string,
@@ -183,41 +71,6 @@ export function computeEditDiffStats(
   if (!["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(toolName)) return null;
   const d = fileDiffOf(toolName, input);
   return d ? { added: d.added, removed: d.removed } : { added: 0, removed: 0 };
-}
-
-/** The group's diff stats: the sum of its edit / write deltas (tool items only). */
-export function aggregateGroupDiffStats(items: GroupItem[]): DiffStats {
-  let added = 0;
-  let removed = 0;
-  for (const item of items) {
-    if (item.kind !== "tool") continue;
-    const stats = computeEditDiffStats(item.block.toolName, item.block.input);
-    if (stats) {
-      added += stats.added;
-      removed += stats.removed;
-    }
-    // s835: lines a Bash command changed count too, per TOOL CALL (what the +/- pair means).
-    const bash = summarizeBashEditDiff(item.block.result?.meta);
-    if (bash) {
-      added += bash.added;
-      removed += bash.removed;
-    }
-  }
-  return { added, removed };
-}
-
-/** Every path a Bash call in this group reported editing - from CC's diff payload when it exists,
- *  and from the COMMAND itself for the unambiguous write shapes (s836 point 4, decision 2a). */
-function bashEditedPathsInGroup(items: Array<Extract<GroupItem, { kind: "tool" }>>): Set<string> {
-  const paths = new Set<string>();
-  for (const item of items) {
-    const bash = summarizeBashEditDiff(item.block.result?.meta);
-    if (bash) for (const f of bash.files) paths.add(f.path);
-    if (item.block.toolName === "Bash" && typeof item.block.input?.command === "string") {
-      for (const p of parseBashWrittenPaths(item.block.input.command)) paths.add(p);
-    }
-  }
-  return paths;
 }
 
 /**

@@ -1,14 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  DOT_GLYPH,
-  activityColumn,
-  formatElapsedClock,
-  formatTokensBare,
-  modelFamily,
-  subagentDot,
-  subagentHeader,
-  WRITING_WINDOW_MS,
-} from "@/lib/subagent-row";
+import { DOT_GLYPH, activityColumn, formatElapsedClock, modelFamily, subagentDot, WRITING_WINDOW_MS } from "@/lib/subagent-row";
 
 // s836 point 10 (owner chose variant A; the timer precision is his 16:07 addendum).
 
@@ -69,14 +60,6 @@ describe("model family, tokens, activity, header", () => {
     expect(modelFamily(null)).toBeNull();
   });
 
-  it("tokens are bare - no 'tok' suffix, k / M scaling", () => {
-    expect(formatTokensBare(248_800)).toBe("248.8k");
-    expect(formatTokensBare(41_200)).toBe("41.2k");
-    expect(formatTokensBare(950)).toBe("950");
-    expect(formatTokensBare(2_400_000)).toBe("2.4M");
-    expect(formatTokensBare(null)).toBe("");
-  });
-
   it("the activity column: the last tool while running, the run's size when finished", () => {
     expect(activityColumn({ finished: false, lastAction: "Bash pnpm vitest run" })).toBe(
       "Bash pnpm vitest run",
@@ -87,8 +70,4 @@ describe("model family, tokens, activity, header", () => {
     expect(activityColumn({ finished: false })).toBeNull();
   });
 
-  it("the header counts instead of naming its plumbing", () => {
-    expect(subagentHeader(1, 2)).toBe("SUBAGENTS · 1 running · 2 finished");
-    expect(subagentHeader(3, 0)).toBe("SUBAGENTS · 3 running");
-  });
 });

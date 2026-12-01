@@ -108,7 +108,13 @@ vi.mock("@/lib/tauri", async (orig) => ({
   ptyResize: async (id: string, cols: number, rows: number) => {
     resized.push([id, cols, rows]);
   },
+  // 67475043: the window is opened (or focused) by Rust's one opener
+  openAuxWindow: async (label: string, url: string) => {
+    opened.push([label, url]);
+    return label;
+  },
 }));
+const opened: Array<[string, string]> = [];
 const resized: Array<[string, number, number]> = [];
 
 const emitted: Array<[string, unknown]> = [];
@@ -130,30 +136,8 @@ vi.mock("@tauri-apps/api/window", () => ({
   },
 }));
 
-const setFocus = vi.fn(async () => {});
-let existingWindow: unknown = null;
-const created: Array<{ label: string; options: Record<string, unknown> }> = [];
-vi.mock("@tauri-apps/api/webviewWindow", () => ({
-  WebviewWindow: class {
-    static async getByLabel() {
-      return existingWindow;
-    }
-    constructor(label: string, options: Record<string, unknown>) {
-      created.push({ label, options });
-    }
-    once(event: string, cb: () => void) {
-      if (event === "tauri://created") setTimeout(cb, 0);
-      return Promise.resolve(() => {});
-    }
-  },
-}));
-
 import { PtyDebugWindow, resolveThemeColor } from "@/routes/PtyDebugWindow";
-import {
-  openPtyDebugWindow,
-  ptyDebugWindowLabel,
-  ptyDebugWindowUrl,
-} from "@/lib/ptydebug-window";
+import { openPtyDebugWindow } from "@/lib/ptydebug-window";
 
 beforeEach(() => {
   writes.length = 0;
@@ -162,14 +146,12 @@ beforeEach(() => {
   sentKeys.length = 0;
   resized.length = 0;
   emitted.length = 0;
-  created.length = 0;
+  opened.length = 0;
   keyHandler = null;
   lastTerm = null;
   emit = null;
   webglThrows = false;
-  existingWindow = null;
   setSize.mockClear();
-  setFocus.mockClear();
 });
 afterEach(cleanup);
 
@@ -303,28 +285,10 @@ describe("resolveThemeColor — the terminal follows the active theme", () => {
 });
 
 describe("openPtyDebugWindow — one window per session", () => {
-  it("labels under the `detached_` prefix the capability file scopes permissions to", () => {
-    // `src-tauri/capabilities/default.json` grants window permissions to ["main", "detached_*"];
-    // a window labelled anything else comes up with no permissions and renders blank.
-    expect(ptyDebugWindowLabel("a81a5451-7232-7635")).toBe("detached_ptydebug_a81a5451_7232_7635");
-  });
-
-  it("routes via a QUERY param — a `#fragment` is mangled inside WebviewUrl::App (s672)", () => {
-    expect(ptyDebugWindowUrl("sess-1")).toBe("index.html?ptydebug=sess-1");
-  });
-
-  it("creates the window on the first call", async () => {
+  it("asks the one opener for the session's window (it focuses an open one)", async () => {
     const label = await openPtyDebugWindow("sess-1");
     expect(label).toBe("detached_ptydebug_sess_1");
-    expect(created).toHaveLength(1);
-    expect(created[0].options.url).toBe("index.html?ptydebug=sess-1");
-  });
-
-  it("FOCUSES an existing window instead of opening a second one", async () => {
-    existingWindow = { setFocus };
-    await openPtyDebugWindow("sess-1");
-    expect(setFocus).toHaveBeenCalledTimes(1);
-    expect(created).toHaveLength(0);
+    expect(opened).toEqual([["detached_ptydebug_sess_1", "index.html?ptydebug=sess-1"]]);
   });
 });
 

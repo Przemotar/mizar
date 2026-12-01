@@ -1,6 +1,7 @@
+import { openResumePicker } from "@/components/session/ResumeModal";
 import { projectStatus } from "@/lib/refusal";
 import { useColorOverrides, useProjectFileStore } from "@/stores/projectFileStore";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { useCcStatusStore } from "@/stores/ccStatusStore";
 import { useTabsStore } from "@/stores/tabsStore";
@@ -9,7 +10,9 @@ import { resolveProjectColor, orderProjects } from "@/lib/project-prefs";
 import { ChevronRight, Lock, Plus, SlidersVertical } from "lucide-react";
 import { clsx } from "clsx";
 import { ResumeList } from "../session/ResumeList";
-import { BackgroundSessions } from "../session/BackgroundSessions";
+import { useDetachedSessionsPoll, useDetachedSessionsStore } from "@/stores/detachedSessionsStore";
+import { detachedRows } from "@/lib/detached-rows";
+import { paneSessionIds } from "@/lib/background-sessions";
 import { ProjectRowMenu } from "./ProjectRowMenu";
 import { QuietMark } from "./QuietMark";
 import { StarNudge } from "./StarNudge";
@@ -24,13 +27,16 @@ import { ProjectSettingsDialog } from "../modals/ProjectSettingsDialog";
 // shows the skeleton immediately; the chunk + IPC load asynchronously instead of
 // blocking the sidebar render.
 import { readAgentExtras, type AgentExtended } from "@/lib/agent-extras";
-import { createWorktreeForAgent, spawnSession } from "@/lib/tauri";
+import { cleanupWorktree, createWorktreeForAgent, spawnSession } from "@/lib/tauri";
+import { notifyNotice } from "@/components/pane/use-pane-attention";
+import { cleanupNote, runSetupForTab, worktreeSetupOf } from "@/lib/worktree-setup";
 import { AddProjectDialog } from "../modals/AddProjectDialog";
 import { afterProjectAdded } from "@/lib/project-added";
 import { useNewProjectsStore } from "@/stores/newProjectsStore";
 import { NewEmptyProjectDialog } from "../modals/NewEmptyProjectDialog";
 import { WakeupBadge } from "../pane/WakeupChip";
-import { SessionRowList, useSessionRows } from "./SidebarSessions";
+import { useSessionRows } from "./SidebarSessions";
+import { SessionInbox } from "./SessionInbox";
 import { ProjectsAddButton } from "./ProjectsAddButton";
 import { CloneRows } from "./CloneRows";
 import { useClonesStore } from "@/stores/clonesStore";
@@ -90,6 +96,20 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
   }, [lastNew, agentIdsKey]);
   // B129 (owner 2026-10-12, the maintainer's pick of three layouts: "Sessions"): the open sessions lead the panel.
   const sessionRows = useSessionRows();
+  // mizar-running-list (his pick 27.11, C): the sessions no pane shows join the Inbox's groups
+  useDetachedSessionsPoll();
+  const hosted = useDetachedSessionsStore((s) => s.hosted);
+  const machine = useDetachedSessionsStore((s) => s.machine);
+  const detachedRead = useDetachedSessionsStore((s) => s.read);
+  const paneIdsKey = useTabsStore((s) => paneSessionIds(s.tabs).sort().join(","));
+  // a pane's session id arrives after its spawn: read the last-message lines for it at once
+  useEffect(() => {
+    if (paneIdsKey) void useDetachedSessionsStore.getState().refresh();
+  }, [paneIdsKey]);
+  const detached = useMemo(
+    () => (detachedRead ? detachedRows(hosted, machine, new Set(paneIdsKey ? paneIdsKey.split(",") : [])) : []),
+    [detachedRead, hosted, machine, paneIdsKey],
+  );
 
   // V1-c (s849): the empty state's "Add a project" buttons open the SAME dialogs the sidebar owns.
   useEffect(() => {
@@ -177,11 +197,23 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
     void (async () => {
       try {
         const path = await createWorktreeForAgent(agentId, branchName);
+        // B634: the project's setup command runs in the new worktree first (its output in the
+        // overlay); a failed one waits for his choice - start anyway, or remove the worktree
+        const setup = worktreeSetupOf(agentId);
+        if (setup.command.trim()) {
+          const choice = await runSetupForTab(placeholderId, path, setup.command);
+          if (choice === "remove") {
+            const note = await cleanupWorktree(path).then(cleanupNote, (e: unknown) => String(e));
+            if (note) notifyNotice({ event: "error", title: `${agentLabel}: worktree`, body: note, projectId: agentId });
+            void useTabsStore.getState().closeTab(placeholderId);
+            return;
+          }
+        }
         // s804: the two steps take visibly different times and fail for different reasons, so the
         // overlay names the one it is actually in rather than one word for the whole wait.
         useTabsStore.setState((s) => ({
           tabs: s.tabs.map((t) =>
-            t.tabId === placeholderId ? { ...t, spawnPhase: "session" as const } : t,
+            t.tabId === placeholderId ? { ...t, spawnPhase: "session" as const, spawnSetup: undefined } : t,
           ),
         }));
         const session = await spawnSession(agentId, { working_dir_override: path });
@@ -256,18 +288,23 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
       {loading && <div className="lc-sidebar-msg">Loading…</div>}
       {error && <div className="lc-sidebar-msg is-error">Error: {error}</div>}
       {/* B129 / B155: every open session, in grid order, always at the top; scrolls from the 7th. */}
-      {sessionRows.length > 0 && (
+      {sessionRows.length + detached.length > 0 && (
         <section className="lc-sb-open" data-testid="sidebar-open-sessions">
-          <div className="lc-sb-head">
-            <span className="label-eyebrow">Open sessions</span>
-            {showCount && (
-              <span className={clsx("lc-sb-count", atLimit && "is-full")} data-testid="open-count" title={atLimit ? limitWhy : `${capacity} sessions open`}>
-                {capacity}
-              </span>
-            )}
-          </div>
+          {/* B628 (his pick 2026-11-24, variant 2): the open sessions as an inbox - came back to
+              you, working (folded), seen, then settled (D0033: only Settle). */}
           <div className="lc-sb-open-list" data-testid="sidebar-open-list">
-            <SessionRowList rows={sessionRows} color={identityColor} />
+            <SessionInbox
+              rows={sessionRows}
+              detached={detached}
+              color={identityColor}
+              headExtra={
+                showCount && (
+                  <span className={clsx("lc-sb-count", atLimit && "is-full")} data-testid="open-count" title={atLimit ? limitWhy : `${capacity} sessions open`}>
+                    {capacity}
+                  </span>
+                )
+              }
+            />
           </div>
         </section>
       )}
@@ -398,6 +435,9 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
           label={rowMenu.label}
           onClose={() => setRowMenu(null)}
           onSettings={() => setShowProjectSettings(true)}
+          onPastSessions={() =>
+            openResumePicker(rowMenu.id)
+          }
           onRemove={() => {
             const target = { id: rowMenu.id, label: rowMenu.label };
             void removeProjectAfterConfirm(target).then(setRowMenuError);
@@ -410,8 +450,8 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
         </div>
       )}
 
-      {/* T1872: sessions a session host kept alive that no pane shows - End / Open. */}
-      <BackgroundSessions />
+      {/* T1872's Running in background and B459's Elsewhere on this machine are Inbox rows now
+          (mizar-running-list, his pick 27.11: one list on top, not under the projects). */}
       {/* B155 (A4): Recent - three one-line rows (project, title, age or "running"), then "All N ›". */}
       <section className="lc-sb-recent" data-testid="sidebar-recent">
         <ResumeList

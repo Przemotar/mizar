@@ -1,23 +1,23 @@
 # surface: permission-dangerous-rm
 # parser: parseAuqMenu (src/lib/pty-auq.ts) — CC's permission prompt raised for a subagent's Bash call, with CC's own danger line
 # cc-version: unknown
-# captured: s850 20:27 — transcribed row for row from the owner's screenshot of the raw terminal (results/2026-09-23-owner-screenshots-s850/dangerous-rm-prompt-card.png); the rule and the title row sat above the 21-row viewport and are taken from the task text (T1853); the command's rows ABOVE the viewport are not reproduced (the first command row here is the first one on screen), and nothing is a byte capture; home directory and repository names anonymised
+# captured: s850 20:27 — transcribed row for row from a screenshot of the raw terminal (not kept in the tree); the rule and the title row sat above the 21-row viewport and are taken from the task text (T1853); the command's rows ABOVE the viewport are not reproduced (the first command row here is the first one on screen), and nothing is a byte capture; home directory, repository and project names anonymised (2026-11-27: the last private name replaced)
 # anchors: Do you want to proceed? | Esc to cancel
 # expect: source permission, 2 options (Yes / No, no "Chat about this"), the title's agent, the command rows, the description and the danger line
 ---
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  Bash command · from the ui-worker agent
 
-     atchpad/backup/agents-config.yaml C:/Users/dev/AppData/Local/Temp/claude/C--work-repo/591329
+     atchpad/backup/agents-config.yaml C:/Accts/dev/AppData/Local/Temp/claude/C--work-repo/591329
      23-d0e6-4333-ae1b-4cb1bdd4ed50/scratchpad/backup/spawned-sessions.json
-     C:/Users/dev/AppData/Roaming/com.tarkowski.claude-launcher-audit/; echo restored=$?; cp C:/Users/dev/AppD
+     C:/Accts/dev/AppData/Roaming/com.tarkowski.claude-launcher-audit/; echo restored=$?; cp C:/Accts/dev/AppD
      ata/Local/Temp/claude/C--work-repo/59132923-d0e6-4333-ae1b-4cb1bdd4ed50/scratchpad/f2.png
-     C:/work/.claude/worktrees/agent-a52662a931d6c5273/agents/demo/tools/site/src/assets/showcase
-     /launcher-multi-dark.png; cp C:/Users/dev/AppData/Local/Temp/claude/C--work-repo/59132923-d0
-     e6-4333-ae1b-4cb1bdd4ed50/scratchpad/f-pane.png C:/work/.claude/worktrees/agent-a52662a931d6c5273/agents
-     /demo/tools/site/src/assets/showcase/launcher-pane-live-dark.png; ls -la C:/work/.claude/worktr
-     ees/agent-a52662a931d6c5273/agents/demo/tools/site/src/assets/showcase/launcher-multi-dark.png
-     C:/work/.claude/worktrees/agent-a52662a931d6c5273/agents/demo/tools/site/src/assets/showcas
+     C:/work/.claude/worktrees/agent-f0e1d2c3b4a596877/agents/demo/tools/demo-site-web/src/assets/showcase
+     /launcher-multi-dark.png; cp C:/Accts/dev/AppData/Local/Temp/claude/C--work-repo/59132923-d0
+     e6-4333-ae1b-4cb1bdd4ed50/scratchpad/f-pane.png C:/work/.claude/worktrees/agent-f0e1d2c3b4a596877/agents
+     /demo/tools/demo-site-web/src/assets/showcase/launcher-pane-live-dark.png; ls -la C:/work/.claude/worktr
+     ees/agent-f0e1d2c3b4a596877/agents/demo/tools/demo-site-web/src/assets/showcase/launcher-multi-dark.png
+     C:/work/.claude/worktrees/agent-f0e1d2c3b4a596877/agents/demo/tools/demo-site-web/src/assets/showcas
      e/launcher-pane-live-dark.png; rm -rf C:/demo; echo demo_removed=$?
    Stop my pid, restore config, copy captures, clean up
 

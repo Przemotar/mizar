@@ -20,7 +20,6 @@ vi.mock("@tauri-apps/api/core", () => ({
 import { Markdown } from "@/components/claude/Markdown";
 import { useTabsStore } from "@/stores/tabsStore";
 import { __resetPathLinkCacheForTests } from "@/lib/path-link-check";
-import { FileNameTarget } from "@/components/claude/tools/action-labels";
 import { previewTab, type FilePreviewDetail } from "@/lib/file-preview-origin";
 import { getSessionCwd, noteSessionCwd, resetSessionCwds } from "@/lib/session-cwd";
 import type { Tab } from "@/stores/tabsStore";
@@ -85,11 +84,6 @@ describe("T1808 - a file link resolves in the pane it was clicked in", () => {
     expect(getSessionCwd(target?.tabId)).toBe(B.session!.working_dir);
   });
 
-  it("the file-name link on a tool row carries its pane too", () => {
-    twoPanes(<FileNameTarget path="tool/server.py" label="server.py" />);
-    fireEvent.click(screen.getByTestId("file-name-target"));
-    expect(seen[0]).toEqual({ path: "tool/server.py", tabId: B.tabId });
-  });
 
   it("an opener outside any pane still falls back to the active tab", () => {
     expect(previewTab({ path: "CLAUDE.md" }, [A, B], A.tabId)?.tabId).toBe(A.tabId);

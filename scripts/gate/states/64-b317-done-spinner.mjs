@@ -68,6 +68,8 @@ for (const [theme, platform, width] of [["dark", "mac", 1440], ["light", "win", 
     theme,
     platform,
     width,
+    // B629: a turn end is announced after its grace (the shortest Settings offers, 2 s)
+    extraInit: `window.localStorage.setItem("cl-attention-v2", JSON.stringify({ soundPolicy: "always", desktop: true, muted: false, graceMs: 2000 }));`,
     drive: async (p) => {
       await spawnAndStream(convo, sid)(p);
       await p.evaluate(() => {
@@ -101,6 +103,7 @@ for (const [theme, platform, width] of [["dark", "mac", 1440], ["light", "win", 
       await p.waitForTimeout(2000);
       await stream(p, RESULT);
       await settle(p, 700);
+      await p.waitForTimeout(2300); // B629: the turn end's grace
       const after = await read(p);
       console.log(`    b317 ${theme} after the result: ${JSON.stringify(after)}`);
       if (after.spinner !== 0 || after.signal === "working") throw new Error(`b317: the result re-opened the turn (${JSON.stringify(after)})`);
@@ -139,6 +142,8 @@ for (const [theme, platform, width] of [["dark", "mac", 1440], ["light", "win", 
     theme,
     platform,
     width,
+    // B629: the grace A's end is held for (the shortest Settings offers)
+    extraInit: `window.localStorage.setItem("cl-attention-v2", JSON.stringify({ soundPolicy: "always", desktop: true, muted: false, graceMs: 2000 }));`,
     drive: async (p) => {
       await spawnAndStream(convo, sid)(p);
       await p.evaluate(() => {
@@ -192,7 +197,12 @@ for (const [theme, platform, width] of [["dark", "mac", 1440], ["light", "win", 
       if (g.drained.length !== 1 || g.drained[0] !== NEXT) throw new Error(`b317: expected one drained message (B), got ${JSON.stringify(g.drained)}`);
       if (g.spinner !== 1) throw new Error(`b317: A's late result took B's spinner (${JSON.stringify(g)})`);
       if (g.signal !== "working") throw new Error(`b317: A's late result ended B in the header (${g.signal})`);
-      if (g.turnDone !== 1) throw new Error(`b317: turn end announced ${g.turnDone} times (A once expected)`);
+      // B629 (his pick 2026-11-24, variant 2): A's end is held for the grace, and the tray's B starts
+      // inside it - the session went on, so A's end is not a notification (it was announced once
+      // before the grace existed)
+      await p.waitForTimeout(2300);
+      g.turnDone = (await read(p)).turnDone;
+      if (g.turnDone !== 0) throw new Error(`b317: A's end was announced ${g.turnDone} times though B started inside its grace`);
       if (g.doneLines !== doneBefore + 1) throw new Error(`b317: expected A's done line, got ${g.doneLines - doneBefore} new`);
       const o = g.order;
       if (o.reply === null || o.doneA === null || o.bubbleB === null) throw new Error(`b317: a row is missing: ${JSON.stringify(o)}`);

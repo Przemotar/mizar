@@ -36,7 +36,12 @@ for (const [theme, width] of [["dark", 1512], ["light", 1100]]) {
       await ensureSidebar(p);
       await settle(p, 1500);
       const rows = await p.evaluate(() =>
-        [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((r) => {
+        [...document.querySelectorAll("[data-testid='sidebar-session-row']")].sort((a, b) => {
+      // B628: the Inbox orders rows by what came back to him; these checks read them in grid order
+      const order = [...document.querySelectorAll(".lc-grid > .lc-pane [data-tab-id]")].map((e) => e.getAttribute("data-tab-id"));
+      const pos = (r) => order.indexOf(r.closest("[data-row]")?.getAttribute("data-row") ?? "");
+      return pos(a) - pos(b);
+    }).map((r) => {
           const st = r.querySelector("[data-testid='sidebar-session-state']");
           return { text: st?.textContent ?? "", tone: st?.getAttribute("data-cache") ?? null, title: r.getAttribute("title") ?? "" };
         }),

@@ -6,6 +6,7 @@
 // started, i.e. the session was not alive to fire it) and the prompt-cache rule.
 
 import { invoke } from "@tauri-apps/api/core";
+import { clockOf } from "@/lib/session-changes";
 
 export interface WakeupFacts {
   tool_use_id: string;
@@ -25,7 +26,6 @@ export async function sessionWakeup(workingDir: string, sessionId: string): Prom
 export const CACHE_TTL_MS = 60 * 60 * 1000;
 /** A wakeup is "missed" once its time is this far behind with no turn started. */
 export const MISSED_GRACE_MS = 60 * 1000;
-export const WAKEUP_POLL_MS = 30 * 1000;
 
 /** B374: the session's turn as the pane knows it. Claude Code fires a wakeup only once the session
  *  is idle: one due while a turn runs waits for that turn to end. */
@@ -49,11 +49,6 @@ export interface WakeupView {
   prompt: string | null;
 }
 
-function hhmm(ms: number): string {
-  const d = new Date(ms);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-
 export function formatCountdown(ms: number): string {
   if (ms < 60_000) return "<1 min";
   const min = Math.round(ms / 60_000);
@@ -73,7 +68,7 @@ export function wakeupView(f: WakeupFacts | null | undefined, nowMs: number, tur
   const missed = !due && left < 0 && nowMs - since > MISSED_GRACE_MS;
   return {
     status: due ? "due" : missed ? "missed" : "pending",
-    time: hhmm(f.fire_at_ms),
+    time: clockOf(f.fire_at_ms),
     countdown: due ? "due" : missed ? "missed" : formatCountdown(Math.max(0, left)),
     coldCache: f.last_model_call_ms !== null && f.fire_at_ms - f.last_model_call_ms > CACHE_TTL_MS,
     fireAtMs: f.fire_at_ms,

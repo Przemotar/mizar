@@ -1,0 +1,14 @@
+{
+  "note": "B273 (re-checked 2026-12-01, cargo-audit 0.22.2): every RustSec vulnerability cargo audit reports for this lock, with why it does not reach what ships. A new one fails scripts/__tests__/cargo-audit.b273.test.mjs until it is fixed or argued here. Patch bumps on 1.12 removed cookie (0594), url (0592) and the unsound anyhow / tokio / rustix / event-listener warnings.",
+  "accepted": {
+    "RUSTSEC-2026-0367": "zip 4.6.1 (SUID bits on extraction): only tauri-plugin-updater's Windows .zip path; the Windows build leaves the plugin's zip feature out (its update is the NSIS .exe) and macOS never pulls zip. Fixed only in zip >= 9, which no updater release uses yet.",
+    "RUSTSEC-2026-0368": "zip 4.6.1 (symlink targets on extraction): as RUSTSEC-2026-0367 - not compiled into the Windows build, not pulled on macOS.",
+    "RUSTSEC-2026-0369": "zip 4.6.1 (Unix permissions through extraction): as RUSTSEC-2026-0367.",
+    "RUSTSEC-2026-0429": "zip 4.6.1 (abort on a large symlink entry): as RUSTSEC-2026-0367.",
+    "RUSTSEC-2026-0545": "zip 4.6.1 (AES entries unauthenticated): as RUSTSEC-2026-0367; an update is also minisign-verified (require_signed_version) before anything is unpacked.",
+    "RUSTSEC-2026-0548": "zip 4.6.1 (ZipStreamReader local-header names): as RUSTSEC-2026-0367; Mizar never uses ZipStreamReader.",
+    "RUSTSEC-2026-0194": "quick-xml 0.37.5 / 0.38.4 (quadratic duplicate-attribute check): 0.37.5 through tauri-winrt-notification parses only the toast XML Mizar itself builds; 0.38.4 through plist reads the app's own bundle metadata. No outside XML reaches either. Fixed in 0.41; tauri-plugin-notification 2.4 moves 0.37.5 but also the macOS banner crate, which waits for a Mac session (B361).",
+    "RUSTSEC-2026-0195": "quick-xml 0.37.5 / 0.38.4 (namespace allocation in NsReader): as RUSTSEC-2026-0194 - only XML Mizar or its bundle writes.",
+    "RUSTSEC-2026-0235": "rkyv 0.7.46 (archive validation): in the lock, compiled for no target Mizar ships (cargo tree -i rkyv --target all prints nothing)."
+  }
+}

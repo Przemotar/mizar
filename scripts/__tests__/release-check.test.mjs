@@ -14,8 +14,8 @@ describe("release-check quick and full (owner 2026-10-21)", () => {
     expect(wantFull(["node", "x", "--quick"], 0, now)).toBe(false);
   });
   it("the quick suite: no Rust step without a Rust change, the gate for the changed areas + smoke, dark only", () => {
-    expect(quickSteps({ rustChanged: false, ref: "v0.1.67" }).map((s) => s.id)).toEqual(["verify", "knip", "build", "gate", "perf"]);
-    expect(quickSteps({ rustChanged: true, ref: "v0.1.67" }).map((s) => s.id)).toEqual(["verify", "knip", "cargo", "build", "gate", "perf"]);
+    expect(quickSteps({ rustChanged: false, ref: "v0.1.67" }).map((s) => s.id)).toEqual(["verify", "knip", "build", "gate", "sends", "perf"]);
+    expect(quickSteps({ rustChanged: true, ref: "v0.1.67" }).map((s) => s.id)).toEqual(["verify", "knip", "cargo", "build", "gate", "sends", "perf"]);
     const gate = quickSteps({ rustChanged: false, ref: "v0.1.67" }).find((s) => s.id === "gate");
     expect(gate.args).toEqual(["gate", "--jobs", "3", "--changed", "v0.1.67", "--smoke", "--dark-only"]);
     const verify = quickSteps({ rustChanged: true, ref: "v0.1.67" })[0].args.join(" ");
@@ -25,21 +25,21 @@ describe("release-check quick and full (owner 2026-10-21)", () => {
     expect(quickSteps({ rustChanged: true, ref: "v0.1.67" })[2].args.join(" ")).toMatch(/clippy.*cargo test --all-targets/);
   });
   it("plan picks the quick steps unless full, and --from works on them", () => {
-    expect(plan(["node", "x"], { full: false, rustChanged: false, ref: "v1" }).map((s) => s.id)).toEqual(["verify", "knip", "build", "gate", "perf"]);
-    expect(plan(["node", "x", "--from", "gate"], { full: false, rustChanged: false, ref: "v1" }).map((s) => s.id)).toEqual(["gate", "perf"]);
-    expect(plan(["node", "x"], { full: true, rustChanged: false, ref: "v1" }).map((s) => s.id)).toEqual(["verify", "knip", "cargo", "build", "gate", "perf"]);
+    expect(plan(["node", "x"], { full: false, rustChanged: false, ref: "v1" }).map((s) => s.id)).toEqual(["verify", "knip", "build", "gate", "sends", "perf"]);
+    expect(plan(["node", "x", "--from", "gate"], { full: false, rustChanged: false, ref: "v1" }).map((s) => s.id)).toEqual(["gate", "sends", "perf"]);
+    expect(plan(["node", "x"], { full: true, rustChanged: false, ref: "v1" }).map((s) => s.id)).toEqual(["verify", "knip", "cargo", "build", "gate", "sends", "perf"]);
   });
 });
 
 describe("release-check (B222)", () => {
   it("runs the steps in the release order, perf (B233) last", () => {
-    expect(STEPS.map((s) => s.id)).toEqual(["verify", "knip", "cargo", "build", "gate", "perf"]);
+    expect(STEPS.map((s) => s.id)).toEqual(["verify", "knip", "cargo", "build", "gate", "sends", "perf"]);
   });
   it("--no-perf skips the perf step, --from resumes", () => {
-    expect(plan(["node", "x"]).map((s) => s.id)).toEqual(["verify", "knip", "cargo", "build", "gate", "perf"]);
-    expect(plan(["node", "x", "--no-perf"]).map((s) => s.id)).toEqual(["verify", "knip", "cargo", "build", "gate"]);
-    expect(plan(["node", "x", "--from", "gate"]).map((s) => s.id)).toEqual(["gate", "perf"]);
-    expect(plan(["node", "x", "--from", "gate", "--no-perf"]).map((s) => s.id)).toEqual(["gate"]);
+    expect(plan(["node", "x"]).map((s) => s.id)).toEqual(["verify", "knip", "cargo", "build", "gate", "sends", "perf"]);
+    expect(plan(["node", "x", "--no-perf"]).map((s) => s.id)).toEqual(["verify", "knip", "cargo", "build", "gate", "sends"]);
+    expect(plan(["node", "x", "--from", "gate"]).map((s) => s.id)).toEqual(["gate", "sends", "perf"]);
+    expect(plan(["node", "x", "--from", "gate", "--no-perf"]).map((s) => s.id)).toEqual(["gate", "sends"]);
   });
   it("reads the perf step's verdict (B233)", () => {
     expect(summarize("perf", "  table\nperf-check: pass, 6 figure(s) within budget (baseline from 2026-10-18, +30 % and at least +20 ms)\n")).toEqual({ note: "6 figures within budget", bad: null });

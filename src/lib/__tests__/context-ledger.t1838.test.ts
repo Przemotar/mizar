@@ -1,6 +1,6 @@
 // T1838 SPEC v2 - the pure helpers over the transcript ledger.
 import { describe, it, expect } from "vitest";
-import { explainedPct, isJump, startSegments, topRequest, turnRequests, turnTopItems } from "@/lib/context-ledger";
+import { explainedPct, startSegments, turnRequests, turnTopItems } from "@/lib/context-ledger";
 import { LEDGER } from "./context-ledger.fixture";
 
 describe("context-ledger helpers", () => {
@@ -9,11 +9,6 @@ describe("context-ledger helpers", () => {
     expect(turnRequests(LEDGER, 3).map((r) => r.idx)).toEqual([4, 5]);
   });
 
-  it("a jump is a request whose measured delta reaches the threshold", () => {
-    expect(LEDGER.requests.filter((r) => isJump(r, 5000)).map((r) => r.idx)).toEqual([2]);
-    expect(isJump(LEDGER.requests[0]!, 1)).toBe(false);
-    expect(topRequest(LEDGER)?.idx).toBe(2);
-  });
 
   it("the turn's heaviest items merge repeats by kind + label", () => {
     const items = turnTopItems(LEDGER, 1);

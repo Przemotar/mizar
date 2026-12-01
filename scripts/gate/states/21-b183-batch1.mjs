@@ -12,7 +12,7 @@
 //   b183-batch1-off-dark Motion Off: none of them plays
 import { sid, convo, DOCK_VISIBLE } from "../fixtures.mjs";
 import { step, spawnAgent, spawnAndStream, settle, ensureSidebar } from "../harness.mjs";
-import { emit, pauseAt, longConvo } from "../helpers.mjs";
+import { emit, pauseAt, longConvo, sessionRowOf } from "../helpers.mjs";
 
 // the app's clock, movable (as 19-b217): a pane "works" 25 s without the gate waiting 25 s
 const CLOCK = `(() => { const real = Date.now.bind(Date); Date.now = () => real() + (window.__clockOffset || 0); })();`;
@@ -28,7 +28,7 @@ const pane = (p, i) => p.locator(PANE).nth(i);
 const pressIn = (p, i) => pane(p, i).locator("[data-testid='transcript']").first().click({ position: { x: 40, y: 40 }, force: true });
 const goTo = async (p, i) => {
   await ensureSidebar(p);
-  await p.locator("[data-testid='sidebar-session-row']").nth(i).click({ force: true });
+  await (await sessionRowOf(p, i)).click({ force: true });
   await settle(p, 30);
 };
 const send = async (p, i, text) => {

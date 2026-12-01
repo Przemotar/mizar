@@ -285,6 +285,16 @@ const headers = (p) => p.evaluate(() => [...document.querySelectorAll(".lc-grid 
       return b.width > 0 && b.left >= r.left - 0.5 && b.right <= r.right + 0.5;
     })(),
     over: (() => { const row = el.querySelector(".lc-pane-header-row1"); return row ? row.scrollWidth - row.clientWidth : null; })(),
+    // B662: every button of the row (minimize, pop out, full window, the menu, close) whole inside it
+    ctrlsCut: (() => {
+      const row = el.querySelector(".lc-pane-header-row1");
+      if (!row) return ["no row"];
+      const r = row.getBoundingClientRect();
+      return [...row.querySelectorAll("button.ctrl, [data-testid='pane-overflow-trigger']")]
+        .filter((b) => getComputedStyle(b).display !== "none")
+        .filter((b) => { const x = b.getBoundingClientRect(); return !(x.width >= 14 && x.left >= r.left - 0.5 && x.right <= r.right + 0.5); })
+        .map((b) => b.getAttribute("aria-label") ?? b.getAttribute("data-testid") ?? "?");
+    })(),
   };
 }));
 
@@ -296,8 +306,12 @@ const LONG_NAME = `window.__mockAgents = [
   { id: "beta", label: "beta", working_dir: "projects/beta", default_model: "sonnet-4-6", default_permission: "on", default_effort: "auto" },
   { id: "sandbox", label: "sandbox-launcher", working_dir: "C:/mock/sandbox", user_added: true, default_model: "opus-4-8", default_permission: "on", default_effort: "auto" },
 ];`;
-for (const [theme, width] of [["dark", 1512], ["light", 1512], ["dark", 1442]]) {
-  await step(width === 1512 ? `236-f15-f16-attention-${theme}` : `236-f15-b638-close-588-${theme}`, {
+// B662 (report 2026-11-27-0955, panes 440-588 px): the buttons were cut while the status kept its
+// width; his rule: the buttons always show whole, the status text truncates first. The window at 900 px gives
+// the 2x2 grid ~440 px panes.
+const NAMES = { 1512: "236-f15-f16-attention", 1442: "236-f15-b638-close-588", 900: "236-b662-buttons-440" };
+for (const [theme, width] of [["dark", 1512], ["light", 1512], ["dark", 1442], ["dark", 900], ["light", 900]]) {
+  await step(`${NAMES[width]}-${theme}`, {
     theme,
     width,
     extraInit: width === 1512 ? "" : LONG_NAME,
@@ -305,7 +319,7 @@ for (const [theme, width] of [["dark", 1512], ["light", 1512], ["dark", 1442]]) 
     drive: async (p) => {
       await attention(p);
       const list = await headers(p);
-      console.log(`    b236-f15-f16 ${theme}: ${JSON.stringify(list)}`);
+      console.log(`    b236-f15-f16 ${theme} ${width}: heads ${list.map((x) => x.agent + ":" + x.head).join(" ")}`);
       const sa = list.find((x) => x.attn === "background");
       const re = list.find((x) => x.agent === "RE");
       if (!sa || !/(subagent|background) .*you can write/.test(sa.sig ?? "")) fail("f15", "the sandbox pane is not the long-status one (the state proves nothing)", sa);
@@ -318,6 +332,9 @@ for (const [theme, width] of [["dark", 1512], ["light", 1512], ["dark", 1442]]) 
       if (re.input) fail("f16", "the failed pane still offers an input box", re);
       // B638: every pane keeps its close x, the long-status one too
       for (const x of list) if (!x.closeIn) fail("b638", "a pane's close x is outside its header", x);
+      // B662: no pane's buttons are cut, at any width; the status gives way instead
+      for (const x of list) if (x.ctrlsCut.length) fail("b662", `a pane's buttons are cut: ${x.ctrlsCut.join(", ")}`, x);
+      if (width === 900 && !(sa.head < 460)) fail("b662", "the long-status pane is not ~440 px (the state proves nothing)", sa);
     },
   });
 }

@@ -73,6 +73,19 @@ export function useResumeHistory({
   // reads as "clunky/slow" even when it's fast. Show a lightweight "loading history" hint
   // while the tail fetch is in flight (only on a fresh resume with nothing rendered yet).
   const [resumeLoading, setResumeLoading] = useState(false);
+  // B640 part 3 (2): the restored history is first drawn as its last screen of plain rows; the list
+  // mounts in a later turn (history-turns), or at once when he reaches for the pane.
+  const [staticScreen, setStaticScreen] = useState(false);
+  const staticRef = useRef(false);
+  const cancelListRef = useRef<() => void>(() => {});
+  const mountList = useCallback(() => {
+    cancelListRef.current();
+    cancelListRef.current = () => {};
+    if (!staticRef.current) return;
+    staticRef.current = false;
+    setStaticScreen(false);
+    setResumeScrollKey((k) => k + 1); // the list mounts at the end, pinned like a resume
+  }, [setResumeScrollKey]);
   useEffect(() => {
     if (!resumeUuid) return;
     if (!transcriptDir) return;
@@ -104,6 +117,9 @@ export function useResumeHistory({
           // T569 #12: jump to the end of the restored conversation.
           setResumeScrollKey((k) => k + 1);
           setResumeLoading(false);
+          staticRef.current = true;
+          setStaticScreen(true);
+          cancelListRef.current = drawHistoryInTurn(mountList, { later: true });
         });
       })
       .catch((err) => {
@@ -125,6 +141,11 @@ export function useResumeHistory({
     return () => {
       cancelled = true;
       cancelTurn();
+      cancelListRef.current();
+      if (staticRef.current) {
+        staticRef.current = false;
+        setStaticScreen(false);
+      }
     };
     // T1825: the deps the inline effect had - the setters are stable and appendSystemMsg only
     // appends through setMessages, so the effect still runs once per resumed transcript.
@@ -132,6 +153,7 @@ export function useResumeHistory({
   }, [resumeUuid, transcriptDir]);
   // Reveal the in-memory older buffer (the part fetched but not rendered).
   const showOlderHistoric = () => {
+    mountList();
     setMessages((prev) => [...olderHistoricRef.current, ...prev]);
     olderHistoricRef.current = [];
     setOlderCount(0);
@@ -158,6 +180,7 @@ export function useResumeHistory({
   // and replace the historic prefix (live messages, keyed without a "history-" id, are kept).
   const loadFullHistory = () => {
     if (!transcriptDir || !resumeUuid || loadingFull) return;
+    mountList();
     setLoadingFull(true);
     void readResumeTranscript(transcriptDir, resumeUuid)
       .then((transcript) => {
@@ -252,6 +275,8 @@ export function useResumeHistory({
     parseCapped,
     loadingFull,
     resumeLoading,
+    staticScreen,
+    mountList,
     showOlderHistoric,
     loadFullHistory,
     cutFull,

@@ -29,21 +29,10 @@ use std::path::{Path, PathBuf};
 /// Adding a name here is a JUDGEMENT: "this cannot block the UI perceptibly". Unbounded file
 /// reads, whole-transcript parses, process spawns and network calls do not qualify.
 const SYNC_ALLOWED: &[(&str, &str)] = &[
-    // --- pure in-memory reads of already-parsed state ---
-    ("list_active_sessions", "walks the in-memory registry map; no IO"),
-    (
-        "release_artifact_previews",
-        "B158: drops a session's tokens from the in-memory admit map behind a mutex; no IO",
-    ),
-    (
-        "set_status_snapshot",
-        "B138: replaces the in-memory status snapshot behind a mutex; no IO",
-    ),
-    ("get_observability_log", "in-memory ring buffer read"),
-    (
-        "rebuild_status",
-        "T1836: clones the in-memory rebuild status behind a mutex; no IO",
-    ),
+    // B686 (28.11, his lag): every other former entry runs as `#[tauri::command(async)]` now. A
+    // sync command runs ON the main thread, where wry answers every IPC call of the app, so a
+    // mutex wait or a file read there stalls them all (and "one small JSON" was ~/.claude.json at
+    // 2 MB on his machine). What stays: no IO, no lock, or AppKit wants the main thread.
     (
         "ui_driver_enabled",
         "returns a cached bool (argv/env, read once); no IO",
@@ -56,47 +45,15 @@ const SYNC_ALLOWED: &[(&str, &str)] = &[
         "ui_driver_result",
         "in-memory registry removal + a non-blocking oneshot send",
     ),
-    // --- small, bounded config/state files (single-digit KB, fixed shape) ---
-    ("claude_account", "one small credentials JSON"),
-    (
-        "detect_project_markers",
-        "a handful of exists() checks in one dir",
-    ),
     // --- OS notification / trivial one-shots ---
     (
         "notify_pane_ready",
-        "hands a toast to the OS notification service",
+        "hands a toast to the OS notification service (Windows: shown from a task; macOS: AppKit wants the main thread)",
     ),
     (
         "set_window_title",
         "B326: sets the main window's title and moves its three title-bar buttons; no IO, and AppKit wants the main thread",
     ),
-    // --- user-initiated, one-per-click config writes; small and rare ---
-    ("add_project", "appends one entry to the small projects overlay"),
-    (
-        "remove_project",
-        "removes one entry from the small projects overlay",
-    ),
-    (
-        "update_project",
-        "updates one entry in the small projects overlay",
-    ),
-    ("known_models", "returns a static table"),
-    ("cc_default_model", "reads one small CC settings JSON"),
-    ("cc_default_effort", "reads one small CC settings JSON"),
-    ("cc_permissions", "reads one small CC settings JSON"),
-    // T1789: the SAME settings chain as cc_permissions, read once when the Config tab is opened.
-    (
-        "cc_config",
-        "reads the same small CC settings chain as cc_permissions",
-    ),
-    // s835: same chain, same size, and read ONCE per app run (the frontend caches the promise).
-    (
-        "cc_thinking_display",
-        "reads the same small CC settings chain as cc_permissions",
-    ),
-    ("list_agents", "reads the small agents registry + overlay"),
-    ("open_agent_config", "hands one path to the OS default editor"),
 ];
 
 /// s813-batch: how many allow-listed commands are recorded DEBT rather than genuinely safe.

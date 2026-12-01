@@ -153,7 +153,7 @@ describe("ResumeList — B276: the context a session carried", () => {
     await vi.waitFor(() => expect(ctxOf(container, "big")).toBe("ctx 41%"));
     expect(ctxOf(container, "none")).toBeNull();
     // the window of an unknown model is not invented: the tokens, no share
-    expect(ctxOf(container, "unknown-window")).toBe("ctx ~62k");
+    expect(ctxOf(container, "unknown-window")).toBe("ctx ~61.5k");
     const big = container.querySelector("[data-session-id='big']")!;
     expect(big.getAttribute("title")).toContain("412,003 tokens of context");
     // it sits before the age
@@ -164,6 +164,6 @@ describe("ResumeList — B276: the context a session carried", () => {
     const { container } = render(<ResumeList />);
     await vi.waitFor(() => expect(ctxOf(container, "big")).toBe(" · ~412k context · 41%"));
     expect(ctxOf(container, "none")).toBeNull();
-    expect(ctxOf(container, "unknown-window")).toBe(" · ~62k context");
+    expect(ctxOf(container, "unknown-window")).toBe(" · ~61.5k context");
   });
 });

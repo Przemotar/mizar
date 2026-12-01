@@ -4,6 +4,7 @@
 // Pure, so every rule of the "Running in background" section is one line of test.
 
 import type { AgentConfig, HostedSession, MachineSession } from "@/lib/tauri";
+import type { Tab } from "@/stores/tabsStore";
 
 /**
  * B552 (report 2026-11-19-1614: after X a session "lands in Running in background, twice I think"):
@@ -24,6 +25,10 @@ export function endingDone(sessionId: string): void {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(BACKGROUND_CHANGED_EVENT));
 }
 
+/** I0032: the session ids this window's panes hold (live, resuming, watched); the sidebar's and the idle exit's one rule. */
+export const paneSessionIds = (tabs: readonly Pick<Tab, "session" | "overrides" | "kind" | "watching">[]): string[] =>
+  tabs.map((t) => t.session?.session_id ?? t.overrides?.resume_uuid ?? (t.kind === "watch" ? t.watching?.session_uuid : null) ?? "").filter(Boolean);
+
 /** The hosted sessions no pane is bound to - what the section lists. An ended one is not "running",
  *  nor one a pane's close is ending (B552); one row per session. */
 export function unadoptedSessions(
@@ -38,7 +43,8 @@ export function unadoptedSessions(
     .filter((h) => !seen.has(h.session_uuid) && !!seen.add(h.session_uuid));
 }
 
-const norm = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+/** I0020: a folder path to compare (forward slashes, no trailing slash, case-folded). */
+export const normPath = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 
 /**
  * The project a session's folder belongs to: the agent whose folder IS the cwd, else the one whose
@@ -50,11 +56,11 @@ export function agentForCwd<A extends Pick<AgentConfig, "id" | "label" | "workin
   cwd: string | null,
 ): A | null {
   if (!cwd) return null;
-  const c = norm(cwd);
+  const c = normPath(cwd);
   let best: A | null = null;
   let bestLen = -1;
   for (const a of agents) {
-    const w = norm(a.working_dir ?? "");
+    const w = normPath(a.working_dir ?? "");
     if (!w) continue;
     const hit = c === w || c.endsWith(`/${w.replace(/^\.\//, "")}`);
     if (hit && w.length > bestLen) {
@@ -100,6 +106,25 @@ export function agentForSessionCwd<A extends Pick<AgentConfig, "id" | "label" | 
 export const inCcBackground = (m: Pick<MachineSession, "kind">) => m.kind === "bg" || m.kind === "background";
 
 /** The folder's last segment, for a session no project claims. */
+/** B659 (his screenshots 2026-11-26: a session in a folder of his could not be opened and
+ *  was missing from Recent): the folders sessions run in that no project in the sidebar holds, once
+ *  each (compared as agentForCwd compares), in the order given. */
+export function foldersOutsideProjects<A extends Pick<AgentConfig, "id" | "label" | "working_dir">>(
+  agents: readonly A[],
+  cwds: readonly (string | null)[],
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const cwd of cwds) {
+    if (!cwd || agentForCwd(agents, cwd)) continue;
+    const key = normPath(cwd);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cwd);
+  }
+  return out;
+}
+
 export function folderName(cwd: string | null): string {
   if (!cwd) return "unknown folder";
   const parts = cwd.replace(/\\/g, "/").replace(/\/+$/, "").split("/");
@@ -120,12 +145,13 @@ export function formatAge(startedAtMs: number, nowMs: number): string {
 /**
  * B378 (owner 2026-10-26, "as you recommend"): a background session with no input and no output for
  * this many hours gets `/exit` typed into it, the way a person would end it - never killed; a pin
- * keeps one alive. Per launcher identity (this window's storage); 0 = off.
+ * keeps one alive. Per launcher identity (this window's storage); 0 = off. Default 4 h since the owner's
+ * pick 2026-11-30 (O0145: idle background sessions held ~2.8 GB for 6 panes on 28.11; was 24 h).
  */
 export const IDLE_EXIT_KEY = "lc.bgIdleExitHours";
 export const IDLE_PINS_KEY = "lc.bgIdlePins";
-export const IDLE_EXIT_DEFAULT_HOURS = 24;
-export const IDLE_EXIT_CHOICES = [0, 8, 24, 72] as const;
+export const IDLE_EXIT_DEFAULT_HOURS = 4;
+export const IDLE_EXIT_CHOICES = [0, 4, 8, 24, 72] as const;
 /** How long a session that refused the `/exit` (its screen was not an idle, empty prompt) waits for the next try. */
 export const IDLE_EXIT_RETRY_MS = 30 * 60_000;
 
@@ -171,19 +197,14 @@ export function idleExitDue(lastActivityMs: number | null | undefined, nowMs: nu
   return nowMs - lastActivityMs >= idleHours * 3_600_000;
 }
 
-/** "idle 45 min" / "idle 30 h" / "idle 8 d" from its last input or output (short: it leads a
- *  sidebar row), or null under ten minutes / unknown. */
-export function formatIdle(lastActivityMs: number | null | undefined, nowMs: number): string | null {
-  if (lastActivityMs == null || nowMs - lastActivityMs < 10 * 60_000) return null;
-  const min = Math.floor((nowMs - lastActivityMs) / 60_000);
-  if (min < 60) return `idle ${min} min`;
-  const h = Math.floor(min / 60);
-  return h < 48 ? `idle ${h} h` : `idle ${Math.floor(h / 24)} d`;
+/**
+ * B619 + B620 (one status source): what a session is doing, in the words both sidebar lists show.
+ * `state` comes from Rust `cc_status` (`claude agents --json` first, Claude Code's registry as the
+ * fallback, its busy / shell already read as working): working, needs-you (blocked: a question, a
+ * permission or a reply it waits for), done, idle, stopped, failed.
+ */
+export function stateWord(state: string | null | undefined): string | null {
+  return state === "needs-you" ? "needs you" : state || null;
 }
 
-/** "312 MB" - or "memory unknown", never a zero for a reading that was not taken. */
-export function formatMemory(bytes: number | null): string {
-  if (bytes === null || !Number.isFinite(bytes)) return "memory unknown";
-  const mb = bytes / (1024 * 1024);
-  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
-}
+

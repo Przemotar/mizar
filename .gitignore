@@ -58,3 +58,6 @@ agents-config.yaml
 # B556: the session-host sidecar copied in by scripts/release-bundle.mjs
 src-tauri/binaries/
 .eslintcache
+
+# crash dumps an MSYS / Git Bash tool writes into its working folder on Windows
+*.stackdump

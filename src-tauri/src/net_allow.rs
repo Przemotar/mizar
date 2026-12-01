@@ -1,6 +1,6 @@
 //! B612: privacy you can check. Every host Mizar itself talks to is in [`OUTBOUND`], with why; the
-//! two places that go out check it before they do (quota.rs's `curl`, release_update.rs's update
-//! feed), and the window's page cannot go out at all (its CSP `connect-src` is the IPC channel
+//! places that go out check it before they do (quota.rs's `curl`, release_update.rs's update
+//! feed, [`get_text`] for Claude Code's release number), and the window's page cannot go out at all (its CSP `connect-src` is the IPC channel
 //! only). The tests below fail on a host added to either caller or to the update feed, on a new
 //! way out of the process (an HTTP client crate, another `curl`, a socket to a remote address), and
 //! on a page CSP that lets the page connect anywhere. Claude Code's own traffic is Claude Code's.
@@ -15,7 +15,17 @@ pub(crate) const OUTBOUND: &[(&str, &str)] = &[
         "github.com",
         "the update check and the signed installer (the release feed, release_update.rs)",
     ),
+    (
+        "storage.googleapis.com",
+        "the newest Claude Code version number, from Claude Code's own release bucket (cc_update.rs)",
+    ),
 ];
+
+/// B627: a shared host is reached only under its one path (any other bucket there is refused).
+const PINNED_PATH: &[(&str, &str)] = &[(
+    "storage.googleapis.com",
+    "/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/",
+)];
 
 /// This machine: the local control server, a test feed.
 const LOCAL: &[&str] = &["127.0.0.1", "localhost", "[::1]"];
@@ -41,7 +51,58 @@ pub(crate) fn allowed(url: &str) -> bool {
     if LOCAL.contains(&host.as_str()) {
         return true;
     }
-    url.starts_with("https://") && OUTBOUND.iter().any(|(h, _)| *h == host)
+    if !url.starts_with("https://") || !OUTBOUND.iter().any(|(h, _)| *h == host) {
+        return false;
+    }
+    match PINNED_PATH.iter().find(|(h, _)| *h == host) {
+        Some((_, prefix)) => path_of(url).is_some_and(|p| p.starts_with(prefix) && !p.contains("..")),
+        None => true,
+    }
+}
+
+/// The path of an `http(s)://` URL (from its first `/`), None when it has none.
+fn path_of(url: &str) -> Option<&str> {
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))?;
+    rest.find('/').map(|i| &rest[i..])
+}
+
+/// B627: a small text answer from an allowed `https` URL, through `curl` (no HTTP stack in this
+/// crate; quota.rs explains why), capped at 8 s and 4 KB; an error says why in a few words.
+pub(crate) fn get_text(url: &str) -> Result<String, String> {
+    if !allowed(url) {
+        return Err(refusal(url));
+    }
+    let out = crate::silent_command("curl")
+        .args([
+            "-q", // B696: first, so ~/.curlrc never shapes the request
+            "-sS",
+            "-f",
+            "--max-time",
+            "8",
+            "--max-filesize",
+            "4096",
+            "-H",
+            &format!("User-Agent: claude-launcher/{}", env!("CARGO_PKG_VERSION")),
+            url,
+        ])
+        .stdin(std::process::Stdio::null())
+        .output()
+        .map_err(|e| format!("could not run curl: {e}"))?;
+    if !out.status.success() {
+        let why = String::from_utf8_lossy(&out.stderr)
+            .trim()
+            .chars()
+            .take(160)
+            .collect::<String>();
+        return Err(if why.is_empty() {
+            "the request failed".into()
+        } else {
+            why
+        });
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).to_string())
 }
 
 /// The refusal both callers give.
@@ -74,6 +135,17 @@ mod tests {
         assert_eq!(host_of("https://GitHub.com:443/a"), Some("github.com".into()));
     }
 
+    #[test]
+    fn e14_a_shared_host_only_under_its_pinned_path() {
+        assert!(allowed(crate::cc_update::release_url("latest").as_str()));
+        assert!(allowed(crate::cc_update::release_url("stable").as_str()));
+        assert!(!allowed("https://storage.googleapis.com/someone-elses-bucket/x"));
+        assert!(!allowed("https://storage.googleapis.com/"));
+        assert!(!allowed(
+            "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/../../x"
+        ));
+    }
+
     fn src_files(dir: &std::path::Path, out: &mut Vec<(String, String)>) {
         for e in std::fs::read_dir(dir).unwrap().flatten() {
             let p = e.path();
@@ -92,7 +164,7 @@ mod tests {
     }
 
     #[test]
-    fn e14_the_ways_out_are_the_two_known_ones() {
+    fn e14_the_ways_out_are_the_known_ones() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut files = Vec::new();
         src_files(&root.join("src"), &mut files);
@@ -123,7 +195,12 @@ mod tests {
                 );
             }
         }
-        assert_eq!(curl, ["quota.rs"], "curl runs only for the usage figures");
+        curl.sort();
+        assert_eq!(
+            curl,
+            ["net_allow.rs", "quota.rs"],
+            "curl runs only for the usage figures and net_allow's checked get_text"
+        );
         let cargo = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
         for client in ["reqwest", "ureq", "isahc", "attohttpc", "surf"] {
             let direct = cargo.lines().any(|l| {

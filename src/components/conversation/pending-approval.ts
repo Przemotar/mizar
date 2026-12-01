@@ -10,6 +10,9 @@ import { writesShownBy } from "@/lib/pty-auq/permission-witness-tools";
 import { finishedBackgroundDispatches, isAsyncLaunchAck } from "@/lib/subagent-list";
 
 export const PendingApprovalContext = createContext<string | null>(null);
+/** B618: the tool_use id of the call the permission prompt asks about, when Claude Code named it
+ *  (Mizar's mod); null = only the card's text identifies it. */
+export const PendingApprovalCallContext = createContext<string | null>(null);
 
 export function permissionCardText(menu: AuqMenu | null | undefined): string | null {
   if (!menu || menu.source !== "permission") return null;
@@ -83,16 +86,42 @@ export function pendingWriteFile(
   const proven = pending.filter((p) => writesShownBy(menu, [p]).length === 1);
   if (proven.length !== 1) return null;
   const { path, content } = proven[0]!;
+  return writeFileCard(tool || "Create file", path, content);
+}
+
+/** A Write's file as the card shows it: titled, every row numbered the way Claude Code numbers its excerpt. */
+function writeFileCard(title: string, path: string, content: string): PendingWriteFile {
   const rows = content.split("\n");
   if (rows.length > 1 && rows[rows.length - 1] === "") rows.pop();
   const width = String(rows.length).length;
   const name = baseName(path);
   return {
-    title: `${tool || "Create file"} ${name}`,
+    title: `${title} ${name}`,
     name,
     text: rows.map((r, n) => `${String(n + 1).padStart(width)} ${r}`).join("\n"),
     lineCount: rows.length,
   };
+}
+
+/** B618: the call a permission prompt asks about, as Claude Code itself named it to Mizar's mod
+ *  (classic.PermissionRequest): the tool, its input and its tool_use id. */
+export interface ModPermission {
+  tool: string;
+  input: unknown;
+  useId?: string;
+  at: number;
+}
+
+/**
+ * B618 (his pick 2026-11-25): the Write a permission card asks about, from the prompt itself - no
+ * proof by the screen or the transcript needed, Claude Code said which call it is. Null = no
+ * permission card up, no mod word, or not a Write (the transcript / screen witnesses stay).
+ */
+export function modWriteFile(menu: AuqMenu | null | undefined, mod: ModPermission | null | undefined): PendingWriteFile | null {
+  if (!mod || mod.tool !== "Write" || !permissionCardText(menu) || !menu) return null;
+  const input = mod.input as { file_path?: unknown; content?: unknown } | null;
+  if (typeof input?.file_path !== "string" || typeof input.content !== "string") return null;
+  return writeFileCard(menu.permission?.tool || "Create file", input.file_path, input.content);
 }
 
 /** B250 A13: how many rows a long file shows before "Show all N lines". */

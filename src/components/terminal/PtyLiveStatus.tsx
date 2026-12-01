@@ -4,7 +4,8 @@ import { useEffect, useRef } from "react";
 import { parseSessionSurvey, type SessionSurvey } from "@/lib/pty-survey";
 import { createPortal } from "react-dom";
 import { Terminal } from "@xterm/xterm";
-import { listenSessionStream, readSessionBacklog, writeSessionProtocol, savePtyCapture, ptyResize, backlogSize } from "@/lib/tauri";
+import { listenEvent, listenSessionStream, readSessionBacklog, writeSessionProtocol, savePtyCapture, ptyResize, backlogSize } from "@/lib/tauri";
+import { syncStop } from "@/lib/ipc/events";
 import { extractStatusFromLines, rowsBelowComposer, composerContent, attributeComposer, sameRowFlags, sweepRowAttrs, type PtyStatus } from "@/lib/pty-activity";
 import { useSuggestionStore } from "@/stores/suggestionStore";
 import { usePtyWitnessStore } from "@/stores/ptyWitnessStore";
@@ -23,10 +24,13 @@ import {
   shouldHandOnMenu,
   MENU_REFRESH_MS,
   unreadableMenuFromScreen,
+  optionRow,
   type AuqMenu,
 } from "@/lib/pty-auq";
 import { parsePluginTui, type PluginTuiScreen } from "@/lib/pty-plugin-tui";
 import { parseFeedbackTui, withoutFeedbackRows, type FeedbackTuiScreen } from "@/lib/pty-feedback-tui";
+import { parseDialogTui, visibleDialog, type DialogTuiScreen } from "@/lib/pty-dialog-tui";
+import { isDriving } from "@/lib/subagent-direct";
 import { parseUsageTui, usageReportLines, USAGE_SCROLLBACK_ROWS, type UsageTuiScreen } from "@/lib/pty-usage-tui";
 import { readPermissionMode, findModStatus, EMPTY_CC_STATUS } from "@/lib/cc-statusline";
 import { extractLiveReplyAcross, type ReplyAnchor } from "@/lib/pty-reply";
@@ -78,6 +82,8 @@ interface Props {
   onPluginTui?: (screen: PluginTuiScreen | null) => void;
   /** B117: Claude Code's `/feedback` screens. */
   onFeedbackTui?: (screen: FeedbackTuiScreen | null) => void;
+  /** B726: any Claude Code dialog with unnumbered choices (/chrome and its kind). */
+  onDialogTui?: (screen: DialogTuiScreen | null) => void;
   /** T1794: Claude Code's `/usage` (= `/cost`) report. */
   onUsageTui?: (screen: UsageTuiScreen | null) => void;
   /** s813: the TUI composer's content on CHANGE ("" = empty, null = no composer block); text can
@@ -109,7 +115,7 @@ const POLL_MS = 100;
 /** B425: at most this many unread screen shapes are logged per pane (a session cannot spam the log). */
 const UNREAD_LOG_SHAPES = 8;
 
-export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, onPluginTui, onUsageTui, onComposer, onReply, onCcQueue, onSurvey, onFeedbackTui, onTurnDoneRow, onScreenNotice }: Props) {
+export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, onPluginTui, onUsageTui, onComposer, onReply, onCcQueue, onSurvey, onFeedbackTui, onDialogTui, onTurnDoneRow, onScreenNotice }: Props) {
   const onTurnDoneRowRef = useRef(onTurnDoneRow);
   onTurnDoneRowRef.current = onTurnDoneRow;
   const onScreenNoticeRef = useRef(onScreenNotice);
@@ -137,6 +143,9 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
   const onFeedbackTuiRef = useRef(onFeedbackTui);
   onFeedbackTuiRef.current = onFeedbackTui;
   const lastFeedbackKey = useRef<string | null>(null);
+  const onDialogTuiRef = useRef(onDialogTui);
+  onDialogTuiRef.current = onDialogTui;
+  const lastDialogKey = useRef<string | null>(null);
   const lastPluginKey = useRef<string | null>(null);
   const onUsageTuiRef = useRef(onUsageTui);
   onUsageTuiRef.current = onUsageTui;
@@ -202,27 +211,19 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
       // xterm.js's query responses go to the PTY, so claude sees a real terminal.
       // s836 point 3 - ONE SIZE OF TRUTH: when the PTY resizes, claude redraws for that grid, and
       // this buffer follows every resize the backend announces.
-      void import("@tauri-apps/api/event")
-        .then(({ listen }) =>
-          listen<{ cols: number; rows: number }>(`pty-size:${sessionId}`, (evt) => {
-            const { cols, rows } = evt.payload ?? { cols: 0, rows: 0 };
-            if (cancelled || !term || !cols || !rows) return;
-            if (term.cols === cols && term.rows === rows) return;
-            try {
-              // s837 point 28: the PTY resized, so the redraw that follows is paint, not work.
-              noteRepaint(heartbeat.current, Date.now());
-              term.resize(cols, rows);
-              screenDirty = true; // s839: a resize redraws the whole screen — re-scan it.
-            } catch (e) {
-              console.warn("PtyLiveStatus: hidden buffer resize failed", e);
-            }
-          }),
-        )
-        .then((un) => {
-          if (cancelled) un();
-          else unlistenSize = un;
-        })
-        .catch((e) => console.warn("PtyLiveStatus: pty-size listener failed", e));
+      unlistenSize = listenEvent<{ cols: number; rows: number }>(`pty-size:${sessionId}`, (payload) => {
+        const { cols, rows } = payload ?? { cols: 0, rows: 0 };
+        if (cancelled || !term || !cols || !rows) return;
+        if (term.cols === cols && term.rows === rows) return;
+        try {
+          // s837 point 28: the PTY resized, so the redraw that follows is paint, not work.
+          noteRepaint(heartbeat.current, Date.now());
+          term.resize(cols, rows);
+          screenDirty = true; // s839: a resize redraws the whole screen — re-scan it.
+        } catch (e) {
+          console.warn("PtyLiveStatus: hidden buffer resize failed", e);
+        }
+      }, (e) => console.warn("PtyLiveStatus: pty-size listener failed", e));
 
       const dataDisp = term.onData((d) => {
         // B537: the focus of this off-screen buffer is not his; the pane reports his (cc-focus.ts)
@@ -296,7 +297,8 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
       let replayed = false;
       let replaySeq = 0;
       let replayedBytes = 0;
-      listenSessionStream(sessionId, (evt) => {
+      // B408: a listener that failed to register is logged like the backlog's own failure
+      const stream = syncStop(listenSessionStream(sessionId, (evt) => {
         if (cancelled || !term) return;
         if (evt.type === "data") {
           lastDataAt = Date.now();
@@ -307,9 +309,10 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
           }
           term.write(evt.chunk, markDirty);
         }
-      }).then((un) => {
-        if (cancelled) un();
-        else unlisten = un;
+      }), (e) => console.warn("PtyLiveStatus: session stream listener failed", e));
+      unlisten = stream;
+      void stream.ready.then((ok) => {
+        if (!ok) return;
         void readSessionBacklog(sessionId)
           .then((backlog) => {
             if (cancelled) return;
@@ -344,9 +347,7 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
               requestFullRepaint(sessionId, t.cols, t.rows, ptyResize),
             );
           });
-        // B408 (from the earlier w-b408 branch): a listener that failed to register was an
-        // unhandled rejection; it is logged like the backlog's own failure.
-      }).catch((e) => console.warn("PtyLiveStatus: session stream listener failed", e));
+      });
 
       // s842 obs 25: a card is retired only from a settled frame (a half-repaint has no menu yet).
       const retireMenu = () => {
@@ -385,11 +386,10 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
       let tick = 0;
       // s839: one recycled cell for the dim sweep (`getCell(x)` allocates per character).
       let cellBuf: ScreenCell = term.buffer.active.getNullCell();
-      let stopFrames: () => void = () => {};
-      void screenModelMode().then((mode) => {
-        if (cancelled || mode !== "read") return;
+      const stopFrames = syncStop(screenModelMode().then((mode) => {
+        if (mode !== "read") return () => {};
         const store = new ScreenFrameStore();
-        stopFrames = subscribeScreenFrames(
+        return subscribeScreenFrames(
           sessionId,
           (f) => {
             if (cancelled || !store.apply(f)) return;
@@ -415,8 +415,7 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
             writeInfoToAppLog(`B411: session ${sessionId} reads its hidden terminal again: ${reason}`);
           },
         );
-        if (cancelled) stopFrames();
-      });
+      }), () => {});
       poll = window.setInterval(() => {
         // s382: back off when the window is hidden (every 5th tick) or the PTY silent >10 s (every
         // 3rd); fresh PTY data resets idle.
@@ -613,7 +612,14 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
           lastUsageKey.current = usageKey;
           onUsageTuiRef.current?.(usageScreen);
         }
-        if (feedbackScreen || pluginScreen || usageScreen) {
+        // B726: a dialog with unnumbered choices - read last, when none of the screens above is up.
+        const dialogScreen = frameSettled && !feedbackScreen && !pluginScreen && !usageScreen ? visibleDialog(parseDialogTui(lines), isDriving(sessionId)) : null;
+        const dialogKey = dialogScreen ? JSON.stringify(dialogScreen) : null;
+        if (frameSettled && dialogKey !== lastDialogKey.current) {
+          lastDialogKey.current = dialogKey;
+          onDialogTuiRef.current?.(dialogScreen);
+        }
+        if (feedbackScreen || pluginScreen || usageScreen || dialogScreen) {
           // B408: it covers the question card (a settled frame: only those parse these screens),
           // unless a menu is drawn with it (B323 / B324 / B358 c: that screen still asks; for /feedback
           // its own numbered history rows, `❯ 1. This session only` (B149), are not such a menu).
@@ -801,20 +807,9 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
       capture((e as CustomEvent<{ sessionId: string; fromKey?: boolean }>).detail);
     window.addEventListener("lc-capture-pty-buffer", onCapture);
     // T1744: the raw terminal has its own window, so its Ctrl+Shift+B arrives on the Tauri event bus.
-    let unlisten: (() => void) | null = null;
-    let cancelled = false;
-    void import("@tauri-apps/api/event")
-      .then(({ listen }) =>
-        listen<{ sessionId?: string; fromKey?: boolean }>("lc-capture-pty-buffer", (evt) => capture(evt.payload)),
-      )
-      .then((un) => {
-        if (cancelled) un();
-        else unlisten = un;
-      })
-      .catch(() => {});
+    const unlisten = listenEvent<{ sessionId?: string; fromKey?: boolean }>("lc-capture-pty-buffer", (payload) => capture(payload), () => {});
     return () => {
-      cancelled = true;
-      unlisten?.();
+      unlisten();
       window.removeEventListener("lc-capture-pty-buffer", onCapture);
     };
   }, [sessionId]);
@@ -833,8 +828,8 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
   );
 }
 
-/** s792 drift sensor helpers, LOOSER than the parser: they notice that a menu is on screen at all. */
-const NUMBERED_OPTION_RE = /^\s*>?\s*\d+\.\s+\S/;
+/** s792 drift sensor helpers, LOOSER than the parser: they notice that a menu is on screen at all
+ *  (a numbered row is menu-screen's optionRow, the caret `❯` or `>` or none). */
 const CHOICE_HINT_RE = /(Enter|↵)\s*(to|=)?\s*(select|choose|confirm)|Tab\/Arrow|Esc to cancel|↑\/↓/i;
 
 /** s842 obs 25: Claude Code's multi-question REVIEW screen is a menu whatever its rows look like.
@@ -849,16 +844,12 @@ const LIMIT_ROW_RE = /usage limit|continuing (automatically|shortly)|hit your .*
 export function looksLikeMenuButUnparsed(screen: string[]): boolean {
   const lines = rowsBelowComposer(screen);
   if (lines.some((l) => SUBMIT_SCREEN_RE.test(l ?? ""))) return true;
-  const numbered = lines.filter((l) => NUMBERED_OPTION_RE.test(l)).length;
+  const numbered = lines.filter((l) => optionRow(l) !== null).length;
   const hint = lines.some((l) => CHOICE_HINT_RE.test(l) && !LIMIT_ROW_RE.test(l));
   // Two numbered options is the weakest thing that is still unambiguously a choice list; the hint
   // line keeps ordinary numbered PROSE in a reply from tripping it.
   return numbered >= 2 && hint;
 }
-
-/** A numbered option under Claude Code's caret (`❯ 2. Yes, and always allow ...`; Windows draws the
- *  caret as `>`, tui-fixtures/auq-menu.txt). */
-const CARET_OPTION_RE = /^\s*[❯>]\s*\d+\.\s+\S/;
 
 /** B323 review: the /usage report is read-only (no "question" while it is up), but this poller
  *  returns as soon as it recognises the report, before the question parsers. A prompt drawn on
@@ -866,9 +857,9 @@ const CARET_OPTION_RE = /^\s*[❯>]\s*\d+\.\s+\S/;
  *  rows (the unknown-menu sensor, or a numbered option under the caret anywhere). B324: the same
  *  holds for the /plugin screen he opened himself (its rows carry no number under the caret). */
 export function ownScreenAsks(lines: string[]): boolean {
-  return looksLikeMenuButUnparsed(lines) || lines.some((l) => CARET_OPTION_RE.test(l ?? ""));
+  return looksLikeMenuButUnparsed(lines) || lines.some((l) => optionRow(l ?? "")?.selected === true);
 }
 
 export function driftKey(lines: string[]): string {
-  return lines.filter((l) => NUMBERED_OPTION_RE.test(l)).slice(0, 3).join("|").slice(0, 200);
+  return lines.filter((l) => optionRow(l) !== null).slice(0, 3).join("|").slice(0, 200);
 }

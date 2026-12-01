@@ -1,6 +1,6 @@
 // Gate states: B433 (the maintainer's pick 2026-11-02: variant 2 of docs/redesign/b437/mockups.html with
 // Remote Control from variant 3). What the app draws for notifications with context: the Settings
-// switch "Show what it asks in the toast", the project row's Notifications submenu and the bell
+// switch "Show what it asks" (B629: in the Notifications section, with variant 2's rules), the project row's Notifications submenu and the bell
 // left on a quiet row, the pane's ⋯ entry for Remote Control and the header's "remote" mark, and
 // the new-sessions default. The OS toast itself cannot be shot: its text is unit-tested
 // (attention.test.ts, attention-sounds-toasts.t1850.test.ts, ask-text.test.ts, toast.rs).
@@ -53,12 +53,29 @@ for (const platform of ["mac", "win"]) {
         if (theme === "dark") await spawnAndStream(convo.slice(0, 4), sid)(p);
         await openSettingsTab(p, "Attention");
         await mustSee(p, "[data-testid='settings-screen'] .lc-set-toggle", "the Attention toggles");
-        const g = await settingsRow(p, /^Show what it asks in the toast/);
+        const g = await settingsRow(p, /^Show what it asks/);
         await settle(p, 200);
         console.log(`    b433 words ${tag}: ${JSON.stringify(g)}`);
-        if (!g.label) fail("no 'Show what it asks in the toast' row", tag);
+        if (!g.label) fail("no 'Show what it asks' row", tag);
         if (g.on !== "true") fail("the words switch is not on by default", g);
         if (!g.fits) fail("the row runs out of the page", g);
+        // B629 (his pick 2026-11-24, variant 2): the Notifications section's rules, as the mockup's Settings
+        const n = await p.evaluate(() => {
+          const box = document.querySelector("[data-testid='settings-notifications']");
+          const checks = [...(box?.querySelectorAll("[data-testid='notify-on'] label") ?? [])].map((l) => [l.textContent?.trim(), l.querySelector("input")?.checked]);
+          const grace = box?.querySelector("[data-testid='notify-grace'] [aria-checked='true']")?.textContent?.trim() ?? null;
+          const toggles = [...(box?.querySelectorAll(".lc-set-toggle .lc-set-label") ?? [])].map((l) => l.textContent?.trim());
+          box?.querySelector("[data-testid='notify-on']")?.scrollIntoView({ block: "center" });
+          return { checks, grace, toggles };
+        });
+        await settle(p, 200);
+        console.log(`    b629 notifications ${tag}: ${JSON.stringify(n)}`);
+        const want = [["A session needs you", true], ["A turn finishes", true], ["A session stops with an error", true], ["A subagent reports back", false]];
+        if (JSON.stringify(n.checks) !== JSON.stringify(want)) fail("b629: the 'Notify me when' rows", n.checks);
+        if (n.grace !== "5 s") fail("b629: the grace is not 5 s by default", n.grace);
+        for (const t of ["Skip sessions seen for the first time", "Group by project", "Clear once I open the pane", "In the app, for sessions not on screen"]) {
+          if (!n.toggles.includes(t)) fail(`b629: no '${t}' row`, n.toggles);
+        }
       },
     });
 
@@ -248,6 +265,12 @@ for (const platform of ["mac", "win"]) {
         if (!g.label) fail("no Remote Control switch in New sessions", tag);
         if (g.on !== "true") fail("the switch does not start from the config key (true)", g);
         if (!g.fits) fail("the row runs out of the page", g);
+        // B741: the start-up restore sits on the same page, on by default
+        const r = await settingsRow(p, /^Reopen the last run's sessions/);
+        console.log(`    b741 restore on start ${tag}: ${JSON.stringify(r)}`);
+        if (!r.label) fail("b741: no 'Reopen the last run's sessions' switch in New sessions", tag);
+        if (r.on !== "true") fail("b741: the switch is not on by default", r);
+        if (!r.fits) fail("b741: the row runs out of the page", r);
       },
     });
   }

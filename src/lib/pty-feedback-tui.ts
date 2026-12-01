@@ -47,7 +47,7 @@
 // B150: Claude Code hides its prompt box while one of these screens is up, so with a prompt box on
 // screen only the rows below it are read - a reply quoting these words is not the dialog.
 
-import { stripQuoteBar } from "@/lib/pty-auq";
+import { optionRow, stripQuoteBar } from "@/lib/pty-auq";
 import { rowsBelowComposer } from "@/lib/pty-activity";
 import type { AuqKeyStep } from "@/lib/pty-auq";
 
@@ -97,7 +97,6 @@ const CONFIRM_FOOTER = /Enter to submit\s*·\s*←\s*to change\s*·\s*Esc to can
 const DONE_FOOTER = /any key to close/i;
 const DONE_TITLE = /^\s*(Thank you for your report!|Feedback sent|Feedback bundle saved)\s*$/;
 const CONFIRM_TITLE = /^\s*(This report will include:|An archive will be saved to disk containing:|This shared conversation will include:)\s*$/;
-const CHOICE_ROW = /^\s*([❯>])?\s*(\d+)\.\s+(\S.*)$/;
 const ITEM_ROW = /^\s*-\s+([^:]{2,48}):\s*(.*)$/;
 const ID_ROW = /^\s*(?:Feedback ID|Reference ID):\s*(\S+)/;
 const CARET_ROW = /^\s*([❯>])?\s+(\S.*)$/;
@@ -114,9 +113,17 @@ export function parseFeedbackTui(lines: string[]): FeedbackTuiScreen | null {
   if (review >= 0) return readReview(clean, review);
   const fresh = footerAt(NEW_FOOTER);
   if (fresh >= 0) {
-    const head = clean.findIndex((l) => /Describe the issue below:/.test(l));
+    // B739: 2.1.332 says "Describe the issue" (no "below:") over a text box; the box's borders are not
+    // text, and its rows' bars are trimmed (the left one is gone through stripQuoteBar already)
+    const head = clean.findIndex((l) => /Describe the issue below:/.test(l) || /^\s*Describe the issue\s*$/.test(l));
     if (head < 0 || head > fresh) return null;
-    const typed = clean.slice(head + 1, fresh).map((l) => l.trim()).filter(Boolean).join("\n");
+    if (!/below:/.test(clean[head]!) && !clean.slice(0, head).some((l) => /Submit feedback/.test(l))) return null;
+    const typed = clean
+      .slice(head + 1, fresh)
+      .filter((l) => !/^\s*[╭╰]/.test(l))
+      .map((l) => l.replace(/^\s*│/, "").replace(/│\s*$/, "").trim())
+      .filter(Boolean)
+      .join("\n");
     return { kind: "new", typed };
   }
   const history = footerAt(HISTORY_FOOTER);
@@ -132,10 +139,7 @@ function readHistory(clean: string[], footer: number): FeedbackTuiScreen | null 
   const top = lastIndexBefore(clean, footer, (l) => /How much session history should we include\?/.test(l));
   if (top < 0) return null;
   const options: FeedbackChoice[] = [];
-  for (const line of clean.slice(top + 1, footer)) {
-    const m = CHOICE_ROW.exec(line);
-    if (m) options.push({ pos: options.length, label: m[3]!.trim(), selected: Boolean(m[1]) });
-  }
+  for (const m of clean.slice(top + 1, footer).map((l) => optionRow(l))) if (m) options.push({ pos: options.length, label: m.label, selected: m.selected });
   if (!options.length) return null;
   return { kind: "history", question: clean[top]!.trim(), options };
 }
@@ -281,10 +285,8 @@ function joinWrapped(rows: string[]): string[] {
 export function withoutFeedbackRows(lines: string[], screen: FeedbackTuiScreen): string[] {
   if (screen.kind !== "history") return lines;
   const own = new Set(screen.options.map((o) => o.label));
-  return lines.filter((l) => {
-    const m = CHOICE_ROW.exec(stripQuoteBar(l ?? "").replace(/\s+$/, ""));
-    return !(m && own.has(m[3]!.trim()));
-  });
+  // an option row's label is never empty (optionRow): a row that is not one is kept
+  return lines.filter((l) => !own.has(optionRow(stripQuoteBar(l ?? ""))?.label ?? ""));
 }
 
 function lastIndexBefore(lines: string[], end: number, test: (l: string) => boolean): number {

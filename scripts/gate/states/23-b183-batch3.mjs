@@ -20,7 +20,7 @@ const finishAll = (p) => p.evaluate(() => document.getAnimations().forEach((a) =
 const midShot = (p, name) => p.screenshot({ path: join(OUT, `${name}-mid.png`) });
 
 // ------------------------------------------------------------------ (10) the 5h / 7d meters glide
-const USAGE = (five, seven) => `window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: ${five}, five_hour_resets_at: new Date(Date.now() + 184 * 60000).toISOString(), seven_day_pct: ${seven}, seven_day_resets_at: new Date(Date.now() + 108 * 3600000).toISOString(), age_seconds: 20, stale: false };`;
+const USAGE = (five, seven) => `localStorage.setItem("cl-usage-api-v1", "true"); window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: ${five}, five_hour_resets_at: new Date(Date.now() + 184 * 60000).toISOString(), seven_day_pct: ${seven}, seven_day_resets_at: new Date(Date.now() + 108 * 3600000).toISOString(), age_seconds: 20, stale: false };`;
 const meters = (p) => p.evaluate(() => [...document.querySelectorAll("[data-testid='sidebar-limits'] .lc-sb-bar")].map((b) => {
   const bar = b.getBoundingClientRect();
   const i = b.querySelector("i")?.getBoundingClientRect();
@@ -87,6 +87,7 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "win"]]) {
       });
       await p.evaluate(() => {
         window.__mockSubagents = window.__mockSubagents.map((e) => (e.agent_id === "w1" ? { ...e, last_activity_ms: Date.now() - 3600000 } : e));
+        window.__mockFilesChanged(); // Perf A: the watcher's word, as in the app
       });
       await p.waitForFunction(() => document.querySelector("[data-testid='subagents-count-done'].lc-b183-done-live"), null, { timeout: 9000 });
       const paused = await pauseAll(p, 110);
@@ -190,6 +191,24 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
       if (before) throw new Error("b183 (15): the checklist's first paint ticks");
       if (!paused.includes("lc-check-pop") || !paused.includes("lc-b183-strike") || !countFaded) throw new Error(`b183 (15): the pop / strike / cross-fade did not run: ${paused}, count faded ${countFaded}`);
       if (after.count !== "2/3" || after.done !== 2 || after.live !== 0) throw new Error(`b183 (15): the end state: ${JSON.stringify(after)}`);
+      // B543 (his live trace 30.11: reading 511 px above the end, the panel took 140 px and the text moved
+      // 140 px): scrolled up to read, the task list folds and opens again - the row he reads stays put
+      const readTop = () => p.evaluate(() => {
+        const sc = document.querySelector("[data-testid='transcript']");
+        const box = sc.getBoundingClientRect();
+        const row = [...sc.querySelectorAll("[data-index]")].find((r) => r.getBoundingClientRect().top >= box.top - 1);
+        return row ? { index: row.getAttribute("data-index"), top: Math.round(row.getBoundingClientRect().top - box.top) } : null;
+      });
+      await p.evaluate(() => { const sc = document.querySelector("[data-testid='transcript']"); sc.scrollTop = Math.max(0, sc.scrollTop - 700); });
+      await settle(p, 600);
+      const reading = await readTop();
+      for (const what of ["the task list folds", "the task list opens"]) {
+        await p.locator("[data-testid='task-checklist-toggle']").click();
+        await settle(p, 1000);
+        const now = await readTop();
+        console.log(`    b543 reading ${what} ${theme}: ${JSON.stringify({ reading, now })}`);
+        if (!reading || !now || now.index !== reading.index || Math.abs(now.top - reading.top) > 1) throw new Error(`b543: the text he reads moves when ${what}: ${JSON.stringify({ reading, now })}`);
+      }
     },
   });
 }

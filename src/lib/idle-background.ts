@@ -6,7 +6,7 @@
 // empty, quiet composer of a session no pane shows.
 
 import { exitBackgroundSession, listBackgroundSessions, type HostedSession } from "@/lib/tauri";
-import { idleExitDue, IDLE_EXIT_RETRY_MS, readIdleExitHours, readIdlePins, unadoptedSessions } from "@/lib/background-sessions";
+import { idleExitDue, IDLE_EXIT_RETRY_MS, paneSessionIds, readIdleExitHours, readIdlePins, unadoptedSessions } from "@/lib/background-sessions";
 import { useTabsStore } from "@/stores/tabsStore";
 
 /** How often the background sessions are checked (a 24 h rule needs no finer clock). */
@@ -27,12 +27,7 @@ const liveDeps: IdleExitDeps = {
   list: listBackgroundSessions,
   exit: exitBackgroundSession,
   paneSessionIds: () =>
-    new Set(
-      useTabsStore
-        .getState()
-        .tabs.map((t) => t.session?.session_id ?? t.overrides?.resume_uuid ?? "")
-        .filter(Boolean),
-    ),
+    new Set(paneSessionIds(useTabsStore.getState().tabs)),
   hours: readIdleExitHours,
   pins: readIdlePins,
 };

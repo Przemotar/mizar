@@ -3,7 +3,7 @@
 
 import type { ResumeSession, ResumeStats } from "@/lib/tauri";
 import { modelFamily } from "@/lib/subagent-row";
-import { contextLimitForDisplay } from "@/lib/statusline-bridge";
+import { contextLimitForDisplay, formatTokensCompact } from "@/lib/statusline-bridge";
 
 /** The row's title: Claude Code's own title, else the first prompt the operator typed. `null` =
  *  the session holds no message at all (measured: opened and closed - bridge + cost lines only). */
@@ -33,11 +33,7 @@ export function formatSize(bytes: number): string {
 }
 
 /** B276: a token count as a row reads it: `~940`, `~412k`, `~1.2M`. */
-export function approxTokens(n: number): string {
-  if (n < 1000) return `~${Math.round(n)}`;
-  if (n < 999_500) return `~${Math.round(n / 1000)}k`;
-  return `~${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-}
+export const approxTokens = (n: number): string => `~${formatTokensCompact(n)}`;
 
 /** B276: what a resumable session will read again, as the row shows it. */
 export interface ResumeContext {

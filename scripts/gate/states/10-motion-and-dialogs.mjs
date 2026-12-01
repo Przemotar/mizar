@@ -186,16 +186,30 @@ await step("142-b107-composer-after-question-dark", {
 // B112 (owner 2026-10-09: "the first 5 minutes - do all you described"; "do as you recommend"):
 // the first-run page with NO project, as a stranger meets it - the maintainer's pick of three variants "Steps"
 // (2026-10-12): the page says the three steps, no welcome dialog over it. His width, and narrow light.
+const B627_FOLDERS = `window.__mockRecentFolders = [
+  { path: "/mock/projects/alpha", sessions: 14, last_ms: Date.now() - 2 * 3600e3 },
+  { path: "/mock/projects/beta-service-with-a-long-folder-name", sessions: 3, last_ms: Date.now() - 26 * 3600e3 },
+  { path: "/mock/projects/gamma", sessions: 1, last_ms: Date.now() - 4 * 86400e3 },
+  { path: "/opt/work/delta", sessions: 2, last_ms: Date.now() - 20 * 86400e3 },
+];`;
 for (const [theme, width] of [["dark", 2048], ["light", 900]]) {
   await step(`144-b112-first-run-steps-${theme}-${width}`, {
     theme,
     width,
     height: width > 1500 ? 1112 : 900,
-    extraInit: `window.__mockAgents = [];`,
+    // B627: his width meets the folders Claude Code worked in recently; the narrow one has none
+    extraInit: `window.__mockAgents = [];` + (width > 1500 ? B627_FOLDERS : ""),
     drive: async (p) => {
       await settle(p, 600);
       await mustSee(p, "[data-testid='empty-add-project']", "the way to add a first project");
       await mustSee(p, "[data-testid='first-run-steps']", "the three steps");
+      if (width > 1500) {
+        const rows = await p.locator("[data-testid='first-run-folder-row']").count();
+        const label = (await p.locator("[data-testid='first-run-add-checked']").textContent()) ?? "";
+        if (rows !== 4 || label !== "Add 2 projects") throw new Error(`b627: ${rows} folder rows, button "${label}"`);
+      } else if ((await p.locator("[data-testid='first-run-folders']").count()) > 0) {
+        throw new Error("b627: folders offered with none found");
+      }
       if ((await p.getByText("Welcome to Mizar").count()) > 0) throw new Error("b112: the welcome dialog opened over the steps page");
       // B236 (F4): with no projects the sidebar's footer still sits at the bottom of the window
       const foot = await p.evaluate(() => { const f = document.querySelector(".lc-sidebar-footer"); const b = f?.getBoundingClientRect(); return b && b.width > 0 ? Math.round(innerHeight - b.bottom) : null; });
@@ -427,6 +441,108 @@ for (const [kind, theme, width, screen, click, keys] of B149_SCREENS) {
       await settle(p, 300);
       const sent = await p.evaluate(() => window.__sentKeys ?? []);
       if (JSON.stringify(sent) !== JSON.stringify(keys)) throw new Error(`b149 ${kind}: sent ${JSON.stringify(sent)}, want ${JSON.stringify(keys)}`);
+    },
+  });
+}
+
+// B726 (report 2026-11-30-2255, 2.1.332): /chrome's dialog - unnumbered choices, Esc to close - as a
+// card in the pane's composer slot, never only in the raw terminal. A choice moves Claude Code's caret
+// and presses Enter; Close is its Esc. A narrow pane in light, a wide one in dark.
+const B726_CHROME = {
+  title: "Claude in Chrome",
+  body: ["Let Claude use your Chrome browser: open sites, fill forms, take", "screenshots, and read console logs and network requests.", "Status:     ○not enabled in this session", "Extension:  ✓ installed", "By default: ○off"],
+  after: ["For one session, start with claude --chrome or claude --no-chrome.", "Learn more: https://code.claude.com/docs/en/chrome"],
+  options: [
+    { pos: 0, label: "Manage permissions", selected: true },
+    { pos: 1, label: "Reconnect extension", selected: false },
+    { pos: 2, label: "Turn on by default", selected: false },
+  ],
+  footer: "↑/↓ to navigate · Enter to select · Esc to close",
+};
+const B738_ARTIFACTS = {"title": "Artifacts", "body": [], "after": ["↓ 380 more"], "options": [{"pos": 0, "label": "Alpha phrasebook", "selected": true, "value": "★ · private · 1w ago"}, {"pos": 1, "label": "Beta trip plan", "selected": false, "value": "private · 3h ago"}, {"pos": 2, "label": "Gamma essay", "selected": false, "value": "public · 1d ago"}], "footer": "c to copy url · d to delete · Enter to attach · Esc to close", "artifacts": true};
+const B737_IMPORT = {"title": "Import to Claude Code", "body": ["Found 3 importable items from Tool A, Tool B.", "What do you want to import?"], "after": [], "options": [{"pos": 0, "label": "[Tool A] AGENTS.md (global)", "selected": true, "checked": true}, {"pos": 1, "label": "[Tool B] GEMINI.md (global)", "selected": false, "checked": true}, {"pos": 2, "label": "[Tool A] MCP server \"alpha\" (global)", "selected": false, "checked": false, "detail": "/opt/alpha/bin/alpha-mcp"}], "footer": "↑/↓ to navigate · Space to toggle · Enter to confirm · Esc to cancel", "toggle": true, "enterLabel": "Confirm"};
+const B730_SLIDER = {"title": "Auto-compact window", "body": ["Current setting for Haiku 5.5: auto", "Auto-compact runs as the context nears this size, or your model's maximum context window if that is smaller.", "Window: auto"], "after": [], "options": [{"pos": 0, "label": "auto", "selected": true}, {"pos": 1, "label": "100k", "selected": false}, {"pos": 2, "label": "200k", "selected": false}, {"pos": 3, "label": "300k", "selected": false}, {"pos": 4, "label": "400k", "selected": false}, {"pos": 5, "label": "500k", "selected": false}, {"pos": 6, "label": "600k", "selected": false}, {"pos": 7, "label": "700k", "selected": false}, {"pos": 8, "label": "800k", "selected": false}, {"pos": 9, "label": "900k", "selected": false}, {"pos": 10, "label": "1m", "selected": false}], "footer": "←/→ to adjust · Enter to apply · Esc to cancel", "axis": "horizontal"};
+const B729_ADD_DIR = {"title":"Add directory to workspace","body":["Claude Code will be able to read files in this directory and make edits when auto-accept edits is on."],"after":[],"options":[],"footer":"Enter to add · Esc to cancel","enterLabel":"Add","input":{"label":"Directory path","placeholder":"../other-project"}};
+const B728_PASSES = {"title":"Guest passes","body":["3 left","https://claude.ai/referral/mock","Share a free week of Claude Code with friends."],"after":[],"options":[],"footer":"Enter to copy link · Esc to close","enterLabel":"Copy link"};
+// B727: a made-up QR in block characters (the real one carries a link) and the panel's own wording.
+const B727_MOBILE = {"title": "Claude on mobile", "body": ["Scan to download the Claude app:", "█▀▀▀▀▀█ ▄▀▄ ▀▄█ █▀▀▀▀▀█", "█ ███ █ ▀█▄▀▄ ▀ █ ███ █", "█ ▀▀▀ █ ▄ ▀█▀▄▄ █ ▀▀▀ █", "▀▀▀▀▀▀▀ █ ▀ █▄▀ ▀▀▀▀▀▀▀", "▄▀█ ▀▄▀▀▄█▀ ▄▀▄▄▀ █ ▀▄", "█▀▀▀▀▀█ ▀▄▄█▀▄ ▄▀▀█▄▀", "█ ███ █ █▀▄ ▀▄▀█▄ ▀█▀", "█ ▀▀▀ █ ▄▀█▀▀▄ ▄█▀ ▄▄", "▀▀▀▀▀▀▀ ▀ ▀▀ ▀▀ ▀ ▀▀", "Then run /rc to continue this session from your phone"], "after": [], "options": [], "footer": "Esc to close"};
+for (const [theme, width] of [["dark", 1512], ["light", 900]]) {
+  await step(`170-b726-chrome-dialog-${theme}`, {
+    theme,
+    width,
+    drive: async (p) => {
+      await spawnAndStream(convo, sid)(p);
+      await p.evaluate(() => { window.__LC_E2E__ = true; });
+      await p.evaluate(([sessId, s]) => window.dispatchEvent(new CustomEvent("lc-probe-dialog-tui", { detail: { sessionId: sessId, screen: s } })), [sid, B726_CHROME]);
+      await settle(p, 500);
+      await mustSee(p, "[data-testid='dialog-tui-card']", "the /chrome dialog card");
+      await mustSeeText(p, "Extension:  ✓ installed", "the dialog's status rows");
+      if ((await p.locator("[data-testid='dialog-tui-option']").count()) !== 3) throw new Error("b726: the card does not list 3 choices");
+      await p.locator("[data-testid='dialog-tui-option']").nth(2).click();
+      await settle(p, 300);
+      let sent = await p.evaluate(() => window.__sentKeys ?? []);
+      if (JSON.stringify(sent) !== JSON.stringify(["\u001b[B\u001b[B", "\r"])) throw new Error(`b726: the third choice sent ${JSON.stringify(sent)}`);
+      await p.evaluate(() => { window.__sentKeys = []; });
+      await p.locator("[data-testid='dialog-tui-close']").click();
+      await settle(p, 200);
+      sent = await p.evaluate(() => window.__sentKeys ?? []);
+      if (JSON.stringify(sent) !== JSON.stringify(["\u001b"])) throw new Error(`b726: Close sent ${JSON.stringify(sent)}`);
+      // B727: an info panel (2.1.332's /mobile: a QR code, "Esc to close") - no choices, the code square
+      await p.evaluate(([sessId, s]) => window.dispatchEvent(new CustomEvent("lc-probe-dialog-tui", { detail: { sessionId: sessId, screen: s } })), [sid, B727_MOBILE]);
+      await settle(p, 400);
+      await mustSeeText(p, "Then run /rc to continue this session from your phone", "the /mobile panel");
+      if (await p.locator("[data-testid='dialog-tui-option']").count()) throw new Error("b727: an info panel shows choices");
+      await p.evaluate(() => { window.__sentKeys = []; });
+      await p.locator("[data-testid='dialog-tui-close']").click();
+      await settle(p, 200);
+      sent = await p.evaluate(() => window.__sentKeys ?? []);
+      if (JSON.stringify(sent) !== JSON.stringify(["\u001b"])) throw new Error(`b727: Close sent ${JSON.stringify(sent)}`);
+      // B728: an Enter-and-Esc panel (2.1.332's /passes) - one button named by its footer, which is Enter
+      await p.evaluate(([sessId, s]) => window.dispatchEvent(new CustomEvent("lc-probe-dialog-tui", { detail: { sessionId: sessId, screen: s } })), [sid, B728_PASSES]);
+      await settle(p, 400);
+      await mustSee(p, "[data-testid='dialog-tui-enter']", "the /passes Copy link button");
+      await p.evaluate(() => { window.__sentKeys = []; });
+      await p.locator("[data-testid='dialog-tui-enter']").click();
+      await settle(p, 200);
+      sent = await p.evaluate(() => window.__sentKeys ?? []);
+      if (JSON.stringify(sent) !== JSON.stringify(["\r"])) throw new Error(`b728: Copy link sent ${JSON.stringify(sent)}`);
+      // B729: /add-dir's path field - typed in the card, Add types it into Claude Code's field, then Enter
+      await p.evaluate(([sessId, s]) => window.dispatchEvent(new CustomEvent("lc-probe-dialog-tui", { detail: { sessionId: sessId, screen: s } })), [sid, B729_ADD_DIR]);
+      await settle(p, 400);
+      await mustSee(p, "[data-testid='dialog-tui-input']", "the /add-dir path field");
+      await p.locator("[data-testid='dialog-tui-input']").fill("C:/mock/beta");
+      await p.evaluate(() => { window.__sentKeys = []; });
+      await p.locator("[data-testid='dialog-tui-enter']").click();
+      await settle(p, 400);
+      sent = await p.evaluate(() => window.__sentKeys ?? []);
+      if (JSON.stringify(sent) !== JSON.stringify(["C:/mock/beta", "\r"])) throw new Error(`b729: Add sent ${JSON.stringify(sent)}`);
+      // B730: /autocompact's slider - its stops in a row; 300k is three to the right of auto: Right x3, Enter
+      await p.evaluate(([sessId, s]) => window.dispatchEvent(new CustomEvent("lc-probe-dialog-tui", { detail: { sessionId: sessId, screen: s } })), [sid, B730_SLIDER]);
+      await settle(p, 400);
+      if ((await p.locator("[data-testid='dialog-tui-option']").count()) !== 11) throw new Error("b730: the slider does not show 11 stops");
+      await p.evaluate(() => { window.__sentKeys = []; });
+      await p.locator("[data-testid='dialog-tui-option']").nth(3).click();
+      await settle(p, 400);
+      sent = await p.evaluate(() => window.__sentKeys ?? []);
+      if (JSON.stringify(sent) !== JSON.stringify(["\u001b[C\u001b[C\u001b[C", "\r"])) throw new Error(`b730: 300k sent ${JSON.stringify(sent)}`);
+      // B737: a Space-toggle panel (/import) - the third box, unchecked: Down x2, Space; Confirm is Enter
+      await p.evaluate(([sessId, s]) => window.dispatchEvent(new CustomEvent("lc-probe-dialog-tui", { detail: { sessionId: sessId, screen: s } })), [sid, B737_IMPORT]);
+      await settle(p, 400);
+      if ((await p.locator("[data-testid='dialog-tui-option'][data-checked]").count()) !== 3) throw new Error("b737: the import card does not show 3 boxes");
+      await p.evaluate(() => { window.__sentKeys = []; });
+      await p.locator("[data-testid='dialog-tui-option']").nth(2).click();
+      await settle(p, 400);
+      sent = await p.evaluate(() => window.__sentKeys ?? []);
+      if (JSON.stringify(sent) !== JSON.stringify(["\u001b[B\u001b[B", " "])) throw new Error(`b737: the third box sent ${JSON.stringify(sent)}`);
+      // B738: the artifact browser - Copy URL beside the second artifact: Down, then Claude Code's c
+      await p.evaluate(([sessId, s]) => window.dispatchEvent(new CustomEvent("lc-probe-dialog-tui", { detail: { sessionId: sessId, screen: s } })), [sid, B738_ARTIFACTS]);
+      await settle(p, 400);
+      if ((await p.locator("[data-testid='dialog-tui-copy']").count()) !== 3) throw new Error("b738: the browser does not show 3 Copy URL buttons");
+      await p.evaluate(() => { window.__sentKeys = []; });
+      await p.locator("[data-testid='dialog-tui-copy']").nth(1).click();
+      await settle(p, 400);
+      sent = await p.evaluate(() => window.__sentKeys ?? []);
+      if (JSON.stringify(sent) !== JSON.stringify(["\u001b[B", "c"])) throw new Error(`b738: Copy URL sent ${JSON.stringify(sent)}`);
     },
   });
 }

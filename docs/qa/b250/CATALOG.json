@@ -734,5 +734,368 @@
     ],
     "expect": "After the reply: the pane statusline ctx share is Claude Code’s own figure (its tooltip says it comes from Claude Code’s own statusline for this session), and the session cost is present and non-zero. Nothing else is judged in this case (the user’s own hooks may add output).",
     "cost": "S"
+  },
+  {
+    "id": "C47",
+    "area": "send",
+    "title": "A pane closed with Keep running, opened again from Running in background, then a send",
+    "why": "B645 wake / B49 resume: a fresh claude attach to a running background session; the first send after it goes the echo path (B655, B656). Each message must reach Claude Code once (its transcript) and show one bubble. Part of the send set (his pick 2026-11-26, D0024).",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Reply with exactly one word: alpha"
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "click": ".lc-grid > .lc-pane [aria-label=\"Close session\"]"
+      },
+      {
+        "wait_ms": 1500
+      },
+      {
+        "click": "[data-testid=confirm-choice-keep]"
+      },
+      {
+        "wait_ms": 5000
+      },
+      {
+        "click": "[data-testid=background-session-row]:has-text(\"Alpha\")"
+      },
+      {
+        "click": "[data-testid=background-session-row]:has-text(\"Alpha\") [data-testid=background-session-open]"
+      },
+      {
+        "wait_ms": 10000
+      },
+      {
+        "send": "Reply with exactly one word: mango"
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "wait_ms": 5000
+      }
+    ],
+    "cost": "S"
+  },
+  {
+    "id": "C48",
+    "area": "settings",
+    "title": "/mcp: add a project MCP server through the panel, then remove it",
+    "why": "B632 (T3 plan K12): the MCP servers tab adds and removes only through Claude Code's own claude mcp add / get / remove. Project scope, so the only file written is the case folder's .mcp.json; no model turn is spent.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "/mcp"
+      },
+      {
+        "expect_eval": "Boolean(document.querySelector(\"[data-testid=mcp-tab]\"))",
+        "what": "the MCP tab read claude mcp list",
+        "timeout_s": 90
+      },
+      {
+        "click": "[data-testid=mcp-add-open]"
+      },
+      {
+        "fill": "[data-testid=mcp-add-name]",
+        "value": "qa-b632",
+        "must": true
+      },
+      {
+        "fill": "[data-testid=mcp-add-target]",
+        "value": "node ./qa-b632-server.js --flag",
+        "must": true
+      },
+      {
+        "fill": "[data-testid=mcp-add-extra]",
+        "value": "QA_B632=1",
+        "must": true
+      },
+      {
+        "click": "[data-testid=mcp-add-scope-project]"
+      },
+      {
+        "click": "[data-testid=mcp-add-submit]"
+      },
+      {
+        "expect_eval": "(document.querySelector(\"[data-testid=mcp-notice]\")?.textContent ?? \"\").match(/Added stdio MCP server qa-b632.*project config/)?.[0]",
+        "what": "Claude Code said it added the server to the project config",
+        "timeout_s": 60
+      },
+      {
+        "expect_eval": "(document.querySelector(\"[data-testid=mcp-tab]\") && [...document.querySelectorAll(\"[data-testid=mcp-server-row]\")].find((r) => r.querySelector(\".lc-mcp-name\")?.textContent === \"qa-b632\"))?.querySelector(\"[data-testid=mcp-status]\")?.textContent",
+        "what": "the list read again holds qa-b632 with Claude Code's status",
+        "timeout_s": 120
+      },
+      {
+        "eval": "(document.querySelector(\"[data-testid=mcp-tab]\") && [...document.querySelectorAll(\"[data-testid=mcp-server-row]\")].find((r) => r.querySelector(\".lc-mcp-name\")?.textContent === \"qa-b632\"))?.textContent"
+      },
+      {
+        "click": "[data-testid=mcp-server-row]:has-text(\"qa-b632\") [data-testid=mcp-remove]"
+      },
+      {
+        "expect_eval": "(document.querySelector(\"[data-testid=mcp-remove-confirm]\")?.textContent ?? \"\").match(/Remove qa-b632 from Project config[^?]*?/)?.[0]",
+        "what": "the remove question names the scope claude mcp get gave",
+        "timeout_s": 90
+      },
+      {
+        "click": "[data-testid=mcp-remove-yes]"
+      },
+      {
+        "expect_eval": "(document.querySelector(\"[data-testid=mcp-notice]\")?.textContent ?? \"\").match(/Removed.*qa-b632.*/)?.[0]",
+        "what": "Claude Code said it removed the server",
+        "timeout_s": 60
+      },
+      {
+        "expect_eval": "document.querySelector(\"[data-testid=mcp-tab]\") && !(document.querySelector(\"[data-testid=mcp-tab]\") && [...document.querySelectorAll(\"[data-testid=mcp-server-row]\")].find((r) => r.querySelector(\".lc-mcp-name\")?.textContent === \"qa-b632\")) && \"gone\"",
+        "what": "the list read again no longer holds qa-b632",
+        "timeout_s": 120
+      }
+    ],
+    "expect": "One server added and removed through Claude Code's own CLI: its own words after each, the list read again each time, the remove question naming the project scope; the case folder's .mcp.json holds no qa-b632 at the end.",
+    "cost": "S"
+  },
+  {
+    "id": "C49",
+    "area": "rewind",
+    "title": "Rewind to here on his second message, Both: files and conversation back, his words in the box",
+    "why": "B633 (his pick, variant 1): the action on his message drives Claude Code's own /rewind (list, his message, Restore code and conversation). b.txt must be gone, a.txt kept, the rows from his message gone from the pane, his words in the composer; the next message's turn and a re-read of the transcript (the app's own reader) hold the live branch only.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Use the Write tool to create a.txt containing exactly: one. Then reply with the single word ok."
+      },
+      {
+        "answer_if_card": "Yes",
+        "within_s": 40
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "send": "Use the Write tool to create b.txt containing exactly: two. Then reply with the single word ok."
+      },
+      {
+        "answer_if_card": "Yes",
+        "within_s": 40
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "send": "Reply with the single word three."
+      },
+      {
+        "wait_for": "three"
+      },
+      {
+        "wait_ms": 4000
+      },
+      {
+        "expect_files": {
+          "present": [
+            "a.txt",
+            "b.txt"
+          ]
+        }
+      },
+      {
+        "click": "[data-testid=rewind-row]:has-text(\"create b.txt\")"
+      },
+      {
+        "click": "[data-testid=rewind-row]:has-text(\"create b.txt\") [data-testid=rewind-chip]"
+      },
+      {
+        "expect_eval": "(document.querySelector('[data-testid=rewind-card]')?.textContent ?? '').match(/2 turns leave the conversation.*1 file change/)?.[0]",
+        "what": "the card under his message names what goes",
+        "timeout_s": 10
+      },
+      {
+        "click": "[data-testid=rewind-go]"
+      },
+      {
+        "expect_eval": "(document.querySelector('[data-testid=composer]')?.value ?? '').startsWith('Use the Write tool to create b.txt') && [...document.querySelectorAll('.lc-pane *')].some((e) => /^Rewound to .* code restored$/.test(e.textContent ?? '')) && 'rewound'",
+        "what": "his words back in the box and the line saying what was rewound",
+        "timeout_s": 30
+      },
+      {
+        "expect_eval": "![...document.querySelectorAll('.lc-user-msg')].some((e) => /create b\\.txt|word three/.test(e.textContent ?? '')) && 'cut'",
+        "what": "the rows from his message are gone",
+        "timeout_s": 5
+      },
+      {
+        "expect_files": {
+          "present": [
+            "a.txt"
+          ],
+          "absent": [
+            "b.txt"
+          ]
+        }
+      },
+      {
+        "eval": "document.querySelector('[data-testid=composer]')?.value"
+      },
+      {
+        "send": "Reply with the single word four."
+      },
+      {
+        "wait_for": "four"
+      },
+      {
+        "wait_ms": 4000
+      },
+      {
+        "expect_eval": "window.__TAURI_INTERNALS__.invoke('read_resume_transcript', { workingDir: '$DIR', uuid: '$SID', tail: null }).then((ms) => { const t = ms.filter((m) => m.role === 'user').flatMap((m) => m.blocks.filter((b) => b.kind === 'text').map((b) => b.text)).join(' | '); return !/create b\\.txt|word three/.test(t) && /create a\\.txt/.test(t) && /word four/.test(t) && t; })",
+        "what": "the app's transcript reader holds the live branch only",
+        "timeout_s": 20
+      }
+    ],
+    "expect": "The rewind runs through Claude Code's own /rewind: b.txt gone, a.txt kept; the pane drops the rows from his message, says 'Rewound to … · code restored', and his words are back in the composer; after one more message the transcript as the app reads it has a.txt's turn and four, not the rewound turns.",
+    "cost": "S"
+  },
+  {
+    "id": "C50",
+    "area": "worktree",
+    "title": "A worktree launch runs the project's setup command, then its session; End removes the worktree",
+    "why": "B634 (T3 plan K14): the setup command kept in Project settings (never a repo file) runs in the new worktree through Git Bash before the session starts, a random token telling Mizar it finished; with cleanup on, ending the session removes the worktree and its merged branch (never forced).",
+    "setup": "base",
+    "steps": [
+      {
+        "shell": "git init -q -b master . && git -c user.name=qa -c user.email=qa@example.invalid commit -q --allow-empty -m init && git init -q --bare ../C50-origin.git && git remote add origin ../C50-origin.git && git push -q origin master && git fetch -q origin && echo ready",
+        "expect_out": "ready"
+      },
+      {
+        "click": "button[title^=\"Project settings\"]"
+      },
+      {
+        "click": "[data-project-row=qa-c50] [data-testid=worktree-setup-open]"
+      },
+      {
+        "fill": "[data-testid=worktree-setup-command]",
+        "value": "echo setup-start && pwd > ../../../setup-ran.txt && echo setup-end",
+        "must": true
+      },
+      {
+        "eval": "(() => { const c = document.querySelector('[data-testid=worktree-setup-cleanup]'); if (c && !c.checked) c.click(); return c?.checked; })()"
+      },
+      {
+        "key": "Escape"
+      },
+      {
+        "eval": "(() => { const k = 'cl.launchOptions.v1'; const v = JSON.parse(localStorage.getItem(k) || '{}'); v.startInWorktree = true; localStorage.setItem(k, JSON.stringify(v)); return 'worktree on'; })()"
+      },
+      {
+        "click": "[data-testid=project-row][data-agent-id=qa-c50]"
+      },
+      {
+        "expect_eval": "(() => { const panes = [...document.querySelectorAll('.lc-grid > .lc-pane')]; const last = panes[panes.length - 1]; return panes.length >= 2 && !document.querySelector('[data-testid=spawning-overlay]:not([data-leaving])') && last.textContent.includes('⎇') && last.querySelector('[data-testid=composer]') && 'worktree pane up'; })()",
+        "what": "the worktree pane's session is up after the setup",
+        "timeout_s": 90
+      },
+      {
+        "eval": "(() => { const k = 'cl.launchOptions.v1'; const v = JSON.parse(localStorage.getItem(k) || '{}'); v.startInWorktree = false; localStorage.setItem(k, JSON.stringify(v)); return 'worktree off'; })()"
+      },
+      {
+        "expect_files": {
+          "present": [
+            "setup-ran.txt"
+          ]
+        }
+      },
+      {
+        "shell": "cat setup-ran.txt && git worktree list",
+        "expect_out": "worktrees/worktree-qa-c50-"
+      },
+      {
+        "wait_ms": 3000
+      },
+      {
+        "click": ".lc-grid > .lc-pane [aria-label=\"Close session\"]"
+      },
+      {
+        "wait_ms": 1500
+      },
+      {
+        "click": "[data-testid=confirm-choice-end]"
+      },
+      {
+        "wait_ms": 12000
+      },
+      {
+        "shell": "n=$(git worktree list | grep -c worktrees || true); b=$(git branch --list 'worktree-qa-c50-*' | wc -l); echo \"worktrees=$n branches=$b\"",
+        "expect_out": "worktrees=0 branches=0"
+      }
+    ],
+    "expect": "The worktree pane shows Running the setup command, then the session starts in the worktree (setup-ran.txt holds the worktree's path); after End the worktree and its branch are gone.",
+    "cost": "S"
+  },
+  {
+    "id": "C51",
+    "area": "send",
+    "title": "A big session resumed long after its cache went cold: the first Enter asks with the re-read, Esc keeps the draft, the second Enter sends",
+    "why": "B635 (his pick V3, no blocking): a resumed 412k session (its last reply days ago, so the prompt cache is gone) opens at once; the first Enter of a typed message shows one line with the re-read and its cost and sends nothing; Esc takes the line down and keeps the draft; Enter, Enter sends it once.",
+    "setup": "base",
+    "steps": [
+      {
+        "resume_copy": "docs/qa/b250/fixtures/0b635c01-0000-4000-8000-000000000412.jsonl",
+        "settle_ms": 12000
+      },
+      {
+        "type": "Reply with the single word cold."
+      },
+      {
+        "key": "Enter"
+      },
+      {
+        "expect_eval": "(document.querySelectorAll('.lc-grid > .lc-pane')[document.querySelectorAll('.lc-grid > .lc-pane').length - 1].querySelector('[data-testid=cold-send-line]')?.textContent ?? '').match(/^Cold for .*this send re-reads 412k tokens.*/)?.[0]",
+        "what": "the first Enter shows the cold-cache line with the 412k re-read",
+        "timeout_s": 10
+      },
+      {
+        "expect_eval": "![...document.querySelectorAll('.lc-grid > .lc-pane')[document.querySelectorAll('.lc-grid > .lc-pane').length - 1].querySelectorAll('.lc-user-msg')].some((b) => /word cold/.test(b.textContent)) && 'not sent'",
+        "what": "the first Enter sent nothing",
+        "timeout_s": 3
+      },
+      {
+        "key": "Escape"
+      },
+      {
+        "expect_box": "^Reply with the single word cold\\.$",
+        "timeout_s": 5
+      },
+      {
+        "expect_eval": "!document.querySelectorAll('.lc-grid > .lc-pane')[document.querySelectorAll('.lc-grid > .lc-pane').length - 1].querySelector('[data-testid=cold-send-line]') && 'line gone'",
+        "what": "Esc took the line down",
+        "timeout_s": 3
+      },
+      {
+        "key": "Enter"
+      },
+      {
+        "expect_eval": "document.querySelectorAll('.lc-grid > .lc-pane')[document.querySelectorAll('.lc-grid > .lc-pane').length - 1].querySelector('[data-testid=cold-send-line]') && 'asked again'",
+        "what": "Enter asks again after Esc",
+        "timeout_s": 5
+      },
+      {
+        "key": "Enter"
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "wait_ms": 3000
+      },
+      {
+        "expect_eval": "[...document.querySelectorAll('.lc-grid > .lc-pane')[document.querySelectorAll('.lc-grid > .lc-pane').length - 1].querySelectorAll('.lc-user-msg')].filter((b) => /word cold/.test(b.textContent)).length === 1 && 'sent once'",
+        "what": "the second Enter sent it once",
+        "timeout_s": 10
+      }
+    ],
+    "expect": "The resumed pane opens at once; the first Enter shows 'Cold for …: this send re-reads 412k tokens, ≈ … cr (≈ $… at API prices).' and sends nothing; Esc keeps the draft; the second Enter sends it once and Claude Code answers.",
+    "cost": "S"
   }
 ]

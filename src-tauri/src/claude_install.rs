@@ -71,16 +71,6 @@ fn on_path(name: &str) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-/// The launcher's own and Claude Code's nesting variables stay out of the installer's window.
-fn scrub(cmd: &mut std::process::Command) {
-    for k in crate::sessions::spawn_plan::CC_NESTING_ENV
-        .iter()
-        .chain(crate::sessions::spawn_plan::LAUNCHER_PRIVATE_ENV.iter())
-    {
-        cmd.env_remove(k);
-    }
-}
-
 #[cfg(windows)]
 fn open_terminal() -> Result<(), String> {
     use std::os::windows::process::CommandExt;
@@ -89,7 +79,7 @@ fn open_terminal() -> Result<(), String> {
     let run = |flags: u32| {
         let mut cmd = std::process::Command::new("powershell.exe");
         cmd.args(["-NoExit", "-NoProfile", "-Command", &script]);
-        scrub(&mut cmd);
+        crate::sessions::spawn_plan::scrub_child_env(&mut cmd);
         cmd.creation_flags(flags).spawn()
     };
     // Out of the app's job (it would close with the app) when the job allows it, else inside it.
@@ -109,7 +99,7 @@ fn open_terminal() -> Result<(), String> {
     write_script(&file, &format!("#!/bin/bash\n{}\n", unix_script()))?;
     let mut cmd = std::process::Command::new("open");
     cmd.args(["-a", "Terminal"]).arg(&file);
-    scrub(&mut cmd);
+    crate::sessions::spawn_plan::scrub_child_env(&mut cmd);
     cmd.spawn()
         .map(|_| ())
         .map_err(|e| format!("could not open Terminal: {e}"))
@@ -121,7 +111,7 @@ fn open_terminal() -> Result<(), String> {
         .ok_or_else(|| "no terminal found (tried x-terminal-emulator, gnome-terminal, konsole, xfce4-terminal, kitty, alacritty, xterm)".to_string())?;
     let mut cmd = std::process::Command::new(program);
     cmd.args(args);
-    scrub(&mut cmd);
+    crate::sessions::spawn_plan::scrub_child_env(&mut cmd);
     cmd.spawn()
         .map(|_| ())
         .map_err(|e| format!("could not open a terminal: {e}"))

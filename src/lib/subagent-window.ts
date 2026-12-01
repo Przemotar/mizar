@@ -4,18 +4,8 @@
 // `detached-window.ts`. What is left here is this window's DATA — its kind, params, title and
 // size — and the exported names its callers already use.
 
-import { openDetachedWindow, detachedWindowLabel, detachedWindowUrl } from "./detached-window";
+import { openDetachedWindow } from "./detached-window";
 import type { SubagentState } from "./subagent-view";
-
-/** Window label for one subagent — stable, so a second click focuses instead of duplicating. */
-export function subagentWindowLabel(agentId: string): string {
-  return detachedWindowLabel("subagent", agentId);
-}
-
-/** The in-app URL the detached window loads. `App.tsx` branches on `?subagent=`. */
-export function subagentWindowUrl(parentSessionId: string, agentId: string): string {
-  return detachedWindowUrl({ subagent: agentId, parent: parentSessionId });
-}
 
 /**
  * Open (or focus) the subagent's own window. Resolves to the label used.

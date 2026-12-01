@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { handleSystemEvent } from "@/components/stream-view/handle-system-event";
 import type { StreamEventContext } from "@/components/stream-view/event-context";
-import { withTurnOwner } from "@/test-utils/turn-owner";
+import { withTurnOwner } from "@/__tests__/helpers/turn-owner";
 import { derivePaneState, usePaneActivityStore } from "@/stores/paneActivityStore";
 import { turnSignal } from "@/components/stream-view/pane-machine";
 

@@ -17,7 +17,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { composerContent, extractComposerText, rowIsDimText } from "../pty-activity";
+import { composerContent, rowIsDimText } from "../pty-activity";
 
 const RAW = resolve(__dirname, "../../../tests/fixtures/composer-ghost-text-2.1.270.raw");
 
@@ -78,11 +78,6 @@ describe("composerContent", () => {
     expect(suggestion).toBe('Try "fix lint errors"');
   });
 
-  it("extractComposerText keeps its old contract (typed text only)", () => {
-    expect(extractComposerText(screen("❯ real text"))).toBe("real text");
-    expect(extractComposerText(screen("❯ ghost"), [false, false, true, false, false])).toBe("");
-    expect(extractComposerText(["nothing here"])).toBeNull();
-  });
 });
 
 // s837 point 36 (owner, 12:36) — the amber bar came back, on a ghost the phrase list does not know:

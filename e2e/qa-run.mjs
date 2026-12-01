@@ -35,8 +35,8 @@
 // the audit instance's agent registry is put back as it was.
 
 import { chromium } from "playwright-core";
-import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, appendFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,6 +50,7 @@ import {
   mainLauncherPids,
   stopByPid, scratchRoot } from "./audit-instance.mjs";
 import { ccProjectSlug } from "./cc-project-slug.mjs";
+import { countCase, sendRight, userRowsIn } from "./send-count.mjs";
 import { tinyPngBase64 } from "./image-send.mjs";
 import {
   CAPTURE_KEY,
@@ -151,6 +152,8 @@ function setupFiles(c) {
   // B355: the statusline feed case keeps hooks on - disableAllHooks also turns Claude Code's
   // statusLine off, and a project file cannot drop the user's own hooks while keeping it (they merge)
   if (/statusline feed/.test(s)) settings.disableAllHooks = false;
+  // Perf A: a git repository with everything committed, and the Edit tool allowed (the git chip case)
+  if (/git repo/.test(s)) settings.permissions.allow.push("Edit");
   if (/\.mcp\.json/.test(s)) files.push({ path: ".mcp.json", text: JSON.stringify({ mcpServers: { everything: { command: "npx", args: ["-y", "@modelcontextprotocol/server-everything"] } } }) });
   files.push({ path: ".claude/settings.json", text: JSON.stringify(settings, null, 2) });
   return files;
@@ -169,6 +172,12 @@ for (const c of cases) {
   for (const f of setupFiles(c)) {
     mkdirSync(dirname(join(dir, f.path)), { recursive: true });
     writeFileSync(join(dir, f.path), f.base64 ? Buffer.from(f.base64, "base64") : f.text ?? "");
+  }
+  if (/git repo/.test(String(c.setup ?? ""))) {
+    const git = (...a) => execFileSync("git", ["-c", "user.name=qa", "-c", "user.email=qa@example.invalid", ...a], { cwd: dir, stdio: "ignore" });
+    git("init", "-q");
+    git("add", "-A");
+    git("commit", "-q", "-m", "init");
   }
 }
 mkdirSync(CONFIG_DIR, { recursive: true });
@@ -462,7 +471,9 @@ for (const c of cases) {
     const before = new Set((await list()).map((s) => s.session_id));
     let sid = null;
     for (let i = 0; i < 45 && !sid; i++) {
-      if (i % 5 === 0) await page.locator(sel).first().click({ timeout: 2000 }).catch(() => {});
+      // a background start takes 4-7 s on 2.1.332: a click every 5 s opened a second pane (and the case
+      // drove one pane while it followed the other); one click, and another only after 20 s
+      if (i % 20 === 0) await page.locator(sel).first().click({ timeout: 2000 }).catch(() => {});
       await sleep(1000);
       const now = await list();
       sid = now.map((s) => s.session_id).find((s) => !before.has(s)) ?? null;
@@ -507,6 +518,29 @@ for (const c of cases) {
         await composer.click({ timeout: 5000 }).catch(() => {});
         await composer.fill(s.type);
         res.steps.push(`type: ${s.type.slice(0, 80)}`);
+      } else if (s.shell !== undefined) {
+        // B634: a shell command in the case folder (a git fixture, a check of what a step left);
+        // Git Bash on Windows, the one Claude Code itself uses
+        const sh = process.platform === "win32" ? (process.env.CLAUDE_CODE_GIT_BASH_PATH || "C:/Program Files/Git/bin/bash.exe") : "/bin/sh";
+        const r = spawnSync(sh, ["-c", s.shell], { cwd: join(SCRATCH, c.id), encoding: "utf8", timeout: 60000, windowsHide: true });
+        const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
+        const ok = r.status === 0 && (!s.expect_out || new RegExp(s.expect_out).test(out));
+        res.steps.push(`shell ${s.shell.slice(0, 60)}: ${ok ? "ok" : `FAILED (${r.status})`} ${out.slice(0, 160)}`);
+        if (!ok) res.error ??= `shell ${s.shell.slice(0, 60)}: ${out.slice(0, 160)}`;
+      } else if (s.expect_files) {
+        // B633: files in the case folder after a step (what a rewind restored): present / absent
+        const dirOf = join(SCRATCH, c.id);
+        const bad = [
+          ...(s.expect_files.present ?? []).filter((f) => !existsSync(join(dirOf, f))).map((f) => `${f} missing`),
+          ...(s.expect_files.absent ?? []).filter((f) => existsSync(join(dirOf, f))).map((f) => `${f} still there`),
+        ];
+        res.steps.push(`expect_files: ${bad.length ? bad.join(", ") : "ok"}`);
+        if (bad.length) res.error ??= `expect_files: ${bad.join(", ")}`;
+      } else if (s.fill) {
+        // B632: a form field in a dialog (the MCP add form), filled the way Playwright types
+        const ok = await page.locator(s.fill).last().fill(s.value ?? "", { timeout: 8000 }).then(() => true, () => false);
+        res.steps.push(`fill ${s.fill}: ${ok ? "ok" : "NOT FOUND"}`);
+        if (!ok && s.must) res.error ??= `fill ${s.fill}: not found`;
       } else if (s.attach) {
         const r = await fetch(`http://127.0.0.1:${PORT}/ui/paste`, {
           method: "POST",
@@ -521,19 +555,51 @@ for (const c of cases) {
         const k = qaKey(s.key);
         await page.keyboard.press(k);
         res.steps.push(`key: ${k}`);
+      } else if (s.expect_box !== undefined) {
+        let v = "";
+        const re = new RegExp(s.expect_box, "i");
+        for (let i = 0; i < (s.timeout_s ?? 10) && !re.test(v); i++) {
+          v = await composer.inputValue({ timeout: 2000 }).catch(() => "");
+          if (!re.test(v)) await sleep(1000);
+        }
+        const ok = re.test(v);
+        res.steps.push(`expect_box /${s.expect_box}/: ${ok ? "ok" : `NOT (box: ${v.slice(0, 80)})`}`);
+        if (!ok) res.error ??= `the box does not hold /${s.expect_box}/ (box: ${v.slice(0, 80)})`;
+      } else if (s.append_transcript) {
+        // B622: a record Claude Code cannot be made to write on demand (an API error it gave up on),
+        // appended to the case session's own transcript between turns, in its measured shape; the
+        // app reads it through its real transcript reader. `$SID` / `$NOW` are filled in.
+        const dirOf = join(homedir(), ".claude", "projects", ccProjectSlug(join(SCRATCH, c.id)));
+        const file = join(dirOf, `${caseSid}.jsonl`);
+        const line = JSON.stringify(s.append_transcript).split("$SID").join(caseSid ?? "").split("$NOW").join(new Date().toISOString());
+        const ok = existsSync(file);
+        if (ok) appendFileSync(file, line + "\n");
+        res.steps.push(`append_transcript: ${ok ? "appended" : `NO TRANSCRIPT ${file}`}`);
+        if (!ok) res.error ??= "append_transcript: the case session has no transcript";
+      } else if (s.relaunch_args) {
+        // B623: a second launch of the audit binary with these arguments (`$SID` = the case session),
+        // as a terminal running `mizar --resume <id>` would; the single-instance channel hands them to
+        // the running instance and the second process exits.
+        const args = s.relaunch_args.map((x) => String(x).split("$SID").join(caseSid ?? ""));
+        const r = spawnSync(auditBinaryPath(LAUNCHER), args, { windowsHide: true, timeout: 30000, env: { ...process.env, ...backgroundWindowEnv() } });
+        res.steps.push(`relaunch ${args.join(" ")}: exit ${r.status}`);
       } else if (s.wait_ms) {
         await sleep(s.wait_ms);
       } else if (s.wait_for) {
         const re = new RegExp(s.wait_for, "i");
         const pane = page.locator(".lc-grid > .lc-pane").last();
         let hit = false;
-        for (let i = 0; i < (s.timeout_s ?? 90) && !hit; i++) {
+        // B621: `poll_ms` for a moment that passes quickly (a message absorbed before the model reads it)
+        const pollMs = s.poll_ms ?? 1000;
+        const tries = Math.ceil(((s.timeout_s ?? 90) * 1000) / pollMs);
+        for (let i = 0; i < tries && !hit; i++) {
           hit = re.test(await pane.innerText().catch(() => ""));
-          if (!hit && i % 4 === 3) hit = re.test(await ccScreen());
-          if (!hit) await sleep(1000);
+          if (!hit && pollMs >= 1000 && i % 4 === 3) hit = re.test(await ccScreen());
+          if (!hit) await sleep(pollMs);
         }
         res.steps.push(`wait_for ${s.wait_for}: ${hit ? "seen" : "NOT SEEN"}`);
         if (!hit) log(`  ${c.id}: wait_for /${s.wait_for}/ not seen in the pane`);
+        if (!hit && s.must) res.error ??= `wait_for /${s.wait_for}/ not seen`;
         // B318: the moment a wait is met is the card the next step answers - the shots after a send
         // or an answer never caught it (C01, C04's whole-file Write card).
         if (hit) await record(c, dir, `${tag}-seen`);
@@ -579,6 +645,25 @@ for (const c of cases) {
           if (!ok) await sleep(1000);
         }
         res.steps.push(`answer_if_card ${s.answer_if_card}: ${ok ? "clicked" : "no card"}`);
+      } else if (s.eval !== undefined || s.expect_eval !== undefined) {
+        // B628 / B629: a page-side script (`eval`, its value logged) or a condition the page must
+        // reach within `timeout_s` (`expect_eval`, else the case fails) - what a state the pane's
+        // text does not show (an inbox group, an attention event) is checked by.
+        // B633: `$SID` / `$DIR` = the case session and its folder (a check through the app's own IPC)
+        const src = String(s.eval ?? s.expect_eval).split("$SID").join(caseSid ?? "").split("$DIR").join(JSON.stringify(join(SCRATCH, c.id)).slice(1, -1));
+        const run = () => (typeof page.evaluate === "function" ? page.evaluate((code) => (0, eval)(code), src) : Promise.reject(new Error("no evaluate on this driver")));
+        if (s.eval !== undefined) {
+          const v = await run().catch((e) => `ERROR ${e.message}`);
+          res.steps.push(`eval: ${JSON.stringify(v)?.slice(0, 200)}`);
+        } else {
+          let v = null;
+          for (let i = 0; i < (s.timeout_s ?? 10) * 2 && !v; i++) {
+            v = await run().catch(() => null);
+            if (!v) await sleep(500);
+          }
+          res.steps.push(`expect_eval ${s.what ?? src.slice(0, 60)}: ${v ? `ok ${JSON.stringify(v).slice(0, 160)}` : "NOT REACHED"}`);
+          if (!v) res.error ??= `expect_eval not reached: ${s.what ?? src.slice(0, 80)}`;
+        }
       } else if (s.click) {
         const ok = await page.locator(s.click).last().click({ timeout: 8000 }).then(() => true, () => false);
         res.steps.push(`click ${s.click}: ${ok ? "ok" : "NOT FOUND"}`);
@@ -674,13 +759,51 @@ for (const c of cases) {
 }
 
 log(`\nqa-run: ${results.length} case(s), ${turns} turn(s) (~$${(turns * USD_PER_TURN).toFixed(2)} by the guard's ceiling)`);
+// B626 send set (D0024): each sent message in Claude Code's transcript once and in the pane once
+if (process.argv.includes("--count-sends")) {
+  const counted = [];
+  for (const c of cases) {
+    const sendSteps = (c.steps ?? []).filter((s) => typeof s.send === "string");
+    const sent = sendSteps.map((s) => s.send);
+    if (!sent.length) continue;
+    const rows = userRowsIn(join(homedir(), ".claude", "projects", ccProjectSlug(join(SCRATCH, c.id))));
+    const paneFile = join(OUT, c.id, "99-end-pane.txt");
+    const pane = existsSync(paneFile) ? readFileSync(paneFile, "utf8") : "";
+    countCase(sent, rows, pane).forEach((r, i) => counted.push({ id: c.id, ...r, ...(sendSteps[i].expect ? { expect: sendSteps[i].expect } : {}) }));
+  }
+  writeFileSync(join(OUT, "sends.json"), JSON.stringify(counted, null, 2));
+  for (const r of counted) log(`  ${sendRight(r) ? "ok  " : "BAD "} ${r.id} transcript ${r.transcript} bubbles ${r.bubbles}  ${r.text.slice(0, 70)}`);
+  const bad = counted.filter((r) => !sendRight(r));
+  log(bad.length ? `send-check: ${bad.length} of ${counted.length} message(s) not exactly once` : `send-check: all ${counted.length} message(s) exactly once`);
+  if (bad.length || results.some((r) => r.error)) process.exitCode = 1;
+}
 await browser?.close().catch(() => {});
 stop();
+// The cases' sessions run in Claude Code's background and outlive the instance: stop each one whose
+// folder is this run's scratch (they showed in his own sidebar and held the folder against the rm).
+// On Windows the AUDIT instance's session hosts outlive it too (a host breaks away from the job on
+// purpose): end those - only the ones run from the audit instance's own folder, never his.
+if (!flag("keep") && process.platform === "win32") {
+  const ps = `Get-CimInstance Win32_Process -Filter "Name='claude-session-host.exe'" | Where-Object { $_.ExecutablePath -like '*${AUDIT_IDENTIFIER}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
+  spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], { stdio: "ignore", timeout: 30000 });
+}
+if (!flag("keep")) {
+  const jobs = join(homedir(), ".claude", "jobs");
+  for (const id of existsSync(jobs) ? readdirSync(jobs) : []) {
+    try {
+      const st = JSON.parse(readFileSync(join(jobs, id, "state.json"), "utf8"));
+      if (String(st.cwd ?? "").toLowerCase().startsWith(SCRATCH.toLowerCase())) spawnSync("claude", ["stop", id], { stdio: "ignore", timeout: 20000 });
+    } catch {
+      /* not a job of this run, or already gone */
+    }
+  }
+}
 // the throwaway projects and their Claude Code transcript folders
 if (!flag("keep")) {
   for (const c of cases) {
     const slug = ccProjectSlug(join(SCRATCH, c.id));
     rmSync(join(homedir(), ".claude", "projects", slug), { recursive: true, force: true });
   }
-  rmSync(SCRATCH, { recursive: true, force: true });
+  // a stopped session lets go of its folder a moment later (EPERM on the first try)
+  rmSync(SCRATCH, { recursive: true, force: true, maxRetries: 10, retryDelay: 1000 });
 }

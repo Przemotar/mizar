@@ -17,6 +17,7 @@ import type { PtyStatus } from "@/lib/pty-activity";
 import { initialSessionState, reduce, sameMarks, turnMarks, withMarks, type EndHow, type SessionState, type Signal, type Step } from "@/lib/session-machine";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { noteSeen } from "@/stores/paneSignalStore";
+import { noteTurnEnd } from "@/stores/lastRequestStore";
 import type { TurnState } from "./event-context";
 
 type Ref<T> = { current: T };
@@ -131,6 +132,8 @@ function applyStore(tabId: string, signal: Signal, prev: SessionState, step: Ste
   const store = usePaneActivityStore.getState();
   const marks = turnMarks(step.state);
   if (!sameMarks(marks, turnMarks(prev)) || !store.byTab[tabId]) store.applyMarks(tabId, marks);
+  // I0043: one last-request clock (a resume stamps its old history's end with now: not a request)
+  if (marks.lastEndTurnTs > prev.lastEndAt && marks.lastEndTurnTs !== marks.resumedEndTs) noteTurnEnd(tabId, marks.lastEndTurnTs);
   // B493: a resumed closed history is not a finished turn for him - its end counts as seen (only
   // when the restore applied: after his send it changes nothing)
   if (signal.kind === "resumed" && signal.lastTurnClosed && step.state !== prev) noteSeen(tabId, signal.now);

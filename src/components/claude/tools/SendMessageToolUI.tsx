@@ -16,6 +16,7 @@ import { ArrowRight } from "lucide-react";
 import { recipientHeading } from "@/lib/agent-directory";
 import { useAgentDirectory } from "../pane-session-context";
 import { DispatchFold } from "./DispatchFold";
+import type { RawContentBlock } from "@/lib/claude-session";
 
 interface Props {
   input: Record<string, unknown>;
@@ -28,7 +29,7 @@ export function deliveryStatus(content: string | unknown[] | undefined): string 
     typeof content === "string"
       ? content
       : Array.isArray(content)
-        ? content.map((c: any) => c?.text ?? "").join("")
+        ? (content as (RawContentBlock | null)[]).map((c) => c?.text ?? "").join("")
         : "";
   if (!text.trim()) return null;
   try {

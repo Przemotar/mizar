@@ -1,5 +1,5 @@
 // Runtime diagnostics — extracted from lib.rs (god-module split, command module, s278, per
-// docs/lib-rs-module-split-plan.md). The self-diagnosis surface (Hermes addendum Slice 5): claude
+// docs/hub/lib-rs-module-split-plan.md). The self-diagnosis surface (Hermes addendum Slice 5): claude
 // binary + version, config-path existence, agent count, platform — so the user can answer "why
 // isn't the launcher working?" without digging in DevTools. The two `#[tauri::command]`s are
 // registered full-path in generate_handler! (`diagnostics::claude_version`,
@@ -158,37 +158,115 @@ pub(crate) fn claude_version_blocking() -> Result<String, String> {
 const VERSION_TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(20);
 
 /// Run `cmd` and return its stdout, or an error once `limit` has passed (the child is killed).
-/// The output read here is a few bytes (`--version`), so the pipe never fills before the exit.
 pub(crate) fn stdout_within(
-    mut cmd: std::process::Command,
+    cmd: std::process::Command,
     limit: std::time::Duration,
 ) -> Result<Vec<u8>, String> {
-    use std::io::Read;
-    cmd.stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null());
-    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    match output_within(cmd, limit) {
+        Ok(out) => Ok(out.stdout),
+        Err(RunFail::Spawn(e)) => Err(e.to_string()),
+        Err(RunFail::TimedOut) => Err(format!(
+            "no answer within the time limit ({} s)",
+            limit.as_secs_f32()
+        )),
+    }
+}
+
+/// I0009: why a bounded run gave no output - it never started, or it ran past its time limit.
+pub(crate) enum RunFail {
+    Spawn(std::io::Error),
+    TimedOut,
+}
+
+/// Polls `child` until it exits; once `limit` has passed (or the wait fails) `stop` ends it (a plain
+/// kill, or a whole process tree) and the answer is None. std has no wait-with-timeout.
+pub(crate) fn wait_within(
+    child: &mut std::process::Child,
+    limit: std::time::Duration,
+    stop: impl FnOnce(&mut std::process::Child),
+) -> Option<std::process::ExitStatus> {
     let start = std::time::Instant::now();
     loop {
         match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) if start.elapsed() >= limit => {
-                let _ = child.kill();
+            Ok(Some(status)) => return Some(status),
+            Ok(None) if start.elapsed() < limit => std::thread::sleep(std::time::Duration::from_millis(25)),
+            _ => {
+                stop(child);
                 let _ = child.wait();
-                return Err(format!(
-                    "no answer within the time limit ({} s)",
-                    limit.as_secs_f32()
-                ));
+                return None;
             }
-            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(25)),
-            Err(e) => return Err(e.to_string()),
         }
     }
-    let mut out = Vec::new();
-    if let Some(mut so) = child.stdout.take() {
-        so.read_to_end(&mut out).map_err(|e| e.to_string())?;
-    }
-    Ok(out)
+}
+
+/// `Command::output()` with a ceiling, stdin closed: a command that hangs (an OS error dialog its
+/// own child raised, a network share, a lock) is KILLED and comes back as `TimedOut`, never blocking
+/// the thread for good (B275: a `git status` waited on such a dialog all night). stdout and stderr
+/// are drained WHILE it runs (B61: reading after exit blocked git on a full pipe), and a grandchild
+/// that keeps a pipe open after the child exits is not waited on past the ceiling either.
+pub(crate) fn output_within(
+    mut cmd: std::process::Command,
+    limit: std::time::Duration,
+) -> Result<std::process::Output, RunFail> {
+    use std::io::Read;
+    use std::process::Stdio;
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(RunFail::Spawn)?;
+    let drain = |pipe: Option<Box<dyn std::io::Read + Send>>| {
+        let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
+        if let Some(mut pipe) = pipe {
+            std::thread::spawn(move || {
+                let mut bytes = Vec::new();
+                let _ = pipe.read_to_end(&mut bytes);
+                let _ = tx.send(bytes);
+            });
+        }
+        rx
+    };
+    let stdout = drain(
+        child
+            .stdout
+            .take()
+            .map(|p| Box::new(p) as Box<dyn std::io::Read + Send>),
+    );
+    let stderr = drain(
+        child
+            .stderr
+            .take()
+            .map(|p| Box::new(p) as Box<dyn std::io::Read + Send>),
+    );
+    let start = std::time::Instant::now();
+    let status = wait_within(&mut child, limit, |c| _ = c.kill()).ok_or(RunFail::TimedOut)?;
+    // the child is gone; a grandchild may still hold its pipes: the rest of the limit at most
+    let grace = limit
+        .saturating_sub(start.elapsed())
+        .max(std::time::Duration::from_millis(500));
+    Ok(std::process::Output {
+        status,
+        stdout: stdout.recv_timeout(grace).unwrap_or_default(),
+        stderr: stderr
+            .recv_timeout(std::time::Duration::from_millis(500))
+            .unwrap_or_default(),
+    })
+}
+
+/// [`output_within`] with its failure as text: "<program> spawn failed: ..." / "<program> timed out after Ns".
+pub(crate) fn output_bounded(
+    cmd: std::process::Command,
+    ceiling: std::time::Duration,
+) -> Result<std::process::Output, String> {
+    let program = cmd.get_program().to_string_lossy().into_owned();
+    output_within(cmd, ceiling).map_err(|e| match e {
+        RunFail::Spawn(e) => format!("{program} spawn failed: {e}"),
+        RunFail::TimedOut => {
+            log::warn!("{program}: no answer within {ceiling:?} - killed");
+            format!("{program} timed out after {}s", ceiling.as_secs())
+        }
+    })
 }
 
 /// T1414 (s702): `claude --help`, run from the BACKEND.

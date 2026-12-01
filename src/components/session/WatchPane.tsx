@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { paneCornerFlags, shellFlagRef } from "@/lib/shell-flags";
 import { Lock, X } from "lucide-react";
 import { listMachineSessions, readWatchTranscript, type MachineSession, type TranscriptMessage } from "@/lib/tauri";
-import { agentForSessionCwd, formatAge } from "@/lib/background-sessions";
+import { agentForSessionCwd, formatAge, stateWord } from "@/lib/background-sessions";
 import { useTakeover } from "@/lib/take-over";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
@@ -18,7 +18,6 @@ import { GRID_TAB_ATTR } from "@/lib/use-pane-drag";
 import { transcriptToRenderedMessages } from "@/lib/message-reducers";
 import { Messages } from "../claude/Messages";
 import { BackgroundOutcomesContext, useBackgroundOutcomes } from "../conversation/background-outcomes";
-import { statusWord } from "./OutsideSessions";
 import { TakeOverActions } from "./TakeOverActions";
 
 /** B503: the transcript's grown tail, read this often (the read parses only when the file grew). */
@@ -139,7 +138,7 @@ export function WatchPane({
           {armed
             ? "after this turn"
             : live
-              ? `${statusWord(live.status)} · ${formatAge(live.started_at, now)}`
+              ? `${stateWord(live.state) ?? live.status} · ${formatAge(live.started_at, now)}`
               : "its process has ended"}
         </span>
         {!armed && <span className="note">Another program runs this session.</span>}

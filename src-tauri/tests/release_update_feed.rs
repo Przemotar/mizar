@@ -10,7 +10,9 @@
 //! which needs the Common-Controls v6 manifest that `build.rs` embeds into test targets only.
 
 use base64::Engine;
-use claude_launcher_lib::release_update::{check_feed, download_verified, feed_plan, plugin, UpdateEvent};
+use claude_launcher_lib::release_update::{
+    check_channel, check_feed, download_verified, feed_plan, plugin, UpdateEvent,
+};
 use std::io::Cursor;
 use std::sync::Arc;
 
@@ -197,4 +199,74 @@ fn an_unreachable_feed_is_an_error_not_up_to_date() {
     )
     .unwrap();
     assert!(run(check_feed(app.handle(), urls)).is_err());
+}
+
+// B630 (E19: B630 as its line says): the opt-in beta channel. A copy on Beta reads the beta feed
+// beside the stable one and takes the newer; a promoted stable passes the betas it came from; a beta
+// feed that cannot be read (none published yet) leaves the stable answer; a stable copy never sees it.
+fn feeds(keys: &Keys, beta: &str, stable: &str) -> (Vec<tauri::Url>, Vec<tauri::Url>) {
+    let pb = format!("installer {beta}").into_bytes();
+    let ps = format!("installer {stable}").into_bytes();
+    let b = serve(beta, &sign(keys, &pb, beta), pb);
+    let s = serve(stable, &sign(keys, &ps, stable), ps);
+    (
+        feed_plan(&[], &keys.pubkey_b64, Some(&b)).unwrap(),
+        feed_plan(&[], &keys.pubkey_b64, Some(&s)).unwrap(),
+    )
+}
+
+#[test]
+fn b630_the_beta_channel_offers_a_newer_beta_the_stable_one_never_does() {
+    let keys = throwaway_keys();
+    let app = app_trusting(&keys.pubkey_b64);
+    let (beta, stable) = feeds(&keys, "99.1.0-beta.2", "99.0.0");
+    let on_beta = run(check_channel(app.handle(), stable.clone(), Some(beta)))
+        .unwrap()
+        .expect("offered");
+    assert_eq!(on_beta.version, "99.1.0-beta.2");
+    // the beta it offers downloads and verifies like any release
+    assert!(run(download_verified(&on_beta, |_| {})).is_ok());
+    let on_stable = run(check_channel(app.handle(), stable, None))
+        .unwrap()
+        .expect("offered");
+    assert_eq!(on_stable.version, "99.0.0");
+}
+
+#[test]
+fn b630_a_promoted_stable_passes_its_betas_on_the_beta_channel() {
+    let keys = throwaway_keys();
+    let app = app_trusting(&keys.pubkey_b64);
+    let (beta, stable) = feeds(&keys, "99.1.0-beta.2", "99.1.0");
+    let found = run(check_channel(app.handle(), stable, Some(beta)))
+        .unwrap()
+        .expect("offered");
+    assert_eq!(found.version, "99.1.0");
+}
+
+#[test]
+fn b630_no_beta_published_yet_leaves_the_stable_answer() {
+    let keys = throwaway_keys();
+    let app = app_trusting(&keys.pubkey_b64);
+    let payload = b"installer 99.0.0".to_vec();
+    let stable = feed_plan(
+        &[],
+        &keys.pubkey_b64,
+        Some(&serve("99.0.0", &sign(&keys, &payload, "99.0.0"), payload)),
+    )
+    .unwrap();
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let beta = feed_plan(
+        &[],
+        &keys.pubkey_b64,
+        Some(&format!("http://127.0.0.1:{port}/latest.json")),
+    )
+    .unwrap();
+    let found = run(check_channel(app.handle(), stable, Some(beta)))
+        .unwrap()
+        .expect("offered");
+    assert_eq!(found.version, "99.0.0");
 }

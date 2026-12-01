@@ -159,7 +159,7 @@ pub(crate) fn claim_or_attach(
 }
 
 /// T1836: the panel polls this on open. Answers from memory; never touches the build.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn rebuild_status() -> RebuildStatus {
     REBUILD_STATE
         .lock()

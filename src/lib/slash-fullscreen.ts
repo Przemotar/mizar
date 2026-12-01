@@ -24,7 +24,10 @@ import type { RenderedMessage } from "@/lib/claude-session";
 // the input over with its own screen (after a `Loading…` row while the marketplace loads) and
 // writes nothing to the transcript until the view closes (then a `(no content)` stdout). Sent as a
 // message it opened a turn nothing ended; `plugins` is the name CC echoes for the same view.
-export const FULLSCREEN_TUI_COMMANDS: ReadonlySet<string> = new Set(["usage", "cost", "plugin", "plugins"]);
+// B726 (report 2026-11-30-2255, 2.1.332): `/chrome` opens its own dialog (Status / Extension / By
+// default, then Manage permissions / Reconnect extension / Turn on by default, Esc to close) and writes
+// nothing to the transcript while it is up; the pane mirrors it as a card (lib/pty-dialog-tui.ts).
+export const FULLSCREEN_TUI_COMMANDS: ReadonlySet<string> = new Set(["usage", "cost", "plugin", "plugins", "chrome", "tasks", "workflows", "mobile", "ide", "passes", "usage-credits", "privacy-settings", "rewind", "add-dir", "autocompact", "theme", "bug", "import", "auto-mode-setup", "artifacts"]);
 
 /**
  * `true` when this command takes over the whole terminal.
@@ -84,6 +87,32 @@ export const CARD_BACKED_TUI_COMMANDS: ReadonlySet<string> = new Set([
   "cost",
   // B117 (2.1.296): the drafts picker, a draft's review and a new report - `pty-feedback-tui.ts`.
   "feedback",
+  // B726: `/chrome`'s dialog - the generic dialog card (`pty-dialog-tui.ts`).
+  "chrome",
+  // B727 (2.1.332): info panels closed with Esc - the same card with no choices. (`/goal` shows one
+  // bare too, but `/goal <condition>` sets a goal, so it stays an ordinary command.)
+  "tasks",
+  "workflows",
+  "mobile",
+  "ide",
+  // B728 (2.1.332): Enter-and-Esc panels - Copy link, Continue, the two privacy rows.
+  "passes",
+  "usage-credits",
+  "privacy-settings",
+  // B734: typed /rewind's checkpoint list (never shown while Mizar's own Rewind drives it).
+  "rewind",
+  // B729: /add-dir's path field (/add-dir <path> adds at once, no model turn either way).
+  "add-dir",
+  // B730: /autocompact's window slider.
+  "autocompact",
+  // B732 (2.1.332): /theme's picker ("❯ ✔ Dark mode") and /bug's new-report field - the dialog card.
+  "theme",
+  "bug",
+  // B737 (2.1.332): Space-toggle panels.
+  "import",
+  "auto-mode-setup",
+  // B738 (2.1.332): the artifact browser (Attach, Copy URL).
+  "artifacts",
 ]);
 
 /** `true` when the launcher mirrors this command's TUI as a card of its own. */
@@ -160,4 +189,21 @@ function isCardPromiseNote(m: RenderedMessage): boolean {
  */
 export function withoutCardPromiseNotes(messages: RenderedMessage[]): RenderedMessage[] {
   return messages.some(isCardPromiseNote) ? messages.filter((m) => !isCardPromiseNote(m)) : messages;
+}
+
+/** B250 B15: built-ins Claude Code answers with a `local_command` block the pane draws (`/context`,
+ *  `/diff`); B516: `/advisor [model]` the same way. B731 (measured on 2.1.332 with the transcript kept,
+ *  run task 13): twelve more answer with a `<local-command-stdout>` line - in a system record or a user
+ *  record, both drawn as the same row (LocalCommandRowBlock) - so none of them gets the "no UI of its
+ *  own ... open the raw terminal" note. (`/fast` without usage credits opens an info panel instead: the
+ *  dialog card, B727.) */
+export const ANSWERS_IN_PANE: ReadonlySet<string> = new Set([
+  "context", "diff", "advisor",
+  "color", "output-style", "copy", "rename", "background", "focus", "recap", "tui", "voice", "fast", "list-agents", "terminal-setup",
+  // B732 (2.1.332, the same probe): usage or status lines
+  "btw", "cd", "fork", "reload-skills", "reload-plugins",
+]);
+
+export function answersInPane(name: string): boolean {
+  return ANSWERS_IN_PANE.has(name.replace(/^\//, "").trim().toLowerCase());
 }

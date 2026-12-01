@@ -31,6 +31,16 @@ export function conversationClearedNotice(was: string, now: string): string {
   );
 }
 
+/** B736 (2.1.332): `/branch` forked the conversation and Claude Code went on in the new session; the
+ *  pane keeps what it shows (the branch starts with the same messages) and says how to go back. */
+export function conversationBranchedNotice(was: string, now: string): string {
+  const short = (id: string) => (id ? id.slice(0, 8) : "?");
+  return (
+    `⎇ /branch: this pane now holds the branch ${short(now)}; the conversation so far is in it. ` +
+    `The original stays in Resume as ${short(was)}.`
+  );
+}
+
 /** The composer's own notice for `/clear`. */
 export const LOCAL_CLEAR_NOTICE =
   "⎯ /clear: Claude Code starts a new conversation in this session; the earlier one stays in Resume. To END the session, use /exit.";

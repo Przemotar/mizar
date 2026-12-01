@@ -41,6 +41,7 @@ vi.mock("@tauri-apps/api/event", () => ({
   }),
 }));
 
+import { useLastRequestStore } from "@/stores/lastRequestStore";
 import { PaneStatusline } from "../pane/PaneStatusline";
 import { useCcStatusStore } from "@/stores/ccStatusStore";
 import { EMPTY_CC_STATUS } from "@/lib/cc-statusline";
@@ -66,6 +67,8 @@ afterEach(cleanup);
 // that asserts the "nothing known yet" state has to start from an empty memo — several tests share
 // the session id `s1`, and without this the observation one case makes leaks into the next.
 beforeEach(() => {
+  // B682: the last-request clock is one store too; a reply one case sees must not age the next
+  useLastRequestStore.setState({ byKey: {} });
   try {
     window.localStorage.removeItem(MODEL_MEMO_KEY);
   } catch {

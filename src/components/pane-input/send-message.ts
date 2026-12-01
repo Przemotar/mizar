@@ -2,6 +2,8 @@
 // -p queue and the T1776 send mode, the echo, the PTY write, history. PaneInput builds `send` every
 // render with that render's values.
 
+import { coldSendGate, coldSendInputsFor } from "@/lib/cold-send";
+import { draftToBox } from "@/lib/stop-draft";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { writeSession } from "@/lib/tauri";
 import { noteSentPrompt } from "@/lib/star-nudge";
@@ -19,7 +21,7 @@ import { useQueueStore, type QueueItem } from "@/stores/queueStore";
 import { useComposerStore } from "@/stores/composerStore";
 import { relayMessage } from "@/lib/subagent-relay";
 import type { SubagentTarget } from "@/components/claude/SubagentViewer";
-import { readSendDefault, resolveSendMode } from "@/lib/send-mode";
+import { readSendDefault, resolveSendMode, slashWaitsForTurnEnd } from "@/lib/send-mode";
 import { pushCommand } from "@/lib/command-history";
 import type { SlashCommandItem } from "./SlashCommandPopover";
 import { handleLocalSlashCommand } from "./local-slash-command";
@@ -104,6 +106,37 @@ export function makeSend({
     // T1844: in a subagent's view the words are FOR that subagent - labelled, never a command.
     const body = relayTo && trimmed ? relayMessage(relayTo, trimmed) : trimmed;
 
+    // B272: a queued message being EDITED (its chip lifted it into this box) goes back to its own
+    // place in the queue, keeping its id; a new one joins the end. Pushing the edit to the end
+    // reordered the queue, and left editingRef set, so a later Esc put the old text back as well.
+    const enqueue = (waitsForStart?: boolean, words = payload, paths = attachmentPaths) => {
+      const editing = editingRef.current;
+      if (!editing) {
+        useQueueStore.getState().push(tab.tabId, words, sessionId, undefined, paths, waitsForStart);
+        return;
+      }
+      const { waitsForStart: _was, ...kept } = editing.item;
+      useQueueStore.getState().insertAt(tab.tabId, editing.index, {
+        ...kept,
+        text: words.trim(),
+        attachmentPaths: paths,
+        ...(waitsForStart ? { waitsForStart } : {}),
+      });
+      setEditingQueued(null);
+    };
+    // B621: a slash command typed while a turn runs waits for the turn's end (Enter or Alt+Enter alike):
+    // held here, it goes from the tray through this same path then, so Mizar's own handling runs too.
+    // Its attachments stay in the box.
+    const busy = derivePaneState(tab.status, usePaneActivityStore.getState().byTab[tab.tabId], Date.now()) === "busy";
+    const known = allCommands.length ? (n: string) => allCommands.some((c) => c.name.toLowerCase() === n || c.aliasOf?.toLowerCase() === n) : undefined;
+    if (!relayTo && busy && slashWaitsForTurnEnd(trimmed, known)) {
+      enqueue(undefined, trimmed, []);
+      useReviewStore.getState().forgetSend(tab.tabId); // B430: the review left the box with it
+      pushCommand(tab.tabId, trimmed);
+      clearComposer();
+      setHistoryOffset(-1);
+      return true;
+    }
     // T328: local slash commands (stream-json claude does not run TUI commands).
     if (!relayTo && trimmed.startsWith("/")) {
       const firstWord = trimmed.split(/\s+/)[0]!.slice(1); // without the "/" prefix
@@ -144,24 +177,6 @@ export function makeSend({
       return true;
     }
 
-    // B272: a queued message being EDITED (its chip lifted it into this box) goes back to its own
-    // place in the queue, keeping its id; a new one joins the end. Pushing the edit to the end
-    // reordered the queue, and left editingRef set, so a later Esc put the old text back as well.
-    const enqueue = (waitsForStart?: boolean) => {
-      const editing = editingRef.current;
-      if (!editing) {
-        useQueueStore.getState().push(tab.tabId, payload, sessionId, undefined, attachmentPaths, waitsForStart);
-        return;
-      }
-      const { waitsForStart: _was, ...kept } = editing.item;
-      useQueueStore.getState().insertAt(tab.tabId, editing.index, {
-        ...kept,
-        text: payload.trim(),
-        attachmentPaths,
-        ...(waitsForStart ? { waitsForStart } : {}),
-      });
-      setEditingQueued(null);
-    };
     // s841 point 8: NO LAUNCHER-SIDE QUEUE ON PTY: CC queues a mid-turn message itself (MEASURED on
     // 2.1.272: it becomes a queued message with "Press up to edit queued messages"). ONE screen still
     // stops a send: an open question MENU (MEASURED: CC ignores pasted text there and the CR confirms
@@ -233,6 +248,10 @@ ${attachmentPaths.join(" ")}` : trimmed;
       setSendRefusal(HELD_REFUSAL);
       return false;
     }
+    // B635: his typed message to a big session whose cache is gone waits for a second Enter (the
+    // line above the field says what it re-reads) - checked only once nothing else refuses it; a
+    // slash command, a relay, the room or a send into a running turn goes on
+    if (!fromRoom && !relayTo && !midTurn && !trimmed.startsWith("/") && coldSendGate(coldSendInputsFor(tab, trimmed)) === "hold") return false;
     // Ready session: the edit is simply sent, and the item does not go back into the queue.
     if (editingRef.current) setEditingQueued(null);
 
@@ -273,14 +292,7 @@ ${attachmentPaths.join(" ")}` : trimmed;
       }
       // B637 / E3: the pane's terminal end is gone while the session lives - attach again, send again.
       if (await reattachAndResend(err, tab, { text: payload, sessionId: null, attachmentPaths })) return;
-      if (body) {
-        window.dispatchEvent(
-          new CustomEvent("lc-insert-prompt", { detail: { name: "refused-send", content: body, tabId: tab.tabId } }),
-        );
-      }
-      if (attachmentPaths.length > 0) {
-        useAttachmentsStore.getState().add(tab.tabId, attachmentPaths, { restored: true });
-      }
+      draftToBox(tab.tabId, { text: body, attachmentPaths }, "refused-send");
       window.dispatchEvent(new CustomEvent("lc-local-send-failed", {
         detail: { sessionId, error: String(err), msgId: echoId },
       }));

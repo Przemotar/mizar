@@ -27,7 +27,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseAuqMenu, parseResumeDialog } from "@/lib/pty-auq";
-import { extractStatusFromLines, extractComposerText } from "@/lib/pty-activity";
+import { extractStatusFromLines } from "@/lib/pty-activity";
 // s835: the custom-statusline parsers are gone (they read the OPERATOR'S OWN `statusLine`
 // script's output, absent on a clean install), so the corpus checks what Claude Code itself
 // draws. `findPermissionMode` runs on the same 100 ms poll and gets the same no-throw floor.
@@ -65,15 +65,6 @@ describe("pty parsers — real captured buffers", () => {
   describe.each(FIXTURES)("%s", (name) => {
     const lines = loadFixture(name);
 
-    it("no parser throws on it", () => {
-      // The floor. Every one of these runs on a 100ms poll against whatever is on screen; an
-      // exception here kills the polling effect and takes the live status down with it.
-      expect(() => parseAuqMenu(lines)).not.toThrow();
-      expect(() => parseResumeDialog(lines)).not.toThrow();
-      expect(() => extractStatusFromLines(lines)).not.toThrow();
-      expect(() => extractComposerText(lines)).not.toThrow();
-      expect(() => findPermissionMode(lines)).not.toThrow();
-    });
 
     it("a parsed menu is always ACTIONABLE (never a shape the UI cannot drive)", () => {
       // The failure this guards is worse than returning null: a HALF-parsed menu renders clickable

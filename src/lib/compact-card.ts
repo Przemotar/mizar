@@ -57,12 +57,6 @@ const obj = (v: unknown): Rec | null => (v && typeof v === "object" && !Array.is
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
 
-/** Is this the record that opens the card? */
-export function isCompactBoundary(record: unknown): boolean {
-  const r = obj(record);
-  return r?.type === "system" && r?.subtype === "compact_boundary";
-}
-
 /** The card's opening state, from the boundary record. */
 export function compactCardFromBoundary(record: unknown): CompactCardData {
   const r = obj(record) ?? {};

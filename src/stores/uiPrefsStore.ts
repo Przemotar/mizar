@@ -13,6 +13,7 @@ import { create } from "zustand";
 const K_LAUNCH_OPEN = "cl-launch-options-open-v1";
 const K_PANE_CLOSE = "cl-pane-close-v1";
 const K_RECAP_AWAY = "cl-recap-away-min-v1";
+const K_RESTORE_ON_START = "cl-restore-on-start-v1";
 
 /** B546 (owner 2026-11-19, "customizable in settings", default 15): minutes away from a pane before
  *  Claude Code hears "blurred" and may write its recap; 0 = at once, -1 = never. */
@@ -51,6 +52,9 @@ interface UiPrefsState {
   /** B546: minutes away before "blurred" (0 at once, -1 never). */
   recapAwayMin: number;
   setRecapAwayMin: (min: number) => void;
+  /** B741 (report 2026-11-27-1335): on start, reopen the last run's panes without asking (default on). */
+  restoreOnStart: boolean;
+  setRestoreOnStart: (on: boolean) => void;
 }
 
 export const useUiPrefsStore = create<UiPrefsState>((set) => ({
@@ -69,5 +73,10 @@ export const useUiPrefsStore = create<UiPrefsState>((set) => ({
     const recapAwayMin = asRecapAway(String(min));
     write(K_RECAP_AWAY, String(recapAwayMin));
     set({ recapAwayMin });
+  },
+  restoreOnStart: read(K_RESTORE_ON_START) !== "false",
+  setRestoreOnStart: (restoreOnStart) => {
+    write(K_RESTORE_ON_START, restoreOnStart ? "true" : "false");
+    set({ restoreOnStart });
   },
 }));

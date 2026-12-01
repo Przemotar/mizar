@@ -535,6 +535,7 @@ const b88Check = async (p) => {
       dock: document.querySelector("[data-testid='dock-chip-age']")?.textContent ?? null,
       dockNew: document.querySelector("[data-testid='dock-chip']")?.getAttribute("data-new") ?? null,
       dockTone: document.querySelector("[data-testid='dock-chip']")?.getAttribute("data-tone") ?? null,
+      dockTitle: document.querySelector("[data-testid='dock-chip'] .lc-dock-chip-main")?.getAttribute("title")?.split("\n")[1] ?? null,
       hscroll: document.documentElement.scrollWidth > innerWidth,
     };
   });

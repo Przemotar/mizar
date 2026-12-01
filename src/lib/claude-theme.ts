@@ -56,20 +56,6 @@ export function colorFor(name: ClaudeColor | undefined): string | undefined {
   }
 }
 
-export function bgColorFor(name: ClaudeColor | undefined): string | undefined {
-  if (!name) return undefined;
-  switch (name) {
-    case "diffAdded":
-      return "var(--lc-diff-added-bg)";
-    case "diffRemoved":
-      return "var(--lc-diff-removed-bg)";
-    case "messageActionsBackground":
-      return "var(--bg-elevated)";
-    default:
-      return colorFor(name);
-  }
-}
-
 export function isDark(): boolean {
   return document.documentElement.classList.contains("dark");
 }

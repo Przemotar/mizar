@@ -90,10 +90,6 @@ impl Screen {
     }
 }
 
-fn squash_lower(s: &str) -> String {
-    s.to_lowercase().chars().filter(|c| !c.is_whitespace()).collect()
-}
-
 /// B530: a prompt box rule - `─` edge to edge, or with one short label (a named session's name,
 /// `──── greeting bash session ─`, drawn by Claude Code 2.1.327 for a session started with --name).
 fn is_rule(row: &str) -> bool {
@@ -129,11 +125,11 @@ pub(crate) fn exit_screen_refusal(screen: &Screen) -> Option<&'static str> {
     if rows.iter().all(|r| r.trim().is_empty()) {
         return Some("nothing readable on the screen");
     }
-    let all = squash_lower(&rows.join("\n"));
+    let all = crate::pty_transcript::squash_ws(&rows.join("\n").to_lowercase());
     if WAITING_MARKERS.iter().any(|m| all.contains(m)) {
         return Some("a prompt, menu or dialog waits for an answer");
     }
-    if all.contains("esctointerrupt") || rows.iter().any(|r| is_running_spinner(r)) {
+    if all.contains(crate::pty_transcript::RUNNING_TURN) || rows.iter().any(|r| is_running_spinner(r)) {
         return Some("Claude Code is still working");
     }
     let Some(at) = rows.iter().rposition(|r| r.trim_start().starts_with(CARET)) else {

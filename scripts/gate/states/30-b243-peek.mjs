@@ -1,12 +1,11 @@
 // Gate states: B243 - the hidden sidebar's toggle stays clickable while the overlay slides in (owner
 // report 2026-10-19: "when I hover the icon, for a moment I can't click it - the sliding out seems to
 // break the click that would open it fully"). The cause (Windows): the hidden sidebar's corner cluster
-// floats over the top-left pane's header, which is a window drag region (B155); WebView2 gives every
-// point of a drag region's box to the OS unless the element there says no-drag, so a press on the
-// toggle started a window drag - until the hover overlay slid in with a toggle of its own (a button,
-// no-drag). Chromium in the gate does not act on regions, so the state checks what WebView2 reads,
-// then that the point under the pointer stays a toggle through the overlay's slide and a click there
-// pins the sidebar. Both platforms (the corner differs; macOS ignores the property).
+// floats over the top-left pane's header, which drags the window (B155); a CSS drag region there took
+// every point of its box, so a press on the toggle started a window drag. Since B686 the drag is
+// Tauri's script on both platforms (a press on an element that itself carries the attribute) and no
+// CSS region exists; the state checks both, then that the point under the pointer stays a toggle
+// through the overlay's slide and a click there pins the sidebar. Both platforms (the corner differs).
 import { join } from "node:path";
 import { OUT } from "../env.mjs";
 import { sid, convo, B14_BG_START } from "../fixtures.mjs";
@@ -27,27 +26,25 @@ for (const [theme, platform] of [["dark", "win"], ["light", "mac"]]) {
       await p.locator("[data-testid='sidebar-toggle']").click();
       await p.mouse.move(700, 400);
       await settle(p, 400);
-      // the cause on Windows: WebView2 honours -webkit-app-region, and a drag region takes every point
-      // inside its box unless an element there says no-drag - whatever sits on top. The cluster floats
-      // over the top-left pane's header (a drag region, B155): its controls must say no-drag.
+      // the cause on Windows was a CSS drag region under the cluster (WebView2 took every point of its
+      // box). Since B686 there is none: the window drag is Tauri's script, which starts only on a press
+      // whose target itself carries data-tauri-drag-region - so the corner controls must not carry it
+      // and no element may resolve to a CSS app-region.
       const reg = await p.evaluate(() => {
-        const region = (el) => {
-          for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
-            const v = getComputedStyle(n).getPropertyValue("-webkit-app-region").trim() || getComputedStyle(n).getPropertyValue("app-region").trim();
-            if (v === "drag" || v === "no-drag") return v;
-          }
-          return "none";
-        };
-        return [...document.querySelectorAll("[data-testid='hidden-sidebar-cluster'] button, [data-testid='hidden-sidebar-cluster'] [data-testid='corner-usage']")].map((el) => {
-          const b = el.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
-          const under = [...document.querySelectorAll("*")].filter((d) => d !== el && !el.contains(d) && !d.contains(el) && getComputedStyle(d).getPropertyValue("-webkit-app-region").trim() === "drag")
-            .some((d) => { const r = d.getBoundingClientRect(); return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; });
-          return { id: el.getAttribute("data-testid"), own: region(el), overDrag: under };
+        const cssRegion = [...document.querySelectorAll("*")].filter((n) => {
+          const v = getComputedStyle(n).getPropertyValue("-webkit-app-region").trim() || getComputedStyle(n).getPropertyValue("app-region").trim();
+          return v === "drag" || v === "no-drag";
+        }).length;
+        const controls = [...document.querySelectorAll("[data-testid='hidden-sidebar-cluster'] button, [data-testid='hidden-sidebar-cluster'] [data-testid='corner-usage']")].map((el) => {
+          const v = el.getAttribute("data-tauri-drag-region");
+          return { id: el.getAttribute("data-testid"), drags: v !== null && v !== "false" };
         });
+        return { cssRegion, controls };
       });
       console.log(`    b243 ${platform} regions: ${JSON.stringify(reg)}`);
-      const eaten = reg.filter((r) => r.overDrag && r.own !== "no-drag");
-      if (eaten.length) throw new Error(`b243: a corner control sits in the window's drag region (a press goes to the OS on Windows): ${JSON.stringify(eaten)}`);
+      if (reg.cssRegion) throw new Error(`b686: ${reg.cssRegion} element(s) carry a CSS app-region - WebView2 makes a window of each of its rectangles`);
+      const eaten = reg.controls.filter((r) => r.drags);
+      if (eaten.length) throw new Error(`b243: a corner control starts the window drag (a press never reaches it): ${JSON.stringify(eaten)}`);
       const tb = await p.locator("[data-testid='hidden-sidebar-cluster'] [data-testid='sidebar-toggle']").boundingBox();
       const x = tb.x + tb.width / 2, y = tb.y + tb.height / 2;
       await p.mouse.move(x, y, { steps: 4 });

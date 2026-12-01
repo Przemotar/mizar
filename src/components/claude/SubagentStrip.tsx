@@ -24,7 +24,7 @@ import {
   mergeAgentReports,
   type AgentReport,
 } from "@/lib/subagent-list";
-import { ccAgentDefinitions, subagentUsage, type SubagentUsage } from "@/lib/tauri";
+import { ccAgentDefinitions, emitEvent, listenEvent, subagentUsage, type SubagentUsage } from "@/lib/tauri";
 import { parseAgentDefinition } from "@/lib/agent-definitions";
 import { usePtyAgentsStore } from "@/stores/ptyAgentsStore";
 import { useMessageStyleStore } from "@/stores/messageStyleStore";
@@ -48,11 +48,11 @@ import {
   type DoneGroup,
   activityColumn,
   formatElapsedClock,
-  formatTokensBare,
   modelFamily,
   dotIsRunning,
   effortMark,
 } from "@/lib/subagent-row";
+import { formatTokensCompact } from "@/lib/statusline-bridge";
 import { sortDiskAgents } from "@/lib/subagent-disk-state";
 import { closedDispatchReports, mergePanelEntries, panelCounts, rowElapsedMs, panelDot, panelWake, stripLiveTypes } from "@/lib/subagent-panel";
 import { effortColumn, type PaneEffortSource } from "@/lib/subagent-effort";
@@ -62,13 +62,14 @@ import type { RestoredAgent } from "@/lib/tauri";
 import { useWorkerReportStore } from "@/stores/workerReportStore";
 import { SubagentViewerOverlay, type SubagentTarget } from "@/components/claude/SubagentViewer";
 import { lockSweepPhase } from "@/lib/sweep-phase";
-import { pollWhileVisible } from "@/lib/visible-poll";
+import { onSessionChange } from "@/lib/session-change";
 import { traceTrayToggle } from "@/lib/tray-jitter-trace";
 import type { MouseEvent } from "react";
 
 /**
- * T1736: the `subagents/` dir's view of this session, one entry per dispatched agent. Polled at 3 s:
- * the transcript is flushed per turn (MEASURED p90 gap 3.2 s). Empty = none dispatched, not an error.
+ * T1736: the `subagents/` dir's view of this session, one entry per dispatched agent. Perf A: read
+ * when the panel mounts and when the session's files change (a subagent's transcript or meta is
+ * written), never on a clock. Empty = none dispatched, not an error.
  */
 function useSubagentEntries(sessionId: string | undefined, active: boolean): SubagentEntry[] {
   const [entries, setEntries] = useState<SubagentEntry[]>([]);
@@ -77,10 +78,16 @@ function useSubagentEntries(sessionId: string | undefined, active: boolean): Sub
     let cancelled = false;
     // R05: one call in flight (a slow disk must not stack polls); re-render only on a real change.
     let inFlight = false;
+    // a change while a read is out reads once more after it (its write may have come after the read)
+    let again = false;
     let last = "";
     const poll = () => {
-      if (inFlight) return;
+      if (inFlight) {
+        again = true;
+        return;
+      }
       inFlight = true;
+      again = false;
       void listSubagents(sessionId)
         .then((rows) => {
           // T1746: this poll runs for EVERY pane and meets stubs and half-initialised backends; a
@@ -95,10 +102,12 @@ function useSubagentEntries(sessionId: string | undefined, active: boolean): Sub
         .catch(() => {}) // no dir yet is Ok([]) in Rust; a real error stays silent, never faked
         .finally(() => {
           inFlight = false;
+          if (again && !cancelled) poll();
         });
     };
-    // B273: rests while the window is hidden.
-    const stop = pollWhileVisible(poll, 3000);
+    poll();
+    // Perf A: a change held while the window is hidden is read once when it shows.
+    const stop = onSessionChange(sessionId, poll, { subagentsOnly: true, minGapMs: 3000 });
     return () => {
       cancelled = true;
       stop();
@@ -306,34 +315,20 @@ export function SubagentStrip({
       }
     }
     if (!changed.length) return;
-    void import("@tauri-apps/api/event")
-      .then(({ emit }) => {
-        // Outside Tauri (tests, a browser preview) there is no event bus: nothing to announce to.
-        for (const [id, state] of changed) emit(subagentStateEvent(id), { state }).catch(() => {});
-      })
-      .catch(() => {});
+    // Outside Tauri (tests, a browser preview) there is no event bus: nothing to announce to.
+    for (const [id, state] of changed) emitEvent(subagentStateEvent(id), { state }).catch(() => {});
   }, [reports, woken, stateOf]);
   useEffect(() => {
     if (!sessionId) return;
-    let un: (() => void) | null = null;
-    let cancelled = false;
-    void import("@tauri-apps/api/event")
-      .then(({ listen, emit }) =>
-        listen<{ parentSessionId?: string; agentId?: string }>(SUBAGENT_STATE_REQUEST_EVENT, (evt) => {
-          const { parentSessionId, agentId } = evt.payload ?? {};
-          if (parentSessionId !== sessionId || !agentId) return;
-          emit(subagentStateEvent(agentId), { state: stateOfRef.current(agentId) }).catch(() => {});
-        }),
-      )
-      .then((u) => {
-        if (cancelled) u();
-        else un = u;
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-      un?.();
-    };
+    return listenEvent<{ parentSessionId?: string; agentId?: string }>(
+      SUBAGENT_STATE_REQUEST_EVENT,
+      (payload) => {
+        const { parentSessionId, agentId } = payload ?? {};
+        if (parentSessionId !== sessionId || !agentId) return;
+        emitEvent(subagentStateEvent(agentId), { state: stateOfRef.current(agentId) }).catch(() => {});
+      },
+      () => {},
+    );
   }, [sessionId]);
 
   const overlay =
@@ -597,44 +592,50 @@ function AgentsPanel({
   // poll, only while on screen.
   const [usage, setUsage] = useState<Record<string, SubagentUsage | null>>({});
   const [now, setNow] = useState(() => Date.now());
-  const toolIds = all.map((e) => e.tool_use_id).filter((id): id is string => Boolean(id));
-  const toolKey = toolIds.join(",");
+  // Perf A (his machine 28.11, after the restart: subagent_usage 1.2 calls/s, every row on every
+  // change): a row's usage is read again only when its subagent wrote since the last read (its
+  // `last_activity_ms`, from the list read on change). A finished row is read once.
+  const activityKey = all.map((e) => `${e.tool_use_id ?? ""}:${e.last_activity_ms ?? ""}`).join(",");
+  const usageReadAt = useRef<Record<string, number | null>>({});
+  const usageSig = useRef<Record<string, string>>({});
+  const mounted = useRef(true);
   useEffect(() => {
-    if (toolIds.length === 0) return;
-    let cancelled = false;
-    // R05: skip a round while the previous one is out; re-render a row only when its usage changed.
-    let pending = 0;
-    const lastSig: Record<string, string> = {};
-    const poll = () => {
-      setNow(Date.now());
-      if (pending > 0) return;
-      for (const id of toolIds) {
-        pending++;
-        void subagentUsage(sessionId, id)
-          .then((u) => {
-            const sig = JSON.stringify(u);
-            if (!cancelled && sig !== lastSig[id]) {
-              lastSig[id] = sig;
-              setUsage((prev) => ({ ...prev, [id]: u }));
-            }
-          })
-          .catch(() => {}) // a missing transcript is Ok(None) — never a fake number
-          .finally(() => {
-            pending--;
-          });
-      }
-    };
-    // B273: the poll rests while the window is hidden.
-    const stop = pollWhileVisible(poll, 3000);
-    // s836 point 10: the elapsed counter ticks every second (on the 3 s poll it jumped in threes).
-    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    mounted.current = true;
     return () => {
-      cancelled = true;
-      stop();
-      window.clearInterval(tick);
+      mounted.current = false;
     };
+  }, []);
+  useEffect(() => {
+    usageReadAt.current = {};
+    usageSig.current = {};
+  }, [sessionId]);
+  useEffect(() => {
+    for (const e of all) {
+      const id = e.tool_use_id;
+      if (!id) continue;
+      const act = e.last_activity_ms ?? null;
+      if (id in usageReadAt.current && usageReadAt.current[id] === act) continue;
+      usageReadAt.current[id] = act;
+      void subagentUsage(sessionId, id)
+        .then((u) => {
+          // R05: re-render a row only when its usage changed
+          const sig = JSON.stringify(u);
+          if (mounted.current && sig !== usageSig.current[id]) {
+            usageSig.current[id] = sig;
+            setUsage((prev) => ({ ...prev, [id]: u }));
+          }
+        })
+        .catch(() => {}); // a missing transcript is Ok(None) — never a fake number
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, toolKey]);
+  }, [sessionId, activityKey]);
+  // s836 point 10: the elapsed counter ticks every second, while there are rows.
+  const hasRows = all.length > 0;
+  useEffect(() => {
+    if (!hasRows) return;
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, [hasRows]);
   // s836 point E: `running` is positive evidence (a transcript write inside the stale window);
   // other silence counts as stopped / unknown. T1765 / T1858: the wake and the dot are the SHARED
   // rules (`lib/subagent-panel`); this panel only adds its fresher usage poll.
@@ -861,14 +862,15 @@ function AgentsPanel({
         <span
           data-testid="panel-agent-tokens"
           // B250 B22: the cell stays bare (s836: never "248.8k tok"); the unit is on hover.
-          title={tokens ? `${formatTokensBare(tokens)} tokens used by this agent so far` : undefined}
+          title={tokens ? `${formatTokensCompact(tokens)} tokens used by this agent so far` : undefined}
           style={{
             color: "var(--fg-muted)",
             textAlign: "right",
             fontVariantNumeric: "tabular-nums",
           }}
         >
-          {formatTokensBare(tokens)}
+          {/* B492: 0 is "no usage read yet": the cell stays empty until a figure comes */}
+          {tokens ? formatTokensCompact(tokens) : ""}
         </span>
         {/* T1829: TEXT buttons, shown on row hover and focus, overlaying the row's right end, so the
             columns never move. */}

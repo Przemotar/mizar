@@ -14,12 +14,16 @@ import { finalizeAssistantMessage, transcriptToRenderedMessages } from "@/lib/me
 import { groupActions } from "@/lib/action-grouping";
 import { isNarrationSignature, thinkingSignatureKind } from "@/lib/thinking-narration";
 import { blockAsMarkdown } from "@/components/session/ResumeViewer";
+import type { FixtureRecord } from "@/__tests__/helpers/transcript-fixture";
+import type { RawContentBlock } from "@/lib/claude-session";
 
+/** This fixture's blocks: thinking with its signature, tool calls and their results. */
+type NarrationBlock = RawContentBlock & { type: string; thinking: string; signature: string; id: string; name: string; tool_use_id: string; is_error?: boolean };
 const HERE = dirname(fileURLToPath(import.meta.url));
-const entries: any[] = readFileSync(join(HERE, "fixtures", "opus-5-5-narration.jsonl"), "utf8")
+const entries = readFileSync(join(HERE, "fixtures", "opus-5-5-narration.jsonl"), "utf8")
   .split(/\r?\n/)
   .filter(Boolean)
-  .map((l) => JSON.parse(l));
+  .map((l) => JSON.parse(l) as Omit<FixtureRecord, "message"> & { message: { id: string; role: string; content: NarrationBlock[] } });
 
 const REASONING_1 = entries[0].message.content[0];
 const NOTE_1 = entries[1].message.content[0];
@@ -28,7 +32,7 @@ const REASONING_2 = entries[4].message.content[0];
 /** The shape the Rust transcript reader (resume.rs) hands the UI for these entries. */
 function asTranscript(): TranscriptMessage[] {
   return entries.map((e) => {
-    const blocks: TranscriptBlock[] = e.message.content.map((b: any) => {
+    const blocks: TranscriptBlock[] = e.message.content.map((b) => {
       const base = { text: null, tool_use_id: null, tool_name: null, tool_input: null, tool_result_content: null, is_error: null };
       if (b.type === "thinking") return { ...base, kind: "thinking", text: b.thinking, signature: b.signature };
       if (b.type === "tool_use") return { ...base, kind: "tool_use", tool_use_id: b.id, tool_name: b.name, tool_input: b.input };

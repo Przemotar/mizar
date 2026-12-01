@@ -1,7 +1,7 @@
 // T328: Markdown for assistant text and thinking blocks (react-markdown with TUI-styled components).
 
-import { Children, isValidElement, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import { Children, isValidElement, memo, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { stripPromptXMLTags } from "@/lib/strip-prompt-xml";
 import { isDark } from "@/lib/claude-theme";
@@ -363,7 +363,7 @@ function markdownComponents(dark: boolean): Components {
       );
     },
     // Inline code only: fenced blocks are taken by `pre` above and never render this.
-    code({ className, children, ...props }: any) {
+    code({ className, children, ...props }) {
       // T328: inline code that looks like a path is clickable. B46: a folder opens in the system file
       // manager.
       const text = typeof children === "string"
@@ -493,7 +493,7 @@ function markdownComponents(dark: boolean): Components {
     strong: ({ children }) => <strong style={{ fontWeight: 600 }}>{children}</strong>,
     em: ({ children }) => <em style={{ fontStyle: "italic" }}>{children}</em>,
     del: ({ children }) => <del style={{ textDecoration: "line-through", opacity: 0.7 }}>{children}</del>,
-    input: ({ checked, type, ...props }: any) => {
+    input: ({ checked, type, ...props }) => {
       // GFM task list checkbox
       if (type === "checkbox") {
         return (
@@ -537,7 +537,7 @@ function plainText(children: unknown): string {
 /** A Markdown link. A webview link with target=_blank goes nowhere in Tauri, and a plain one would
  *  carry the whole window away: web and mail links go to the default browser through the backend
  *  (which re-checks the scheme). Shared by every Markdown surface (B273: the file drawer's preview). */
-export function MarkdownLink({ href, children, ...props }: any) {
+export function MarkdownLink({ href, children, ...props }: ComponentPropsWithoutRef<"a"> & ExtraProps) {
   return (
     <a
       href={href}

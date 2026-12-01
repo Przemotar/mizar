@@ -155,11 +155,9 @@ pub(crate) fn resolve_claude_path() -> Result<PathBuf, String> {
 /// `.git` FILE), so a marker walk-up stops there and a later `git worktree add` NESTED a worktree in
 /// a worktree (which breaks CC's transcript paths). Windowless on Windows.
 pub(crate) fn git_main_worktree_root(cwd: &std::path::Path) -> Option<PathBuf> {
-    // B273: `git_command` carries the safe `-c` overrides and is windowless on Windows.
-    let mut cmd = crate::git_command();
-    cmd.args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
-        .current_dir(cwd);
-    let out = cmd.output().ok()?;
+    // B273: the safe `-c` overrides, windowless on Windows; B702: bounded like every local git read.
+    let out =
+        crate::git_cmds::git_out(cwd, &["rev-parse", "--path-format=absolute", "--git-common-dir"]).ok()?;
     if !out.status.success() {
         return None;
     }
@@ -409,11 +407,16 @@ pub(crate) fn locate_transcript(
     expected_slug: &str,
     uuid: &str,
 ) -> Option<PathBuf> {
-    let name = format!("{uuid}.jsonl");
-    let expected = projects_root.join(expected_slug).join(&name);
+    let expected = projects_root.join(expected_slug).join(format!("{uuid}.jsonl"));
     if expected.is_file() {
         return Some(expected);
     }
+    find_transcript(projects_root, uuid)
+}
+
+/// `<uuid>.jsonl` under any project dir of `projects_root` (the one hand scan for it).
+pub(crate) fn find_transcript(projects_root: &std::path::Path, uuid: &str) -> Option<PathBuf> {
+    let name = format!("{uuid}.jsonl");
     std::fs::read_dir(projects_root)
         .ok()?
         .flatten()

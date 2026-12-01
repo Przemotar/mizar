@@ -40,6 +40,9 @@ pub struct UsageQuota {
     /// given, so the gauge notices an account switch. None = not known.
     #[serde(default)]
     pub account_id: Option<String>,
+    /// I0037: the user has not turned the request on (the one place that says so; no token read).
+    #[serde(default)]
+    pub off: bool,
 }
 
 impl UsageQuota {
@@ -113,6 +116,7 @@ pub(crate) fn parse_usage_payload(body: &str) -> Option<UsageQuota> {
         age_seconds: Some(0),
         stale: false,
         account_id: None,
+        off: false,
     })
 }
 
@@ -290,6 +294,9 @@ fn log_recovery() {
 /// stdin ([`usage_curl_stdin`]).
 pub(crate) fn usage_curl_args() -> Vec<String> {
     vec![
+        // B696 (security review 27.11): -q first, so a ~/.curlrc (a proxy, an output file, extra
+        // headers) never shapes the request that carries his token.
+        "-q".into(),
         "-sS".into(),
         "--max-time".into(),
         "8".into(),
@@ -354,10 +361,29 @@ fn fetch_usage(token: &str) -> Result<String, String> {
     }
 }
 
+/// B598 / MZ-4 (stranger test 2026-11-27): the request reads Claude Code's stored sign-in token, so
+/// it runs only on the user's own switch (Settings > Interface > Usage figures from Anthropic, off by
+/// default). Without it the gauge shows only the figures Claude Code itself reports in its status line.
+pub(crate) const USAGE_REQUEST_OFF: &str =
+    "the usage request is off (Settings > Interface > Usage figures from Anthropic); the gauge shows the figures Claude Code reports in its status line";
+
+/// The answer when the caller did not opt in: no token read, no cache served, no request.
+pub(crate) fn refused_without_opt_in(opt_in: Option<bool>) -> Option<UsageQuota> {
+    (opt_in != Some(true)).then(|| UsageQuota {
+        off: true,
+        ..UsageQuota::unavailable(USAGE_REQUEST_OFF)
+    })
+}
+
 /// The 5h / 7d figures from the usage endpoint, cached 60 s on disk. `async` + `spawn_blocking`: a
 /// subprocess and the network must not run on the main thread (`command_threading` gate).
+/// `opt_in` must be `true` (the user's switch); anything else answers unavailable before the
+/// token is touched.
 #[tauri::command]
-pub async fn read_usage_quota() -> Result<UsageQuota, String> {
+pub async fn read_usage_quota(opt_in: Option<bool>) -> Result<UsageQuota, String> {
+    if let Some(off) = refused_without_opt_in(opt_in) {
+        return Ok(off);
+    }
     tauri::async_runtime::spawn_blocking(|| {
         let account = crate::auth::account_uuid();
         let q = usage_quota_blocking(account.as_deref());
@@ -666,11 +692,26 @@ mod usage_api_tests {
     /// B273 (audit 3): the bearer token never reaches curl's command line; it goes on stdin as one
     /// config line, and a token that could break out of that line is refused.
     #[test]
+    fn without_the_users_opt_in_the_request_is_refused_before_the_token_is_read() {
+        // B598 / MZ-4: absent or false = off; only an explicit true goes on to the token.
+        for off in [None, Some(false)] {
+            let q = super::refused_without_opt_in(off).expect("refused");
+            assert!(!q.available && q.off, "off, and says so (I0037)");
+            assert_eq!(q.reason.as_deref(), Some(super::USAGE_REQUEST_OFF));
+            assert_eq!(q.five_hour_pct, None);
+            assert_eq!(q.seven_day_pct, None);
+        }
+        assert!(super::refused_without_opt_in(Some(true)).is_none());
+    }
+
+    #[test]
     fn the_bearer_token_is_on_stdin_not_on_the_command_line() {
         let token = "sk-ant-oat01-mock-token-value";
         let args = usage_curl_args();
         assert!(args.iter().all(|a| !a.contains(token) && !a.contains("Bearer")));
         assert!(args.windows(2).any(|w| w[0] == "--config" && w[1] == "-"));
+        // B696: -q must be curl's FIRST argument to keep ~/.curlrc out
+        assert_eq!(args[0], "-q");
         assert_eq!(
             usage_curl_stdin(token).as_deref(),
             Some("header = \"Authorization: Bearer sk-ant-oat01-mock-token-value\"\n")

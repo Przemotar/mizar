@@ -79,14 +79,6 @@ export function parseReleaseNotes(
   return sections.filter((s) => s.items.length > 0);
 }
 
-/** The first `n` headlines across sections, for the compact views. */
-export function topHeadlines(
-  sections: ReleaseNoteSection[],
-  n: number,
-): string[] {
-  return sections.flatMap((s) => s.items.map((i) => i.headline)).slice(0, n);
-}
-
 export function countNotes(sections: ReleaseNoteSection[]): number {
   return sections.reduce((n, s) => n + s.items.length, 0);
 }

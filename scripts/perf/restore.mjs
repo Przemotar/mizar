@@ -36,7 +36,11 @@ function synthetic() {
 const transcript = process.env.RESTORE_TRANSCRIPT ? JSON.parse(readFileSync(process.env.RESTORE_TRANSCRIPT, "utf8")) : synthetic();
 const snapshot = IDS.slice(0, PANES).map((agentId, k) => ({ agentId, label: agentId, overrides: {}, sessionUuid: `restore-${k}-0000-4000-8000-000000000000`, workingDir: `C:/mock/${agentId}` }));
 
+// RESTORE_HEIGHTS_OUT=<file> keeps the row heights the restore measured (lc-row-heights-v1:*);
+// RESTORE_HEIGHTS_IN=<file> starts from them - the second restore after a restart (B640 part 3, (1b))
+const heightsIn = process.env.RESTORE_HEIGHTS_IN ? readFileSync(process.env.RESTORE_HEIGHTS_IN, "utf8") : "{}";
 const INIT = `(() => {
+  for (const [k, v] of Object.entries(${heightsIn})) localStorage.setItem(k, v);
   localStorage.setItem("claude-launcher:last-tabs", ${JSON.stringify(JSON.stringify(snapshot))});
   window.__mockPtyHostStatus = { detached: true };
   window.__mockSpawnDelayMs = ${SPAWN_MS};
@@ -49,6 +53,17 @@ const INIT = `(() => {
   try {
     new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__loaf.push({ start: e.startTime, dur: e.duration, render: e.renderStart ? e.startTime + e.duration - e.renderStart : 0, layout: e.styleAndLayoutStart ? e.startTime + e.duration - e.styleAndLayoutStart : 0, scripts: e.scripts.map((s) => ({ who: s.invoker, fn: s.sourceFunctionName, dur: Math.round(s.duration) })) }); }).observe({ type: "long-animation-frame", buffered: true });
   } catch {}
+  // B640 part 3: how many times each pane's transcript list changed its height (one re-measure each)
+  window.__listResizes = new Map();
+  const listRo = new ResizeObserver((es) => { for (const e of es) window.__listResizes.set(e.target, (window.__listResizes.get(e.target) ?? 0) + 1); });
+  new MutationObserver(() => { for (const el of document.querySelectorAll("[data-testid='virtuoso-item-list']")) if (!window.__listResizes.has(el)) { window.__listResizes.set(el, 0); listRo.observe(el); } }).observe(document, { childList: true, subtree: true });
+  // E11: the moment every restored pane shows its history (its last-screen first paint or its list)
+  window.__firstPaintAt = null;
+  new MutationObserver(() => {
+    if (window.__firstPaintAt !== null) return;
+    const panes = [...document.querySelectorAll(".lc-grid > .lc-pane")];
+    if (panes.length >= ${PANES} && panes.every((el) => el.querySelector("[data-testid='transcript-last-screen'], [data-testid='virtuoso-item-list']"))) window.__firstPaintAt = performance.now();
+  }).observe(document, { childList: true, subtree: true });
   window.__ev = [];
   new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__ev.push({ name: e.name, start: e.startTime, dur: e.duration, wait: e.processingStart - e.startTime, run: e.processingEnd - e.processingStart }); }).observe({ type: "event", durationThreshold: 16, buffered: true });
 })();`;
@@ -97,11 +112,20 @@ await step(`perf-restore-${PANES}-x${CPU}`, {
     };
     const keys = "typing while the other panes restore";
     let tk = process.env.RESTORE_TYPE_AFTER ? 0 : await typeNow();
+    // what was on screen when his typing ended: first paints and mounted lists
+    const atTypeEnd = await p.evaluate(() => ({ firstPaints: document.querySelectorAll(".lc-grid > .lc-pane [data-testid='transcript-last-screen']").length, lists: document.querySelectorAll(".lc-grid > .lc-pane [data-testid='virtuoso-item-list']").length }));
     // until every pane drew its history (a row of the transcript's last turn)
     let doneAt = null;
     for (let i = 0; i < 120 && doneAt === null; i++) {
       const drawn = await p.evaluate(() => [...document.querySelectorAll(".lc-grid > .lc-pane [data-testid='transcript']")].filter((el) => (el.textContent ?? "").length > 2000).length);
       if (drawn >= PANES) doneAt = await p.evaluate(() => performance.now());
+      else await p.waitForTimeout(250);
+    }
+    // B640 part 3 (2): a pane's first paint is its last screen; its list mounts in a later turn
+    let listsAt = null;
+    for (let i = 0; i < 80 && listsAt === null; i++) {
+      const lists = await p.evaluate(() => document.querySelectorAll(".lc-grid > .lc-pane [data-testid='virtuoso-item-list']").length);
+      if (lists >= PANES) listsAt = await p.evaluate(() => performance.now());
       else await p.waitForTimeout(250);
     }
     if (process.env.RESTORE_TYPE_AFTER) {
@@ -116,7 +140,20 @@ await step(`perf-restore-${PANES}-x${CPU}`, {
       // RESTORE_LOAF=1: the long animation frames a slow key's paint fell into
       evs: window.__ev.filter((e) => e.start >= k && e.name === "keydown" && e.dur > 60).map((e) => ({ start: e.start, dur: e.dur })),
       loaf: window.__loaf.filter((e) => e.start >= k - 500),
+      listResizes: [...window.__listResizes.values()],
+      firstPaintAt: window.__firstPaintAt,
     }), [t0, tk]);
+    if (process.env.RESTORE_HEIGHTS_OUT) {
+      await p.waitForTimeout(2500); // the heights are written 2 s after the last measure
+      const kept = await p.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith("lc-row-heights-v1:")).map((k) => [k, localStorage.getItem(k)])));
+      writeFileSync(process.env.RESTORE_HEIGHTS_OUT, JSON.stringify(kept));
+    }
+    // RESTORE_ROWS=<file>: every mounted row's measured height with its text length and kind, to
+    // calibrate the row height estimate (src/lib/row-heights.ts)
+    if (process.env.RESTORE_ROWS) {
+      const rows = await p.evaluate(() => [...document.querySelectorAll(".lc-grid > .lc-pane [data-testid='virtuoso-item-list'] > [data-index]")].map((el) => ({ i: Number(el.getAttribute("data-index")), h: el.offsetHeight, w: el.offsetWidth, len: (el.innerText ?? "").length, lines: (el.innerText ?? "").split("\n").length, cls: (el.firstElementChild?.firstElementChild?.className ?? "").toString().slice(0, 60), est: el.getAttribute("data-est") })));
+      writeFileSync(process.env.RESTORE_ROWS, JSON.stringify(rows));
+    }
     if (process.env.RESTORE_LOAF) {
       for (const key of r.evs) {
         const hit = r.loaf.filter((f) => f.start < key.start + key.dur && f.start + f.dur > key.start);
@@ -130,6 +167,11 @@ await step(`perf-restore-${PANES}-x${CPU}`, {
       spawnMs: SPAWN_MS,
       transcript: process.env.RESTORE_TRANSCRIPT ? "real" : "synthetic",
       restoreMs: doneAt === null ? null : Math.round(doneAt - t0),
+      // E11: until every pane shows its history; budget: the attach (SPAWN_MS) + 1 s
+      firstPaintMs: r.firstPaintAt === null ? null : Math.round(r.firstPaintAt - t0),
+      // until every pane's list is mounted (after its first paint)
+      listsMs: listsAt === null ? null : Math.round(listsAt - t0),
+      atTypeEnd,
       longTasks: r.lt.length,
       longTaskMs: Math.round(r.lt.reduce((s, e) => s + e.dur, 0)),
       longestMs: Math.round(Math.max(0, ...r.lt.map((e) => e.dur))),
@@ -140,8 +182,13 @@ await step(`perf-restore-${PANES}-x${CPU}`, {
       // the slowest keys: [wait, handlers, paint] ms each
       slowest: [...r.parts].sort((x, y) => y[0] + y[1] + y[2] - x[0] - x[1] - x[2]).slice(0, 8).map((x) => x.map(Math.round)),
       attention: r.att,
+      // each pane's transcript list: how many times it changed height (sorted, one per pane)
+      listResizes: [...r.listResizes].sort((x, y) => x - y),
     };
     console.log(`    restore: ${JSON.stringify(figures)}`);
+    // E11's two budgets (B395: a key's paint within 50 ms; every pane's history within its attach + 1 s)
+    const fpBudget = SPAWN_MS + 1000;
+    console.log(`    restore budgets: keyP95Ms ${figures.keyP95Ms} / 50 ${figures.keyP95Ms <= 50 ? "ok" : "OVER"}; firstPaintMs ${figures.firstPaintMs} / ${fpBudget} ${figures.firstPaintMs !== null && figures.firstPaintMs <= fpBudget ? "ok" : "OVER"}`);
     if (process.env.RESTORE_PROFILE) {
       const pr = (await cdp.send("Profiler.stop")).profile;
       writeFileSync(join(OUT, `restore-profile-x${CPU}.cpuprofile`), JSON.stringify(pr));
@@ -166,5 +213,6 @@ await step(`perf-restore-${PANES}-x${CPU}`, {
     }
     writeFileSync(join(OUT, `restore-x${CPU}.json`), JSON.stringify(figures, null, 2));
     if (doneAt === null) throw new Error("restore: not every pane drew its history in 30 s");
+    if (listsAt === null) throw new Error("restore: not every pane mounted its list in 20 s after its first paint");
   },
 });

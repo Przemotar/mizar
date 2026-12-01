@@ -3,6 +3,19 @@
 
 import { invoke } from "@tauri-apps/api/core";
 
+/** A folder's branch and how many files changed (`git_status_dir`, the pane's status line). */
+export interface GitStatusDir {
+  branch: string;
+  modified: number;
+  added: number;
+  is_worktree: boolean;
+}
+
+/** One `git status` of `workingDir`; Perf A: only `lib/git-status-feed` calls it. */
+export function gitStatusDir(workingDir: string): Promise<GitStatusDir> {
+  return invoke<GitStatusDir>("git_status_dir", { workingDir });
+}
+
 /** B61: the read-only repo view (`src-tauri/src/repo_view.rs`). */
 export interface RepoChange {
   path: string;
@@ -112,4 +125,20 @@ export async function gitStatus(agentId: string): Promise<GitStatusReport> {
  *  (a-z A-Z 0-9 - _ only, max 60 chars, anti-collision suffix). */
 export async function createWorktreeForAgent(agentId: string, branchName?: string): Promise<string> {
   return invoke<string>("create_worktree_for_agent", { agentId, branchName: branchName ?? null });
+}
+
+// B634: a worktree's setup command (src-tauri worktree/setup.rs) and the cleanup after its session.
+export type WorktreeSetupOutcome = { kind: "done" } | { kind: "failed"; code: number } | { kind: "not_finished" };
+export interface WorktreeSetupResult { outcome: WorktreeSetupOutcome; tail: string[] }
+
+/** Runs his setup command in the new worktree; each output line comes as `worktree-setup-line` {run_id, line}. */
+export async function runWorktreeSetup(dir: string, command: string, runId: string): Promise<WorktreeSetupResult> {
+  return invoke<WorktreeSetupResult>("run_worktree_setup", { dir, command, runId });
+}
+
+export interface WorktreeCleanupResult { removed: boolean; branch_deleted: boolean; kept_because: string | null }
+
+/** Removes the worktree a session ended in, as far as git allows without force. */
+export async function cleanupWorktree(dir: string): Promise<WorktreeCleanupResult> {
+  return invoke<WorktreeCleanupResult>("cleanup_worktree", { dir });
 }

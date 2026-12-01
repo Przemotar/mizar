@@ -17,6 +17,7 @@ export type WindowRoute =
   | { kind: "subagent"; agentId: string; parentSessionId: string; state?: SubagentState }
   | { kind: "ptydebug"; sessionId: string }
   | { kind: "detached"; sessionId: string }
+  | { kind: "profiler" }
   | { kind: "main" };
 
 const HASH_DETACHED = "#/detached/";
@@ -35,6 +36,9 @@ export function resolveWindowRoute(search: string, hash: string): WindowRoute {
       ...(state && state in SUBAGENT_STATE_LABEL ? { state: state as SubagentState } : {}),
     };
   }
+
+  // B691: the profiler window adopts no session either
+  if (q.get("profiler") === "1") return { kind: "profiler" };
 
   const ptydebug = q.get("ptydebug");
   if (ptydebug) return { kind: "ptydebug", sessionId: ptydebug };
