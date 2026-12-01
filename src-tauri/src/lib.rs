@@ -117,7 +117,8 @@ mod view_history; // B624: the view's start / ready / crash / freeze history, ev
 mod wakeup; // T1889 (s852): a session's scheduled wakeup, from its transcript.
 mod webview_recovery; // B275: a dead webview reloads, or says so - never a black window.
 mod window_fill; // B350: macOS 'Open the window filling the screen' - the visible frame at launch, not full screen.
-mod window_icon; // B204: crisp window icons on Windows, loaded per DPI from the exe's ICO.
+mod window_icon;
+mod window_state; // B762: the window opens as he left it and shows on its first frame // B204: crisp window icons on Windows, loaded per DPI from the exe's ICO.
 mod worktree; // s804: READ-ONLY view of Claude Code's own config (permissions/hooks/MCP/skills).
 
 mod types; // B412 (3): the shared types, re-exported
@@ -403,6 +404,13 @@ pub fn run() {
             if matches!(e, tauri::WindowEvent::Destroyed) {
                 status_api::forget_window(w.label());
             }
+            // B762: the main window's frame and maximise, for the next start
+            if w.label() == "main"
+                && matches!(e, tauri::WindowEvent::CloseRequested { .. })
+                && !background_window::enabled(std::env::var(background_window::ENV).ok().as_deref())
+            {
+                window_state::save(w);
+            }
         })
         .setup(move |app| {
             identifier_migration::log_report();
@@ -431,6 +439,14 @@ pub fn run() {
             );
             if background_mode {
                 background_window::reveal(app);
+            } else {
+                // B762: created hidden on the dark background; the saved frame first, then shown on the
+                // page's first frame (window_ready), or after a fallback
+                use tauri::Manager;
+                if let Some(main) = app.get_webview_window("main") {
+                    window_state::apply_at_launch(app.handle(), &main);
+                }
+                window_state::show_by_fallback(app.handle().clone());
             }
             // B138: an installer registers the URL scheme; a no-bundle build registers it here for
             // the current user. Never from the audit instance (it would point at a throwaway exe).
@@ -505,6 +521,7 @@ pub fn run() {
             status_api::set_status_snapshot,
             status_api::set_session_asking,
             traffic_lights::set_window_title,
+            window_state::window_ready,
             window_fill::window_fill_get,
             window_fill::window_fill_set,
             spawn_policy::external_bypass_get,

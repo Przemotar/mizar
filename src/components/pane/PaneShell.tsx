@@ -55,7 +55,7 @@ import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";
 import { confirmInApp } from "@/stores/confirmStore";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { useProjectColorResolver } from "@/lib/use-project-color";
-import { spawnOverlayShown } from "@/lib/spawn-overlay";
+import { historyDrawn, spawnOverlayLook, spawnOverlayShown } from "@/lib/spawn-overlay";
 
 // B220: seen is marked in subscriptions, installed once per window before any pane renders.
 installSeenTracking();
@@ -172,6 +172,7 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
     now,
   );
   const spawnOverlay = usePresence(spawnBlocking, MOTION_FAST_MS);
+  const overlayLook = spawnOverlayLook({ resumeUuid: tab.overrides?.resume_uuid, spawnPhase: tab.spawnPhase }, historyDrawn(tab.tabId));
   // B430: this pane's Changes view is open (the chip, the end-of-turn link).
   const changesOpen = useChangesViewStore((s) => Boolean(s.byTab[tab.tabId]?.open));
   const paneState = derivePaneState(tab.status, activity, now);
@@ -477,14 +478,21 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
             (the box that would swallow a too-early prompt). */}
         <div className="lc-pane-main" style={{ position: "relative" }}>
           {spawnOverlay.present && (
-            <SpawningOverlay
-              phase={tab.spawnPhase}
-              startedAt={tab.spawnStartedAt}
-              now={now}
-              leaving={spawnOverlay.leaving ? (tab.status === "ready" ? "ready" : "failed") : undefined}
-              setup={tab.spawnSetup}
-              onSetupChoice={(c) => chooseSetup(tab.tabId, c)}
-            />
+            overlayLook === "quiet" ? (
+              // B762: over a drawn history - blocks input like the card, shows one small line
+              <div data-testid="spawning-quiet" aria-busy="true" style={{ position: "absolute", inset: 0, zIndex: 40, pointerEvents: spawnOverlay.leaving ? "none" : "auto" }}>
+                <div className="lc-spawn-quiet-line">Connecting to the session…</div>
+              </div>
+            ) : (
+              <SpawningOverlay
+                phase={tab.spawnPhase}
+                startedAt={tab.spawnStartedAt}
+                now={now}
+                leaving={spawnOverlay.leaving ? (tab.status === "ready" ? "ready" : "failed") : undefined}
+                setup={tab.spawnSetup}
+                onSetupChoice={(c) => chooseSetup(tab.tabId, c)}
+              />
+            )
           )}
           {/* T1783: the stream is OUTSIDE the centred column, so its scrollbar sits at the pane's edge;
               the cap is inside it (StreamView's ContentWidthBlock). */}

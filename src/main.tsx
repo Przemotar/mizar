@@ -11,6 +11,7 @@ import { installSlowMoments } from "./lib/slow-moments";
 import { startFlightRecorder } from "./lib/flight-recorder";
 import { startViewHealth } from "./lib/view-health";
 import { startStartupTrace } from "./lib/startup-trace";
+import { windowReady } from "./lib/ipc/window";
 import { useTabsStore } from "./stores/tabsStore";
 import { usePaneActivityStore } from "./stores/paneActivityStore";
 import { refreshModelCatalog, watchModelCatalog } from "./lib/model-catalog";
@@ -129,3 +130,6 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
 if (isTauriRuntime) requestAnimationFrame(() => startViewHealth());
 // B762: what each restored pane shows, frame by frame, for the first seconds (changes only, then stops)
 if (isTauriRuntime) startStartupTrace((line) => writeInfoToAppLog(line));
+// B762: the window is created hidden on the dark background; it shows once the page has painted
+// (two frames after the mount: the first one is laid out, the second is on screen)
+if (isTauriRuntime) requestAnimationFrame(() => requestAnimationFrame(() => void windowReady().catch(() => {})));

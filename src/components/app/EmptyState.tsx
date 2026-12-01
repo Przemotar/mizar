@@ -143,6 +143,14 @@ export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] }
     </div>
   );
 
+  // B762 (his restart, recorded 1.12): before the project list is read, an empty list drew the
+  // first-run 'Start with a folder' for a moment, and before the restore made its panes the empty
+  // 'Pick a project' showed - two looks flashed on every start. While either is pending the window
+  // shows its plain background only (a given list, as in tests, is read already).
+  const agentsLoaded = useAgentsStore((s) => s.loaded) || agents.length > 0 || given !== undefined;
+  const restorePending = restoring || (restoreOnStart && snapshot.length > 0 && !startupRestoreTried);
+  if (!agentsLoaded || restorePending) return <div className="lc-empty" data-testid="empty-state-waiting" aria-busy="true" />;
+
   return (
     <div className="lc-empty">
       <div className="lc-empty-inner">

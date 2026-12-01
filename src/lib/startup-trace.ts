@@ -10,6 +10,7 @@ export function paneShows(pane: Element): string {
   const has = (sel: string) => pane.querySelector(sel) !== null;
   const parts: string[] = [];
   if (has("[data-testid='spawning-overlay']")) parts.push("starting");
+  if (has("[data-testid='spawning-quiet']")) parts.push("connecting");
   if (has("[data-testid='resume-loading']")) parts.push("loading");
   if (has("[data-testid='transcript-last-screen']")) parts.push("last-screen");
   if (has("[data-testid='transcript-last-screen-bridge']")) parts.push("bridge");

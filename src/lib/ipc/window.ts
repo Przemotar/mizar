@@ -23,3 +23,8 @@ export async function uiDriverWindowLabel(): Promise<string | null> {
 export async function openAuxWindow(label: string, url: string, title: string, width: number, height: number): Promise<string> {
   return invoke<string>("open_aux_window", { label, url, title, width, height });
 }
+
+/** B762: the page painted its first frame - the hidden main window shows now (Rust: window_ready). */
+export function windowReady(): Promise<void> {
+  return invoke("window_ready");
+}

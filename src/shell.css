@@ -3343,3 +3343,19 @@ html[data-motion="off"] .lc-recap-away { animation: none; }
 .lc-wr-fold:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .lc-wr-acts { transition: none; } }
 :root[data-motion="off"] .lc-wr-acts { transition: none; }
+
+/* B762: the quiet starting state over a restored history - the history stays in view, one small line
+   says the session is being connected; the transparent layer above still takes a too-early click. */
+.lc-spawn-quiet-line {
+  position: absolute;
+  left: 50%;
+  bottom: 56px;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
