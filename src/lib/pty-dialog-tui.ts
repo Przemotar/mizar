@@ -23,7 +23,7 @@
 // here. With a prompt box on screen only the rows below it are read (B150): a reply quoting these
 // words is not the dialog. Nothing here writes; the card asks, the caller writes the keys.
 
-import { optionRow, stripQuoteBar } from "@/lib/pty-auq";
+import { optionRow, parseMcpServerDialog, parseTrustDialog, stripQuoteBar } from "@/lib/pty-auq";
 import type { AuqKeyStep } from "@/lib/pty-auq";
 import { rowsBelowComposer } from "@/lib/pty-activity";
 import { parseRewindList } from "@/lib/rewind";
@@ -80,6 +80,9 @@ export function parseDialogTui(screen: string[]): DialogTuiScreen | null {
   // B698: /login's screens are the login card's (its browser step ends with "Esc to cancel" under a
   // rule, which read as a B727 info panel and put the card away)
   if (parseLoginScreen(lines)) return null;
+  // B752: the folder-trust and new-MCP-server screens are their own cards' (read in the menu chain,
+  // after this reader: a generic dialog here hid them)
+  if (parseTrustDialog(screen) || parseMcpServerDialog(screen)) return null;
   // B737: a Space-toggle panel first - its footer has arrows and Enter too; B738 the artifact browser
   const toggled = togglePanel(lines) ?? artifactsPanel(lines);
   if (toggled) return toggled;
