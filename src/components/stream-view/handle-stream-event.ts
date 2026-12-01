@@ -2,6 +2,7 @@
 // `user` record lives in handle-user-event.ts; `system` and `attachment` in handle-system-event.ts.
 
 import { useTabsStore } from "@/stores/tabsStore";
+import { titleIsForPane } from "@/lib/ai-title";
 import { isKnownStreamEventType, type StreamJsonEvent } from "@/lib/stream-json";
 import { auqMenuFromToolUse, auqToolUsePayloadError } from "@/lib/pty-auq";
 import { toolUsesOf } from "@/lib/pty-auq/permission-witness";
@@ -382,6 +383,8 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
   // event carries a /rename too (forwarded in this shape, and a rename outranks later generated titles).
   if ((evt as { type?: string }).type === "ai-title") {
     const t = (evt as unknown as { aiTitle?: unknown }).aiTitle;
+    // B708: another session's title (a background session's transcript in the same folder) is not this pane's
+    if (!titleIsForPane((evt as unknown as { sessionId?: unknown }).sessionId, tab.session?.session_id)) return;
     if (typeof t === "string") useTabsStore.getState().applyAiTitle(tab.tabId, t);
     return;
   }
