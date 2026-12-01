@@ -429,6 +429,8 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
         await screenOf(p, SINGLE_Q);
         await p.waitForTimeout(500);
       }
+      // B714: waited for - under GATE_CPU_THROTTLE=4 the card can draw after the fixed sleeps
+      await p.waitForSelector("[data-testid='pty-auq-option']", { timeout: 8000 }).catch(() => {});
       await mustSee(p, "[data-testid='pty-auq-option']", "the question card");
       await catchRise(p, null);
       for (let k = 0; k < 3; k++) {
