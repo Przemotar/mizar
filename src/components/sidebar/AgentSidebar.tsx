@@ -27,7 +27,7 @@ import { ProjectSettingsDialog } from "../modals/ProjectSettingsDialog";
 // shows the skeleton immediately; the chunk + IPC load asynchronously instead of
 // blocking the sidebar render.
 import { readAgentExtras, type AgentExtended } from "@/lib/agent-extras";
-import { cleanupWorktree, createWorktreeForAgent, spawnSession } from "@/lib/tauri";
+import { cleanupWorktree, closeSession, createWorktreeForAgent, spawnSession } from "@/lib/tauri";
 import { notifyNotice } from "@/components/pane/use-pane-attention";
 import { cleanupNote, runSetupForTab, worktreeSetupOf } from "@/lib/worktree-setup";
 import { AddProjectDialog } from "../modals/AddProjectDialog";
@@ -202,6 +202,7 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
         const setup = worktreeSetupOf(agentId);
         if (setup.command.trim()) {
           const choice = await runSetupForTab(placeholderId, path, setup.command);
+          if (choice === "closed") return; // B756: the pane went; the worktree stays, nothing starts
           if (choice === "remove") {
             const note = await cleanupWorktree(path).then(cleanupNote, (e: unknown) => String(e));
             if (note) notifyNotice({ event: "error", title: `${agentLabel}: worktree`, body: note, projectId: agentId });
@@ -216,7 +217,15 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
             t.tabId === placeholderId ? { ...t, spawnPhase: "session" as const, spawnSetup: undefined } : t,
           ),
         }));
+        // B756: a pane closed while its worktree was made starts no session; one closed while the
+        // session started has that session ended, not left without a pane
+        const paneOpen = () => useTabsStore.getState().tabs.some((t) => t.tabId === placeholderId);
+        if (!paneOpen()) return;
         const session = await spawnSession(agentId, { working_dir_override: path });
+        if (!paneOpen()) {
+          void closeSession(session.session_id).catch(() => {});
+          return;
+        }
         useTabsStore.setState((s) => ({
           tabs: s.tabs.map((t) =>
             t.tabId === placeholderId

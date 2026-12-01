@@ -52,12 +52,23 @@ function setupFailureText(r: WorktreeSetupResult): string | null {
 }
 
 // ------------------------------------------------------------------ his choice after a failed setup
-export type SetupChoice = "start" | "remove";
+/** B756: "closed" - the pane went while the setup ran or waited; nothing is started for it. */
+export type SetupChoice = "start" | "remove" | "closed";
 const waiting = new Map<string, (c: SetupChoice) => void>();
 
-/** The spawn waits here for his choice on the failed-setup overlay of `tabId`. */
-function awaitSetupChoice(tabId: string): Promise<SetupChoice> {
-  return new Promise((resolve) => waiting.set(tabId, resolve));
+/** The spawn waits here for his choice on the failed-setup overlay of `tabId`, or for the pane to
+ *  close (B756: the wait used to outlive the pane, and nothing answered it). */
+async function awaitSetupChoice(tabId: string): Promise<SetupChoice> {
+  const { useTabsStore } = await import("@/stores/tabsStore");
+  return new Promise((resolve) => {
+    const stop = useTabsStore.subscribe((s) => {
+      if (!s.tabs.some((t) => t.tabId === tabId)) chooseSetup(tabId, "closed");
+    });
+    waiting.set(tabId, (c) => {
+      stop();
+      resolve(c);
+    });
+  });
 }
 
 export function chooseSetup(tabId: string, choice: SetupChoice): void {
@@ -129,6 +140,8 @@ export async function runSetupForTab(tabId: string, dir: string, command: string
   } finally {
     unlisten();
   }
+  // B756: the pane closed while the setup ran
+  if (!useTabsStore.getState().tabs.some((t) => t.tabId === tabId)) return "closed";
   const failure = setupFailureText(result);
   if (!failure) return "start";
   patch(result.tail.slice(-SETUP_LINES), failure);
