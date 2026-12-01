@@ -107,6 +107,97 @@ struct SetupLine<'a> {
     line: &'a str,
 }
 
+/// B757: after the shell exits, how long the last lines may take to arrive. A process the command
+/// left in the background (`npm run dev &`) can hold the pipes open for ever, so their end is not
+/// waited for.
+const EXIT_GRACE: Duration = Duration::from_millis(1000);
+
+/// B758: one pipe's lines, decoded lossily: a line that is not UTF-8 (a code-page message of a
+/// Windows tool) never ends the reading, so the token line after it still arrives.
+fn read_lines_lossy<R: std::io::Read + Send + 'static>(r: R, tx: std::sync::mpsc::Sender<String>) {
+    std::thread::spawn(move || {
+        let mut reader = BufReader::new(r);
+        let mut buf = Vec::new();
+        loop {
+            buf.clear();
+            match reader.read_until(b'\n', &mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {
+                    let line = String::from_utf8_lossy(&buf)
+                        .trim_end_matches(['\n', '\r'])
+                        .to_string();
+                    if tx.send(line).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+    });
+}
+
+/// Stop the setup shell and what it started (Windows: the whole process tree).
+fn kill_setup(child: &mut std::process::Child) {
+    #[cfg(windows)]
+    {
+        let _ = crate::silent_command("taskkill")
+            .args(["/PID", &child.id().to_string(), "/T", "/F"])
+            .output();
+    }
+    let _ = child.kill();
+}
+
+/// The setup's output, every line but the token line handed to `on_line` as it comes. It ends when
+/// the pipes close, when the shell has exited and EXIT_GRACE has passed (B757: a background process
+/// may keep the pipes open), or at `limit`, checked on every turn (B757: steady output never let
+/// the old check run), when the shell and its children are stopped. The reader threads are left to
+/// end on their own: a pipe a background process holds may never close.
+pub(crate) fn collect_setup_output(
+    child: &mut std::process::Child,
+    limit: Duration,
+    mut on_line: impl FnMut(&str),
+) -> String {
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    if let Some(out) = child.stdout.take() {
+        read_lines_lossy(out, tx.clone());
+    }
+    if let Some(err) = child.stderr.take() {
+        read_lines_lossy(err, tx.clone());
+    }
+    drop(tx);
+    let started = std::time::Instant::now();
+    let mut exited_at: Option<std::time::Instant> = None;
+    let mut output = String::new();
+    loop {
+        if started.elapsed() > limit {
+            kill_setup(child);
+            output.push_str(&format!(
+                "(Mizar stopped the setup after {} minutes)\n",
+                limit.as_secs() / 60
+            ));
+            break;
+        }
+        if exited_at.is_none() && matches!(child.try_wait(), Ok(Some(_))) {
+            exited_at = Some(std::time::Instant::now());
+        }
+        if exited_at.is_some_and(|t| t.elapsed() > EXIT_GRACE) {
+            break;
+        }
+        match rx.recv_timeout(Duration::from_millis(100)) {
+            Ok(line) => {
+                if !line.starts_with(TOKEN_PREFIX) {
+                    on_line(&line);
+                }
+                output.push_str(&line);
+                output.push('\n');
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+        }
+    }
+    let _ = child.wait();
+    output
+}
+
 fn run_setup_blocking(
     app: tauri::AppHandle,
     dir: String,
@@ -130,56 +221,15 @@ fn run_setup_blocking(
     let mut child = cmd
         .spawn()
         .map_err(|e| format!("could not start the setup shell: {e}"))?;
-    let (tx, rx) = std::sync::mpsc::channel::<String>();
-    let mut readers = Vec::new();
-    if let Some(out) = child.stdout.take() {
-        let tx = tx.clone();
-        readers.push(std::thread::spawn(move || {
-            for line in BufReader::new(out).lines().map_while(Result::ok) {
-                let _ = tx.send(line);
-            }
-        }));
-    }
-    if let Some(err) = child.stderr.take() {
-        let tx = tx.clone();
-        readers.push(std::thread::spawn(move || {
-            for line in BufReader::new(err).lines().map_while(Result::ok) {
-                let _ = tx.send(line);
-            }
-        }));
-    }
-    drop(tx);
-    let started = std::time::Instant::now();
-    let mut output = String::new();
-    loop {
-        match rx.recv_timeout(Duration::from_millis(250)) {
-            Ok(line) => {
-                if !line.starts_with(TOKEN_PREFIX) {
-                    let _ = app.emit(
-                        SETUP_EVENT,
-                        SetupLine {
-                            run_id: &run_id,
-                            line: &line,
-                        },
-                    );
-                }
-                output.push_str(&line);
-                output.push('\n');
-            }
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                if started.elapsed() > SETUP_LIMIT {
-                    let _ = child.kill();
-                    output.push_str("(Mizar stopped the setup after 20 minutes)\n");
-                    break;
-                }
-            }
-        }
-    }
-    let _ = child.wait();
-    for r in readers {
-        let _ = r.join();
-    }
+    let output = collect_setup_output(&mut child, SETUP_LIMIT, |line| {
+        let _ = app.emit(
+            SETUP_EVENT,
+            SetupLine {
+                run_id: &run_id,
+                line,
+            },
+        );
+    });
     let outcome = setup_outcome(&output, &token);
     let lines: Vec<String> = output
         .lines()
@@ -414,5 +464,56 @@ mod tests {
             SetupOutcome::NotFinished
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// B757 / B758 through the real shell: the token reached and the setup over in seconds.
+    fn run_collected(command: &str, limit: Duration) -> (SetupOutcome, Duration) {
+        let dir = std::env::temp_dir().join(format!("b757-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let token = uuid::Uuid::new_v4().simple().to_string();
+        let (shell, args) = setup_shell().unwrap();
+        let mut child = crate::silent_command(&shell.to_string_lossy())
+            .args(&args)
+            .arg(setup_script(command, &token))
+            .current_dir(&dir)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let t0 = std::time::Instant::now();
+        let out = collect_setup_output(&mut child, limit, |_| {});
+        let took = t0.elapsed();
+        let _ = std::fs::remove_dir_all(&dir);
+        (setup_outcome(&out, &token), took)
+    }
+
+    #[test]
+    fn b757_a_process_left_in_the_background_does_not_hold_the_setup() {
+        if setup_shell().is_err() {
+            return;
+        }
+        let (outcome, took) = run_collected("sleep 30 &\necho ready", Duration::from_secs(60));
+        assert_eq!(outcome, SetupOutcome::Done);
+        assert!(took < Duration::from_secs(15), "took {took:?}");
+    }
+
+    #[test]
+    fn b757_steady_output_still_meets_the_limit() {
+        if setup_shell().is_err() {
+            return;
+        }
+        let (outcome, took) = run_collected("while true; do echo x; done", Duration::from_secs(3));
+        assert_eq!(outcome, SetupOutcome::NotFinished);
+        assert!(took < Duration::from_secs(15), "took {took:?}");
+    }
+
+    #[test]
+    fn b758_a_line_that_is_not_utf8_does_not_lose_the_token() {
+        if setup_shell().is_err() {
+            return;
+        }
+        let (outcome, _) = run_collected(r"printf 'B\263\352d\n'", Duration::from_secs(60));
+        assert_eq!(outcome, SetupOutcome::Done);
     }
 }
