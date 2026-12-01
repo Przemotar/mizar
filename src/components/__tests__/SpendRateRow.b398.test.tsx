@@ -201,8 +201,10 @@ describe("AppBar and the corner: which form the gauge draws", () => {
     const a = render(<AppBar onOpenSettings={() => {}} />);
     const b = render(<CornerUsage fallback={null} />);
     await waitFor(() => expect(screen.getByTestId("corner-usage-rate")).toBeTruthy());
-    // each gauge container and each drawn rate hold the one driver; none starts a second
-    expect(__spendRateUsersForTests()).toBe(base + 4);
+    // each gauge container and each drawn rate hold the one driver; none starts a second (B714: waited
+    // for, not read once - under load the sidebar's rate mounts a moment after the corner's shows)
+    await waitFor(() => expect(__spendRateUsersForTests()).toBe(base + 4));
+    expect(screen.getByTestId("meter-rate")).toBeTruthy();
     a.unmount();
     b.unmount();
     expect(__spendRateUsersForTests()).toBe(base);

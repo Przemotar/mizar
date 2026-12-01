@@ -18,6 +18,14 @@ import { activityLine } from "../activity-line";
 import { ccDoneLine, subTurnEnd } from "../turn-duration";
 import { ACTION_HOLD_MS, ccDetailOrder, dropFinishedActivity, extractStatus, extractStatusFromLines, forgetFinishedActivity, mergeStatusFrame, type PtyStatus } from "../pty-activity";
 
+// B714: the clock is pinned for the whole file (timers stay real): the offsets below are read from
+// Date.now() statement by statement, and under load the clock moved between two reads of one step.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-30T12:00:00Z"));
+});
+afterEach(() => vi.useRealTimers());
+
 const TAB = "tab-b491";
 const SID = "sid-b491";
 const box = ["─".repeat(40), "❯ ", "─".repeat(40), "  ⏸ manual mode on · 1 shell, 1 monitor"];
