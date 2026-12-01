@@ -289,14 +289,41 @@ pub(crate) fn set(on: bool) -> Result<(), String> {
     }
 }
 
+/// B760: should this start rewrite the command? Only when the program it names is gone (the Mizar
+/// that wrote it moved), and never from the audit twin: any other build that merely starts (a dev
+/// or test build, the audit instance) took the user's `mizar` over. Pure.
+pub(crate) fn should_refresh(command: &str, current_exe: &Path, exists: impl Fn(&Path) -> bool) -> bool {
+    let me = current_exe
+        .display()
+        .to_string()
+        .replace('\\', "/")
+        .to_lowercase();
+    if me.contains("/target/audit/") {
+        return false;
+    }
+    let named = command
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .find(|q| !q.is_empty() && !q.starts_with('$'));
+    match named {
+        Some(p) => !exists(Path::new(p)),
+        None => true,
+    }
+}
+
 /// At start: a command written by a Mizar that has moved (an update, another build) names this one.
 pub(crate) fn refresh() {
-    if let Some(dir) = bin_dir() {
-        if command_file(&dir).is_file() {
-            if let Err(e) = write_command(&dir) {
-                log::warn!("[path-command] could not refresh the mizar command: {e}");
-            }
-        }
+    let Some(dir) = bin_dir() else { return };
+    let Ok(text) = std::fs::read_to_string(command_file(&dir)) else {
+        return;
+    };
+    let Ok(me) = std::env::current_exe() else { return };
+    if !should_refresh(&text, &me, |p| p.exists()) {
+        return;
+    }
+    if let Err(e) = write_command(&dir) {
+        log::warn!("[path-command] could not refresh the mizar command: {e}");
     }
 }
 
@@ -317,6 +344,35 @@ mod tests {
     use super::*;
 
     // O0067: the folder joins PATH once and leaves it whole, every other entry untouched, in order
+    // B760 (the 0.2 code review): a build that merely starts does not take the user's command over
+    #[test]
+    fn b760_the_command_is_rewritten_only_when_its_program_is_gone() {
+        let win = r#"@echo off"#.to_string() + "\r\n" + r#"start "" "C:\Apps\Mizar\mizar.exe" %*"#;
+        let sh = r#"#!/bin/sh
+exec open -n "/Applications/Mizar.app" --args "$@"
+"#;
+        let dev = Path::new("C:/src/mizar/src-tauri/target/release/claude-launcher.exe");
+        assert!(
+            !should_refresh(&win, dev, |_| true),
+            "the installed program is there: keep it"
+        );
+        assert!(
+            should_refresh(&win, dev, |_| false),
+            "the program moved: this one takes over"
+        );
+        assert!(!should_refresh(sh, dev, |_| true));
+        assert!(should_refresh(sh, dev, |_| false));
+        let audit = Path::new("C:/src/mizar/src-tauri/target/audit/release/claude-launcher-audit.exe");
+        assert!(
+            !should_refresh(&win, audit, |_| false),
+            "the audit twin never takes it"
+        );
+        assert!(
+            should_refresh("garbage", dev, |_| true),
+            "no program named: write a good one"
+        );
+    }
+
     #[test]
     fn o0067_path_list_gains_and_loses_the_folder() {
         let dir = r"C:\mock\Mizar\bin";
