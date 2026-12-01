@@ -29,7 +29,8 @@ describe("E21 lag report", () => {
     expect(s.slowIpc).toEqual([{ cmd: "git_status_dir", n: 2, avgMs: 2000, maxMs: 3000 }]);
     expect(s.mainThread).toEqual({ late: 2, worstMs: 4000, blocked: 1 });
     expect(s.longFrames.topScripts[0]).toEqual(["onclick app.js", 120]);
-    expect(s.process).toEqual({ workingSetMb: 200, handles: 900, spawnsPerMin: 6 });
+    // B750: a recorder without the tree CPU fields reads them as unknown
+    expect(s.process).toEqual({ workingSetMb: 200, handles: 900, spawnsPerMin: 6, treeCpuPct: null, treeProcs: null });
     expect(s.heapMb).toBe(200);
   });
 });

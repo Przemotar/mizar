@@ -242,6 +242,69 @@ fn process_sample() -> Value {
     json!({})
 }
 
+/// B750 (B684 part 2, the user 28.11: Mizar's footprint on the machine): `root` and every process
+/// under it in a (pid, ppid) list - the app, its session hosts, Claude Code and what they start. A
+/// pid that is its own parent (pid 0 on Windows) is not walked twice. Pure.
+pub(crate) fn tree_of(procs: &[(u32, u32)], root: u32) -> Vec<u32> {
+    let mut out = vec![root];
+    let mut i = 0;
+    while i < out.len() {
+        let parent = out[i];
+        for &(pid, ppid) in procs {
+            if ppid == parent && pid != parent && !out.contains(&pid) {
+                out.push(pid);
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// B750: CPU % of the whole machine between two readings of a tree's summed CPU time (100 ns
+/// units, as Windows gives it), `wall_ms` apart, on `cpus` logical processors. A tree whose CPU
+/// total went down (a child ended with its time) reads 0, never negative. Pure.
+pub(crate) fn cpu_percent(before_100ns: u64, now_100ns: u64, wall_ms: u64, cpus: u32) -> f64 {
+    if wall_ms == 0 || cpus == 0 {
+        return 0.0;
+    }
+    let used_ms = now_100ns.saturating_sub(before_100ns) as f64 / 10_000.0;
+    (used_ms / (wall_ms as f64 * cpus as f64) * 1000.0).round() / 10.0
+}
+
+/// B750: the summed user + kernel CPU time (100 ns) of this process's tree and its size. Windows.
+#[cfg(windows)]
+fn tree_cpu_100ns() -> Option<(u64, usize)> {
+    use windows_sys::Win32::Foundation::{CloseHandle, FILETIME};
+    use windows_sys::Win32::System::Threading::{
+        GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    let procs = crate::death_capture::processes()?;
+    let pairs: Vec<(u32, u32)> = procs.iter().map(|p| (p.pid, p.ppid)).collect();
+    let tree = tree_of(&pairs, std::process::id());
+    let ft = |f: FILETIME| ((f.dwHighDateTime as u64) << 32) | f.dwLowDateTime as u64;
+    let mut total = 0u64;
+    for pid in &tree {
+        // SAFETY: a query-only handle, closed on every path; out-structs of the right type.
+        unsafe {
+            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, *pid);
+            if h.is_null() {
+                continue;
+            }
+            let (mut c, mut e, mut k, mut u): (FILETIME, FILETIME, FILETIME, FILETIME) = std::mem::zeroed();
+            if GetProcessTimes(h, &mut c, &mut e, &mut k, &mut u) != 0 {
+                total += ft(k) + ft(u);
+            }
+            CloseHandle(h);
+        }
+    }
+    Some((total, tree.len()))
+}
+
+#[cfg(not(windows))]
+fn tree_cpu_100ns() -> Option<(u64, usize)> {
+    None
+}
+
 /// Start the writer (and the 30 s sample) for this app's log folder. Nothing when not compiled in.
 pub fn start(dir: Option<PathBuf>) {
     if !ENABLED {
@@ -263,6 +326,11 @@ pub fn start(dir: Option<PathBuf>) {
             let mut last_flush = Instant::now();
             let mut last_sample = Instant::now();
             let mut spawns_seen = SPAWNS.load(Ordering::Relaxed);
+            // B750: the tree's CPU since the last sample (the first sample has none yet)
+            let cpus = std::thread::available_parallelism()
+                .map(|n| n.get() as u32)
+                .unwrap_or(1);
+            let mut cpu_seen = tree_cpu_100ns().map(|(t, _)| (t, Instant::now()));
             loop {
                 match rx.recv_timeout(FLUSH_EVERY) {
                     Ok(l) => pending.push(l),
@@ -275,6 +343,14 @@ pub fn start(dir: Option<PathBuf>) {
                     let mut fields = process_sample();
                     fields["spawns"] = json!(spawns - spawns_seen);
                     fields["every_s"] = json!(SAMPLE_EVERY.as_secs());
+                    if let Some((now_100ns, procs)) = tree_cpu_100ns() {
+                        if let Some((before, at)) = cpu_seen {
+                            let wall = at.elapsed().as_millis() as u64;
+                            fields["tree_cpu_pct"] = json!(cpu_percent(before, now_100ns, wall, cpus));
+                        }
+                        fields["tree_procs"] = json!(procs);
+                        cpu_seen = Some((now_100ns, Instant::now()));
+                    }
                     spawns_seen = spawns;
                     pending.push(line("proc", fields));
                 }
@@ -308,6 +384,34 @@ pub async fn flight_notes(notes: Vec<Value>) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn b750_the_tree_is_the_app_and_everything_under_it() {
+        // app 10 -> host 11 -> claude 12 -> git 13; host 14 -> claude 15; a stranger 20 under 1
+        let procs = [
+            (10, 1),
+            (11, 10),
+            (12, 11),
+            (13, 12),
+            (14, 10),
+            (15, 14),
+            (20, 1),
+            (0, 0),
+        ];
+        let mut t = super::tree_of(&procs, 10);
+        t.sort_unstable();
+        assert_eq!(t, vec![10, 11, 12, 13, 14, 15]);
+        assert_eq!(super::tree_of(&procs, 99), vec![99]);
+    }
+
+    #[test]
+    fn b750_cpu_percent_of_the_machine() {
+        // 3 s of CPU in 30 s on 10 processors = 1 %
+        assert_eq!(super::cpu_percent(0, 30_000_000, 30_000, 10), 1.0);
+        // a child that ended took its time with it: never negative
+        assert_eq!(super::cpu_percent(50, 10, 30_000, 10), 0.0);
+        assert_eq!(super::cpu_percent(0, 10, 0, 10), 0.0);
+    }
+
     use super::*;
 
     fn dir(name: &str) -> PathBuf {
