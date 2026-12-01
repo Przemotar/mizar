@@ -69,7 +69,7 @@ pub fn compute_worktree_agent_path(
 /// post-fix.
 ///
 /// Path: `<repo>/.claude/worktrees/<agent_id>-<timestamp>/<agent.working_dir>/`
-/// Branch: `worktree-<agent_id>-<timestamp>` from origin/master.
+/// Branch: `worktree-<agent_id>-<timestamp>` from the repo's default branch (B711, `worktree_base_ref`).
 #[tauri::command]
 pub async fn create_worktree_for_agent(
     app: tauri::AppHandle,
@@ -142,7 +142,11 @@ pub(crate) fn create_worktree_for_agent_blocking(
         std::fs::create_dir_all(parent).map_err(|e| format!("mkdir parent: {e}"))?;
     }
 
-    // git worktree add -b <branch> <path> origin/master
+    // B711: the base is the repo's own default branch (origin/HEAD, else origin/main or
+    // origin/master, else the local HEAD); a fixed origin/master failed on a main-branch or
+    // origin-less repo.
+    let base = worktree_base_ref(&repo);
+    log::info!("create_worktree_for_agent: {final_branch_name} from {base}");
     git_exec(
         &repo,
         &[
@@ -151,7 +155,7 @@ pub(crate) fn create_worktree_for_agent_blocking(
             "-b",
             &final_branch_name,
             worktree_abspath.to_str().ok_or("invalid utf-8 path")?,
-            "origin/master",
+            &base,
         ],
     )?;
 
@@ -159,6 +163,43 @@ pub(crate) fn create_worktree_for_agent_blocking(
     // Sister Control Center launch_agent line 403 behavior.
     let agent_path = compute_worktree_agent_path(&worktree_abspath, &repo, &agent.working_dir);
     Ok(agent_path.to_string_lossy().to_string())
+}
+
+/// B711: the ref a new worktree branches from, in this order: the remote's own default
+/// (`origin/HEAD`, set by a clone), `origin/main`, `origin/master`, else the local `HEAD`
+/// (a repo with no origin, or one whose origin was never fetched).
+pub(crate) fn pick_worktree_base(
+    origin_head: Option<&str>,
+    has_origin_main: bool,
+    has_origin_master: bool,
+) -> String {
+    if let Some(h) = origin_head
+        .map(str::trim)
+        .filter(|h| h.starts_with("origin/") && *h != "origin/HEAD")
+    {
+        return h.to_string();
+    }
+    if has_origin_main {
+        return "origin/main".into();
+    }
+    if has_origin_master {
+        return "origin/master".into();
+    }
+    "HEAD".into()
+}
+
+fn worktree_base_ref(repo: &std::path::Path) -> String {
+    let origin_head = git_exec(
+        repo,
+        &["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"],
+    )
+    .ok();
+    let has = |r: &str| git_exec(repo, &["rev-parse", "--verify", "--quiet", r]).is_ok();
+    pick_worktree_base(
+        origin_head.as_deref(),
+        has("refs/remotes/origin/main"),
+        has("refs/remotes/origin/master"),
+    )
 }
 
 #[cfg(test)]
@@ -296,5 +337,83 @@ mod agent_path_tests {
 
         // Fallback: the worktree root (NO absolute leak, NO crash).
         assert_eq!(resolved, worktree_root);
+    }
+    // B711: the base follows the repo, never a fixed origin/master.
+    #[test]
+    fn b711_pick_base_prefers_origin_head_then_main_master_then_local_head() {
+        use super::pick_worktree_base as pick;
+        assert_eq!(
+            pick(
+                Some(
+                    "origin/develop
+"
+                ),
+                true,
+                true
+            ),
+            "origin/develop"
+        );
+        assert_eq!(pick(Some("origin/HEAD"), true, false), "origin/main");
+        assert_eq!(pick(None, true, true), "origin/main");
+        assert_eq!(pick(None, false, true), "origin/master");
+        assert_eq!(pick(None, false, false), "HEAD");
+    }
+
+    /// A real repo: one on `main` with no origin, then a clone (origin/HEAD -> origin/main).
+    #[test]
+    fn b711_base_ref_on_real_repos() {
+        use std::process::Command;
+        let root = std::env::temp_dir().join(format!("mizar-b711-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let src = root.join("src");
+        std::fs::create_dir_all(&src).unwrap();
+        let git = |dir: &std::path::Path, args: &[&str]| {
+            let ok = Command::new("git")
+                .args(args)
+                .current_dir(dir)
+                .output()
+                .unwrap()
+                .status
+                .success();
+            assert!(ok, "git {args:?}");
+        };
+        git(&src, &["init", "-q", "-b", "main"]);
+        std::fs::write(src.join("a.txt"), "a").unwrap();
+        git(&src, &["add", "."]);
+        git(
+            &src,
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "commit",
+                "-q",
+                "-m",
+                "a",
+            ],
+        );
+        assert_eq!(
+            super::worktree_base_ref(&src),
+            "HEAD",
+            "an origin-less repo branches from its own HEAD"
+        );
+        git(&root, &["clone", "-q", "src", "clone"]);
+        let clone = root.join("clone");
+        assert_eq!(
+            super::worktree_base_ref(&clone),
+            "origin/main",
+            "a clone of a main repo"
+        );
+        // and the worktree command itself succeeds on that base (it failed on origin/master)
+        let wt = clone.join(".claude/worktrees/b711");
+        let base = super::worktree_base_ref(&clone);
+        super::git_exec(
+            &clone,
+            &["worktree", "add", "-b", "b711", wt.to_str().unwrap(), &base],
+        )
+        .unwrap();
+        assert!(wt.join("a.txt").exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
