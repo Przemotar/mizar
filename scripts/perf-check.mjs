@@ -139,6 +139,32 @@ export function table(rows) {
   return [line(head), line(w.map((n) => "-".repeat(n))), ...body.map(line)].join("\n");
 }
 
+/** B684 (the user 28.11, D0036: Mizar's footprint on the machine, not only its UI): the idle scene
+ *  (scripts/perf/idle-ipc.mjs, six panes at rest) against ABSOLUTE budgets - the same on every
+ *  machine, so no baseline: what a page at rest may ask its backend. Perf A had 4.4 calls/s, 1.6 git
+ *  processes/s and a subagent read every 3 s; 1.12: 0.23 calls/s, no git, no subagent read. */
+export const FOOTPRINT = {
+  states: "scripts/perf/idle-ipc.mjs",
+  json: "idle-ipc.json",
+  idleSeconds: 30,
+  maxCallsPerSec: 0.5,
+  maxGitStatusPerSec: 0,
+  /** commands a page at rest never sends */
+  forbidden: /subagent|git_status|git_diff|session_changes|read_session_backlog/,
+};
+
+/** B684: what in an idle scene's result breaks the footprint budgets ([] = within). Pure. */
+export function footprintVerdict(idle, f = FOOTPRINT) {
+  if (!idle) return ["the idle scene wrote no figures"];
+  const bad = [];
+  if (!(idle.callsPerSec <= f.maxCallsPerSec)) bad.push(`IPC at rest ${idle.callsPerSec} calls/s (budget ${f.maxCallsPerSec})`);
+  if (!(idle.gitStatusPerSec <= f.maxGitStatusPerSec)) bad.push(`git status at rest ${idle.gitStatusPerSec}/s (budget ${f.maxGitStatusPerSec})`);
+  for (const [cmd, v] of Object.entries(idle.byCommand ?? {})) {
+    if (f.forbidden.test(cmd) && v.calls > 0) bad.push(`${cmd} at rest: ${v.calls} call(s) (never at rest)`);
+  }
+  return bad;
+}
+
 function measureOne(dir, { states, json, cpu = 1 }) {
   return new Promise((done) => {
     mkdirSync(dir, { recursive: true });
@@ -148,7 +174,7 @@ function measureOne(dir, { states, json, cpu = 1 }) {
     // one command line through the shell (pnpm is a .cmd shim on Windows); the arguments are ours
     // one pass of the window scenario per run (its own medians would triple the time; the baseline is
     // the median of three runs and a miss is measured again)
-    const env = { ...process.env, PERF_CPU: String(cpu), PERFW_RUNS: process.env.PERFW_RUNS ?? "1" };
+    const env = { ...process.env, PERF_CPU: String(cpu), PERFW_RUNS: process.env.PERFW_RUNS ?? "1", IDLE_S: String(FOOTPRINT.idleSeconds) };
     const child = spawn(`pnpm gate --states ${states} --out "${dir}"`, { cwd: ROOT, shell: true, env });
     const take = (d) => { const s = d.toString(); text += s; out.write(s); };
     child.stdout.on("data", take);
@@ -225,6 +251,19 @@ async function main() {
     console.log(`perf-check: FAILED, ${bad.length} figure(s) over budget (twice): ${bad.map((r) => r.figure).join(", ")} - baseline from ${entry.recorded}; log: ${run1.logPath}`);
     process.exit(1);
   }
+  // B684: the footprint at rest, against its absolute budgets (a miss is measured again once)
+  let idle = await measureOne(join(dir, "idle"), FOOTPRINT);
+  let over = footprintVerdict(idle.result);
+  if (over.length) {
+    console.log(`perf-check: footprint at rest over budget (${over.join("; ")}) - measuring again once`);
+    idle = await measureOne(join(dir, "idle2"), FOOTPRINT);
+    over = footprintVerdict(idle.result);
+  }
+  if (over.length) {
+    console.log(`perf-check: FAILED, the footprint at rest (twice): ${over.join("; ")}; log: ${idle.logPath}`);
+    process.exit(1);
+  }
+  console.log(`perf-check: footprint at rest within budget (${idle.result.callsPerSec} IPC calls/s, no git, no subagent read)`);
   const reported = rows.filter((r) => r.verdict === "report").length;
   console.log(`perf-check: pass, ${rows.filter((r) => r.verdict === "ok").length} figure(s) within budget (baseline from ${entry.recorded}, +${BUDGET.pct * 100} %, at least +${BUDGET.absMs} ms and ${NOISE_FACTOR}x its recorded spread)${reported ? `; ${reported} report-only` : ""}`);
 }
