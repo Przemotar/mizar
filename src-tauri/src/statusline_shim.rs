@@ -223,14 +223,33 @@ pub(crate) fn prune_old_readings() {
 pub(crate) fn run_shim(session_uuid: &str) {
     let mut stdin_text = String::new();
     let _ = std::io::stdin().read_to_string(&mut stdin_text);
-    let Some(path) = reading_path(session_uuid) else {
-        return;
-    };
     let at = chrono::Utc::now().to_rfc3339();
-    let Some(text) = reading_file_text(&stdin_text, session_uuid, &at) else {
-        return;
-    };
-    let _ = write_atomically(&path, &text);
+    // B709: the reading is named by the session Claude Code says it is; the id the shim was started
+    // with keeps its own copy when it differs (a pane that still knows the session by it)
+    for id in reading_ids(&stdin_text, session_uuid) {
+        let (Some(path), Some(text)) = (reading_path(&id), reading_file_text(&stdin_text, &id, &at)) else {
+            continue;
+        };
+        let _ = write_atomically(&path, &text);
+    }
+}
+
+/// B709 (1.12, the user's machine: five live sessions' readings sat under the id their shim was
+/// started with - `7c33e36c...` held session `4bcf966e...` - so their panes found no reading and no
+/// context gauge): the ids a reading is written under - Claude Code's own `session_id` from the
+/// payload first, then the shim's id when it differs. A payload with no usable `session_id` keeps the
+/// shim's id alone. Pure.
+pub(crate) fn reading_ids(stdin_text: &str, shim_uuid: &str) -> Vec<String> {
+    let own = serde_json::from_str::<serde_json::Value>(stdin_text)
+        .ok()
+        .and_then(|v| v.get("session_id").and_then(|s| s.as_str()).map(str::to_string))
+        .filter(|s| {
+            !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        });
+    match own {
+        Some(id) if id != shim_uuid => vec![id, shim_uuid.to_string()],
+        _ => vec![shim_uuid.to_string()],
+    }
 }
 
 #[cfg(test)]
@@ -249,6 +268,28 @@ mod tests {
             "the shim must not spawn anything"
         );
         assert!(!body.contains("silent_command("));
+    }
+
+    /// B709: a reading is named by Claude Code's own session id, the shim's id kept beside it.
+    #[test]
+    fn b709_the_reading_is_named_by_the_session_claude_code_says() {
+        let p =
+            r#"{"session_id":"4bcf966e-11c1-4da6-9281-bf8d1e556956","context_window":{"used_percentage":8}}"#;
+        assert_eq!(
+            reading_ids(p, "7c33e36c-64f2-4fc8-ba6e-413767deeb57"),
+            vec![
+                "4bcf966e-11c1-4da6-9281-bf8d1e556956",
+                "7c33e36c-64f2-4fc8-ba6e-413767deeb57"
+            ]
+        );
+        assert_eq!(
+            reading_ids(p, "4bcf966e-11c1-4da6-9281-bf8d1e556956"),
+            vec!["4bcf966e-11c1-4da6-9281-bf8d1e556956"]
+        );
+        // no session id, a hostile one, or no JSON: the shim's id alone
+        assert_eq!(reading_ids(r#"{"model":{}}"#, "abc"), vec!["abc"]);
+        assert_eq!(reading_ids(r#"{"session_id":"../../x"}"#, "abc"), vec!["abc"]);
+        assert_eq!(reading_ids("not json", "abc"), vec!["abc"]);
     }
 
     /// B297: the file is the envelope around Claude Code's JSON, verbatim; non-JSON stdin is no
