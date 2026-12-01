@@ -63,6 +63,27 @@ export function checksFor(paths) {
   return { lintable, ts, rust, scripts, related, tests };
 }
 
+/** B715: `git check-attr text eol` output -> the paths that must be LF in the working copy (eol=lf and
+ *  not `-text`, which the byte-exact PTY captures are). Pure. */
+export function lfPaths(checkAttrOut) {
+  const attrs = new Map();
+  for (const line of checkAttrOut.split(String.fromCharCode(10))) {
+    const m = /^(.*): (text|eol): (.*)$/.exec(line.trim());
+    if (!m) continue;
+    const a = attrs.get(m[1]) ?? {};
+    a[m[2]] = m[3];
+    attrs.set(m[1], a);
+  }
+  return [...attrs].filter(([, a]) => a.eol === "lf" && a.text !== "unset").map(([p]) => p);
+}
+
+/** B715: the LF files whose working copy holds a CRLF (an editor or a tool wrote them on Windows):
+ *  git would store them right, but every check that reads the file (fmt, eslint, a test reading its
+ *  bytes) sees the CRs. Pure: `read(path)` gives the text, or null for a missing file. */
+export function crlfFiles(paths, read) {
+  return paths.filter((p) => read(p)?.includes(String.fromCharCode(13, 10)));
+}
+
 function run(label, cmd, args, cwd = ROOT) {
   const t0 = Date.now();
   process.stdout.write(`  ${label} ... `);
@@ -92,6 +113,21 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   }
   const c = checksFor(paths);
   console.log(`check:changed: ${paths.length} changed file(s) against ${base}`);
+  // B715: a CRLF working copy of an LF file is refused first, by name, with the fix
+  const readText = (p) => {
+    try {
+      return readFileSync(join(ROOT, p), "utf8");
+    } catch {
+      return null;
+    }
+  };
+  const crlf = crlfFiles(lfPaths(git("check-attr", "text", "eol", "--", ...paths)), readText);
+  if (crlf.length) {
+    console.log(`check:changed: ${crlf.length} file(s) must be LF but have CRLF line endings:`);
+    for (const p of crlf) console.log(`  ${p}`);
+    console.log("check:changed: convert them to LF (your editor's line-ending setting, or `git add --renormalize` and a fresh checkout of the file) and run it again");
+    process.exit(1);
+  }
   // node runs each tool's own entry point: no shell, so nothing is concatenated into a command line
   const node = process.execPath;
   const bin = (rel) => join(ROOT, "node_modules", ...rel.split("/"));
