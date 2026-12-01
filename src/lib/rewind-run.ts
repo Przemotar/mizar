@@ -9,6 +9,7 @@ import { ptyAutoWrite } from "@/lib/pty-auto-write";
 import { readScreen } from "@/lib/pty-screen-registry";
 import { withSessionDrive } from "@/lib/subagent-direct";
 import { writeSession } from "@/lib/tauri";
+import { invoke } from "@tauri-apps/api/core";
 import { driveRewind, type RewindChoice, type RewindIo, type RewindResult, type RewindTarget } from "@/lib/rewind";
 
 export interface RewindCardState {
@@ -74,10 +75,19 @@ export async function runRewind(sessionId: string, msgId: string, target: Rewind
   const r = await withSessionDrive(sessionId, () => driveRewind(io, target, choice));
   if (!r) return { ok: false, reason: "Another drive of this session is running; try again in a moment." };
   if (r.ok) {
+    // B710: Claude Code records a conversation rewind only with the next message; until then a
+    // re-read of the transcript would show the rewound turns, so the pane notes it for the reader
+    if (choice !== "code") void noteRewind(sessionId, target).catch((e) => console.warn("note_rewind failed", e));
     const detail: RewindDone = { sessionId, msgId, choice, back: r.back, words: target.words };
     window.dispatchEvent(new CustomEvent("lc-rewind-done", { detail }));
   }
   return r;
+}
+
+/** B710: the rewound message for the transcript reader (`note_rewind`), until Claude Code's next
+ *  message records the rewind itself. */
+export function noteRewind(sessionId: string, target: RewindTarget): Promise<void> {
+  return invoke("note_rewind", { sessionUuid: sessionId, words: target.words, sameAfter: target.sameAfter });
 }
 
 /** Why a rewind cannot start now (no screen, his text in Claude Code's input line), or null. */

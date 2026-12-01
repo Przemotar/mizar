@@ -189,6 +189,8 @@ export const MOCK = `
     // so the rate stays on the statusline path the B398 states feed.
     machine_usage_recent: () => window.__mockMachineUsage ?? null,
     read_resume_state: () => window.__mockResumeState ?? { last_turn_closed: true, last_entry_ts_ms: null, agent_reports: [], finished_tool_use_ids: [], effort: null, model: null, agents: [] },
+    // B710: the rewind mark the reader keeps until Claude Code's next message
+    note_rewind: () => null,
     // B749: __mockResumeTranscriptDelayMs holds the read as a real disk read and IPC would
     read_resume_transcript: () =>
       window.__mockResumeTranscriptDelayMs

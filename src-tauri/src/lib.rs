@@ -676,6 +676,7 @@ pub fn run() {
             resume::resume_session_stats,
             resume::session_last_lines,
             resume::read_resume_transcript,
+            resume::note_rewind,
             resume::read_watch_transcript,
             resume::read_resume_state,
             session_artifacts::session_artifacts,

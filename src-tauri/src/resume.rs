@@ -12,8 +12,10 @@ mod scan_cache; // Perf A: a sweep of unchanged transcripts is a stat per file.
 pub(crate) use listing::*;
 mod last_line;
 pub(crate) use last_line::*;
-mod branches;
-mod state; // B633: the branch a /rewind left behind, dropped on read
+mod branches; // B633: the branch a /rewind left behind, dropped on read
+mod rewind_mark; // B710: a rewind the pane noted, until Claude Code's next message records it
+pub(crate) use rewind_mark::*;
+mod state;
 pub(crate) use state::*;
 /// Best-effort description: the YAML frontmatter `description:` field, else the first non-empty
 /// non-heading line; truncated to 120 chars.

@@ -170,6 +170,28 @@ pub(super) fn is_real_text_block(b: &TranscriptBlock) -> bool {
 pub(crate) fn parse_transcript_file(jsonl_path: &std::path::Path) -> Result<Vec<TranscriptMessage>, String> {
     use std::io::{BufRead, BufReader};
     let file = std::fs::File::open(jsonl_path).map_err(|e| e.to_string())?;
+    // B710: a rewind the pane noted and Claude Code has not recorded yet
+    let uuid = jsonl_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_string();
+    if let Some(mark) = super::rewind_mark::read_mark(&uuid) {
+        let lines: Vec<std::io::Result<String>> = BufReader::new(file).lines().collect();
+        return match super::rewind_mark::rewound_lines(&lines, &mark) {
+            Some(drop) => parse_transcript_lines(
+                lines
+                    .into_iter()
+                    .enumerate()
+                    .filter(|(i, _)| !drop.contains(i))
+                    .map(|(_, l)| l),
+            ),
+            None => {
+                super::rewind_mark::clear_mark(&uuid);
+                parse_transcript_lines(lines.into_iter())
+            }
+        };
+    }
     parse_transcript_lines(BufReader::new(file).lines())
 }
 
