@@ -34,6 +34,7 @@
 // pressed, and the steps are listed as not driven. No session is opened, no model turn spent, and
 // the audit instance's agent registry is put back as it was.
 
+import { asideFor, isJsonEncodedRegistry, previousRegistry } from "./qa-registry.mjs";
 import { chromium } from "playwright-core";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, appendFileSync } from "node:fs";
@@ -188,20 +189,30 @@ const REGISTRY = join(CONFIG_DIR, "agents-config.yaml");
 // B512: --keep leaves the instance up, so the case registry stays with it (put back, the kept panes
 // said "unknown agent"); the registry from before waits beside it and the next run puts it back.
 const REGISTRY_SIDE = `${REGISTRY}.qa-run-was`;
-const REGISTRY_WAS = existsSync(REGISTRY_SIDE)
-  ? JSON.parse(readFileSync(REGISTRY_SIDE, "utf8"))
-  : existsSync(REGISTRY)
-    ? readFileSync(REGISTRY, "utf8")
-    : false;
+// B716: the aside copy is the YAML itself (it was a JSON string of it), "none" a marker beside it
+const REGISTRY_PATHS = { registry: REGISTRY, side: REGISTRY_SIDE, none: `${REGISTRY}.qa-run-was-none` };
+const fsText = { exists: existsSync, read: (f) => readFileSync(f, "utf8") };
+if (existsSync(REGISTRY) && isJsonEncodedRegistry(readFileSync(REGISTRY, "utf8"))) {
+  console.error(
+    `qa-run: ${REGISTRY} is a JSON string of YAML, which Mizar cannot read (most likely an old qa-run --keep side file, ` +
+      `${REGISTRY_SIDE}, copied back). Put the YAML back (JSON.parse of its text) or remove the file, then run again.`,
+  );
+  process.exit(2);
+}
+const REGISTRY_WAS = previousRegistry(REGISTRY_PATHS, fsText);
 let stopOnExit = () => {};
 process.on("exit", () => {
   stopOnExit();
   if (flag("keep")) {
-    writeFileSync(REGISTRY_SIDE, JSON.stringify(REGISTRY_WAS));
+    const [aside, text] = asideFor(REGISTRY_WAS, REGISTRY_PATHS);
+    rmSync(REGISTRY_SIDE, { force: true });
+    rmSync(REGISTRY_PATHS.none, { force: true });
+    writeFileSync(aside, text);
     console.log(`qa-run: --keep: the case registry stays with the instance; the one from before is in ${REGISTRY_SIDE} (the next run puts it back)`);
     return;
   }
   rmSync(REGISTRY_SIDE, { force: true });
+  rmSync(REGISTRY_PATHS.none, { force: true });
   if (REGISTRY_WAS === false) rmSync(join(CONFIG_DIR, "agents-config.yaml"), { force: true });
   else if (REGISTRY_WAS !== null) writeFileSync(REGISTRY, REGISTRY_WAS);
   // --dry opens no session, so its throwaway folders hold nothing: gone on an early exit too
