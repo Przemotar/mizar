@@ -5,11 +5,10 @@
 // ~640 of ~735 ms of main-thread work per second with five panes mid-turn (scripts/perf/nine-panes.mjs).
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { Shimmer } from "../ui/Shimmer";
+import { appCss } from "@/__tests__/helpers/app-css";
 
-const css = readFileSync(join(__dirname, "..", "..", "styles.css"), "utf8");
+const css = appCss();
 /** the body of one `@keyframes` block (they are written on one line) */
 const keyframes = (name: string) => css.split(/\r?\n/).find((l) => l.startsWith(`@keyframes ${name} `)) ?? "";
 

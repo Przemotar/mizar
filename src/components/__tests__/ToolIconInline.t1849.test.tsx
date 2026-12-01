@@ -8,10 +8,9 @@
 
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { ToolHeader } from "../claude/tools/ToolHeader";
 import { ToolIcon } from "../ui/icons";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 afterEach(cleanup);
 
@@ -31,7 +30,7 @@ describe("a tool icon shares one line with its label (T1849 item 8)", () => {
   });
 
   it("every lucide icon is inline by default, in the base layer (utilities still win)", () => {
-    const css = readFileSync(join(__dirname, "..", "..", "styles.css"), "utf8");
+    const css = appCss();
     expect(css).toMatch(/@layer base\s*\{\s*svg\.lucide\s*\{\s*display:\s*inline-block;/);
   });
 });

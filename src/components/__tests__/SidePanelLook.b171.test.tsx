@@ -28,9 +28,10 @@ vi.mock("@/lib/tauri", async (orig) => ({
 import { FileDrawer } from "../files/FileDrawer";
 import { SidePanelStack } from "../pane/SidePanelStack";
 import type { Tab } from "@/stores/tabsStore";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 const src = join(__dirname, "..", "..");
-const shell = readFileSync(join(src, "shell.css"), "utf8").split(String.fromCharCode(13)).join("");
+const shell = appCss().split(String.fromCharCode(13)).join("");
 const read = (f: string) => readFileSync(join(src, f), "utf8");
 /** The code without its comments: a comment may name what a rule replaced ("was amber"). */
 const code = (f: string) => read(f).replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
@@ -113,7 +114,8 @@ describe("B171 batch 3a: the shell's parts", () => {
   });
 
   it("the side panels keep no hand-rolled header rule in styles.css", () => {
-    const styles = read("styles.css");
+    // about one sheet by name: the shell owns the side header, styles.css keeps no second one
+    const styles = readFileSync(join(__dirname, "..", "..", "styles.css"), "utf8");
     expect(styles).not.toMatch(/\.lc-side-header\s*\{/);
     expect(styles).not.toMatch(/\.lc-side-header \.icon-btn/);
   });

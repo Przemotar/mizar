@@ -6,13 +6,12 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { UpdateProgress, UpdateStatusLine } from "@/components/updates/UpdateParts";
 import { CompactProgressRow } from "@/components/claude/SpinnerRow";
 import { useReleaseUpdateStore } from "@/stores/releaseUpdateStore";
+import { appCss } from "@/__tests__/helpers/app-css";
 
-const css = readFileSync(join(__dirname, "../../styles.css"), "utf8");
+const css = appCss();
 const block = css.slice(css.indexOf("B183 batch 3b"));
 
 afterEach(() => {

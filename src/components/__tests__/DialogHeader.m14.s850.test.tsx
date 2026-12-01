@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { Dialog } from "../ui/Dialog";
 import { DialogHeader } from "../ui/DialogHeader";
 import { ShortcutsHelp } from "../command-palette/ShortcutsHelp";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 afterEach(cleanup);
 
@@ -44,7 +45,7 @@ describe("M14: one dialog header", () => {
   });
 
   it("the head is 44 px and the close button 28 px, the same as btn-ghost / btn-accent", () => {
-    const shell = readFileSync(join(src, "shell.css"), "utf8").split(String.fromCharCode(13)).join("");
+    const shell = appCss().split(String.fromCharCode(13)).join("");
     const rule = (sel: string) => {
       const i = shell.indexOf(`${sel} {`);
       return shell.slice(i, shell.indexOf("}", i));

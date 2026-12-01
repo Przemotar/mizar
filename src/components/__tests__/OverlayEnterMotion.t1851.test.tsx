@@ -13,11 +13,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Dialog } from "../ui/Dialog";
 import { PtyAuqPrompt } from "../prompts/PtyAuqPrompt";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 afterEach(cleanup);
 
 const SRC = join(__dirname, "..", "..");
-const shell = readFileSync(join(SRC, "shell.css"), "utf8");
+const shell = appCss();
 const rule = (selector: string) => {
   const at = shell.indexOf(`${selector} {`);
   expect(at, `rule ${selector}`).toBeGreaterThan(-1);

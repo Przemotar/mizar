@@ -27,6 +27,7 @@ import { SidebarTopRow, HiddenSidebarCluster, WindowCaptionButtons, useAttention
 import { AppBar } from "@/components/top-bar/AppBar";
 import { useTabsStore } from "@/stores/tabsStore";
 import { SHORTCUTS } from "@/commands/registry";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 afterEach(cleanup);
 const SRC = join(__dirname, "..", "..");
@@ -89,7 +90,7 @@ describe("B155: no top bar", () => {
   it("B194: the buttons sit in a notch of the top-right pane that drags the window, drawn only over a pane", () => {
     render(<WindowCaptionButtons />);
     expect(screen.getByTestId("window-caption-buttons").hasAttribute("data-tauri-drag-region")).toBe(true);
-    const css = readFileSync(join(SRC, "shell.css"), "utf8");
+    const css = appCss();
     // the notch (ground + edge) is gated on a pane holding the corner (B616: the shell's data-tr-pane,
     // held by that pane - shell-flags.ts); the old hairline is gone
     expect(css).toMatch(/\[data-tr-pane\] \.lc-caption-btns \{[^}]*background: var\(--bg-surface\)[^}]*border-left: 1px solid var\(--border\)/);

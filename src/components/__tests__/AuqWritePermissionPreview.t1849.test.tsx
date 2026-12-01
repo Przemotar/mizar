@@ -8,15 +8,14 @@
 
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { PtyAuqPrompt } from "../prompts/PtyAuqPrompt";
 import { isFileExcerpt, type AuqMenu } from "@/lib/pty-auq";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 afterEach(cleanup);
 
 const noop = { onSelect: vi.fn(), onSubmitText: vi.fn(), onSubmit: vi.fn() };
-const css = readFileSync(join(__dirname, "..", "..", "styles.css"), "utf8");
+const css = appCss();
 
 const FILE_ROWS = [
   "4 |---|---|---|",

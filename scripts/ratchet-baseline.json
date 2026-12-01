@@ -8,7 +8,7 @@
     "src/components/stream-view/handle-stream-event.ts": 542,
     "src/components/stream-view/StreamView.tsx": 760,
     "src/components/terminal/PtyLiveStatus.tsx": 865,
-    "src/shell.css": 3359,
+    "src/shell.css": 3345,
     "src/stores/tabsStore.ts": 646,
     "src/styles.css": 2911,
     "src-tauri/src/files.rs": 1089,
@@ -27,7 +27,7 @@
     "knip-dead-exports": 0,
     "transcript-readers-without-classifier": 9,
     "subagent-without-filter": 1,
-    "css-classes-in-both-sheets": 36,
+    "css-classes-in-both-sheets": 0,
     "css-classes-unused": 17,
     "test-only-exports": 449
   },

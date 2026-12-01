@@ -8,16 +8,15 @@
 
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 vi.mock("../claude/Markdown", () => ({ Markdown: ({ children }: { children: string }) => <div>{children}</div> }));
 
 import { FoldCaret, ExpandCaret } from "../ui/icons";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 afterEach(cleanup);
 
-const css = readFileSync(join(__dirname, "..", "..", "styles.css"), "utf8");
+const css = appCss();
 function rule(selector: string): string {
   const i = css.indexOf(`${selector} {`);
   expect(i, selector).toBeGreaterThanOrEqual(0);

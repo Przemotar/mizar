@@ -6,8 +6,6 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 const NOTES_LIKE =
   "! Connected · tools fetch failed — Invalid result for tools/list: missing required resultType — servers implementing protocol revision 2026-07-28 MUST include it (the absent-means-complete bridge applies only to earlier-revision servers)";
@@ -56,6 +54,7 @@ import { AppBar } from "../top-bar/AppBar";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { mcpStatusParts, middleTruncate, withSourceRuns } from "@/lib/cc-inspector-view";
 import { resumeAge, resumeMatches, resumeMetaLine, resumeRowTitle } from "@/lib/resume-rows";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -176,7 +175,7 @@ describe("W1 / S1 / C10", () => {
   });
 
   it("C10: the scrollbar corner is transparent (no white square in the dark theme)", () => {
-    const css = readFileSync(join(__dirname, "..", "..", "styles.css"), "utf8");
+    const css = appCss();
     expect(css).toMatch(/::-webkit-scrollbar-corner\s*\{\s*background:\s*transparent;/);
   });
 });

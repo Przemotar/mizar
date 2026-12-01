@@ -6,12 +6,11 @@
 // answers" as a plain row and a filled "Back (Esc)" on the /plugin card; a way back stays quiet.
 
 import { describe, it, expect, afterEach } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { render, cleanup } from "@testing-library/react";
 import { PtyAuqPrompt } from "../prompts/PtyAuqPrompt";
 import { PluginTuiCard } from "../prompts/PluginTuiCard";
 import type { AuqMenu } from "@/lib/pty-auq";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 afterEach(cleanup);
 
@@ -45,7 +44,7 @@ describe("B585 (13) - one neutral-primary commit button per in-pane card", () =>
     expect(commits(b.container)).toEqual([]);
 
     // B236 F8: the in-pane commit is the neutral primary, not the floating dialogs' honey.
-    const css = readFileSync(join(__dirname, "..", "..", "shell.css"), "utf8");
+    const css = appCss();
     expect(css).toMatch(/\.lc-pane \.lc-auq-btn:not\(\[data-variant\]\):not\(:disabled\)/);
   });
 });

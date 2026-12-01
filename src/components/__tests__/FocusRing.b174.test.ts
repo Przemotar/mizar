@@ -5,10 +5,11 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 // B191: the theme blocks live in theme/tokens.css; styles.css keeps the @theme alias.
 const css =
-  readFileSync(join(__dirname, "..", "..", "styles.css"), "utf8") +
+  appCss() +
   readFileSync(join(__dirname, "..", "..", "theme", "tokens.css"), "utf8");
 // B190: the named variants are gone, so every theme in the file is checked.
 

@@ -26,9 +26,9 @@ vi.mock("@/lib/tauri", () => ({
 }));
 
 import { InterfaceSection } from "@/components/settings/sections";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 const SRC = join(__dirname, "..", "..");
-const css = (f: string) => readFileSync(join(SRC, f), "utf8");
 
 function setReducedMotion(on: boolean) {
   window.matchMedia = ((q: string) => ({
@@ -102,8 +102,8 @@ describe("Settings > Interface: Motion Subtle / Off", () => {
 });
 
 describe("the CSS half", () => {
-  const styles = css("styles.css");
-  const shell = css("shell.css");
+  const styles = appCss();
+  const shell = appCss();
 
   it("the JS constants mirror the tokens", () => {
     expect(styles).toContain(`--motion-fast: ${MOTION_FAST_MS}ms;`);

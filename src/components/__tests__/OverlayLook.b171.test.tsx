@@ -13,9 +13,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ShortcutsHelp } from "../command-palette/ShortcutsHelp";
 import { renderBroadcastBanner } from "../pane-input/ComposerOverlays";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 const src = join(__dirname, "..", "..");
-const shell = readFileSync(join(src, "shell.css"), "utf8").split(String.fromCharCode(13)).join("");
+const shell = appCss().split(String.fromCharCode(13)).join("");
 const rule = (sel: string) => {
   const i = shell.indexOf(`${sel} {`);
   expect(i, sel).toBeGreaterThanOrEqual(0);

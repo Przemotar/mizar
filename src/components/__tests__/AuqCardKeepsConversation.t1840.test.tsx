@@ -9,10 +9,9 @@
 // same approach as T1806); the fold is pinned as behaviour.
 
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { PtyAuqPrompt } from "../prompts/PtyAuqPrompt";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 afterEach(cleanup);
 
@@ -29,7 +28,7 @@ const fiveOptions = {
   ],
 } as never;
 
-const css = readFileSync(join(__dirname, "..", "..", "styles.css"), "utf8");
+const css = appCss();
 const rule = (selector: string) => {
   const at = css.indexOf(`${selector} {`);
   expect(at, `rule ${selector}`).toBeGreaterThan(-1);
@@ -40,7 +39,8 @@ describe("T1840 - the question card leaves the conversation reachable", () => {
   // T1881 (owner s851 10:49) SUPERSEDES the half-pane cap: the card is part of the conversation's
   // own scroll now (AuqCardInFlow.t1881.test.tsx), so the message above it is one scroll away.
   it("T1881: no half-pane cap on the composer strip any more", () => {
-    expect(css).not.toMatch(/\.lc-content-col:has\(> \.lc-pane-input--question\)/);
+    // (the shell's own `:has` rule only orders the status line; no rule caps the strip's height)
+    expect(css).not.toMatch(/\.lc-content-col:has\(> \.lc-pane-input--question\)[^{]*\{[^}]*max-height/);
     expect(rule(".lc-auq")).not.toMatch(/max-height/);
   });
 

@@ -25,6 +25,7 @@ vi.mock("@/lib/tauri", async (orig) => ({
 
 import { SubagentStrip } from "@/components/claude/SubagentStrip";
 import { useSubagentPanelStore } from "@/stores/subagentPanelStore";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -32,7 +33,7 @@ beforeEach(() => {
   entries.mockResolvedValue([]);
 });
 
-const css = readFileSync(join(__dirname, "..", "..", "styles.css"), "utf8");
+const css = appCss();
 const rule = (selector: string) => {
   const at = css.indexOf(`${selector} {`);
   expect(at, `rule ${selector}`).toBeGreaterThan(-1);
@@ -124,7 +125,7 @@ describe("T1841 - one set of column edges (owner 14:08)", () => {
     // the input box sits on the column's edges (no side padding of its own) - in BOTH sheets: the
     // skin in shell.css loads later and its 12 px side padding put the box 12 px inside at 1 pane
     expect(rule(".lc-pane-input")).toMatch(/padding: 8px 0;/);
-    expect(src("shell.css")).toContain(".lc-pane-input { background: var(--bg-base); padding: 8px 0 12px; border-top: 0; }");
+    expect(appCss()).toContain(".lc-pane-input { background: var(--bg-base); padding: 8px 0 12px; border-top: 0; }");
     // capped: the column adds the insets back, so its inner box is the conversation's capped box
     expect(src("components/pane/ContentWidthColumn.tsx")).toContain(
       "maxWidth: `calc(${CONTENT_MAX_WIDTH}px + var(--lc-col-pad-l) + var(--lc-col-pad-r))`",

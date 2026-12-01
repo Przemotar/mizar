@@ -5,6 +5,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 const SRC = join(__dirname, "..", "..");
 const read = (rel: string) => readFileSync(join(SRC, rel), "utf8");
@@ -16,7 +17,7 @@ function rule(css: string, selector: string): string {
 }
 
 describe("T1843 H5 - the palette list never scrolls sideways", () => {
-  const css = read("shell.css");
+  const css = appCss();
   it("a row is a three-column grid whose middle column may shrink to zero", () => {
     const row = rule(css, ".lc-palette-row");
     expect(row).toContain("display: grid");

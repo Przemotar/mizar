@@ -15,12 +15,13 @@ import { Kbd } from "../ui/Kbd";
 import { formatShortcut } from "@/lib/platform-keys";
 import { waitingTabs } from "@/lib/attention";
 import type { PaneActivity } from "@/stores/paneActivityStore";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 afterEach(cleanup);
 
 const src = join(__dirname, "..", "..");
-const styles = readFileSync(join(src, "styles.css"), "utf8");
-const shell = readFileSync(join(src, "shell.css"), "utf8");
+const styles = appCss();
+const shell = appCss();
 
 function rule(css: string, selector: string): string {
   const i = css.indexOf(`${selector} {`);

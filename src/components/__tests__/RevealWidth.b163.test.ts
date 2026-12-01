@@ -5,10 +5,9 @@
 //
 // FAILS BEFORE: `.lc-reveal` had no column template and its inner box no `min-width: 0`.
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { appCss } from "@/__tests__/helpers/app-css";
 
-const css = readFileSync(join(__dirname, "..", "..", "shell.css"), "utf8");
+const css = appCss();
 const rule = (selector: string) => {
   const at = css.indexOf(`${selector} {`);
   expect(at, `rule ${selector}`).toBeGreaterThan(-1);

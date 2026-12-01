@@ -7,13 +7,12 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { FileText } from "lucide-react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { Row } from "../primitives";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 // B171: the row is drawn by `.lc-set-row` in shell.css (it was inline styles), so the checks read
 // the classes and the rule instead of `style`.
-const shell = readFileSync(join(__dirname, "..", "..", "..", "shell.css"), "utf8");
+const shell = appCss();
 const rule = (sel: string) => {
   const i = shell.indexOf(`${sel} {`);
   return i < 0 ? "" : shell.slice(i, shell.indexOf("}", i));

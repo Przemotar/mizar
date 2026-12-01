@@ -6,12 +6,10 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
 import type { TranscriptMessage } from "@/lib/tauri";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 /** One rule of shell.css, from its selector to its closing brace. */
 function cssRule(sel: string): string {
-  const css = readFileSync(join(__dirname, "..", "..", "shell.css"), "utf8");
+  const css = appCss();
   const i = css.indexOf(`${sel} {`);
   expect(i, sel).toBeGreaterThanOrEqual(0);
   return css.slice(i, css.indexOf("}", i));
@@ -64,6 +62,7 @@ import {
   type SubagentTarget,
 } from "@/components/claude/SubagentViewer";
 import { SUBAGENT_TRANSCRIPT_NOT_FOUND } from "@/lib/subagent-view";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 const TARGET: SubagentTarget = {
   parentSessionId: "7da471fb-b497-4ab2-bc08-0fe2ea9a4c1e",

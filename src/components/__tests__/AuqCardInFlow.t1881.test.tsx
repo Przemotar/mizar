@@ -9,11 +9,10 @@
 // (where the card renders, the keys, the preview split) as behaviour.
 
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { PtyAuqPrompt, previewSegments } from "../prompts/PtyAuqPrompt";
 import { escapeInterruptsPane } from "@/lib/interrupt-target";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 afterEach(cleanup);
 
@@ -31,7 +30,7 @@ const card4 = {
   ],
 } as never;
 
-const css = readFileSync(join(__dirname, "..", "..", "styles.css"), "utf8");
+const css = appCss();
 const rule = (selector: string) => {
   const at = css.indexOf(`${selector} {`);
   expect(at, `rule ${selector}`).toBeGreaterThan(-1);

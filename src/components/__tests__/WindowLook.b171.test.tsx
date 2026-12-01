@@ -12,9 +12,10 @@ import { render, screen, cleanup } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SubagentViewerHeader } from "../claude/SubagentViewer";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 const src = join(__dirname, "..", "..");
-const shell = readFileSync(join(src, "shell.css"), "utf8").split(String.fromCharCode(13)).join("");
+const shell = appCss().split(String.fromCharCode(13)).join("");
 const read = (f: string) => readFileSync(join(src, f), "utf8");
 const rule = (sel: string) => {
   const b = block3b();

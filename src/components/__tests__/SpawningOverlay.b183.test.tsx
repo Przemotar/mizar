@@ -11,8 +11,9 @@ import { join } from "node:path";
 import { SpawningOverlay } from "../pane/SpawningOverlay";
 import { usePresence } from "@/lib/use-presence";
 import { MOTION_FAST_MS } from "@/lib/motion";
+import { appCss } from "@/__tests__/helpers/app-css";
 
-const css = readFileSync(join(__dirname, "../../styles.css"), "utf8");
+const css = appCss();
 const block = css.slice(css.indexOf("B183 batch 3b"));
 const pops = () => document.querySelectorAll(".lc-spawn-pop");
 

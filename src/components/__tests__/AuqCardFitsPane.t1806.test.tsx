@@ -11,10 +11,9 @@
 // Rendered check (s848): a 460 px window, the card's key hint stays visible under a clipped list.
 
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { PtyAuqPrompt } from "../prompts/PtyAuqPrompt";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 afterEach(cleanup);
 
@@ -35,7 +34,7 @@ const hisCard = {
   ],
 } as never;
 
-const css = readFileSync(join(__dirname, "..", "..", "styles.css"), "utf8");
+const css = appCss();
 const rule = (selector: string) => {
   const at = css.indexOf(`${selector} {`);
   expect(at, `rule ${selector}`).toBeGreaterThan(-1);

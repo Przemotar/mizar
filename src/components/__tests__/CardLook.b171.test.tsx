@@ -12,11 +12,12 @@ import { describe, it, expect, afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 const src = join(__dirname, "..", "..");
 const read = (f: string) => readFileSync(join(src, f), "utf8").split(String.fromCharCode(13)).join("");
-const shell = read("shell.css");
-const styles = read("styles.css");
+const shell = appCss();
+const styles = appCss();
 const rule = (css: string, sel: string) => {
   const i = css.indexOf(`\n${sel} {`);
   expect(i, sel).toBeGreaterThanOrEqual(0);

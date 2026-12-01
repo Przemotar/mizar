@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { UsageTuiCard, longestLabel } from "../prompts/UsageTuiCard";
 import { parseUsageTui } from "@/lib/pty-usage-tui";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const lines = readFileSync(join(HERE, "..", "..", "lib", "tui-fixtures", "usage-tui.txt"), "utf8").split(/\r?\n/);
@@ -179,7 +180,7 @@ describe("UsageTuiCard - B315: the name column fits the longest name", () => {
 // fixed 24ch name column of their own. One template for every row; a card with limit rows raises the
 // shared column's floor to 24ch (the gate's 315 states measure the bars at one x).
 describe("UsageTuiCard - B322: the limit rows share the tables' name column", () => {
-  const css = readFileSync(join(HERE, "..", "..", "styles.css"), "utf8");
+  const css = appCss();
   /** The declarations of one exact selector's rule, up to its closing brace. */
   const rule = (sel: string) => {
     const at = css.indexOf(`\n${sel} {`);

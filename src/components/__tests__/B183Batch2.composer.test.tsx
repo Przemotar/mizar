@@ -4,7 +4,6 @@
 // recommend"): the composer's own moments. Each plays on a LIVE change only - never on mount, a
 // remount or a draft put back - and never under Motion Off.
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { readFileSync } from "node:fs";
 import { render, cleanup, act, renderHook } from "@testing-library/react";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => []) }));
@@ -21,6 +20,7 @@ import { SlashCommandPopover, type SlashCommandItem } from "../pane-input/SlashC
 import { MidTurnTray } from "../stream-view/MidTurnTray";
 import { useOpenedByHand, __resetOpenedByHand } from "@/lib/opened-by-hand";
 import type { RenderedMessage } from "@/lib/claude-session";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 const TAB: Tab = {
   tabId: "tab-b183",
@@ -131,7 +131,7 @@ describe("B183 (17): popovers enter alike, on open only", () => {
   });
 
   it("the + menu and the background popover mount only on a press: their CSS carries the pop-in", () => {
-    const css = readFileSync("src/styles.css", "utf8");
+    const css = appCss();
     const block = css.slice(css.indexOf("(17) popovers enter alike"));
     expect(block).toMatch(/\.lc-slash-popover\.lc-pop-open,\s*\.lc-plus-menu,\s*\.lc-bg-popover \{ animation: lc-pop-in var\(--motion-fast\)/);
   });

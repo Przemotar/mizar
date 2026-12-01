@@ -8,12 +8,11 @@
 // FAILS BEFORE: the rule reserved `--lc-right-gutter`, the controls sat at `left: 100%`, and the
 // buttons read "MD" / "Txt" with no time in their title.
 import { describe, it, expect, afterEach } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { render, screen, cleanup } from "@testing-library/react";
 import { AssistantTextMessage } from "@/components/claude/messages/AssistantTextMessage";
+import { appCss } from "@/__tests__/helpers/app-css";
 
-const css = readFileSync(join(__dirname, "..", "..", "styles.css"), "utf8");
+const css = appCss();
 const rule = (selector: string) => {
   const at = css.indexOf(`${selector} {`);
   expect(at, `rule ${selector}`).toBeGreaterThan(-1);

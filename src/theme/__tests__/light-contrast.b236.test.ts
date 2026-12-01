@@ -7,6 +7,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 const ROOT = join(__dirname, "..", "..", "..");
 const tokens = readFileSync(join(ROOT, "src", "theme", "tokens.css"), "utf8");
@@ -96,7 +97,7 @@ describe("B236 F13: quiet is a colour, not an opacity", () => {
   });
   it("a locked project's row is not dimmed by opacity, its dot is a ring", () => {
     expect(read("components/sidebar/AgentSidebar.tsx")).not.toMatch(/opacity: agent\.locked/);
-    const shell = read("shell.css");
+    const shell = appCss();
     expect(shell).toMatch(/\.lc-sidebar \.lc-sb-prow:disabled \{ opacity: 1; color: var\(--fg-muted\); \}/);
     expect(shell).toMatch(/\.dot\.is-hold \{[^}]*inset 0 0 0 1\.5px var\(--fg-muted\)/);
   });

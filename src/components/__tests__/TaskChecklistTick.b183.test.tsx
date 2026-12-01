@@ -6,8 +6,6 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { TaskChecklist } from "@/components/claude/TaskChecklist";
 import { useSubagentPanelStore } from "@/stores/subagentPanelStore";
 
@@ -15,6 +13,7 @@ import { useSubagentPanelStore } from "@/stores/subagentPanelStore";
 useSubagentPanelStore.getState().setTasksOpen("k", true);
 import { LIVE_MS } from "@/lib/use-live-change";
 import type { RenderedMessage } from "@/lib/claude-session";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 let n = 0;
 const msg = (name: string, input: Record<string, unknown>, result: string): RenderedMessage => ({
@@ -57,7 +56,7 @@ describe("B183 (15) the checklist tick", () => {
 
   it("the check's wrapper keeps its display and alignment when the live pop's class comes off", () => {
     // the two rules the wrapper wears, as styles.css declares them
-    const css = readFileSync(join(process.cwd(), "src", "styles.css"), "utf8");
+    const css = appCss();
     const rules = [/^\.lc-task-check \{[^}]*\}/m, /^\.lc-b183-check \{[^}]*\}/m].map((re) => css.match(re)?.[0] ?? "");
     expect(rules.every(Boolean)).toBe(true);
     const style = document.createElement("style");

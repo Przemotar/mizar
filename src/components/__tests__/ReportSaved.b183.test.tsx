@@ -5,8 +5,6 @@
 // icon and no pop; Motion Off: the icon is there, still.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 const writeReport = vi.fn();
 vi.mock("@/lib/tauri", async (orig) => ({
@@ -20,8 +18,9 @@ vi.mock("@/lib/tauri", async (orig) => ({
 
 import { ReportDialogHost } from "@/components/modals/ReportDialog";
 import { openReport } from "@/lib/report-events";
+import { appCss } from "@/__tests__/helpers/app-css";
 
-const css = readFileSync(join(__dirname, "../../styles.css"), "utf8");
+const css = appCss();
 
 beforeEach(() => {
   cleanup();

@@ -7,6 +7,7 @@ import { URL_ } from "./server.mjs";
 import { MOCK } from "./mock-ipc.mjs";
 import { twinKey, withoutTwins } from "./twins.mjs";
 import { readFileSync } from "node:fs";
+import { dumpStyles } from "./style-dump.mjs";
 
 /** B188: the overlay stylesheet of `--css <file>` (or RENDER_AUDIT_CSS), read once; null = none. */
 const OVERLAY_CSS = (() => {
@@ -253,6 +254,10 @@ async function shot(name, { width = 1440, height = 900, theme = "dark", drive, e
     }
   }
   await page.screenshot({ path: join(OUT, name + ".png") });
+  // B654: GATE_STYLE_DUMP=<dir> writes every element's computed style (and its ::before / ::after) as
+  // one hash per element path, so a stylesheet reorganisation is proven to change no style: dump
+  // before, dump after, compare (scripts/style-dump-diff.mjs). Animations are frozen first.
+  if (process.env.GATE_STYLE_DUMP) await dumpStyles(page, join(process.env.GATE_STYLE_DUMP, name + ".json"));
   const unhandled = await page.evaluate(() => window.__mockUnhandled ?? []);
   // s603: an ErrorBoundary-caught crash renders `<h1>Render error</h1>` (main.tsx) WITHOUT firing a
   // pageerror, so `errors` alone misses it — it missed the Settings null-log crash. Detect the

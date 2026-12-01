@@ -29,6 +29,7 @@ import { SubagentStrip } from "@/components/claude/SubagentStrip";
 import { useMessageStyleStore } from "@/stores/messageStyleStore";
 import { useSubagentPanelStore } from "@/stores/subagentPanelStore";
 import { isShortPane, SHORT_PANE_PX } from "@/lib/pane-density";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 const src = (rel: string) => readFileSync(join(process.cwd(), "src", ...rel.split("/")), "utf8");
 
@@ -71,7 +72,7 @@ describe("4. a short pane gets the compact composer", () => {
   });
   it("the pane carries data-short and the stylesheet compacts the composer under it", () => {
     expect(src("components/pane/PaneShell.tsx")).toMatch(/data-short=\{short \? "1" : undefined\}/);
-    const css = src("styles.css");
+    const css = appCss();
     // T1841: no side padding (the input box sits on the column edges).
     expect(css).toMatch(/\.lc-pane\[data-short\] \.lc-pane-input \{ padding: 2px 0; \}/);
     // B28 (2026-09-29): the statusline is one 24 px line in every pane - no short 20 px bar, which
@@ -79,14 +80,14 @@ describe("4. a short pane gets the compact composer", () => {
     expect(css).not.toMatch(/\.lc-pane\[data-short\] \.lc-pane-status \{ height: 20px; \}/);
     // B155 (A4): one hint in every pane, short panes included - the short twin is gone.
     expect(css).not.toMatch(/lc-hint-short \{ display: inline; \}/);
-    expect(src("shell.css")).toMatch(/\.lc-pane\[data-short\] \.lc-input-hint \.lc-hint-long \{ display: inline; \}/);
+    expect(appCss()).toMatch(/\.lc-pane\[data-short\] \.lc-input-hint \.lc-hint-long \{ display: inline; \}/);
   });
   // B3 -> B28: jsdom has no layout, so the geometry (every footer inside its pane, one line, the
   // composers of a row aligned) is asserted by the render gate states `52-b3-five-pane-mixed-footer`
   // and `71-b28-footer-one-line-4-panes`. This pins the rule that makes it hold: the statusline never
   // wraps (the capped column's `flex-wrap` rule is gone) and its collapse rules measure the column.
   it("B28: the statusline never wraps; its collapse rules key on the content column", () => {
-    const css = src("styles.css");
+    const css = appCss();
     expect(css).not.toMatch(/\.lc-content-col--capped \.lc-pane-status \{[^}]*flex-wrap: wrap/);
     expect(css).toMatch(/\.lc-content-col \{ container: lc-col \/ inline-size; \}/);
     expect(css).toMatch(/@container lc-col \(max-width: 640px\) \{\s*\.lc-pane-status \.lc-branch \.git-status \{ display: none; \}/);

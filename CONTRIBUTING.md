@@ -559,6 +559,13 @@ Notes for a new machine:
   Both are a look, not the verdict: the full gate runs before a release. `pnpm gate --list` (with
   or without `--only` / `--changed`) prints the state names a run would render and renders nothing;
   an unknown flag is refused rather than ignored, so a typo never starts a full run.
+  A change to the style sheets that should change no style (moving rules between sheets) is proven
+  with `GATE_STYLE_DUMP=<dir> pnpm gate` before and after (every element's computed style, hashed
+  per element; `GATE_STYLE_DUMP_RAW=1` keeps the text) and `node scripts/style-dump-diff.mjs
+  <before> <after>`. A full parallel run is not timing-stable (a state whose rows animate in can
+  dump a different look on a busy machine), so a state it flags is dumped again alone, raw, with
+  `--jobs 1` before and after; only a difference that holds there is a changed style. Tests read the sheets through `src/__tests__/helpers/app-css.ts` (`appCss()`, every
+  sheet `main.tsx` imports), so a rule may move between sheets without its tests following it.
   Each state pins its platform (default macOS, `platform: "win"` for Windows), so the gate gives the
   same verdict on either machine; anything platform-specific (window chrome, key names, paths,
   shortcuts) gets a state on each platform.

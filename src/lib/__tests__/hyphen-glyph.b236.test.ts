@@ -6,6 +6,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 const SRC = join(__dirname, "..", "..");
 
@@ -22,7 +23,7 @@ function files(dir: string, out: string[] = []): string[] {
 
 describe("B236 F5 - a hyphen in UI copy draws as a hyphen", () => {
   it("the body does not turn on tabular figures (Inter's tabular hyphen is figure-wide)", () => {
-    const css = readFileSync(join(SRC, "styles.css"), "utf8");
+    const css = appCss();
     const start = css.indexOf("\nbody {");
     const body = css.slice(start, css.indexOf("}", start)).replace(/\/\*[\s\S]*?\*\//g, "");
     const features = body.match(/font-feature-settings:\s*([^;]+);/)?.[1] ?? "";

@@ -5,8 +5,6 @@
 // truncates in the middle, file name intact), then the view tabs and the actions.
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 vi.mock("@/lib/tauri", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
@@ -17,9 +15,10 @@ vi.mock("@/lib/tauri", async (orig) => ({
 }));
 
 import { FileDrawer, MiddleTruncatedPath } from "../files/FileDrawer";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 // B171 3a: the drawer's look moved from inline styles to shell.css classes; the rules are read there.
-const shell = readFileSync(join(__dirname, "..", "..", "shell.css"), "utf8");
+const shell = appCss();
 const rule = (sel: string) => {
   const i = shell.indexOf(`${sel} {`);
   expect(i, sel).toBeGreaterThanOrEqual(0);

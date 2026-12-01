@@ -9,10 +9,9 @@
 // the row) and the state gives way with an ellipsis. The layout itself is checked by the gate
 // (177-b155-2-sidebar-*); this pins the rules.
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { appCss } from "@/__tests__/helpers/app-css";
 
-const css = readFileSync(join(__dirname, "..", "..", "shell.css"), "utf8");
+const css = appCss();
 const rule = (selector: string) => {
   const at = css.indexOf(`${selector} {`);
   expect(at, `rule ${selector}`).toBeGreaterThan(-1);

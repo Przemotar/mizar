@@ -9,11 +9,12 @@ import { join } from "node:path";
 import { render, screen, cleanup, act } from "@testing-library/react";
 import { ConfirmHost } from "@/components/modals/ConfirmHost";
 import { confirmInApp, useConfirmStore } from "@/stores/confirmStore";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 // Line endings normalised: a Windows editor can leave a CRLF working copy (the index is LF), and the
 // anchors below span a line break (run task 9, 2026-11-25: five false reds on a CRLF shell.css).
 const readLf = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
-const css = readLf(join(__dirname, "../../shell.css"));
+const css = appCss();
 const block = css.slice(css.indexOf("B188 (owner 2026-10-14): the\n   dialogs, popovers"));
 // B191: the B188 tokens moved, unchanged, into the one token file.
 const tokens = readLf(join(__dirname, "../../theme/tokens.css"));

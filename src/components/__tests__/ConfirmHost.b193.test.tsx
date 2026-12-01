@@ -7,12 +7,11 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { ConfirmHost } from "@/components/modals/ConfirmHost";
 import { chooseInApp, confirmInApp, useConfirmStore } from "@/stores/confirmStore";
+import { appCss } from "@/__tests__/helpers/app-css";
 
-const CSS = readFileSync(join(__dirname, "..", "..", "shell.css"), "utf8");
+const CSS = appCss();
 
 beforeEach(() => useConfirmStore.setState({ pending: null }));
 afterEach(cleanup);

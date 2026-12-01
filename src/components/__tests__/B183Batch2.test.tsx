@@ -11,10 +11,10 @@ import { NewActionGroup } from "@/components/conversation/NewConversation";
 import { PaneSessionContext } from "@/components/claude/pane-session-context";
 import { useLiveArrivals } from "@/lib/use-live-arrivals";
 import { lockSweepPhase, SWEEP_PERIOD_MS } from "@/lib/sweep-phase";
-import { readFileSync } from "node:fs";
 import { FRESH_MS } from "@/lib/fresh-rows";
 import type { RenderedMessage } from "@/lib/claude-session";
 import type { GroupItem } from "@/lib/action-grouping";
+import { appCss } from "@/__tests__/helpers/app-css";
 
 const user = (id: string, text: string, ts: number): RenderedMessage =>
   ({ id, role: "user", contentBlocks: [{ type: "text", text }], timestamp: ts, finalized: true }) as RenderedMessage;
@@ -146,8 +146,8 @@ describe("B183 (6): a stopped subagent row's sweep fades where it is", () => {
   });
 
   it("the stopped row keeps the running sweep (same clock) and fades it; the working row runs on that clock", () => {
-    const styles = readFileSync("src/styles.css", "utf8");
-    const shell = readFileSync("src/shell.css", "utf8");
+    const styles = appCss();
+    const shell = appCss();
     const end = styles.slice(styles.indexOf(".lc-subagent-row[data-sweep-end] .lc-subagent-sweep::after"));
     expect(end.slice(0, end.indexOf("}"))).toMatch(
       /animation: lc-sig-sweep 2s ease-in-out var\(--lc-sweep-delay, 0s\) infinite, lc-b183-sweep-out var\(--motion-fast\) var\(--ease-out\) forwards;/,
