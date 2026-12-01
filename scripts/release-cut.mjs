@@ -191,8 +191,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // B558: the maintainer's backlog is not part of the public repository; without it there is
   // nothing to archive, and the release is cut all the same.
   // KNOWN_ISSUES_DIR: the maintainer's notes live outside this repository (their own one).
-  const notes = process.env.KNOWN_ISSUES_DIR || ROOT;
-  const backlog = [join(notes, "KNOWN_ISSUES.md"), join(notes, "KNOWN_ISSUES-done.md")];
+  const notesDir = process.env.KNOWN_ISSUES_DIR || ROOT;
+  const backlog = [join(notesDir, "KNOWN_ISSUES.md"), join(notesDir, "KNOWN_ISSUES-done.md")];
   const hasBacklog = !beta && backlog.every((p) => existsSync(p));
   const arch = hasBacklog
     ? archiveDone(readFileSync(backlog[0], "utf8"), readFileSync(backlog[1], "utf8"), version, date)
