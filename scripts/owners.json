@@ -313,7 +313,7 @@
     {
       "id": "source-reading-test",
       "what": "a test that reads source text instead of behaviour",
-      "pattern": "include_str!\\(\"\\.\\./|readFileSync\\([^)]*\\b(src|sessions)\\b[^)]*\\.(tsx?|rs)",
+      "pattern": "include_str!\\(\"\\.\\./[^\"]*\\.(rs|tsx?)\"|readFileSync\\([^)]*\\b(src|sessions)\\b[^)]*\\.(tsx?|rs)",
       "in": [
         "src-tauri/src/**"
       ],
@@ -322,7 +322,8 @@
       "probe": {
         "file": "src-tauri/src/new_thing.rs",
         "line": "let src = include_str!(\"../sessions.rs\");"
-      }
+      },
+      "note": "Data a file embeds (include_str! of a .json, as the generated cc_slash_lists.rs and cc_capabilities_manifest.rs do) is not source text (1.12, cc-update 2.1.332)."
     },
     {
       "id": "css-app-region",
