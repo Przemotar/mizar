@@ -13,9 +13,9 @@ export function paneShows(pane: Element): string {
   if (has("[data-testid='resume-loading']")) parts.push("loading");
   if (has("[data-testid='transcript-last-screen']")) parts.push("last-screen");
   if (has("[data-testid='transcript-last-screen-bridge']")) parts.push("bridge");
-  const row = pane.querySelector<HTMLElement>("[data-testid='virtuoso-item-list'] > [data-index]");
-  if (row) {
-    const visible = typeof row.checkVisibility === "function" ? row.checkVisibility({ visibilityProperty: true }) : true;
+  const rows = [...pane.querySelectorAll<HTMLElement>("[data-testid='virtuoso-item-list'] > [data-index]")];
+  if (rows.length) {
+    const visible = rows.some((row) => (typeof row.checkVisibility === "function" ? row.checkVisibility({ visibilityProperty: true }) : true));
     parts.push(visible ? "list" : "list-hidden");
   }
   return parts.length ? parts.join("+") : "nothing";

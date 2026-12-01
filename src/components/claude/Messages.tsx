@@ -159,19 +159,26 @@ function useListWidth(scrollParent: HTMLElement | null | undefined): { width: nu
   return { width, ref };
 }
 
-/** B749: the longest the last screen stays over a list that has not drawn yet. */
-const BRIDGE_MAX_MS = 500;
+/** B749: the longest the last screen stays over a list that has not drawn yet. B762 (his restart
+ *  trace 1.12: five panes restoring at once, the list hidden ~230 ms past the bridge): 500 ms was
+ *  too short on a loaded machine; the bridge shows the same rows, so holding it longer costs nothing. */
+const BRIDGE_MAX_MS = 3000;
 
-/** B749: the list in `root` shows at least one row (Virtuoso keeps its first rows hidden while it
- *  measures them). */
-export function listShowsRows(root: HTMLElement | null): boolean {
-  const row = root?.querySelector<HTMLElement>("[data-testid='virtuoso-item-list'] > [data-index]");
-  if (!row) return false;
+const rowVisible = (row: HTMLElement, root: HTMLElement): boolean => {
   if (typeof row.checkVisibility === "function") return row.checkVisibility({ visibilityProperty: true });
   for (let el: HTMLElement | null = row; el && el !== root; el = el.parentElement) {
     if (getComputedStyle(el).visibility === "hidden") return false;
   }
   return true;
+};
+
+/** B749: the list in `root` shows at least one row (Virtuoso keeps its first rows hidden while it
+ *  measures them). B762: any row counts, not only the first (the first can stay hidden). */
+export function listShowsRows(root: HTMLElement | null): boolean {
+  if (!root) return false;
+  const rows = root.querySelectorAll<HTMLElement>("[data-testid='virtuoso-item-list'] > [data-index]");
+  for (const row of rows) if (rowVisible(row, root)) return true;
+  return false;
 }
 
 function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParent, footer, scrollToEndKey, onAway, turnInProgress = false, turnPaused = false, sessionId, isBackground = false, fadeReplies = true, staticScreen = false, onReach, rewindable = false }: Props) {

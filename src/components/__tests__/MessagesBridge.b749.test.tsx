@@ -24,6 +24,12 @@ describe("B749: when the list shows its rows", () => {
     expect(listShowsRows(root)).toBe(false);
   });
 
+  // B762 (his restart trace 1.12): the first row can stay hidden while a later one already shows
+  it("yes when a later row is visible though the first is not", () => {
+    const root = make(`<div><div data-testid="virtuoso-item-list"><div data-index="0" style="visibility: hidden">a</div><div data-index="1">b</div></div></div>`);
+    expect(listShowsRows(root)).toBe(true);
+  });
+
   it("yes once a row is visible", () => {
     const root = make(`<div><div data-testid="virtuoso-item-list"><div data-index="0">row</div></div></div>`);
     expect(listShowsRows(root)).toBe(true);
