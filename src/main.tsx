@@ -10,6 +10,7 @@ import { describeError, installCrashLog, writeInfoToAppLog, writeToAppLog } from
 import { installSlowMoments } from "./lib/slow-moments";
 import { startFlightRecorder } from "./lib/flight-recorder";
 import { startViewHealth } from "./lib/view-health";
+import { startStartupTrace } from "./lib/startup-trace";
 import { useTabsStore } from "./stores/tabsStore";
 import { usePaneActivityStore } from "./stores/paneActivityStore";
 import { refreshModelCatalog, watchModelCatalog } from "./lib/model-catalog";
@@ -126,3 +127,5 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
 );
 // B624: the view's history (ready, freezes) in every build; after the first frame, so `ready` is it.
 if (isTauriRuntime) requestAnimationFrame(() => startViewHealth());
+// B762: what each restored pane shows, frame by frame, for the first seconds (changes only, then stops)
+if (isTauriRuntime) startStartupTrace((line) => writeInfoToAppLog(line));
