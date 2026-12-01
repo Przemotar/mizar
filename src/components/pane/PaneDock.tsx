@@ -78,6 +78,9 @@ export function PaneDock({ sidebarHidden }: { sidebarHidden?: boolean } = {}) {
           ttlMs: cacheTtlByTab[tab.tabId],
         });
         const showAge = waitAge !== null && Boolean(attention.why) && attention.label.includes(" · ");
+        // B713: "your turn · 55m" and "working 0:42" already carry their age; the tooltip adds the
+        // state's age only to a bare word ("idle", "question"), never a second time.
+        const labelHasAge = /\d/.test(attention.label);
         const word = showAge ? attention.label.replace(/ · .*$/, "") : attention.label;
         const warm = (levelByTab[tab.tabId] ?? 0) > 0;
         const act = activityLine(attention, activity, linesByTab[tab.tabId]);
@@ -103,7 +106,7 @@ export function PaneDock({ sidebarHidden }: { sidebarHidden?: boolean } = {}) {
                 }
               }}
               title={`${title}
-${attention.label || DOCK_STATE_LABEL[state]}${since ? ` ${compactDuration(now - since)}` : ""}${waitAge !== null ? `
+${attention.label || DOCK_STATE_LABEL[state]}${since && !labelHasAge ? ` ${compactDuration(now - since)}` : ""}${waitAge !== null ? `
 ${cacheLine(waitAge, signal.ttlMs)}` : ""}
 Click to restore to the grid (middle click closes it)`}
             >

@@ -116,6 +116,9 @@ describe("T1828 minimize a pane to the dock", () => {
       }),
     );
     expect(chip().getAttribute("data-state")).toBe("working");
+    // B713: a running turn's clock is said once too ("working 5s", not "working 5s 5s")
+    const workTip = (chip().querySelector(".lc-dock-chip-main") as HTMLElement).getAttribute("title") ?? "";
+    expect(workTip.split("\n")[1]).toMatch(/^working [0-9:]+s?$/);
     // …then finished, after his last input: the ball is in his court.
     act(() =>
       usePaneActivityStore.setState({
@@ -126,6 +129,10 @@ describe("T1828 minimize a pane to the dock", () => {
     expect(chip().className).toMatch(/is-waiting/);
     // B217 review: the header's words ("your turn · 2s"), not "Waiting for you"
     expect(chip().textContent).toMatch(/your turn/);
+    // B713: the tooltip says the age once ("your turn · 2s", not "your turn · 2s 2s")
+    const tip = (chip().querySelector(".lc-dock-chip-main") as HTMLElement).getAttribute("title") ?? "";
+    const stateLine = tip.split("\n")[1];
+    expect(stateLine).toMatch(/^your turn · \d+s$/);
     const st = useTabsStore.getState();
     expect(waitingTabs(st.tabs, usePaneActivityStore.getState().byTab, st.activeTabId).map((w) => w.tabId)).toEqual([
       "s3",
