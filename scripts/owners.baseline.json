@@ -46,7 +46,8 @@
     "src/stores/spendRateStore.ts": 2,
     "src/stores/statuslineFeedStore.ts": 2,
     "src/stores/subagentPanelStore.ts": 2,
-    "src/stores/tabsStore.ts": 6,
+    "src/stores/tabs-snapshot.ts": 4,
+    "src/stores/tabsStore.ts": 2,
     "src/stores/uiPrefsStore.ts": 2
   },
   "global-keydown": {

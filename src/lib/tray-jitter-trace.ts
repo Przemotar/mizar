@@ -11,7 +11,7 @@ import { writeInfoToAppLog } from "@/lib/crash-log";
 const TRACE_MS = 900;
 
 /** B543: how long after a tray toggle the view's resize counts as that tray's. */
-export const TRAY_RESIZE_MS = 600;
+const TRAY_RESIZE_MS = 600;
 const trayToggledAt = new WeakMap<Element, number>();
 
 /** B543: a tray (the task list, the subagents panel) above the composer opens or closes in this view. */

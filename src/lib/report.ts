@@ -175,7 +175,7 @@ export function slowCallText(c: SlowCall): string {
 
 /** B742: the freeze a report was filed from, said by the app itself (tag, how long, when, what ran,
  *  the slow calls), so the user does not have to describe what he could not see. */
-export function freezeSection(f: FreezeFacts): string[] {
+function freezeSection(f: FreezeFacts): string[] {
   const back = new Date(f.at);
   return [
     "## Freeze (attached automatically)",

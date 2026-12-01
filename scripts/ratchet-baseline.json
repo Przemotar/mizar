@@ -3,20 +3,20 @@
   "lines": {
     "src/App.tsx": 562,
     "src/components/pane/PaneHeader.tsx": 631,
-    "src/components/pane/PaneShell.tsx": 649,
-    "src/components/settings/sections.tsx": 751,
-    "src/components/stream-view/handle-stream-event.ts": 555,
-    "src/components/stream-view/StreamView.tsx": 789,
-    "src/components/terminal/PtyLiveStatus.tsx": 871,
-    "src/shell.css": 3393,
-    "src/stores/tabsStore.ts": 700,
+    "src/components/pane/PaneShell.tsx": 578,
+    "src/components/settings/sections.tsx": 715,
+    "src/components/stream-view/handle-stream-event.ts": 542,
+    "src/components/stream-view/StreamView.tsx": 760,
+    "src/components/terminal/PtyLiveStatus.tsx": 865,
+    "src/shell.css": 3359,
+    "src/stores/tabsStore.ts": 646,
     "src/styles.css": 2911,
     "src-tauri/src/files.rs": 1089,
     "src-tauri/src/host_client.rs": 621,
-    "src-tauri/src/lib.rs": 702,
+    "src-tauri/src/lib.rs": 698,
     "src-tauri/src/pty.rs": 1624,
     "src-tauri/src/pty_transcript.rs": 708,
-    "src-tauri/src/sessions.rs": 1084,
+    "src-tauri/src/sessions.rs": 968,
     "src-tauri/src/session_changes.rs": 1020,
     "src-tauri/src/subagent.rs": 1558,
     "src-tauri/src/tmux_host.rs": 715
@@ -27,9 +27,9 @@
     "knip-dead-exports": 0,
     "transcript-readers-without-classifier": 9,
     "subagent-without-filter": 1,
-    "css-classes-in-both-sheets": 37,
+    "css-classes-in-both-sheets": 36,
     "css-classes-unused": 17,
-    "test-only-exports": 450
+    "test-only-exports": 449
   },
   "raised": [
     {

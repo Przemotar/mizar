@@ -5,7 +5,9 @@
 // A tray's resize now keeps the top: what he reads does not move, the tray covers the bottom.
 import { describe, expect, it } from "vitest";
 import { anchorForResize } from "@/components/claude/messages/transcript-scroll";
-import { markTrayToggle, trayJustToggled, TRAY_RESIZE_MS } from "@/lib/tray-jitter-trace";
+import { markTrayToggle, trayJustToggled } from "@/lib/tray-jitter-trace";
+
+const TRAY_RESIZE_MS = 600; // tray-jitter-trace.ts's window (B751: no export only a test reads)
 
 const READING = { kind: "row" as const, index: "41", offset: 120 };
 

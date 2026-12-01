@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from "vitest";
 import { slowCallsDuring, type ViewStall } from "@/lib/view-health-rules";
-import { buildReportMarkdown, freezeSection, type ReportContext } from "@/lib/report";
+import { buildReportMarkdown, type ReportContext } from "@/lib/report";
 
 const at = Date.parse("2026-11-27T18:45:20.600Z");
 const stall: ViewStall = { ms: 10_000, at, doing: "TimerHandler:setTimeout index.js" };
@@ -64,7 +64,9 @@ describe("B742: the report says the freeze", () => {
   });
 
   it("says so when no slow call was recorded", () => {
-    expect(freezeSection({ ...stall, doing: null, slowCalls: [] }).join("\n")).toMatch(/unknown.*\n.*No slow app call was recorded/);
+    // B751: through the report itself (freezeSection is not exported for a test)
+    const md = buildReportMarkdown({ ...ctx, freeze: { ...stall, doing: null, slowCalls: [] } });
+    expect(md.slice(md.indexOf("## Freeze"))).toMatch(/unknown.*\n.*No slow app call was recorded/);
   });
 
   it("a report not about a freeze has no freeze section", () => {

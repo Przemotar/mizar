@@ -2,7 +2,9 @@
 // short grace so a restored pane does not flash.
 
 import { describe, it, expect } from "vitest";
-import { RESUME_SPAWN_GRACE_MS, spawnOverlayShown } from "@/lib/spawn-overlay";
+import { spawnOverlayShown } from "@/lib/spawn-overlay";
+
+const RESUME_SPAWN_GRACE_MS = 600; // spawn-overlay.ts's grace (B751: no export only a test reads)
 
 const T = 1_000_000;
 

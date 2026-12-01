@@ -4,7 +4,7 @@
 // conversation to protect, so its starting state shows from the first frame.
 
 /** The spawn grace for a pane that resumes a conversation (a restore, a reopen). */
-export const RESUME_SPAWN_GRACE_MS = 600;
+const RESUME_SPAWN_GRACE_MS = 600;
 
 export interface SpawnOverlayInput {
   status: "spawning" | "ready" | "ended" | "error";

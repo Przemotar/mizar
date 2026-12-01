@@ -56,6 +56,10 @@ pub(crate) async fn note_rewind(
 type Prompt = (String, Option<String>, Option<String>);
 
 fn prompt_of(line: &str) -> Option<Prompt> {
+    // B751: Claude Code's request records (a shape line is ~95 KB) are never a prompt: not parsed
+    if crate::transcript_records::is_api_request_line(line) {
+        return None;
+    }
     let v: serde_json::Value = serde_json::from_str(line).ok()?;
     if v.get("type").and_then(|t| t.as_str()) != Some("user")
         || v.get("isMeta").and_then(|x| x.as_bool()) == Some(true)
@@ -108,6 +112,9 @@ pub(crate) fn rewound_lines(lines: &[std::io::Result<String>], mark: &RewindMark
     let (at, (_, own, parent)) = found?;
     for l in lines.iter().skip(at + 1) {
         let Ok(line) = l else { continue };
+        if crate::transcript_records::is_api_request_line(line) {
+            continue;
+        }
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
             continue;
         };
@@ -205,5 +212,19 @@ mod tests {
             ),
             None
         );
+    }
+
+    // B751: Claude Code's request records sit between the turns; they are neither the prompt nor
+    // the next message (a blob copies the prompt's words with no uuid of its own)
+    #[test]
+    fn b751_request_records_are_skipped() {
+        let blob = Ok(r#"{"type":"api-request-blob","hash":"b1","parentUuid":"r0","message":{"role":"user","content":[{"type":"text","text":"go"}]}}"#.to_string());
+        let lines = vec![user("u1", "r0", "go"), blob, reply("a1", "u1")];
+        let mark = RewindMark {
+            words: "go".into(),
+            same_after: 0,
+        };
+        assert_eq!(sorted(rewound_lines(&lines, &mark).unwrap()), vec![0, 1, 2]);
+        assert!(prompt_of(r#"{"type":"api-request","id":"r1"}"#).is_none());
     }
 }
