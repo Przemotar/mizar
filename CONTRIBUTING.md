@@ -571,7 +571,7 @@ Notes for a new machine:
   shortcuts) gets a state on each platform.
 - `pnpm readme:shots` (after `npx vite build`) redraws the README's pictures: it renders the gate's
   `88-readme-*` states (mock projects, `/mock/projects/...`) and, only when all are green, copies
-  them over `screenshots/state-{1,2,3}-*.png` and `screenshots/readme-hero-*.png`. Run it when the
+  them over `screenshots/state-{1,2,3}-dark.png` and `screenshots/readme-hero-dark.png` (Mizar is shown in its dark theme only; the light states stay gate material). Run it when the
   UI those pictures show changes, and update their alt text in `README.md` to match.
 - `pnpm test:types` (part of `pnpm verify` and of the quick `pnpm release-check`) typechecks src and
   tests together (`tsconfig.tests.json`) and fails on any type error - `tsc -b` leaves the tests

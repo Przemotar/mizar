@@ -3,7 +3,8 @@
  * readme-shots.mjs - redraw the README's pictures from today's app (B442).
  *
  *   npx vite build            # once, the gate draws dist/
- *   pnpm readme:shots         # -> screenshots/state-{1,2,3}-{dark,light}.png, screenshots/readme-hero-{dark,light}.png
+ *   pnpm readme:shots         # -> screenshots/state-{1,2,3}-dark.png, screenshots/readme-hero-dark.png
+ *   D0079 (2.12): Mizar is shown in its dark theme only; the light states stay gate material.
  *
  * Runs only the gate's README states (scripts/gate/states/88-readme-shots.mjs: mock projects, Mac,
  * /mock/projects/... folders) one at a time into a scratch folder, then copies each shot over the
@@ -19,13 +20,9 @@ import { LAUNCHER } from "./gate/env.mjs";
 const OUT = mkdtempSync(join(tmpdir(), "mizar-readme-shots-"));
 const SHOTS = {
   "88-readme-state-1-dark": "state-1-dark.png",
-  "88-readme-state-1-light": "state-1-light.png",
   "88-readme-state-2-dark": "state-2-dark.png",
-  "88-readme-state-2-light": "state-2-light.png",
   "88-readme-state-3-dark": "state-3-dark.png",
-  "88-readme-state-3-light": "state-3-light.png",
   "88-readme-hero-dark": "readme-hero-dark.png",
-  "88-readme-hero-light": "readme-hero-light.png",
 };
 
 const run = spawnSync(process.execPath, [join(LAUNCHER, "scripts", "render-audit.mjs"), "--only", "88-readme-", "--jobs", "1", "--out", OUT], { stdio: "inherit", cwd: LAUNCHER });

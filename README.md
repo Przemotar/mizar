@@ -6,10 +6,8 @@ Your own Claude Code: several sessions as readable pages in one window, who is w
 asking and how long its cache has left - and the real terminal one click away. No account, no
 cloud, no telemetry.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="screenshots/readme-hero-dark.png">
-  <img alt="Three Claude Code sessions side by side: one has finished and waits for you, one is running the test suite, one asks a question drawn as a card; their sidebar rows say your turn, working and question" src="screenshots/readme-hero-light.png" width="800">
-</picture>
+<img alt="Three Claude Code sessions side by side: one has finished and waits for you, one is running the test suite, one asks a question drawn as a card; their sidebar rows say your turn, working and question" src="screenshots/readme-hero-dark.png" width="800">
+
 
 Mizar is a desktop app for people who already work with [Claude Code](https://docs.claude.com/en/docs/claude-code)
 in several projects at once. Each pane runs your own `claude` - your login, settings, plugins and
@@ -71,9 +69,9 @@ page says when a newer Claude Code is out and runs Claude Code's own `claude upd
 
 <table>
   <tr>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/state-1-dark.png"><img alt="The empty window: the project list on the left and project cards that start a session" src="screenshots/state-1-light.png"></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/state-2-dark.png"><img alt="Three sessions open: the first has finished, its pane glows warm and its sidebar row says your turn; the other two are still working" src="screenshots/state-2-light.png"></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/state-3-dark.png"><img alt="A question and a permission prompt from Claude Code, each drawn as a card you click at the end of the conversation" src="screenshots/state-3-light.png"></picture></td>
+    <td width="33%"><img alt="The empty window: the project list on the left and project cards that start a session" src="screenshots/state-1-dark.png"></td>
+    <td width="33%"><img alt="Three sessions open: the first has finished, its pane glows warm and its sidebar row says your turn; the other two are still working" src="screenshots/state-2-dark.png"></td>
+    <td width="33%"><img alt="A question and a permission prompt from Claude Code, each drawn as a card you click at the end of the conversation" src="screenshots/state-3-dark.png"></td>
   </tr>
   <tr>
     <td align="center"><sub>Pick a project</sub></td>

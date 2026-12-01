@@ -75,14 +75,10 @@ allow docs/qa/perf-a/CATALOG.json
 allow docs/qa/b250/fixtures/0b635c01-0000-4000-8000-000000000412.jsonl
 allow docs/scenarios/README.md
 allow screenshots/readme-hero-dark.png
-allow screenshots/readme-hero-light.png
 allow screenshots/readme-demo.gif
 allow screenshots/state-1-dark.png
-allow screenshots/state-1-light.png
 allow screenshots/state-2-dark.png
-allow screenshots/state-2-light.png
 allow screenshots/state-3-dark.png
-allow screenshots/state-3-light.png
 
 defer HUB.md — maintainer-only.
 defer tasks/** — maintainer-only.
