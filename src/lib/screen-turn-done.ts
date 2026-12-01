@@ -19,11 +19,16 @@ const DONE_ROW_RE =
   /^\s*[✀-➿*·]?\s*(?:\p{L}[\p{L}'’-]+ for \d[\dhms ]*\s*·\s*)?done\s+\d{1,2}[:.]\d{2}(?:\s*[ap]\.?\s?m\.?)?(?:\s*·.*)?\s*$/iu;
 /** A row drawn at the right edge (the effort indicator, a background-task count): not content. */
 const RIGHT_CHROME_RE = /^\s{16,}\S/;
+/** B707: Claude Code's fullscreen view scrolled up away from the end shows its 'Jump to bottom' pill
+ *  (2.1.332's bundle; '(click)' / 'fn+' beside it) - what is drawn above the prompt box is then an
+ *  older part of the conversation, and an old turn's done row there ends nothing. */
+const SCROLLED_PILL_RE = /Jump to bottom/;
 // B530: the same rule as the composer finder (a named session's rule carries its name)
 const isRule = (l: string) => isPromptRule(l);
 
 /** The done row when it is the last content above the prompt box, else null. */
 export function findScreenTurnDone(lines: string[]): string | null {
+  if (lines.some((l) => SCROLLED_PILL_RE.test(l))) return null;
   const box = findComposerBlock(lines);
   if (!box) return null;
   // the prompt row sits under the box's opening rule
