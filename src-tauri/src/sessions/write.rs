@@ -249,9 +249,18 @@ pub(super) const ECHO_TIMING: EchoTiming = EchoTiming {
     repaste_after: std::time::Duration::from_secs(6),
 };
 
-/// B656: how much of the newest output counts as "the screen just before the Enter" (a running
-/// turn redraws its spinner line about once a second, a few KB a frame).
+/// B656: the most of the output since the paste that is read for "already busy" (a frame is a few KB).
 const RECENT_SCREEN_BYTES: usize = 32 * 1024;
+
+/// B759: was a turn already running at the Enter? Read only from what Claude Code drew since the
+/// paste (a running turn redraws its spinner with the echo); the last 32 KB of the ring could hold
+/// an earlier turn's spinner or 'Queued' line (a re-attach repaints the history), which switched the
+/// B656 retry off for a session that was not busy at all. A miss here is the safe side: in a running
+/// turn the spinner redraws within a second of the Enter, so `started` is true before any retry.
+pub(crate) fn busy_since(ring: &[u8], total_then: u64, total_now: u64) -> bool {
+    let start = ring_start_since(ring.len(), total_then, total_now);
+    submit_started(&pty_transcript::screen_text(&ring[start..], RECENT_SCREEN_BYTES))
+}
 
 /// B656: an Enter took the message once a turn runs (its spinner) or it is `Queued` behind one.
 pub(crate) fn submit_started(drawn_since: &str) -> bool {
@@ -393,8 +402,7 @@ pub(super) fn submit_echo_confirmed(
             let b = backlog.lock();
             total_at_enter.set(out_bytes.load(std::sync::atomic::Ordering::Relaxed));
             if busy_before.get().is_none() {
-                let recent = pty_transcript::screen_text(&b, RECENT_SCREEN_BYTES);
-                busy_before.set(Some(submit_started(&recent)));
+                busy_before.set(Some(busy_since(&b, total_at_paste, total_at_enter.get())));
             }
         }
         w.write_all(b"\r").map_err(|e| format!("pty enter: {e}"))?;
@@ -426,6 +434,20 @@ pub(super) fn submit_echo_confirmed(
 #[cfg(test)]
 mod echo_tests {
     use super::*;
+
+    // B759 (the 0.2 code review): an earlier turn's spinner or 'Queued' line in the ring before the
+    // paste does not make the session busy; a spinner drawn since the paste does
+    #[test]
+    fn b759_busy_is_read_from_what_was_drawn_since_the_paste() {
+        let old = format!("{} (12s)\r\nQueued · ctrl+x\r\n", pty_transcript::RUNNING_TURN);
+        let echo = "> hello there\r\n";
+        let ring = format!("{old}{echo}").into_bytes();
+        let total_now = ring.len() as u64;
+        let at_paste = old.len() as u64;
+        assert!(!busy_since(&ring, at_paste, total_now), "an old spinner counted");
+        let busy = format!("{old}{echo}{} (3s)\r\n", pty_transcript::RUNNING_TURN).into_bytes();
+        assert!(busy_since(&busy, at_paste, busy.len() as u64));
+    }
 
     const FAST: EchoTiming = EchoTiming {
         attempt: std::time::Duration::from_millis(20),
