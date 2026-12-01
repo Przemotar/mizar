@@ -196,12 +196,11 @@ tagged (a patch release checks the states its change touches); the full story is
 ## Privacy and security
 
 No telemetry, no account, no server of its own. Mizar talks to the Claude Code processes it
-starts on your machine, and itself to at most three hosts, all over HTTPS:
+starts on your machine, and itself to at most two hosts, both over HTTPS:
 
 | Host | Why | What is sent |
 |---|---|---|
 | `github.com` | the update check and the signed installer (`releases/latest/download/latest.json`) | an ordinary download request |
-| `api.anthropic.com` | **only if you turn it on** (Settings > Interface > Usage figures from Anthropic; off by default): the 5-hour / 7-day usage figures (`/api/oauth/usage`) | Claude Code's stored sign-in token, as Claude Code itself sends it |
 | `storage.googleapis.com` | the newest Claude Code version number, from Claude Code's own release bucket (the file its updater reads; that path only), when Settings > Updates opens | an ordinary download request |
 
 That list is code (`src-tauri/src/net_allow.rs`): every caller refuses any other host, the window's
@@ -220,10 +219,10 @@ Two exceptions to the page rule, and the programs that go online when you ask th
 - **The installer download** from `github.com` may be redirected by GitHub to its download host
   (`*.githubusercontent.com`).
 
-**Usage figures without your token.** By default the 5-hour and 7-day gauges show only what Claude
-Code itself reports to its status line in the sessions Mizar starts (no token is read; until a
-session has answered once the gauge says `?` and why). The Anthropic request above fills that gap
-and is yours to turn on.
+**Usage figures without your token.** The 5-hour and 7-day gauges show only what Claude Code itself
+reports to its status line in the sessions Mizar starts. Mizar never reads Claude Code's sign-in token
+and never asks Anthropic for your usage (a subscription's sign-in is for Claude Code and claude.ai);
+until a session has reported a window, its gauge says `?` and why.
 
 **Files Mizar reads.** Everything stays on your machine unless the last column says otherwise.
 
@@ -235,7 +234,6 @@ and is yours to turn on.
 | `~/.claude.json` | the signed-in account and the models you used | nothing |
 | `~/.claude/file-history/` | the copies Claude Code keeps for `/rewind`, for a session's Changes view | nothing |
 | `~/.claude/commands/`, `skills/`, `agents/`, `plugins/` and a project's `.claude/` | the `/` menu | nothing |
-| `~/.claude/.credentials.json` (the Keychain item on macOS) | Claude Code's login token, for the usage figures, **only while the usage request is on** | the token, to `api.anthropic.com` |
 | a project's folder (`git status`, its files when you open them) | the Changes view, the file drawer | nothing |
 | Mizar's own data folder | its settings, logs, the session host's plans | nothing |
 
