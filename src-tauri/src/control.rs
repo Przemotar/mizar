@@ -178,6 +178,20 @@ mod tests {
             .collect()
     }
 
+    // B590 (b), the rename's security second pass: an older identity forwards its argv to the running
+    // one joined with '|' (previous_instance.rs) and the receiver splits it again, so a link that
+    // carries '|' arrives as several arguments. A link launch stays a link launch: no --spawn, no
+    // --resume rides in on it, and only a well-formed focus link focuses.
+    #[test]
+    fn b590_a_pipe_split_link_carries_no_command() {
+        let forwarded = r#"C:pp\mizar.exe|mizar://open?x=1|--spawn|{"agent_id":"alpha"}|--resume|0f3c5a8e-1b2c-4d5e-8f90-123456789abc"#;
+        let a: Vec<String> = forwarded.split('|').map(str::to_string).collect();
+        assert_eq!(parse_argv(&a), None);
+        let legacy = r#"C:pp\mizar.exe|coorbit://x|--spawn={"agent_id":"alpha"}"#;
+        let b: Vec<String> = legacy.split('|').map(str::to_string).collect();
+        assert_eq!(parse_argv(&b), None);
+    }
+
     #[test]
     fn reads_the_shell_quoted_form() {
         let a = argv(&["--spawn", r#"{"agent_id":"alpha"}"#]);
