@@ -183,14 +183,33 @@ pub(crate) fn run_text_tracked(
     if let Ok(mut t) = tracker.lock() {
         t.push(pid);
     }
-    let out = child.stdout.take();
-    let err = child.stderr.take();
-    let (o, e, status) = std::thread::scope(|s| {
-        let a = s.spawn(|| read_all(out));
-        let b = s.spawn(|| read_all(err));
-        let status = crate::diagnostics::wait_within(&mut child, timeout, |_| kill_tree(pid));
-        (a.join().unwrap_or_default(), b.join().unwrap_or_default(), status)
-    });
+    // B714: the readers are not joined when the query was stopped or timed out: a child the tree
+    // kill missed (one a wrapper was still starting) can hold the pipes until it ends on its own
+    let (o, e) = (
+        read_in_background(child.stdout.take()),
+        read_in_background(child.stderr.take()),
+    );
+    // B714: a stop (the pid taken out of `tracker`) is also acted on here: stop_all's tree kill can
+    // miss a process that has only just started, so the wait kills the child itself until it is gone
+    let started = std::time::Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break Some(st),
+            Ok(None) => {}
+            Err(_) => break None,
+        }
+        let stopped_now = tracker.lock().map(|t| !t.contains(&pid)).unwrap_or(false);
+        if stopped_now {
+            kill_tree(pid);
+            let _ = child.kill();
+        } else if started.elapsed() > timeout {
+            kill_tree(pid);
+            let _ = child.kill();
+            let _ = child.wait();
+            break None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
     let stopped = tracker.lock().map(|mut t| {
         let was = t.contains(&pid);
         t.retain(|x| *x != pid);
@@ -199,8 +218,21 @@ pub(crate) fn run_text_tracked(
     match status {
         None => Err(RunError::Stopped(format!("no answer in {} s", timeout.as_secs()))),
         Some(_) if stopped.unwrap_or(false) => Err(RunError::Stopped("stopped".into())),
-        Some(st) => Ok((st.success(), o, e)),
+        Some(st) => Ok((
+            st.success(),
+            o.recv().unwrap_or_default(),
+            e.recv().unwrap_or_default(),
+        )),
     }
+}
+
+/// A pipe read to its end on its own thread; the answer comes on the channel.
+fn read_in_background<R: Read + Send + 'static>(r: Option<R>) -> std::sync::mpsc::Receiver<String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(read_all(r));
+    });
+    rx
 }
 
 fn read_all(r: Option<impl Read>) -> String {
