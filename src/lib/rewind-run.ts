@@ -9,7 +9,7 @@ import { ptyAutoWrite } from "@/lib/pty-auto-write";
 import { readScreen } from "@/lib/pty-screen-registry";
 import { withSessionDrive } from "@/lib/subagent-direct";
 import { writeSession } from "@/lib/tauri";
-import { invoke } from "@tauri-apps/api/core";
+import { noteRewindIpc } from "@/lib/tauri";
 import { driveRewind, type RewindChoice, type RewindIo, type RewindResult, type RewindTarget } from "@/lib/rewind";
 
 export interface RewindCardState {
@@ -87,7 +87,7 @@ export async function runRewind(sessionId: string, msgId: string, target: Rewind
 /** B710: the rewound message for the transcript reader (`note_rewind`), until Claude Code's next
  *  message records the rewind itself. */
 export function noteRewind(sessionId: string, target: RewindTarget): Promise<void> {
-  return invoke("note_rewind", { sessionUuid: sessionId, words: target.words, sameAfter: target.sameAfter });
+  return noteRewindIpc(sessionId, target.words, target.sameAfter);
 }
 
 /** Why a rewind cannot start now (no screen, his text in Claude Code's input line), or null. */

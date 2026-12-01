@@ -182,3 +182,9 @@ export interface SessionLastLine {
 export async function sessionLastLines(items: Array<[string, string]>): Promise<SessionLastLine[]> {
   return invoke<SessionLastLine[]>("session_last_lines", { items });
 }
+
+/** B710: tell the transcript reader which message a rewind went back to (`note_rewind`), until
+ *  Claude Code's next message records the rewind itself. */
+export function noteRewindIpc(sessionUuid: string, words: string, sameAfter: number): Promise<void> {
+  return invoke("note_rewind", { sessionUuid, words, sameAfter });
+}

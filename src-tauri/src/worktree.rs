@@ -362,20 +362,13 @@ mod agent_path_tests {
     /// A real repo: one on `main` with no origin, then a clone (origin/HEAD -> origin/main).
     #[test]
     fn b711_base_ref_on_real_repos() {
-        use std::process::Command;
         let root = std::env::temp_dir().join(format!("mizar-b711-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let src = root.join("src");
         std::fs::create_dir_all(&src).unwrap();
+        // through the bounded helper (B702), as Mizar runs git
         let git = |dir: &std::path::Path, args: &[&str]| {
-            let ok = Command::new("git")
-                .args(args)
-                .current_dir(dir)
-                .output()
-                .unwrap()
-                .status
-                .success();
-            assert!(ok, "git {args:?}");
+            super::git_exec(dir, args).unwrap_or_else(|e| panic!("{e}"));
         };
         git(&src, &["init", "-q", "-b", "main"]);
         std::fs::write(src.join("a.txt"), "a").unwrap();
