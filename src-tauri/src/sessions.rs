@@ -182,6 +182,8 @@ async fn spawn_session_pty(
     // T1411 (s702): remember the uuid on disk - a launcher-spawned session cannot outlive the
     // launcher, so the next run must know it is dead (else its transcript blocks the checkout 30 min).
     crate::occupancy::record_spawned(&app, &session_uuid);
+    // B704: the spawn's own preparation, said once it is done (the host's start is timed apart)
+    let prepare_at = std::time::Instant::now();
     let claude_path = resolve_claude_path().map_err(|e| {
         log::error!("spawn_session_pty resolve_claude_path FAILED: {e}");
         e
@@ -411,7 +413,10 @@ async fn spawn_session_pty(
             observability::now_unix_ms(),
         ),
     );
-    log::info!("spawn_session_pty: CC-nesting env scrubbed (receipt)");
+    log::info!(
+        "spawn_session_pty: CC-nesting env scrubbed (receipt); prepared in {} ms",
+        prepare_at.elapsed().as_millis()
+    );
 
     // T1865: a re-attached host runs a Claude Code that is long past its boot.
     let mut host_reattached = false;

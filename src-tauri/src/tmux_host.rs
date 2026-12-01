@@ -379,7 +379,8 @@ impl TmuxHost {
     /// the direct host", never an error that fails a spawn.
     pub(crate) fn detect() -> Option<Self> {
         Some(Self {
-            bin: which::which("tmux").ok()?,
+            // B704: a PATH scan costs ~200 ms on Windows; one a minute, not one a spawn
+            bin: crate::path::which_cached("tmux")?,
             socket: socket(),
             config: default_config_path()?,
         })

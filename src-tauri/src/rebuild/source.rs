@@ -119,16 +119,20 @@ pub(crate) fn built_from(exe: &Path, source_dir: &Path) -> bool {
 /// Where the source sits under a project: the project itself (a clone), `tools/claude-launcher` (a
 /// vendored copy), or `mizar/` (the maintainer's notes beside a clone of this repository in it).
 pub(crate) fn launcher_dir_under(root: &Path) -> Option<PathBuf> {
-    [root.to_path_buf(), root.join("tools").join("claude-launcher"), root.join("mizar")]
-        .into_iter()
-        .find(|dir| {
-            dir.join("src-tauri").join("tauri.conf.json").is_file()
-                && std::fs::read_to_string(dir.join("package.json"))
-                    .ok()
-                    .and_then(|p| serde_json::from_str::<serde_json::Value>(&p).ok())
-                    .and_then(|v| v["name"].as_str().map(|n| LAUNCHER_PACKAGE_NAMES.contains(&n)))
-                    .unwrap_or(false)
-        })
+    [
+        root.to_path_buf(),
+        root.join("tools").join("claude-launcher"),
+        root.join("mizar"),
+    ]
+    .into_iter()
+    .find(|dir| {
+        dir.join("src-tauri").join("tauri.conf.json").is_file()
+            && std::fs::read_to_string(dir.join("package.json"))
+                .ok()
+                .and_then(|p| serde_json::from_str::<serde_json::Value>(&p).ok())
+                .and_then(|v| v["name"].as_str().map(|n| LAUNCHER_PACKAGE_NAMES.contains(&n)))
+                .unwrap_or(false)
+    })
 }
 
 /// The git checkout a source dir belongs to: the nearest ancestor (itself included) with a `.git`

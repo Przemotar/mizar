@@ -47,6 +47,8 @@ pub(super) async fn start_on_session_host(
                 source_exe,
                 breakaway: true,
             };
+            // B704: how long the host's start (or attach) takes, said beside it
+            let host_at = std::time::Instant::now();
             match tauri::async_runtime::spawn_blocking(move || {
                 crate::host_client::spawn_or_attach(&cfg, host_plan)
             })
@@ -55,10 +57,11 @@ pub(super) async fn start_on_session_host(
             {
                 Ok(a) => {
                     log::info!(
-                            "spawn_session_pty: session host {} for {session_uuid} (host pid {}, claude pid {:?})",
+                            "spawn_session_pty: session host {} for {session_uuid} (host pid {}, claude pid {:?}) in {} ms",
                             if a.reattached { "re-attached" } else { "started" },
                             a.hello.host_pid,
-                            a.hello.claude_pid
+                            a.hello.claude_pid,
+                            host_at.elapsed().as_millis()
                         );
                     // B492: the host's start (epoch ms) - on a re-attach, when its claude started.
                     Some((

@@ -19,7 +19,7 @@ pub(crate) fn resume_hint_command(on_path: impl Fn(&str) -> bool) -> Option<Stri
 /// The hint on this machine: `mizar` on this process's PATH, or O0067's switch went on since it started
 /// (this process still has the old PATH; a new terminal has the new one).
 pub(crate) fn resume_hint_here() -> Option<String> {
-    resume_hint_command(|p| which::which(p).is_ok() || crate::path_command::is_on())
+    resume_hint_command(|p| crate::path::on_path_cached(p) || crate::path_command::is_on())
 }
 
 /// The pane's env gets the hint; a value he set himself (the launcher's own env) wins.

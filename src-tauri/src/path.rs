@@ -59,6 +59,52 @@ pub(crate) fn windows_exe_locations(
     v
 }
 
+/// B704 (take back took 16 s): a `which` that misses scans every PATH folder with every PATHEXT
+/// extension - ~200 ms on the user's machine (1.12), and a session's start ran seven of them. A
+/// found path is reused while the file exists; a miss is believed for a minute (a program installed
+/// meanwhile is found within it).
+const WHICH_MISS_TTL: std::time::Duration = std::time::Duration::from_secs(60);
+
+type WhichCache = std::sync::Mutex<std::collections::HashMap<String, (Option<PathBuf>, std::time::Instant)>>;
+
+fn which_cache() -> &'static WhichCache {
+    static C: std::sync::OnceLock<WhichCache> = std::sync::OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// The cached answer for `name`, when it still holds (a hit whose file exists; a fresh miss). Pure
+/// apart from the file check.
+pub(crate) fn cached_answer(
+    entry: Option<&(Option<PathBuf>, std::time::Instant)>,
+    now: std::time::Instant,
+) -> Option<Option<PathBuf>> {
+    match entry? {
+        (Some(p), _) if p.exists() => Some(Some(p.clone())),
+        (None, at) if now.duration_since(*at) < WHICH_MISS_TTL => Some(None),
+        _ => None,
+    }
+}
+
+/// `which::which(name)`, cached (B704).
+pub(crate) fn which_cached(name: &str) -> Option<PathBuf> {
+    let now = std::time::Instant::now();
+    if let Ok(c) = which_cache().lock() {
+        if let Some(hit) = cached_answer(c.get(name), now) {
+            return hit;
+        }
+    }
+    let found = which::which(name).ok();
+    if let Ok(mut c) = which_cache().lock() {
+        c.insert(name.to_string(), (found.clone(), now));
+    }
+    found
+}
+
+/// Is `name` a command on this process's PATH (cached, B704).
+pub(crate) fn on_path_cached(name: &str) -> bool {
+    which_cached(name).is_some()
+}
+
 #[cfg(windows)]
 pub(crate) fn resolve_claude_path() -> Result<PathBuf, String> {
     let mut candidates: Vec<PathBuf> = Vec::new();
@@ -78,13 +124,13 @@ pub(crate) fn resolve_claude_path() -> Result<PathBuf, String> {
         }
     }
     for ext in &["cmd", "ps1", "bat", "exe"] {
-        if let Ok(p) = which::which(format!("claude.{ext}")) {
+        if let Some(p) = which_cached(&format!("claude.{ext}")) {
             if !candidates.iter().any(|c| c == &p) {
                 candidates.push(p);
             }
         }
     }
-    if let Ok(p) = which::which("claude") {
+    if let Some(p) = which_cached("claude") {
         if !candidates.iter().any(|c| c == &p) {
             candidates.push(p);
         }
@@ -1252,5 +1298,50 @@ mod b332_junction_tests {
         let _ = std::fs::remove_dir(&link);
         let _ = std::fs::remove_dir_all(&root);
         assert!(made, "mklink /J was not available, the junction case did not run");
+    }
+}
+
+#[cfg(test)]
+mod b704_which_cache {
+    use super::{cached_answer, WHICH_MISS_TTL};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_found_path_is_reused_while_it_exists() {
+        let here = std::env::current_exe().unwrap();
+        let now = Instant::now();
+        assert_eq!(
+            cached_answer(Some(&(Some(here.clone()), now - Duration::from_secs(3600))), now),
+            Some(Some(here))
+        );
+        let gone = std::env::temp_dir().join("b704-no-such-program.exe");
+        assert_eq!(
+            cached_answer(Some(&(Some(gone), now)), now),
+            None,
+            "a vanished program is looked up again"
+        );
+    }
+
+    #[test]
+    fn a_miss_is_believed_for_a_minute() {
+        let now = Instant::now();
+        assert_eq!(
+            cached_answer(Some(&(None, now - Duration::from_secs(5))), now),
+            Some(None)
+        );
+        assert_eq!(cached_answer(Some(&(None, now - WHICH_MISS_TTL)), now), None);
+        assert_eq!(cached_answer(None, now), None);
+    }
+
+    #[test]
+    fn the_second_lookup_is_free() {
+        let name = "b704-surely-not-a-program";
+        let _ = super::which_cached(name);
+        let at = Instant::now();
+        assert!(!super::on_path_cached(name));
+        assert!(
+            at.elapsed() < Duration::from_millis(20),
+            "a cached miss scanned PATH again"
+        );
     }
 }
