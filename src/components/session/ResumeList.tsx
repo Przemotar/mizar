@@ -157,11 +157,19 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
   // (joined into one string: a stable selector value, so an unrelated store change re-renders nothing)
   const openSessionIds = useTabsStore((st) => st.tabs.map((t) => t.session?.session_id ?? "").join(" "));
   // B367: the projects that have saved sessions, with their counts, in the sidebar's order.
+  // B660 (1): then the folders outside every project that the list also shows (B659), newest first -
+  // counting only the projects hid the filter over a list of many folders with one project in it.
   const [onlyAgent, setOnlyAgent] = useState(ALL_PROJECTS);
   const projectCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const s of allSessions ?? []) counts.set(s.agentId, (counts.get(s.agentId) ?? 0) + 1);
-    return agents.filter((a) => counts.has(a.id)).map((a) => ({ id: a.id, label: a.label ?? a.id, count: counts.get(a.id)! }));
+    const counts = new Map<string, { label: string; count: number }>();
+    for (const s of allSessions ?? []) {
+      const c = counts.get(s.agentId);
+      if (c) c.count++;
+      else counts.set(s.agentId, { label: s.agentLabel, count: 1 });
+    }
+    const known = agents.filter((a) => counts.has(a.id)).map((a) => ({ id: a.id, label: a.label ?? a.id, count: counts.get(a.id)!.count }));
+    const others = [...counts].filter(([id]) => !agents.some((a) => a.id === id)).map(([id, c]) => ({ id, label: c.label, count: c.count }));
+    return [...known, ...others];
   }, [allSessions, agents]);
   const agentShown = projectFilter && projectCounts.some((p) => p.id === onlyAgent) ? onlyAgent : ALL_PROJECTS;
   const listed = useMemo(
