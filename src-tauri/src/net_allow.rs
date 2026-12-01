@@ -1,16 +1,11 @@
 //! B612: privacy you can check. Every host Mizar itself talks to is in [`OUTBOUND`], with why; the
-//! places that go out check it before they do (quota.rs's `curl`, release_update.rs's update
-//! feed, [`get_text`] for Claude Code's release number), and the window's page cannot go out at all (its CSP `connect-src` is the IPC channel
+//! places that go out check it before they do (release_update.rs's update feed, [`get_text`] for Claude Code's release number), and the window's page cannot go out at all (its CSP `connect-src` is the IPC channel
 //! only). The tests below fail on a host added to either caller or to the update feed, on a new
 //! way out of the process (an HTTP client crate, another `curl`, a socket to a remote address), and
 //! on a page CSP that lets the page connect anywhere. Claude Code's own traffic is Claude Code's.
 
 /// The hosts Mizar connects to, each with what it is for. README § Privacy lists the same.
 pub(crate) const OUTBOUND: &[(&str, &str)] = &[
-    (
-        "api.anthropic.com",
-        "the 5-hour / 7-day usage figures, with Claude Code's stored login (quota.rs)",
-    ),
     (
         "github.com",
         "the update check and the signed installer (the release feed, release_update.rs)",
@@ -119,13 +114,14 @@ mod tests {
 
     #[test]
     fn e14_only_the_listed_hosts_over_https_or_this_machine() {
-        assert!(allowed("https://api.anthropic.com/api/oauth/usage"));
+        // D0078: the usage request is gone, and with it Mizar's only reason to reach Anthropic
+        assert!(!allowed("https://api.anthropic.com/api/oauth/usage"));
         assert!(allowed(
             "https://github.com/alpha/mizar/releases/latest/download/latest.json"
         ));
         assert!(allowed("http://127.0.0.1:4317/feed.json"));
         assert!(
-            !allowed("http://api.anthropic.com/api/oauth/usage"),
+            !allowed("http://github.com/alpha/mizar/releases/latest/download/latest.json"),
             "plain http to a remote host"
         );
         assert!(!allowed("https://telemetry.example.com/v1/events"));
@@ -198,8 +194,8 @@ mod tests {
         curl.sort();
         assert_eq!(
             curl,
-            ["net_allow.rs", "quota.rs"],
-            "curl runs only for the usage figures and net_allow's checked get_text"
+            ["net_allow.rs"],
+            "curl runs only for net_allow's checked get_text (D0078: the usage request is gone)"
         );
         let cargo = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
         for client in ["reqwest", "ureq", "isahc", "attohttpc", "surf"] {
@@ -213,7 +209,6 @@ mod tests {
 
     #[test]
     fn e14_the_callers_and_the_feed_stay_on_the_list() {
-        assert!(allowed(crate::quota::USAGE_URL), "the usage call's host");
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let conf: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(root.join("tauri.conf.json")).unwrap()).unwrap();

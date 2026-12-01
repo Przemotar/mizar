@@ -220,7 +220,10 @@ export function AppBar({
           the tooltip says when it was read (no "rate-limited" badge).
           s829 / B131 P3: no gauges before any reading exists; once either window has one, both draw,
           "no data" included. */}
-      {gaugeOn && quotaKnown && (
+      {/* B764: with the usage request off, the gauges stay - '?' with its reason and the setting's
+          name (B598's promise) - instead of vanishing until a reading arrives (s829's rule assumed
+          the request would always bring one) */}
+      {gaugeOn && (quotaKnown || usage?.off === true) && (
         <div
           className="lc-sb-limits"
           data-testid="sidebar-limits"

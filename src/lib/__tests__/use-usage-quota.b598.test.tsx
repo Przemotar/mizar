@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 //
-// B598 / MZ-4 (stranger test 2026-11-27): the usage request sends Claude Code's stored sign-in token
-// to api.anthropic.com, so it runs only after the user turned it on in Settings. Off (the default),
-// the token is never read and the gauge says why it has no figure; Claude Code's own status-line
-// figures still arrive. I0037: the switch goes to Rust as optIn, and Rust's answer says off.
+// B598 / MZ-4 (stranger test 2026-11-27), D0078 (his decision 2.12): the usage request that sent
+// Claude Code's sign-in token to api.anthropic.com is gone - the poll never asks with the opt-in, the
+// gauge says why it has no figure, and Claude Code's own status-line figures still arrive.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { renderHook, cleanup, waitFor, act } from "@testing-library/react";
@@ -35,7 +34,7 @@ vi.mock("@/lib/tauri", async (orig) => ({
 }));
 
 import { useUsageQuota, __resetUsageQuotaForTests } from "@/lib/use-usage-quota";
-import { USAGE_API_FLAG, resolveAppQuota } from "@/lib/app-quota";
+import { resolveAppQuota } from "@/lib/app-quota";
 
 beforeEach(() => {
   calls.api = 0;
@@ -48,25 +47,25 @@ afterEach(() => {
   __resetUsageQuotaForTests();
 });
 
-describe("B598: the usage request is the user's opt-in", () => {
-  it("off by default: the token-reading request is never made, the gauge says why", async () => {
+describe("B598 + D0078: usage never asks with the sign-in token", () => {
+  it("the poll always asks without the opt-in: no token-reading request, the gauge says why", async () => {
     const { result } = renderHook(() => useUsageQuota());
     await waitFor(() => expect(result.current?.off).toBe(true));
     expect(calls.api).toBe(0);
     expect(calls.readings).toBeGreaterThan(0); // Claude Code's own figures are still read
     const gauge = resolveAppQuota({ usage: result.current, rateLimits: null });
     expect(gauge.fiveHour.label).toBe("?");
-    expect(gauge.fiveHour.title).toMatch(/usage request to Anthropic is off/);
+    expect(gauge.fiveHour.title).toMatch(/status line/);
   });
 
-  it("turned on in Settings: the next poll asks, at once", async () => {
+  it("an old 'on' switch left in storage changes nothing", async () => {
+    window.localStorage.setItem("cl-usage-api-v1", "true");
     const { result } = renderHook(() => useUsageQuota());
     await waitFor(() => expect(result.current?.off).toBe(true));
     act(() => {
-      window.localStorage.setItem(USAGE_API_FLAG, "true");
       window.dispatchEvent(new CustomEvent("lc-pref-changed", { detail: { key: "usage-api", value: true } }));
     });
-    await waitFor(() => expect(result.current?.five_hour_pct).toBe(40));
-    expect(calls.api).toBe(1);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls.api).toBe(0);
   });
 });

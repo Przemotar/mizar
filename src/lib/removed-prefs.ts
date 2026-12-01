@@ -24,6 +24,8 @@ export const REMOVED_PREF_KEYS: readonly string[] = [
   "claude-launcher:row-density",
   // The welcome dialog's "seen" flag (B264 O9 removed the dialog and the palette's "Show tutorial").
   "cl-onboarding-dismissed-v1",
+  // D0078 (2.12): the usage request that used Claude Code's sign-in token is gone, and its switch
+  "cl-usage-api-v1",
   // B264 O20: keys written by features removed earlier and never read again (each checked against
   // the code and its history). The Display panel and its message / action scales, borders and widths
   // (B168), the render-mode switch (T592), the Classic / New conversation style (T1838, Classic went

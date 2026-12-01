@@ -24,21 +24,8 @@ import {
 /** T1749: localStorage key for the "show quota gauge" switch, shared by Settings and the app bar. */
 export const QUOTA_GAUGE_FLAG = "cl-quota-gauge-v1";
 
-/**
- * B598 / MZ-4 (stranger test 2026-11-27): the usage request sends Claude Code's stored sign-in token
- * to api.anthropic.com, so it is OFF unless the user turns it on (Settings > Interface). Off, the
- * gauges show only the figures Claude Code itself reports in its status line (no token involved).
- */
-export const USAGE_API_FLAG = "cl-usage-api-v1";
-
-/** True only after the user turned the request on (absent = off). */
-export function usageApiEnabled(): boolean {
-  try {
-    return window.localStorage?.getItem(USAGE_API_FLAG) === "true";
-  } catch {
-    return false;
-  }
-}
+/** D0078 (his decision 2026-12-02): usage comes only from Claude Code's status line; the request that
+ *  sent Claude Code's subscription token to Anthropic is gone (src-tauri/src/quota.rs). */
 
 /** T1749: the Anthropic OAuth usage endpoint - the source the statusline uses. */
 export interface UsageQuotaState {
@@ -295,8 +282,7 @@ function tooOldNote(api: MergedQuota | null, window: "five" | "seven"): string |
   return (
     `The last figure Claude Code reported in a status line was ${Math.round(pct)}%, ${apiAge(old.ageSeconds)}, ` +
     "from a session that is no longer open, so it is not shown as the current figure. " +
-    "For a live figure keep a Claude Code session open in Mizar, or turn on " +
-    "Settings > Interface > Usage figures from Anthropic."
+    "For a live figure keep a Claude Code session open in Mizar."
   );
 }
 
@@ -311,9 +297,9 @@ function noFiveWindow(api: MergedQuota | null, cc: CcRateLimits | null): string 
 
 function apiExcuse(api: UsageQuotaState | null): string {
   if (!api) return "The usage API has not answered yet.";
-  // B598: not a failure - the user has not turned the request on.
+  // D0078: not a failure - Mizar reads usage only from Claude Code's status line.
   if (api.off) {
-    return "No Claude Code session has reported this window in its status line yet, and the usage request to Anthropic is off (Settings > Interface > Usage figures from Anthropic).";
+    return "No Claude Code session has reported this window in its status line yet. Mizar shows only the usage Claude Code itself reports there, so the figure appears once an open session reports it.";
   }
   if (!api.available) {
     return api.reason

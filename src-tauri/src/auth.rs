@@ -126,39 +126,6 @@ mod auth_status_tests {
     }
 }
 
-/// B381: the signed-in account's id from a `~/.claude.json` text (`oauthAccount.accountUuid`). Pure.
-pub(crate) fn account_uuid_from_json(raw: &str) -> Option<String> {
-    let v: serde_json::Value = serde_json::from_str(raw).ok()?;
-    v.get("oauthAccount")?
-        .get("accountUuid")?
-        .as_str()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-}
-
-/// B381: the signed-in account's id, read again only when `~/.claude.json` changed (it is ~1 MB and
-/// the usage poll asks every minute).
-pub(crate) fn account_uuid() -> Option<String> {
-    type Cached = Option<(std::time::SystemTime, Option<String>)>;
-    static CACHE: std::sync::Mutex<Cached> = std::sync::Mutex::new(None);
-    let path = dirs::home_dir()?.join(".claude.json");
-    let mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok()?;
-    if let Ok(guard) = CACHE.lock() {
-        if let Some((at, id)) = guard.as_ref() {
-            if *at == mtime {
-                return id.clone();
-            }
-        }
-    }
-    let id = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|raw| account_uuid_from_json(&raw));
-    if let Ok(mut guard) = CACHE.lock() {
-        *guard = Some((mtime, id.clone()));
-    }
-    id
-}
-
 /// s792 — the real signed-in account, read from `~/.claude.json → oauthAccount`.
 ///
 /// The app bar used to render a HARDCODED name and plan badge (`AppBar.tsx:270-273`), so
@@ -405,27 +372,6 @@ mod sign_in_tests {
 #[cfg(test)]
 mod account_tests {
     use super::*;
-
-    /// B381: the account id the gauge compares across polls.
-    #[test]
-    fn the_account_id_comes_from_oauth_account() {
-        assert_eq!(
-            account_uuid_from_json(
-                r#"{"oauthAccount":{"accountUuid":" 1b2c-mock ","emailAddress":"a@example.com"}}"#
-            )
-            .as_deref(),
-            Some("1b2c-mock")
-        );
-        assert_eq!(
-            account_uuid_from_json(r#"{"oauthAccount":{"emailAddress":"a@example.com"}}"#),
-            None
-        );
-        assert_eq!(
-            account_uuid_from_json(r#"{"oauthAccount":{"accountUuid":""}}"#),
-            None
-        );
-        assert_eq!(account_uuid_from_json("not json"), None);
-    }
 
     #[test]
     fn plan_labels_map_known_tiers_and_refuse_unknown_ones() {

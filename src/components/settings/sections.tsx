@@ -10,7 +10,7 @@ import { ColdSendSection } from "./ColdSendSection";
 import { useEffect, useState } from "react";
 import { Row, ScopeBadge, Section, Segmented, ToggleRow } from "./primitives";
 import { ESC_CONFIRM_FLAG } from "@/lib/esc-confirm";
-import { QUOTA_GAUGE_FLAG, USAGE_API_FLAG } from "@/lib/app-quota";
+import { QUOTA_GAUGE_FLAG } from "@/lib/app-quota";
 import { REFERENCE_DEFAULT_DAYS, REFERENCE_DEFAULT_HOURS, invalidFields, parseFigure, parseReference, readReference, referencePerHour, writeReference } from "@/lib/spend-reference";
 import { formatShortcut, isMacPlatform, isWindowsPlatform } from "@/lib/platform-keys";
 import { PRODUCT } from "@/lib/product";
@@ -595,7 +595,6 @@ export function InterfaceSection() {
   // T1749 (s832): the one knob the card allows for the quota gauge.
   const [quotaGaugeOn, setQuotaGaugeOn] = useStoredFlag(QUOTA_GAUGE_FLAG, true, "quota-gauge");
   // B598 / MZ-4: the request that sends Claude Code's sign-in token to Anthropic is opt-in.
-  const [usageApiOn, setUsageApiOn] = useStoredFlag(USAGE_API_FLAG, false, "usage-api");
   // B391: Esc while a turn runs asks first (the maintainer's pick "Ask first"); off = Esc stops at once.
   const [escConfirm, setEscConfirm] = useStoredFlag(ESC_CONFIRM_FLAG, true, "esc-confirm");
   const perfHudOn = usePerfHudStore((st) => st.open);
@@ -627,15 +626,9 @@ export function InterfaceSection() {
       </div>
       <ToggleRow
         label="Quota gauge"
-        description="Your 5-hour and 7-day Claude usage at the bottom of the sidebar. On by default."
+        description="Your 5-hour and 7-day Claude usage at the bottom of the sidebar, as Claude Code reports it in its status line. On by default."
         on={quotaGaugeOn}
         onToggle={() => setQuotaGaugeOn(!quotaGaugeOn)}
-      />
-      <ToggleRow
-        label="Usage figures from Anthropic"
-        description="On, Mizar sends Claude Code's stored sign-in token to api.anthropic.com to read the 5-hour and 7-day figures, also before any session has reported them. Off, the gauge shows only what Claude Code reports in its status line. Off by default."
-        on={usageApiOn}
-        onToggle={() => setUsageApiOn(!usageApiOn)}
       />
       <SpendReferenceRow />
       <ToggleRow

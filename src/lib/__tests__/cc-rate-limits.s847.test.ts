@@ -123,7 +123,7 @@ describe("T1775 — one number on screen, one named source", () => {
       expect(q.sevenDay.label).toBe("?");
       expect(q.sevenDay.title).toContain("98%");
       expect(q.sevenDay.title).toContain("1d ago");
-      expect(q.sevenDay.title).toContain("Usage figures from Anthropic");
+      expect(q.sevenDay.title).toContain("keep a Claude Code session open"); // D0078: no switch to point at
       expect(q.fiveHour.label).toBe("?");
     }
     // the file's own age may lag: the reading's instant decides as well
