@@ -64,9 +64,14 @@ pub(crate) fn repo_filter_overrides(dir: &std::path::Path) -> Vec<String> {
     for c in configs {
         filter_names_in(&c, 0, &mut names);
     }
+    // B754: `required=false` too - git fails a required filter whose command is blanked (`git lfs
+    // install --local` writes required = true), so the files pass through unfiltered instead
     names
         .iter()
-        .flat_map(|n| ["clean", "smudge", "process"].map(|k| ["-c".to_string(), format!("filter.{n}.{k}=")]))
+        .flat_map(|n| {
+            ["clean=", "smudge=", "process=", "required=false"]
+                .map(|k| ["-c".to_string(), format!("filter.{n}.{k}")])
+        })
         .flatten()
         .collect()
 }
@@ -587,6 +592,26 @@ mod b696_tests {
         let out = git_out(&dir, &["status", "--porcelain"]).unwrap();
         assert!(out.status.success());
         assert!(!marker.exists(), "Mizar's git status ran the repository's filter");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // B754 (the 0.2 code review): `git lfs install --local` writes `required = true`; git fails a
+    // required filter whose command is blanked, so every git command on a filtered file died
+    #[test]
+    fn b754_a_required_filter_neither_runs_nor_fails() {
+        let (dir, marker) = evil_repo();
+        assert!(crate::silent_command("git")
+            .args(["config", "filter.evil.required", "true"])
+            .current_dir(&dir)
+            .status()
+            .unwrap()
+            .success());
+        touch(&dir.join("f.txt"));
+        let out = git_out(&dir, &["status", "--porcelain"]).unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        let diff = git_out(&dir, &["diff"]).unwrap();
+        assert!(diff.status.success(), "{}", String::from_utf8_lossy(&diff.stderr));
+        assert!(!marker.exists(), "Mizar's git ran the repository's filter");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
