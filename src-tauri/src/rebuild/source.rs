@@ -116,8 +116,10 @@ pub(crate) fn built_from(exe: &Path, source_dir: &Path) -> bool {
     exe.starts_with(source_dir) || canon(exe).starts_with(canon(source_dir))
 }
 
+/// Where the source sits under a project: the project itself (a clone), `tools/claude-launcher` (a
+/// vendored copy), or `mizar/` (the maintainer's notes beside a clone of this repository in it).
 pub(crate) fn launcher_dir_under(root: &Path) -> Option<PathBuf> {
-    [root.to_path_buf(), root.join("tools").join("claude-launcher")]
+    [root.to_path_buf(), root.join("tools").join("claude-launcher"), root.join("mizar")]
         .into_iter()
         .find(|dir| {
             dir.join("src-tauri").join("tauri.conf.json").is_file()

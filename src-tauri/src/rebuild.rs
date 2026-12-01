@@ -126,6 +126,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(launcher_dir_under(&renamed), Some(renamed.clone()));
+        // a project that holds the notes, with the clone of this repository in its mizar/ folder
+        let notes = base.join("notes");
+        fake_launcher(&notes.join("mizar"));
+        assert_eq!(launcher_dir_under(&notes), Some(notes.join("mizar")));
         // B696: it is the rebuild source only for a binary built inside it, never a stranger's copy
         let exe = renamed
             .join("src-tauri")
