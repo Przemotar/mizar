@@ -21,8 +21,18 @@ export const bindSeenToTabs = (get: () => readonly Tab[]) => void (tabsOf = get)
 function seenKey(id: string): string {
   const tab = tabsOf().find((t) => t.tabId === id);
   const uuid = tab ? paneSessionIds([tab])[0] : id;
-  if (!uuid) unbound.add(id);
-  return uuid ?? id;
+  if (!uuid) {
+    unbound.add(id);
+    return id;
+  }
+  // B761: a pane looked at before its session id came keeps that time under the session
+  if (uuid !== id && unbound.delete(id)) {
+    const m = seenMap();
+    const early = m.get(id);
+    m.delete(id);
+    if (early !== undefined && early > (m.get(uuid) ?? 0)) m.set(uuid, early);
+  }
+  return uuid;
 }
 function seenMap(): Map<string, number> {
   seenAtByKey ??= new Map(Object.entries(readLocalJson<Record<string, number>>(SEEN_KEY, readLocalJson("cl-detached-seen-v1", {}))));
