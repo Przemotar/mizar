@@ -827,7 +827,7 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
   },
   // B798 — /plugin on 2.1.334 (walked tab by tab, D0082)
   "plugin-discover-list": (f) => {
-    expect(parsePluginTui(f.lines)?.rows[0]?.label, "Discover's first row").toBe("frontend-design");
+    expect(parsePluginTui(f.lines)?.rows[0]?.mark, "Discover's rows are picks").toBe("off");
   },
   "plugin-installed-list": (f) => {
     expect(parsePluginTui(f.lines)?.tabs.find((t) => t.current)?.title).toBe("Installed");
@@ -1310,4 +1310,21 @@ describe("anchors against the INSTALLED claude binary", () => {
     },
     180_000,
   );
+});
+
+// B802 (his idea 2.12: recorded command walks for each new Claude Code): `.claude/skills/cc-update/walk.mjs`
+// re-drives every walk in docs/qa/cc-commands/walks on the installed Claude Code and saves each shot
+// under the surface it is a fixture of; with CC_WALK_DIR set, this checks those FRESH screens against
+// the same expectations the committed fixtures meet - a moved screen fails here, by name.
+const WALK_DIR = process.env.CC_WALK_DIR;
+describe.runIf(Boolean(WALK_DIR))("B802 - the screens a recorded walk just captured", () => {
+  const fresh = WALK_DIR ? loadFixtures(WALK_DIR) : [];
+  it("captured something", () => expect(fresh.length).toBeGreaterThan(0));
+  for (const f of fresh) {
+    it(`${f.surface} still reads as its fixture does`, () => {
+      const check = SURFACE_EXPECTATIONS[f.surface];
+      expect(check, `no expectation for ${f.surface} (a walk shot must name a fixture's surface)`).toBeDefined();
+      check!(f);
+    });
+  }
 });

@@ -1,0 +1,28 @@
+{
+  "command": "/sandbox",
+  "why": "B797: /sandbox's Config with the sandbox on: a tall read-only list (a 160-row terminal shows it whole).",
+  "rows": 160,
+  "steps": [
+    "send:/sandbox",
+    "until:to switch · Esc to close",
+    "key:down",
+    "until:Enter to select",
+    "key:up",
+    "until:Enter to select",
+    "key:up",
+    "until:❯\\s+Sandbox commands, with auto-allow",
+    "key:enter",
+    "until:Sandbox enabled with auto-allow",
+    "send:/sandbox",
+    "until:to switch · Esc to close",
+    "key:right",
+    "until:unsandboxed fallback",
+    "key:right",
+    "until:Excluded commands",
+    "wait:600",
+    "shot:sandbox-config-on",
+    "until:Excluded commands",
+    "key:esc",
+    "until:❯"
+  ]
+}

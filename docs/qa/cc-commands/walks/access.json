@@ -1,0 +1,13 @@
+{
+  "command": "/access",
+  "why": "B797: /access's panel (Esc to close).",
+  "steps": [
+    "send:/access",
+    "until:Esc to close",
+    "wait:500",
+    "shot:access-panel",
+    "until:Your programs",
+    "key:esc",
+    "until:❯"
+  ]
+}
