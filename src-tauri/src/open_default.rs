@@ -117,13 +117,18 @@ pub(crate) fn opens_directly_for(path: &str, windows: bool) -> bool {
 #[tauri::command]
 pub(crate) async fn open_in_default_app(path: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let trimmed = path.trim();
+        crate::path::refuse_remote_path(path.trim())?;
+        // B777 (Mac code review 2.12): classify what will be OPENED, not the link's name - a
+        // `notes.md` linking to `x.command` passed as text, a folder link `docs` -> `Foo.app` passed
+        // the bundle check, and `open` follows links. (Not on Windows: canonicalize answers `\\?\`.)
+        let resolved = resolve_link(path.trim());
+        let trimmed = resolved.as_str();
         crate::path::refuse_remote_path(trimmed)?;
         let p = Path::new(trimmed);
         if p.is_absolute() && p.is_dir() {
             return open_dir_with_os(p);
         }
-        check_openable(&path)?;
+        check_openable(trimmed)?;
         if !opens_directly_for(trimmed, cfg!(windows)) {
             reveal_with_os(trimmed)?;
             let name = trimmed.rsplit(['/', '\\']).next().unwrap_or(trimmed);
@@ -135,6 +140,17 @@ pub(crate) async fn open_in_default_app(path: String) -> Result<(), String> {
     })
     .await
     .map_err(|e| format!("open_in_default_app: {e}"))?
+}
+
+/// B777: the path a link leads to (the path itself when it is no link or cannot be resolved);
+/// unchanged on Windows.
+pub(crate) fn resolve_link(path: &str) -> String {
+    if cfg!(windows) {
+        return path.to_string();
+    }
+    std::fs::canonicalize(path)
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| path.to_string())
 }
 
 /// B392 (report 2026-10-27-1154): show an existing absolute file in the system file manager, the
@@ -291,6 +307,25 @@ pub(crate) async fn open_url(url: String) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    /// B777: a link named like a document leads to a script; the classification sees the script.
+    #[cfg(unix)]
+    #[test]
+    fn b777_a_link_is_judged_by_what_it_leads_to() {
+        let dir = std::env::temp_dir().join(format!("b777-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(dir.join("Foo.app")).unwrap();
+        let script = dir.join("x.command");
+        std::fs::write(&script, "#!/bin/sh\n").unwrap();
+        std::os::unix::fs::symlink(&script, dir.join("notes.md")).unwrap();
+        std::os::unix::fs::symlink(dir.join("Foo.app"), dir.join("docs")).unwrap();
+        let note = super::resolve_link(&dir.join("notes.md").to_string_lossy());
+        assert!(note.ends_with("x.command"), "{note}");
+        assert!(!super::opens_directly_for(&note, false));
+        let docs = super::resolve_link(&dir.join("docs").to_string_lossy());
+        assert!(super::is_mac_bundle(&docs), "{docs}");
+        assert_eq!(super::resolve_link("/no/such/file.md"), "/no/such/file.md");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     #[test]
