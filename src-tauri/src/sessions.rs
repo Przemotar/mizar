@@ -810,6 +810,12 @@ pub async fn write_session(
             // 20-110+ s unconfirmed otherwise) - never refuse, at most `CC_READY_WAIT_MS`. The flag is
             // sticky; the composer shows the wait via `cc-starting:<id>`.
             let cc_ready = handle.lock().cc_ready.clone();
+            // B783: user sends in order, one at a time (held to the end of this write)
+            let _turn = if protocol {
+                None
+            } else {
+                Some(write::send_turn(&session_id).await)
+            };
             if !protocol {
                 write::lost_before_write(&app, &handle, &session_id)?;
                 hold_until_cc_ready(&app, &session_id, &cc_ready).await;

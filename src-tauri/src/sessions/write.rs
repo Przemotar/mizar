@@ -32,12 +32,36 @@ pub(super) async fn hold_until_cc_ready(
             "write_session held (session={session_id}) {} ms until Claude Code drew its prompt",
             t0.elapsed().as_millis()
         );
+        // B783 (the Mac QA run 2.12, C35): the first message written the moment the prompt was
+        // drawn stayed in Claude Code's input box unsent while later ones went through; its input
+        // takes a moment more than its first frame. Only a held send pays this.
+        tokio::time::sleep(std::time::Duration::from_millis(AFTER_PROMPT_SETTLE_MS)).await;
     } else {
         log::warn!(
             "write_session (session={session_id}): no Claude Code prompt within {} ms - sending anyway",
             crate::pty::CC_READY_WAIT_MS
         );
     }
+}
+
+/// B783: the pause after Claude Code's first prompt before a held send is written.
+pub(super) const AFTER_PROMPT_SETTLE_MS: u64 = 400;
+
+/// B783 (the Mac QA run 2.12, C35): a session's user sends go out one at a time, in the order they
+/// were made. Each send used to wait for Claude Code's prompt on its own; when the prompt came
+/// they all woke within one 50 ms tick and raced, so the first message typed during start-up was
+/// run last. The turn is held from before the wait until the write is done (tokio's mutex is
+/// first-come, first-served).
+pub(super) async fn send_turn(session_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
+    type Turns = parking_lot::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>;
+    static ORDER: std::sync::OnceLock<Turns> = std::sync::OnceLock::new();
+    let turn = ORDER
+        .get_or_init(Default::default)
+        .lock()
+        .entry(session_id.to_string())
+        .or_default()
+        .clone();
+    turn.lock_owned().await
 }
 
 /// The one screen a blind CR must never land on (see `pty::trust_dialog_refusal`): a start-up
@@ -763,6 +787,45 @@ mod submit_bytes_tests {
         assert_eq!(
             trust_dialog_refusal_in(&tail),
             crate::pty::trust_dialog_refusal(&String::from_utf8_lossy(&tail))
+        );
+    }
+}
+
+#[cfg(test)]
+mod send_turn_tests {
+    /// B783: three sends made while Claude Code starts go out in the order they were made, one at a
+    /// time - before, each waited on its own and all woke in the same tick, in any order.
+    #[test]
+    fn b783_sends_of_one_session_go_out_in_order() {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(4)
+            .enable_all()
+            .build()
+            .unwrap();
+        let out = std::sync::Arc::new(parking_lot::Mutex::new(Vec::new()));
+        rt.block_on(async {
+            let first = super::send_turn("b783-session").await; // the session is "starting"
+            let mut tasks = Vec::new();
+            for i in 0..3 {
+                let out = out.clone();
+                tasks.push(tokio::spawn(async move {
+                    let _turn = super::send_turn("b783-session").await;
+                    out.lock().push(format!("start {i}"));
+                    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                    out.lock().push(format!("end {i}"));
+                }));
+                tokio::time::sleep(std::time::Duration::from_millis(15)).await; // typed a moment apart
+            }
+            drop(first); // the prompt is up
+            for t in tasks {
+                t.await.unwrap();
+            }
+            // another session is never held behind this one
+            let _other = super::send_turn("b783-other").await;
+        });
+        assert_eq!(
+            *out.lock(),
+            ["start 0", "end 0", "start 1", "end 1", "start 2", "end 2"]
         );
     }
 }
