@@ -28,7 +28,7 @@
 //   - keys are synthetic DOM events: they reach the app's handlers but do no native editing.
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, posix, win32 } from "node:path";
 import { UiDriver } from "./ui-driver-client.mjs";
 import { AUDIT_IDENTIFIER, AUDIT_PRODUCT } from "./audit-instance.mjs";
@@ -168,7 +168,20 @@ export function macOpenArgs(app, port, { show = false } = {}) {
 }
 
 /** The binary inside the bundle; a process we may stop must be running exactly this. */
-export const macAppBinary = (app) => posix.join(app, "Contents", "MacOS", "claude-launcher");
+/** The bundle's executable name from its Info.plist (the audit build names it claude-launcher-audit). */
+export function bundleExecutable(plistText) {
+  const m = /<key>CFBundleExecutable<\/key>\s*<string>([^<]+)<\/string>/.exec(String(plistText ?? ""));
+  return m ? m[1].trim() : "claude-launcher";
+}
+const plistOf = (app) => {
+  try {
+    return readFileSync(posix.join(app, "Contents", "Info.plist"), "utf8");
+  } catch {
+    return "";
+  }
+};
+/** The twin's binary: the bundle's own executable (B765: a stop compared the wrong name and refused). */
+export const macAppBinary = (app, readPlist = plistOf) => posix.join(app, "Contents", "MacOS", bundleExecutable(readPlist(app)));
 
 /** The pid listening on `port`, from `lsof -t` output; null when none or ambiguous. */
 export function parseLsofPid(stdout) {
@@ -220,7 +233,7 @@ function psComm(pid) {
 /** Pids running the twin's binary right now (a second twin would hand its launch to the first). */
 export function twinPids(app) {
   try {
-    return execFileSync("pgrep", ["-f", macAppBinary(app)], { encoding: "utf8" }).split(/\s+/).filter(Boolean).map(Number);
+    return execFileSync("pgrep", ["-f", `^${macAppBinary(app).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( |$)`], { encoding: "utf8" }).split(/\s+/).filter(Boolean).map(Number);
   } catch {
     return [];
   }

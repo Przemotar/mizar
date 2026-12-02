@@ -247,6 +247,8 @@ const readToken = async () => {
 };
 let browser = null;
 let page = null;
+/** B765: quits the audit instance and starts it again (macOS twin only); null where it cannot. */
+let restartTwin = null;
 let stop = () => {};
 let VIEWPORT = null;
 if (ARGS.driver === "cdp") {
@@ -368,6 +370,35 @@ if (ARGS.driver === "cdp") {
     VIEWPORT = { asked: "1600x1000", got: view.ok ? `${view.clientWidth}x${view.clientHeight}` : "unknown" };
     log(`  resize: ${e.message}; running at ${VIEWPORT.got}`);
   });
+  // B765: a `restart` step - the twin quits and starts again, as his Mizar does on a restart; the
+  // case's session lives on in Claude Code's background and its pane re-attaches on the new start.
+  restartTwin = async () => {
+    const was = pid;
+    log(`  restart: ${JSON.stringify(macStopTwin(pid, APP))}`);
+    for (let i = 0; i < 20 && twinPids(APP).length; i++) await sleep(500);
+    rmSync(tokenFile, { force: true });
+    token = null;
+    const again = spawnSync("open", macOpenArgs(APP, PORT, { show: flag("show") }), { encoding: "utf8" });
+    if (again.status !== 0) throw new Error(`restart: open failed (${again.status}): ${(again.stderr ?? "").trim()}`);
+    pid = null;
+    for (let i = 0; i < 60 && !pid; i++) {
+      const p = pidOnPort(PORT);
+      if (p && twinPids(APP).includes(p)) pid = p;
+      else await sleep(500);
+    }
+    if (!pid) throw new Error(`restart: the twin never served port ${PORT} again`);
+    await readToken();
+    if (token) process.env.LC_CONTROL_TOKEN = token;
+    page = new UiPage({ port: PORT, pid, log });
+    let armed = null;
+    for (let i = 0; i < 40 && !armed?.armed; i++) {
+      armed = await page.drv.health();
+      if (!armed.armed) await sleep(500);
+    }
+    if (!armed?.armed) throw new Error(`restart: the UI driver is not armed: ${armed?.reason}`);
+    await page.setViewportSize({ width: 1600, height: 1000 }).catch(() => {});
+    return `pid ${was} -> ${pid}`;
+  };
 }
 const orch = async (route, body) => {
   const r = await fetch(`http://127.0.0.1:${PORT}/orchestrator/${route}`, {
@@ -493,7 +524,7 @@ for (const c of cases) {
     res.sid = sid;
     caseSid = sid;
     // past Claude Code's start-up: a trust question is answered by the case or by the first option
-    const composer = page.locator(".lc-grid > .lc-pane").last().locator("[data-testid=composer]").first();
+    let composer = page.locator(".lc-grid > .lc-pane").last().locator("[data-testid=composer]").first();
     // Claude Code draws its trust question a few seconds AFTER the composer shows (measured in the
     // pilot): ready = the composer visible and no trust card for 6 quiet seconds
     let trusted = false;
@@ -594,6 +625,16 @@ for (const c of cases) {
         const args = s.relaunch_args.map((x) => String(x).split("$SID").join(caseSid ?? ""));
         const r = spawnSync(auditBinaryPath(LAUNCHER), args, { windowsHide: true, timeout: 30000, env: { ...process.env, ...backgroundWindowEnv() } });
         res.steps.push(`relaunch ${args.join(" ")}: exit ${r.status}`);
+      } else if (s.restart) {
+        // B765: the app restarts under a session that keeps working in Claude Code's background
+        if (!restartTwin) {
+          res.steps.push("restart: NOT ON THIS PLATFORM (the macOS twin only)");
+          res.error ??= "restart: not on this platform";
+        } else {
+          res.steps.push(`restart: ${await restartTwin()}`);
+          composer = page.locator(".lc-grid > .lc-pane").last().locator("[data-testid=composer]").first();
+          await sleep(s.settle_ms ?? 8000);
+        }
       } else if (s.wait_ms) {
         await sleep(s.wait_ms);
       } else if (s.wait_for) {

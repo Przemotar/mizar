@@ -561,6 +561,11 @@ impl JsonlTail {
         &self.path
     }
 
+    /// B765: how far into its file this tail has read (bytes).
+    pub fn offset(&self) -> u64 {
+        self.offset
+    }
+
     /// T1368 F1: start at the file's CURRENT end: a resumed session's history is rendered by the
     /// resume replay, not re-emitted as live lines. Missing file -> 0.
     /// B346: a rename in the history this tail skips is read from the file's end, where Claude Code

@@ -1097,5 +1097,64 @@
     ],
     "expect": "The resumed pane opens at once; the first Enter shows 'Cold for …: this send re-reads 412k tokens, ≈ … cr (≈ $… at API prices).' and sends nothing; Esc keeps the draft; the second Enter sends it once and Claude Code answers.",
     "cost": "S"
+  },
+  {
+    "id": "C52",
+    "area": "session",
+    "title": "Mizar restarts while a turn runs: the re-attached pane shows what Claude Code wrote meanwhile, and the next send",
+    "why": "B765 (reports 2026-12-02-0041, two panes): after a restart a re-attached pane stopped showing new records while Claude Code went on (its raw terminal showed a Bash call and an Edit). The tail opened the right file from its end; a mock restore draws live replies (gate 89-b765-restore-then-live), so the difference is a real background session re-attached across a real app restart. The first exchange gives the session a transcript and the first restart lets the folder's trust (answered in the first session) take effect, so the pane comes back as a session in Claude Code's background, the shape his panes have; the second restart lands while the Bash call runs (a foreground ping: 2.1.334 moves a bare sleep to the background itself).",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Reply with exactly the word FIRST-OK."
+      },
+      {
+        "wait_for": "(^|\\n)FIRST-OK\\s*(\\n|$)",
+        "timeout_s": 60,
+        "must": true
+      },
+      {
+        "restart": true,
+        "settle_ms": 15000,
+        "shot": "first-restart"
+      },
+      {
+        "send": "Run the shell command `ping -c 25 127.0.0.1` in the foreground with the Bash tool (not in the background). When it has finished, reply with exactly the word RESTART-SURVIVED."
+      },
+      {
+        "wait_for": "Do you want to proceed\\?",
+        "timeout_s": 90,
+        "must": true
+      },
+      {
+        "wait_ms": 1500
+      },
+      {
+        "answer": "Yes"
+      },
+      {
+        "wait_ms": 3000
+      },
+      {
+        "restart": true,
+        "settle_ms": 8000,
+        "shot": "after-restart"
+      },
+      {
+        "wait_for": "(^|\\n)RESTART-SURVIVED\\s*(\\n|$)",
+        "timeout_s": 120,
+        "must": true
+      },
+      {
+        "send": "Reply with exactly the word SECOND-TURN-OK."
+      },
+      {
+        "wait_for": "(^|\\n)SECOND-TURN-OK\\s*(\\n|$)",
+        "timeout_s": 90,
+        "must": true
+      }
+    ],
+    "expect": "After the restart the pane comes back with its history and the running Bash call; when the sleep ends, the Bash result and the reply RESTART-SURVIVED appear in the pane without any action; a message sent after the restart is answered in the pane (SECOND-TURN-OK).",
+    "cost": "S"
   }
 ]

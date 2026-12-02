@@ -414,6 +414,34 @@ pub(crate) fn tail_poll_delay_ms(now_ms: u64, last_out_ms: u64, empty_reads: u32
     }
 }
 
+/// B765: how often a tail says in the log what it read and forwarded.
+const TAIL_TALLY_EVERY: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// B765 (reports 2026-12-02-0041: a re-attached pane stopped showing records while Claude Code
+/// wrote on): one log line per minute per tail, so the next time it happens the log says where the
+/// records stop - not read (the file grew past the tail's offset), read but not forwarded, or
+/// forwarded to the page (then the page dropped them). Quiet when nothing was read and nothing waits.
+pub(crate) fn tail_tally_line(
+    uuid: &str,
+    file: &std::path::Path,
+    read: u64,
+    forwarded: u64,
+    offset: u64,
+    file_len: Option<u64>,
+) -> Option<String> {
+    let unread = file_len.is_some_and(|len| len > offset);
+    if read == 0 && !unread {
+        return None;
+    }
+    let name = file.file_name().and_then(|n| n.to_str()).unwrap_or("?");
+    let len = file_len.map_or_else(|| "missing".to_string(), |l| l.to_string());
+    Some(format!(
+        "B765 tail {uuid}: {read} line(s) read, {forwarded} forwarded to the pane in the last minute; \
+         {name} read to byte {offset} of {len}{}",
+        if unread { " (UNREAD bytes wait)" } else { "" }
+    ))
+}
+
 /// --- Transcript JSONL tail task: emit the SAME events as the `-p` reader ---
 /// Forwards transcript rows to the pane, records observability events, synthesizes the turn-end
 /// `result`, follows a conversation CC continued under a new id (B49), warns once about a session
@@ -449,6 +477,9 @@ pub(super) fn spawn_transcript_tail(t: TranscriptTail) -> tokio::task::JoinHandl
         };
         let mut consecutive_errs = 0u32;
         let mut empty_reads = 0u32;
+        // B765: what this tail read and forwarded since its last log line
+        let (mut tally_read, mut tally_fwd) = (0u64, 0u64);
+        let mut tally_since = std::time::Instant::now();
         // B483: the conversation this session's process holds (`/clear` starts a new one).
         let mut follow = crate::transcript_follow::ProcessFollow::new();
         loop {
@@ -466,6 +497,7 @@ pub(super) fn spawn_transcript_tail(t: TranscriptTail) -> tokio::task::JoinHandl
                         .iter()
                         .rev()
                         .find_map(|l| pty_transcript::continued_in_target(l));
+                    tally_read += lines.len() as u64;
                     for raw in lines {
                         // s825: context loads ride attachment rows the forwarder DROPS - read them raw.
                         {
@@ -478,6 +510,7 @@ pub(super) fn spawn_transcript_tail(t: TranscriptTail) -> tokio::task::JoinHandl
                             );
                         }
                         if let Some(line) = tail.forward(&raw) {
+                            tally_fwd += 1;
                             let _ = app_emit
                                 .emit(&event_name, serde_json::json!({ "type": "stdout", "line": line }));
                             // T617 s256: PTY AUQ is handled by the inline PtyAuqPrompt from the live
@@ -623,6 +656,16 @@ pub(super) fn spawn_transcript_tail(t: TranscriptTail) -> tokio::task::JoinHandl
                         }).to_string(),
                     }),
                 );
+            }
+            if tally_since.elapsed() >= TAIL_TALLY_EVERY {
+                let len = std::fs::metadata(tail.path()).ok().map(|m| m.len());
+                if let Some(line) =
+                    tail_tally_line(&emit_uuid, tail.path(), tally_read, tally_fwd, tail.offset(), len)
+                {
+                    log::info!("{line}");
+                }
+                (tally_read, tally_fwd) = (0, 0);
+                tally_since = std::time::Instant::now();
             }
             // 60 ms while the session is live (a snappy segment render), 400 ms while it sits idle.
             let delay = tail_poll_delay_ms(
@@ -901,6 +944,34 @@ mod end_status_tests {
                 host_gone: true
             }
         );
+    }
+}
+
+#[cfg(test)]
+mod b765_tail_tally_tests {
+    use super::tail_tally_line;
+    use std::path::Path;
+
+    #[test]
+    fn b765_a_quiet_tail_logs_nothing() {
+        assert_eq!(
+            tail_tally_line("u", Path::new("/p/u.jsonl"), 0, 0, 100, Some(100)),
+            None
+        );
+    }
+
+    #[test]
+    fn b765_says_what_was_read_and_forwarded() {
+        let l = tail_tally_line("u", Path::new("/p/u.jsonl"), 12, 9, 500, Some(500)).unwrap();
+        assert!(l.contains("12 line(s) read, 9 forwarded"), "{l}");
+        assert!(l.contains("u.jsonl read to byte 500 of 500"), "{l}");
+        assert!(!l.contains("UNREAD"), "{l}");
+    }
+
+    #[test]
+    fn b765_bytes_past_the_offset_are_named_even_with_nothing_read() {
+        let l = tail_tally_line("u", Path::new("/p/u.jsonl"), 0, 0, 100, Some(4096)).unwrap();
+        assert!(l.contains("read to byte 100 of 4096 (UNREAD bytes wait)"), "{l}");
     }
 }
 

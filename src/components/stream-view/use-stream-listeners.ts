@@ -25,6 +25,8 @@ import { REFUSED_BACK_IN_BOX } from "@/components/pane-input/send-message";
 import { createStreamRecordBatch, registerStreamRecordBatch } from "./stream-record-batch";
 import { turnSignal } from "./pane-machine";
 import { subscribeAppHidden } from "@/lib/app-hidden";
+import { createRecordTally } from "@/lib/record-tally";
+import { writeInfoToAppLog } from "@/lib/crash-log";
 
 interface StreamPayload {
   type: "stdout" | "stderr" | "end" | "error";
@@ -95,6 +97,8 @@ export function useStreamListeners({
     // B417: the session has a transcript - a record came through the tail, or (B417 review) a resume
     // read one from disk. A resume_uuid alone proves nothing: "No conversation found" dies at start.
     let sawRecord = false;
+    // B765: what reached this pane, once a minute in the app log (the tail logs what it sent)
+    const tally = createRecordTally(sessionId, (line) => writeInfoToAppLog(line));
     // s382 / O0101: a teardown before listen() resolves unlistens the moment it does (no zombie listener)
     const unsubscribe = syncStop(listen<StreamPayload>(`claude-stream:${sessionId}`, (event) => {
       const payload = event.payload;
@@ -103,6 +107,7 @@ export function useStreamListeners({
         const evt = parseStreamLine(payload.line);
         if (evt) {
           sawRecord = true;
+          tally.note();
           batch.push(evt);
         }
         return;
@@ -328,6 +333,7 @@ export function useStreamListeners({
 
     return () => {
       unsubscribe();
+      tally.stop();
       void unfollowShared(sessionId).catch(() => {}); // B610: a followed session stops with its pane
       document.removeEventListener("visibilitychange", onVisibility);
       offAppHidden();

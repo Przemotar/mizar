@@ -16,6 +16,7 @@ import {
   lastOfSelector,
   macAuditAppCandidates,
   macAppBinary,
+  bundleExecutable,
   macOpenArgs,
   macStopTwin,
   parseLsofPid,
@@ -129,6 +130,12 @@ describe("the macOS twin", () => {
     expect(parseLsofPid("4242\n")).toBe(4242);
     expect(parseLsofPid("")).toBe(null);
     expect(parseLsofPid("1\n2\n")).toBe(null);
+  });
+  it("names the twin's binary from its Info.plist (B765: the audit build is claude-launcher-audit)", () => {
+    const plist = "<dict>\n\t<key>CFBundleExecutable</key>\n\t<string>claude-launcher-audit</string>\n</dict>";
+    expect(bundleExecutable(plist)).toBe("claude-launcher-audit");
+    expect(bundleExecutable("")).toBe("claude-launcher");
+    expect(macAppBinary("/opt/Mizar Audit.app", () => plist)).toBe("/opt/Mizar Audit.app/Contents/MacOS/claude-launcher-audit");
   });
   it("stops only a pid running the twin's own binary, and waits for it to go", () => {
     const app = "/opt/Mizar Audit.app";
