@@ -1442,7 +1442,7 @@ span.lc-shim { display: inline-block; }
 @keyframes lc-shim-copy { from { transform: translateX(30%); } to { transform: translateX(-100%); } }
 /* (--lc-shimmer-highlight lives in src/theme/tokens.css) */
 /* the verb's base colour is the phase colour, set inline (--lc-spin-color) */
-.lc-spinner-verb { color: var(--lc-spin-color, var(--fg-secondary)); }
+.lc-spinner-verb { color: var(--lc-spin-color, var(--fg-secondary)); flex: none; }
 
 /* (the --lc-error / --lc-success / --lc-diff-* tokens live in src/theme/tokens.css) */
 

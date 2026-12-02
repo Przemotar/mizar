@@ -91,7 +91,8 @@ describe("SpinnerRow (live per-pane activity — T630/T617)", () => {
         liveWorkDetail={"$ ls -t"}
       />,
     );
-    const row = container.querySelector("[data-testid='spinner-row']")!;
+    // B801: the row's content sits in its held-height wrapper
+    const row = container.querySelector("[data-testid='spinner-row-content']")!;
     const children = [...row.children];
     const detailIdx = children.findIndex((c) => c.textContent?.includes("running 2 shell commands"));
     const spinnerIdx = children.findIndex((c) => c.textContent?.includes("Hullaballooing"));

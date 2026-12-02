@@ -2,6 +2,7 @@
 // B83: split out of `lib/pty-auq.ts`; import from `@/lib/pty-auq`.
 
 import { QUOTE_BAR_RE, isFileExcerpt, stripQuoteBar, DIVIDER_RE } from "./screen-text";
+import { isToolSummaryText } from "@/lib/pty-reply";
 import type { AuqOption, AuqMenu, AuqReviewAnswer } from "./types";
 import { isChatExitOption } from "./driving";
 import {
@@ -262,6 +263,9 @@ export function parsePendingAssistantText(lines: string[], menuTopIdx: number): 
     // B86: a tool call (`● Bash(…)` + its `⎿` result) between message and question is CC's output:
     // walk on up. The T1755 echo has a `⎿` row too but must end the walk, so it is checked first.
     if (!RESULT_ECHO_RE.test(marker[1]!) && isToolCallBlock(lines, i, menuTopIdx)) continue;
+    // B801: Claude Code's folded tool row (`⏺ Searching for 1 pattern… (ctrl+o to expand)`) blinks its
+    // bullet while a permission waits: lit, it is no message either - walk on up
+    if (isToolSummaryText(raw)) continue;
     markerIdx = i;
     break;
   }
@@ -279,6 +283,8 @@ export function parsePendingAssistantText(lines: string[], menuTopIdx: number): 
     if (i > markerIdx && ASSISTANT_MARKER_RE.test(raw)) break;
     // A tool-result row ends it too - the message stops where Claude Code's own output begins.
     if (RESULT_ROW_RE.test(raw)) break;
+    // B801: and the folded tool row, its bullet off (`  Searching for 1 pattern…`): it is not message text
+    if (i > markerIdx && !(THOUGHT_ROW_RE.test(raw) && !raw.includes(",")) && isToolSummaryText(raw)) break;
     // B55: so does Claude Code's spinner row (`✻ Waiting for 1 background agent to finish`).
     if (i > markerIdx && /^\s*[✀-➿]\s+\S/u.test(raw)) break;
     // B250 A5: the thinking summary between two paragraphs is chrome; the rest goes on.

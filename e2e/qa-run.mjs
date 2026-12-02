@@ -635,6 +635,37 @@ for (const c of cases) {
           composer = page.locator(".lc-grid > .lc-pane").last().locator("[data-testid=composer]").first();
           await sleep(s.settle_ms ?? 8000);
         }
+      } else if (s.sample) {
+        // his "the chat jumps up and down" (2.12): the transcript's scroll geometry and its tail read
+        // through the driver's query verb every `every_ms` while the turn runs, a row per change, until
+        // `until` (a regex on the tail) or `ms`; the record goes whole into the case's folder
+        const t0 = Date.now();
+        const until = s.until ? new RegExp(s.until, "i") : null;
+        const rows = [];
+        let last = "";
+        while (Date.now() - t0 < (s.ms ?? 60000)) {
+          const q = await (page.drv?.query ? page.drv.query(s.sample) : Promise.resolve(null)).catch(() => null);
+          if (q?.ok !== false && q) {
+            const text = String(q.text ?? "");
+            const tail = text.replace(/\s+/g, " ").slice(-90);
+            const k = `${q.scrollHeight}|${Math.round(q.scrollTop ?? 0)}|${text.length}|${tail}`;
+            // `more`: other elements' heights (and a little of their text) beside it - which one comes and goes
+            const extra = [];
+            for (const [name, sel] of Object.entries(s.more ?? {})) {
+              const m = await page.drv.query(sel).catch(() => null);
+              extra.push(m && m.ok !== false && m.rect ? `${name}:${Math.round(m.rect.height ?? m.rect.h ?? 0)}:${String(m.text ?? "").replace(/\s+/g, " ").slice(0, 50)}` : `${name}:-`);
+            }
+            const kk = `${k}|${extra.join("|")}`;
+            if (kk !== last) {
+              last = kk;
+              rows.push([Date.now() - t0, q.scrollHeight, Math.round(q.scrollTop ?? 0), q.clientHeight, text.length, tail, ...extra]);
+            }
+            if (until && until.test(tail)) break;
+          }
+          await sleep(s.every_ms ?? 80);
+        }
+        writeFileSync(join(dir, s.save_as ?? "sample.json"), JSON.stringify(rows));
+        res.steps.push(`sample: ${rows.length} changes in ${Math.round((Date.now() - t0) / 1000)} s`);
       } else if (s.wait_ms) {
         await sleep(s.wait_ms);
       } else if (s.wait_for) {
@@ -707,6 +738,8 @@ for (const c of cases) {
         if (s.eval !== undefined) {
           const v = await run().catch((e) => `ERROR ${e.message}`);
           res.steps.push(`eval: ${JSON.stringify(v)?.slice(0, 200)}`);
+          // a value longer than the step line (a frame sampler's record) goes whole into the case's folder
+          if (s.save_as) writeFileSync(join(dir, s.save_as), typeof v === "string" ? v : JSON.stringify(v));
         } else {
           let v = null;
           for (let i = 0; i < (s.timeout_s ?? 10) * 2 && !v; i++) {

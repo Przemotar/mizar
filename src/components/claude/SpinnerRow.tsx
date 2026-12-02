@@ -6,7 +6,7 @@
 
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Shimmer } from "../ui/Shimmer";
-import { useState, useRef, type KeyboardEvent } from "react";
+import { useState, useRef, useEffect, type KeyboardEvent } from "react";
 import { pickSpinnerVerb } from "@/lib/spinner-verbs";
 import { useAppHidden } from "@/lib/app-hidden";
 import { useSharedNow } from "@/lib/shared-clock";
@@ -140,6 +140,7 @@ export function SpinnerRow({ startedAt, inputTokens, outputTokens, effort, phase
   // Theme-aware: working = --accent (amber-600 in default dark), thinking =
   // --accent-hover (amber-500 gold). Both adapt to light / dark.
   const spinColor = isThinking ? "var(--fg-muted)" : "var(--fg-secondary)";
+  const { innerRef, minHeight } = useHeldHeight();
 
   return (
     <div
@@ -150,8 +151,10 @@ export function SpinnerRow({ startedAt, inputTokens, outputTokens, effort, phase
         fontSize: 13,
         color: "var(--fg-secondary)",
         fontFamily: "var(--font-body)",
+        minHeight,
       }}
     >
+    <div ref={innerRef} data-testid="spinner-row-content">
       {/* T1770 F13 (s846 11:49): CC draws the detail block (thinking + commands) ABOVE its
           spinner line, then the spinner, then the Tip. This block used to render BELOW the
           spinner - order swapped to mirror the terminal exactly.
@@ -177,10 +180,15 @@ export function SpinnerRow({ startedAt, inputTokens, outputTokens, effort, phase
           </div>
         </div>
       )}
-    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+    {/* B801 (his "the chat jumps", measured by qa-run C54): one line, whatever its text - Claude Code
+        swaps "(3s · ↓ 50 tokens · thought for 2s)" and "(4s · thinking)" several times a second, and
+        in a narrow pane the long one wrapped: the row grew a line and lost it, the conversation above
+        it jumped with each swap. The parenthesis ends in an ellipsis instead (its whole text is the
+        title). */}
+    <div data-testid="spinner-line" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, whiteSpace: "nowrap" }}>
       <span
         className="lc-spinner-asterisk"
-        style={{ color: spinColor, fontSize: 16, display: "inline-block", width: MARK_COL_PX, textAlign: "center" }}
+        style={{ color: spinColor, fontSize: 16, display: "inline-block", width: MARK_COL_PX, textAlign: "center", flex: "none" }}
       >
         {TEARDROP_ASTERISK}
       </span>
@@ -191,7 +199,7 @@ export function SpinnerRow({ startedAt, inputTokens, outputTokens, effort, phase
       >
         {liveVerb ?? verb}…
       </Shimmer>
-      <span style={{ fontSize: 12, color: "var(--fg-muted)" }}>
+      <span data-testid="spinner-detail" title={liveActivity ? `(${ccDetailOrder(formatStatusSeconds(liveActivity))})` : undefined} style={{ fontSize: 12, color: "var(--fg-muted)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
         {liveActivity ? (
           // T617 M2: liveActivity is now full-FPS (read live from a hidden xterm.js buffer)
           // → show claude's real status verbatim; reformat the leading "Ns" to m/h.
@@ -244,7 +252,55 @@ export function SpinnerRow({ startedAt, inputTokens, outputTokens, effort, phase
         </div>
       )}
     </div>
+    </div>
   );
+}
+
+/** B801: how long the row keeps a height it no longer needs. */
+export const HELD_HEIGHT_MS = 1500;
+
+/**
+ * B801 (his "the chat jumps up and down every fraction of a second", measured by qa-run C54 on 2.1.334):
+ * while a turn runs, the rows under the spinner come and go with Claude Code's screen - the folded tool
+ * row and its command for each quick call (0.1-0.7 s), the tool's description line (held 4 s), the
+ * thinking note - and the conversation pinned above them moved with every one. The row grows at once
+ * and gives height back only after HELD_HEIGHT_MS without growing: a run of quick calls holds still,
+ * and when the work settles it shrinks once. The turn's end unmounts the row (nothing is held after).
+ */
+export function useHeldHeight(holdMs = HELD_HEIGHT_MS): { innerRef: (el: HTMLDivElement | null) => void; minHeight: number | undefined } {
+  const [held, setHeld] = useState<number | undefined>(undefined);
+  const heldRef = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h >= heldRef.current) {
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = null;
+        if (h !== heldRef.current) {
+          heldRef.current = h;
+          setHeld(h);
+        }
+        return;
+      }
+      if (timer.current) return;
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        const now = Math.ceil(el.getBoundingClientRect().height);
+        heldRef.current = now;
+        setHeld(now);
+      }, holdMs);
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+    };
+  }, [el, holdMs]);
+  return { innerRef: setEl, minHeight: held };
 }
 
 /**

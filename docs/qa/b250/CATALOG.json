@@ -1184,5 +1184,37 @@
     ],
     "expect": "While the search runs the pane shows its own search row ('Searching the web ...' or the grouped activity line) and the spinner; no row reading 'Web Search(\"...\")' or '(ctrl+b to run in background)' in the reply text. At the end one tool row for the search and the reply sentence.",
     "cost": "S"
+  },
+  {
+    "id": "C54",
+    "area": "stream",
+    "title": "A turn of several shell calls with words between them: the conversation does not jump up and down while it runs",
+    "why": "His report 2.12 evening (again): the chat 'jumped' a bit up and down every fraction of a second while a session worked. The transcript's geometry is read through the UI driver's query verb every 60 ms: the transcript's scroll height, position, row count and last row's text on every change, for the whole turn,; a height that goes up and down again within a second, or a last row that toggles, is the jump.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Work in this folder in four steps, each step as its own separate Bash call, and before each call write one short sentence saying what you will do: 1) ls -la 2) du -sh /usr/share 3) find /usr/share -maxdepth 2 -name '*.txt' | head -20 4) echo all-done. After the last step, reply with a three-sentence summary that ends with the word FINISHED."
+      },
+      {
+        "sample": ".lc-grid > :nth-last-child(1 of .lc-pane) [data-testid=transcript]",
+        "every_ms": 60,
+        "ms": 25000,
+        "until": "FINISHED\\.?\\s*\\S*\\s*$|done \\d",
+        "save_as": "jump.json",
+        "more": {
+          "spinner": ".lc-grid > :nth-last-child(1 of .lc-pane) [data-testid=spinner-row]",
+          "action": ".lc-grid > :nth-last-child(1 of .lc-pane) [data-testid=spinner-action]",
+          "work": ".lc-grid > :nth-last-child(1 of .lc-pane) [data-testid=live-work]",
+          "retry": ".lc-grid > :nth-last-child(1 of .lc-pane) [data-testid=spinner-api-retry]",
+          "live": ".lc-grid > :nth-last-child(1 of .lc-pane) [data-testid=live-reply-fragment]"
+        }
+      },
+      {
+        "wait_for": "FINISHED",
+        "timeout_s": 30
+      }
+    ],
+    "expect": "The conversation grows downwards while the turn runs; no frame where its height shrinks and grows back within a second, and no last row that comes and goes.",
+    "cost": "S"
   }
 ]

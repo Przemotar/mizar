@@ -824,6 +824,13 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
     expect(text, "the reply above a running tool was lost").toMatch(/^Publishing an Open-Source Desktop App: Plan/);
     expect(text).not.toMatch(/Running the 8-second|python3/);
   },
+  // B801 — the message above a permission card is the same with the folded tool row's bullet lit or off
+  "permission-pending-summary-lit": (f) => {
+    expect(parseAuqMenu(f.lines)?.pendingText ?? "", "the folded tool row read as the message").not.toMatch(/Searching for/);
+  },
+  "permission-pending-summary-dark": (f) => {
+    expect(parseAuqMenu(f.lines)?.pendingText ?? "", "the folded tool row glued onto the message").not.toMatch(/Searching for/);
+  },
   // B797 — /sandbox's tabs and /access (cc-update 2.1.334, every tab and row walked, D0082)
   "sandbox-mode-tabs": (f) => {
     const d = parseDialogTui(f.lines);

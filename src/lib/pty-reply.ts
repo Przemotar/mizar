@@ -46,6 +46,10 @@ const MCP_CALLING_RE = /^Calling \S[^,;:!?…]{0,40}?(?:…|\.\.\.)$/;
 /** B766 (report 2026-12-02-0025: `● Calling magnific, running 1 shell command…` blinked): a running MCP
  *  call folded into a summary row with other tools is a clause with no count, `Calling <server>`. */
 const MCP_CLAUSE_RE = /^calling \S+(?: \S+){0,2}$/i;
+/** B801: a row's text (its bullet, if any, taken off) is Claude Code's folded tool row. */
+export function isToolSummaryText(row: string): boolean {
+  return isToolSummaryRow(row.replace(/^\s*[⏺●]\s+/, "").trim());
+}
 function isToolSummaryRow(head: string): boolean {
   if (EXPAND_HINT_RE.test(head) || MCP_CALLING_RE.test(head)) return true;
   const clauses = head.replace(/(?:…|\.\.\.)$/, "").split(/,\s*/);

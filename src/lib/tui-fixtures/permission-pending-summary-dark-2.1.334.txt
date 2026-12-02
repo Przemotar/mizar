@@ -1,0 +1,35 @@
+# surface: permission-pending-summary-dark
+# parser: parseAuqMenu (src/lib/pty-auq.ts) - the message above a permission card (pendingText)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (drive.mjs, frame w00, one second apart from its twin): a live Haiku session in default permission mode waiting on a Bash permission; the folded tool row's bullet off - Claude Code blinks it while it waits
+# anchors: Do you want to proceed?
+# expect: the message above the card is "Running the find command now …" alone, with the bullet of the `Searching for 1 pattern…` row lit or off (his "the chat jumps": the row above the card came and went with the blink)
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ Before each step write one short sentence. Step 1: run the Bash command: find /usr/share -maxdepth 2 -name '*.txt' |  
+  head -5                                                                                                               
+  
+  Thought for 2s (ctrl+o to expand)
+
+⏺ Running the find command now to list the first five .txt files under /usr/share.
+
+  Searching for 1 pattern… (ctrl+o to expand)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command
+ Tip: auto mode handles these prompts for you — choose "switch to auto mode" below
+ Find up to five .txt files under /usr/share
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ find /usr/share -maxdepth 2 -name '*.txt' | head -5
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, allow reading from /usr/share from this project
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+
+ Esc to cancel · Tab to amend
