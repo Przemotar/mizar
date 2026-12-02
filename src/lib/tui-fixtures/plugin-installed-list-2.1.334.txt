@@ -1,0 +1,36 @@
+# surface: plugin-installed-list
+# parser: parsePluginTui (src/lib/pty-plugin-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (drive.mjs, pl-r1): /plugin walked tab by tab and row by row (D0082); the capturing account's own plugins, marketplaces, skills and paths replaced by neutral names of the same length (the columns as drawn)
+# anchors: ←/→ to switch
+# expect: Installed: sections (Not used recently, Built-in, Skills), rows `✔ name  Kind  meta`; Space, f, Enter
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /plugins                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plugins  Discover   Installed   Built-in   Marketplaces   Errors   Stats
+
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ⌕ Search installed items…                                                                                        │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+    Not used recently
+  ❯ ✔ alpha-tool                       Plugin  team-skills · 1 skill · not used in 40 days
+    ✔ bravo                           Plugin  team-skills · 6 skills · not used in 40 days
+    ✔ lang-server-lsp               Plugin  claude-plugins-official · not used in 139 days
+
+    Built-in
+    ✔ claude-artifacts                MCP
+
+    Skills
+    ✔ team-skills:screen-drive   Skill   account sync  · ~241 tok · never used
+    ✔ team-skills:long-search  Skill   account sync  · ~150 tok · never used
+    ✔ web-panel                Skill   account sync  · ~213 tok · never used
+    ✔ browser-ext                  Skill   account sync  · ~196 tok · never used
+    ↓ 13 more
+
+  ↑/↓ to navigate · ←/→ to switch · Space to toggle · f to favorite · / to search · Enter to select · Esc to close

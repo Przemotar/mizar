@@ -1,0 +1,29 @@
+# surface: plugin-builtin-configure
+# parser: parsePluginTui (src/lib/pty-plugin-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (drive.mjs, bi-easel-configure): /plugin walked tab by tab and row by row (D0082); the capturing account's own plugins, marketplaces, skills and paths replaced by neutral names of the same length (the columns as drawn)
+# anchors: Esc to cancel
+# expect: a built-in plugin's options: rows with a value `◀ true ▶` changed with ←/→, Save; `↑/↓ to move · ←/→ to change · Enter to continue · Esc to cancel`
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /plugins                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plugins  Discover   Installed   Built-in   Marketplaces   Errors   Stats
+
+  Configure Easel
+  Plugin options
+
+  ❯ Auto charts                   ◀ true ▶
+    Auto charts: servers to skip
+
+    Save
+
+  Draw a chart under an MCP result that is metrics over time, without being asked. Off: only the charts Claude asks
+  for.
+
+  ↑/↓ to move · ←/→ to change · Enter to continue · Esc to cancel

@@ -1459,5 +1459,184 @@
     ],
     "expect": "The card titled 'Your programs' with its rows and Close; after Close no card, no spinner; the next message is answered at once.",
     "cost": "S"
+  },
+  {
+    "id": "C58",
+    "area": "cards",
+    "title": "/plugin on 2.1.334 from its card: tabs, a toggle and back, a built-in plugin's page and options, a marketplace's page, search, Close",
+    "why": "B798 (cc-update 2.1.334, D0082): Claude Code 2.1.333+ draws /plugin anew and the card read none of it. The card is driven through what was walked live: the tabs, Space marking a built-in plugin 'will turn off' and back (nothing is applied: changes apply when the menu closes, and the second Space undoes the first), Easel's page and its options (a value right and back, Cancel), a marketplace's page and Back, Discover's search, Close. The user's settings are put back after the case as for every case.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "/plugin"
+      },
+      {
+        "wait_for": "Search plugins|Discover",
+        "timeout_s": 40,
+        "must": true,
+        "shot": "discover"
+      },
+      {
+        "click": "[data-testid=plugin-tui-tab][data-tab=\"Built-in\"]"
+      },
+      {
+        "wait_for": "Spinner tips",
+        "timeout_s": 15,
+        "must": true,
+        "shot": "builtin"
+      },
+      {
+        "click": "[data-testid=plugin-tui-row][data-label=\"Spinner tips\"] ~ [data-testid=plugin-tui-toggle]"
+      },
+      {
+        "wait_for": "will turn off",
+        "timeout_s": 10,
+        "must": true,
+        "shot": "pending-off"
+      },
+      {
+        "click": "[data-testid=plugin-tui-row][data-label=\"Spinner tips\"] ~ [data-testid=plugin-tui-toggle]"
+      },
+      {
+        "wait_ms": 1500,
+        "shot": "pending-back"
+      },
+      {
+        "click": "[data-testid=plugin-tui-row][data-label=\"Easel\"]"
+      },
+      {
+        "wait_for": "Configure options",
+        "timeout_s": 10,
+        "must": true,
+        "shot": "easel-page"
+      },
+      {
+        "click": "[data-testid=plugin-tui-row][data-label=\"Configure options\"]"
+      },
+      {
+        "wait_for": "Auto charts",
+        "timeout_s": 10,
+        "must": true,
+        "shot": "configure"
+      },
+      {
+        "click": "[data-testid=plugin-tui-next]"
+      },
+      {
+        "wait_ms": 1200,
+        "shot": "value-next"
+      },
+      {
+        "click": "[data-testid=plugin-tui-prev]"
+      },
+      {
+        "wait_ms": 1200,
+        "shot": "value-prev"
+      },
+      {
+        "click": "[data-testid=plugin-tui-back]"
+      },
+      {
+        "wait_ms": 3000,
+        "shot": "cancelled"
+      },
+      {
+        "send": "/plugin"
+      },
+      {
+        "wait_for": "Search plugins|Discover",
+        "timeout_s": 40,
+        "must": true
+      },
+      {
+        "click": "[data-testid=plugin-tui-tab][data-tab=\"Marketplaces\"]"
+      },
+      {
+        "wait_for": "Add marketplace",
+        "timeout_s": 15,
+        "must": true,
+        "shot": "marketplaces"
+      },
+      {
+        "click": "[data-testid=plugin-tui-row][data-label=\"Anthropic Directory\"]"
+      },
+      {
+        "wait_for": "Browse plugins",
+        "timeout_s": 10,
+        "must": true,
+        "shot": "market-page"
+      },
+      {
+        "click": "[data-testid=plugin-tui-back]"
+      },
+      {
+        "wait_for": "Add marketplace",
+        "timeout_s": 10,
+        "must": true
+      },
+      {
+        "wait_ms": 1500
+      },
+      {
+        "click": "[data-testid=plugin-tui-tab][data-tab=\"Discover\"]"
+      },
+      {
+        "wait_for": "Search plugins",
+        "timeout_s": 15,
+        "must": true
+      },
+      {
+        "fill": "[data-testid=plugin-tui-search-input]",
+        "value": "diff",
+        "must": true
+      },
+      {
+        "click": "[data-testid=plugin-tui-search-go]"
+      },
+      {
+        "wait_for": "Security Guidance|pagerduty",
+        "timeout_s": 15,
+        "must": true,
+        "shot": "search"
+      },
+      {
+        "click": "[data-testid=plugin-tui-row][data-label=\"Security Guidance\"]"
+      },
+      {
+        "wait_for": "Install for you",
+        "timeout_s": 15,
+        "must": true,
+        "shot": "search-result-page"
+      },
+      {
+        "click": "[data-testid=plugin-tui-back]"
+      },
+      {
+        "wait_ms": 2000
+      },
+      {
+        "click": "[data-testid=plugin-tui-back]"
+      },
+      {
+        "wait_ms": 2000
+      },
+      {
+        "click": "[data-testid=plugin-tui-back]"
+      },
+      {
+        "wait_ms": 2500,
+        "shot": "closed"
+      },
+      {
+        "send": "Reply with exactly the word PLUGIN-DONE."
+      },
+      {
+        "wait_for": "(^|\\n)PLUGIN-DONE\\s*(\\n|$)",
+        "timeout_s": 60,
+        "must": true
+      }
+    ],
+    "expect": "Each click shows the next screen as a card: the Built-in list with its sections, the row marked 'will turn off' then not, Easel's page with its rows and actions, its options with the value moving and back, the marketplace's page; the search filters Discover; Close closes /plugin and the next message is answered.",
+    "cost": "S"
   }
 ]

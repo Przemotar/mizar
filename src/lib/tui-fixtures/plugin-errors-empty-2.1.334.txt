@@ -1,0 +1,20 @@
+# surface: plugin-errors-empty
+# parser: parsePluginTui (src/lib/pty-plugin-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (drive.mjs, pl-r4): /plugin walked tab by tab and row by row (D0082); the capturing account's own plugins, marketplaces, skills and paths replaced by neutral names of the same length (the columns as drawn)
+# anchors: ←/→ to switch
+# expect: Errors: `No plugin errors`, `←/→ to switch · Esc to close`
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /plugins                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plugins  Discover   Installed   Built-in   Marketplaces   Errors   Stats
+
+  No plugin errors
+
+  ←/→ to switch · Esc to close

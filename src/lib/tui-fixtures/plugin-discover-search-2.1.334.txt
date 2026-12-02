@@ -1,0 +1,57 @@
+# surface: plugin-discover-search
+# parser: parsePluginTui (src/lib/pty-plugin-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, audit QA run (e2e/qa-run.mjs, case C58): /plugin's Discover after `/` and `diff` in a Mizar pane at 200x50 - the search box holds the words, the rows filtered, the footer `↓ to navigate · Esc to clear`; the capturing account's marketplace name replaced
+# anchors: Esc to clear
+# expect: a Discover list in search mode: the words in the box, the filtered rows, Clear (Esc), a row reached with ↓ first
+---
+
+❯ /reload-plugins
+  ⎿  Reloaded: 4 plugins · 7 skills · 7 agents · 0 hooks · 0 plugin MCP servers · 1 plugin LSP server
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins  Discover   Installed   Built-in   Marketplaces   Errors   Stats
+
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ⌕ diff                                                                                                                                                                                           │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+   All 3885 · Anthropic Directory 3794 · claude-plugins-official 313 · team-skills 6 · +3 more  (ctrl+s to filter by marketplace)
+
+  ❯ [ ] Security Guidance                                 Anthropic Directory · 274.2K installs
+        Security review for Claude-generated code. Pattern-based warnings on edits, LLM-powered diff review on Stop, and an agentic commit reviewer that catches injection, XSS, SSRF, hardcoded se…
+    [ ] pagerduty                                         claude-plugins-official · 5.8K installs
+        Enhance code quality and security through PagerDuty risk scoring and incident correlation. Score pre-commit diffs against historical incident data and surface deployment risk before you s…
+    [ ] Adobe                                             Anthropic Directory · 4.1K installs
+        Brings together Adobe Creative Cloud tools for images, vectors, design, and video. Edit multiple assets at once, adapt for different platforms, and complete multi-step creative workflows …
+    [ ] MongoDB Atlas (Managed MCP)                       Anthropic Directory · 1.5K installs
+        Connect to MongoDB Atlas clusters only through the Atlas Managed MCP Server. Sign in with your Atlas account to explore data, manage collections, optimize queries, generate reliable code …
+    [ ] image-generation                                  Anthropic Directory
+        Model-agnostic prompting guide for modern text-to-image models. Distilled from public guides for Imagen, Gemini Image, GPT Image, DALL-E, Stable Diffusion, Flux, Ideogram, Leonardo, and M…
+    [ ] employment-legal                                  Anthropic Directory
+        Reviews hires and terminations for jurisdiction-specific risk flags, classifies workers against the controlling state test, tracks leave deadlines before they're missed, runs internal inv…
+    [ ] regulatory-legal                                  Anthropic Directory
+        Watches regulatory feeds, diffs new rules against your policy library, tracks comment deadlines and open gaps, and writes the digest your team reads Monday morning.
+    [ ] Scientific-Coding-Skill                           Anthropic Directory
+        Principles and rules for writing faithful scientific code. Scientific code serves truth, not users. This plugin teaches Claude the fundamental differences between scientific and industry …
+    [ ] AI Search Visibility & Brand Mentions (GEO/AEO)   Anthropic Directory
+        Check whether AI answers mention your brand in ChatGPT, Perplexity and Google AI Overviews. In Claude Code, creates llms.txt and AI crawler rules in robots.txt, showing the diff before ea…
+    [ ] AEOTester: AI SEO Audit and Fix                   Anthropic Directory
+        AI SEO audit and auto-fix for websites. Scores AI search visibility (AEO / GEO) with 26 checks, from your site code or a live URL, then adds schema markup, llms.txt, AI crawler rules and …
+    [ ] Code Review                                       Anthropic Directory
+        AI-powered code review skill for Claude Code. Auto-detects git diff and produces a structured Markdown report with severity-tagged findings and fix snippets.
+    [ ] howtotalk                                         Anthropic Directory
+        Meta Communication Agent — routes among 14 communication frameworks (NVC, Getting to Yes, Never Split the Difference, Radical Candor, Crucial Conversations, Difficult Conversations, Activ…
+    [ ] Sales Enablement Kit                              Anthropic Directory
+        Get sellers ready and keep them sharp. Score a call you want coached against a behaviour rubric with a quoted line behind every score and recomputable talk and question counts; certify re…
+    [ ] Truthstone Practices                              Anthropic Directory
+        Six instruction-only skills that guide a coding agent to show evidence before saying a task is done: a requirement ledger, file:line grounding, scope checks, proportional planning, a pre-…
+    [ ] agent-discussion                                  Anthropic Directory
+        Coordinate multi-agent debates across different AI platforms (Claude Code, Antigravity, Copilot, Gemini CLI, etc.) using a shared file protocol. Each agent reads one skill and handles eve…
+    [ ] claude-code-review-council                        Anthropic Directory
+        Six-specialist code review orchestrator (correctness, security, policy/trust-boundary, test-evidence, architecture, interface) for a working tree or pull request diff
+    [ ] handoff-doc                                       Anthropic Directory
+        Auto-generates a markdown handoff document at the end of every Claude Code session — summarizing files touched, decisions made, open issues, and next steps — so the next session (or a dif…
+    [ ] claude-handoff                                    Anthropic Directory
+        Per-branch handoff notes for Claude Code — auto-load the non-code knowledge the diff can't show into fresh sessions on the same branch.
+    ↓ 35 more
+
+  ↓ to navigate · Esc to clear

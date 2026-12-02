@@ -19,7 +19,7 @@ import {
   feedbackKeyPlan,
   type FeedbackTuiScreen,
 } from "@/lib/pty-feedback-tui";
-import { pluginSelectPlan, pluginBackPlan, type PluginTuiScreen } from "@/lib/pty-plugin-tui";
+import { pluginSelectPlan, pluginBackPlan, pluginKeyAtPlan, pluginArrowPlan, pluginSearchPlan, type PluginTuiScreen } from "@/lib/pty-plugin-tui";
 import {
   usageDayPlan,
   usageWeekPlan,
@@ -289,7 +289,10 @@ export function buildTuiCards({
         // Relative to the TUI's OWN caret, never to an assumed row 0 — the s256 scar the AUQ card
         // paid for: a click drove the focused row instead of the clicked one.
         const cur = pluginTui.rows.findIndex((r) => r.selected);
-        void runAuqPlan(sessionId, pluginSelectPlan(targetPos - (cur < 0 ? 0 : cur)), (sid, keys) =>
+        // B798: from the search box a ↓ enters the list first (the caret then sits where it showed)
+        const into = pluginTui.keys?.inSearch ? [{ keys: "\x1b[B", delayMs: 0 }] : [];
+        const plan = pluginSelectPlan(targetPos - (cur < 0 ? 0 : cur)).map((st, i) => (i === 0 && into.length ? { ...st, delayMs: 150 } : st));
+        void runAuqPlan(sessionId, [...into, ...plan], (sid, keys) =>
           ptyAutoWrite(sid, keys, "plugin-tui-select"),
         ).catch((err) => console.error("plugin TUI select failed", err));
       }}
@@ -298,6 +301,40 @@ export function buildTuiCards({
         void runAuqPlan(sessionId, pluginBackPlan(), (sid, keys) =>
           ptyAutoWrite(sid, keys, "plugin-tui-back"),
         ).catch((err) => console.error("plugin TUI back failed", err));
+      }}
+      // B798 (2.1.334): Space / f on a row, a tab, an option's value, the search - Claude Code's own keys
+      onKeyAt={(targetPos, key) => {
+        if (!sessionId || !pluginTui) return;
+        const cur = pluginTui.rows.findIndex((r) => r.selected);
+        void runAuqPlan(sessionId, pluginKeyAtPlan(targetPos - (cur < 0 ? 0 : cur), key), (sid, keys) =>
+          ptyAutoWrite(sid, keys, "plugin-tui-select"),
+        ).catch((err) => console.error("plugin TUI key failed", err));
+      }}
+      onTab={(delta) => {
+        if (!sessionId) return;
+        void runAuqPlan(sessionId, pluginArrowPlan(delta), (sid, keys) => ptyAutoWrite(sid, keys, "plugin-tui-select")).catch((err) =>
+          console.error("plugin TUI tab failed", err),
+        );
+      }}
+      onChange={(targetPos, delta) => {
+        if (!sessionId || !pluginTui) return;
+        const cur = pluginTui.rows.findIndex((r) => r.selected);
+        void runAuqPlan(sessionId, pluginArrowPlan(delta, targetPos - (cur < 0 ? 0 : cur)), (sid, keys) =>
+          ptyAutoWrite(sid, keys, "plugin-tui-select"),
+        ).catch((err) => console.error("plugin TUI change failed", err));
+      }}
+      onRowKey={(targetPos, key) => {
+        if (!sessionId || !pluginTui) return;
+        const cur = pluginTui.rows.findIndex((r) => r.selected);
+        void runAuqPlan(sessionId, pluginKeyAtPlan(targetPos - (cur < 0 ? 0 : cur), key), (sid, keys) =>
+          ptyAutoWrite(sid, keys, "plugin-tui-select"),
+        ).catch((err) => console.error("plugin TUI key failed", err));
+      }}
+      onSearch={(text) => {
+        if (!sessionId) return;
+        void runAuqPlan(sessionId, pluginSearchPlan(text), (sid, keys) => ptyAutoWrite(sid, keys, "plugin-tui-select")).catch((err) =>
+          console.error("plugin TUI search failed", err),
+        );
       }}
     />
   ) : null;

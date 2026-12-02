@@ -1,0 +1,27 @@
+# surface: plugin-add-marketplace
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (drive.mjs, pd-market-add): /plugin > Marketplaces > + Add marketplace - a field with an example in it, four source shapes, `Enter to add · Esc to cancel`
+# anchors: Enter to add · Esc to cancel
+# expect: the dialog card's text field (B729): title Add marketplace, the field's label Marketplace source, Add and Close
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /plugins                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Add marketplace
+
+  Marketplace source
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ anthropics/claude-plugins-official                                                                               │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  GitHub:  owner/repo
+  SSH:     git@github.com:owner/repo.git
+  URL:     https://example.com/marketplace.json
+  Folder:  ./path/to/marketplace
+
+  Enter to add · Esc to cancel

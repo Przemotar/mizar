@@ -1,0 +1,29 @@
+# surface: plugin-marketplace-details
+# parser: parsePluginTui (src/lib/pty-plugin-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (drive.mjs, pd-market-enter): /plugin walked tab by tab and row by row (D0082); the capturing account's own plugins, marketplaces, skills and paths replaced by neutral names of the same length (the columns as drawn)
+# anchors: Esc to go back
+# expect: a marketplace's page: Source / Available, actions (Browse plugins, Update marketplace, Turn off), Esc to go back
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /plugins                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plugins  Discover   Installed   Built-in   Marketplaces   Errors   Stats
+
+  Anthropic Directory
+
+  Source:     Built in
+  Available:  3794 plugins
+
+  ❯ Browse plugins (3794)
+    Update marketplace (last updated 12/2/2026)
+    Turn off (plugins installed from it stay installed)
+
+  Auto-update is on for this marketplace and its installed plugins.
+
+  ↑/↓ to navigate · Enter to select · Esc to go back

@@ -1,0 +1,46 @@
+# surface: plugin-stats
+# parser: parsePluginTui (src/lib/pty-plugin-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (drive.mjs, pl-r5): /plugin walked tab by tab and row by row (D0082); the capturing account's own plugins, marketplaces, skills and paths replaced by neutral names of the same length (the columns as drawn)
+# anchors: ←/→ to switch
+# expect: Stats: a read-only table and notes, `←/→ to switch · Esc to close`
+---
+
+  Skill                              Source          Context  7d tokens  Uses  Last used
+  bravo:game-changer                 bravo                 -          -     0  never
+  bravo:gap-analysis                 bravo                 -          -     0  never
+  bravo:hostile-critique             bravo                 -          -     0  never
+  bravo:unknown-unknowns             bravo                 -          -     0  never
+  bravo:which                        bravo                 -          -     0  never
+  bravo:wow-bravo                    bravo                 -          -     0  never
+  alpha-tool:alpha-tool                alpha-tool          ~150          -     0  never
+  team-skills:web-panel  account sync      ~290          -     0  never
+  team-skills:browser-ext    account sync      ~260          -     0  never
+  team-skills:screen-drive      account sync      ~320          -     0  never
+  team-skills:long-search     account sync      ~200          -     0  never
+  team-skills:google-workspace  account sync      ~330          -     0  never
+  team-skills:morning           account sync      ~120          -     0  never
+  team-skills:pptx              account sync      ~330          -     0  never
+  team-skills:skill-creator     account sync      ~120          -     0  never
+  team-skills:xlsx              account sync      ~320          -     0  never
+  team-skills:pdf               account sync      ~150          -     1  9 days
+  team-skills:docs              account sync      ~340          -     1  7 days
+  team-skills:docx              account sync      ~320       3.4m     1  today
+
+  context = this skill's one-line listing in the system prompt, included every turn
+  (dash = not in the current listing, costs nothing; full SKILL.md loads only when it runs)
+  7d tokens = tokens attributed to the skill over the last 7 days of sessions on this machine
+
+  ℹ 9 skills synced from claude.ai loaded but never used. Each one adds to the system prompt every turn. Turn off in
+    /skills or on claude.ai. A deleted synced copy is re-downloaded on the next sync.
+  ℹ 1 plugin skill loaded but never used, from alpha-tool. Each one adds to the system prompt every turn. Plugin skills
+    can't be turned off individually. Turn off the plugin in the Installed tab.
+
+  Plugins not used recently
+  lang-server-lsp  last used 139d ago
+  bravo              last used 40d ago
+  alpha-tool          last used 40d ago
+
+  Manage these in the Installed tab
+
+  ←/→ to switch · Esc to close

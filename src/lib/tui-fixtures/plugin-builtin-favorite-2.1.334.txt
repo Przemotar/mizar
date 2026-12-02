@@ -1,0 +1,36 @@
+# surface: plugin-builtin-favorite
+# parser: parsePluginTui (src/lib/pty-plugin-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (drive.mjs, bi-fav): /plugin walked tab by tab and row by row (D0082); the capturing account's own plugins, marketplaces, skills and paths replaced by neutral names of the same length (the columns as drawn)
+# anchors: ←/→ to switch
+# expect: Built-in after f on a row: the footer offers `f to unfavorite`
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /plugins                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plugins  Discover   Installed   Built-in   Marketplaces   Errors   Stats
+
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ⌕ Search built-in plugins…                                                                                       │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+    Interface
+    ✔ Easel              Charts in the transcript
+    ✔ └ easel            MCP
+    ✔ Example prompts    The example in an empty prompt
+    ✔ Spinner tips       The tip line under the spinner
+  ❯ ✔ Spinner verbs      The words beside the spinner
+    ✔ Tab title mark     The busy mark in the tab title
+    ✔ Terminal progress  The busy bar while Claude works
+
+    Commands
+    ✔ Diff               /diff, changed files and hunks
+    ✔ Extras             /stickers and other extras
+
+    ↓ 6 more
+
+  ↑/↓ to navigate · ←/→ to switch · Space to toggle · f to unfavorite · / to search · Enter to select · Esc to close

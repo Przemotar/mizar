@@ -1,0 +1,40 @@
+# surface: plugin-installed-details
+# parser: parsePluginTui (src/lib/pty-plugin-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (drive.mjs, pd-installed-enter): /plugin walked tab by tab and row by row (D0082); the capturing account's own plugins, marketplaces, skills and paths replaced by neutral names of the same length (the columns as drawn)
+# anchors: ←/→ to switch
+# expect: an installed plugin's page: Status / Marketplace / Scope rows, its components, actions (Disable, Add to favorites, Mark for update, Update now, Uninstall, Usage, Back to plugin list)
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /plugins                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plugins  Discover   Installed   Built-in   Marketplaces   Errors   Stats
+
+  alpha-tool
+
+  Status:       on · last used 40d ago
+  Marketplace:  team-skills
+  Scope:        user
+  Version:      1.0.1
+  Author:       team-skills
+
+  Delegate a bounded task (a blind review, a stalled debug, an isolated implementation) to another model through a CLI
+  CLI, as a second model's opinion.
+
+  Installed components:
+  ● Skills: alpha-tool
+
+  ❯ Disable plugin
+    Add to favorites
+    Mark for update
+    Update now
+    Uninstall
+    Usage
+    Back to plugin list
+
+  ↑/↓ to navigate · ←/→ to switch · Enter to select · Esc to go back

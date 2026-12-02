@@ -175,10 +175,12 @@ function textPanel(block: string[], footer: string, verb: string): DialogTuiScre
   // the row under the box's top (its left bar may already be gone: stripQuoteBar takes a leading "│")
   const inside = rows[boxAt + 1] && !/^\s*╰/.test(rows[boxAt + 1]!) ? rows[boxAt + 1]! : "";
   const placeholder = inside.replace(/^\s*│/, "").replace(/│\s*$/, "").trim();
+  // B798: the rows under the box (/plugin's Add marketplace lists the source shapes it takes)
+  const bottom = rows.findIndex((l, i) => i > boxAt && /^\s*╰/.test(l));
   return {
     title: rows[0]!.trim(),
     body: rows.slice(1, boxAt - 1).map((l) => l.trim()),
-    after: [],
+    after: bottom > 0 ? rows.slice(bottom + 1).map((l) => l.trim()) : [],
     options: [],
     footer,
     enterLabel: verb.trim().replace(/^./, (c) => c.toUpperCase()),

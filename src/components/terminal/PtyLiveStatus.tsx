@@ -585,7 +585,7 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
         }
 
         // B408: one Claude Code screen at a time; the ones it replaced are retired below.
-        const pluginParsed = frameSettled && !feedbackScreen ? parsePluginTui(lines) : null;
+        const pluginParsed = frameSettled && !feedbackScreen ? parsePluginTui(lines, () => rowsAbove(buf, DIALOG_SCROLLBACK_ROWS)) : null;
         // B324: like the /usage report, a prompt drawn with the /plugin screen keeps the question.
         const pluginScreen = pluginParsed && ownScreenAsks(lines) ? { ...pluginParsed, asks: true } : pluginParsed;
         const pluginKey = pluginScreen

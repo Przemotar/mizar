@@ -825,6 +825,52 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
     expect(text, "the reply above a running tool was lost").toMatch(/^Publishing an Open-Source Desktop App: Plan/);
     expect(text).not.toMatch(/Running the 8-second|python3/);
   },
+  // B798 — /plugin on 2.1.334 (walked tab by tab, D0082)
+  "plugin-discover-list": (f) => {
+    expect(parsePluginTui(f.lines)?.rows[0]?.label, "Discover's first row").toBe("frontend-design");
+  },
+  "plugin-installed-list": (f) => {
+    expect(parsePluginTui(f.lines)?.tabs.find((t) => t.current)?.title).toBe("Installed");
+  },
+  "plugin-builtin-list": (f) => {
+    expect(parsePluginTui(f.lines)?.tabs.find((t) => t.current)?.title, "the Built-in tab").toBe("Built-in");
+  },
+  "plugin-builtin-toggled": (f) => {
+    expect(parsePluginTui(f.lines)?.rows.find((r) => r.selected)?.note).toBe("will turn off");
+  },
+  "plugin-builtin-favorite": (f) => {
+    expect(parsePluginTui(f.lines)?.keys?.favorite).toBe("unfavorite");
+  },
+  "plugin-marketplaces": (f) => {
+    expect(parsePluginTui(f.lines)?.rows[0]?.mark).toBe("add");
+  },
+  "plugin-errors-empty": (f) => {
+    expect(parsePluginTui(f.lines)?.view).toBe("text");
+  },
+  "plugin-stats": (f) => {
+    expect(parsePluginTui(f.lines, () => ["", "─".repeat(40), "  Plugins  Discover   Installed   Built-in   Marketplaces   Errors   Stats"])?.view).toBe("text");
+  },
+  "plugin-discover-details": (f) => {
+    expect(parsePluginTui(f.lines)?.scopeMenu, "the install scopes").toBe(true);
+  },
+  "plugin-installed-details": (f) => {
+    expect(parsePluginTui(f.lines)?.rows[0]?.label).toBe("Disable plugin");
+  },
+  "plugin-builtin-details": (f) => {
+    expect(parsePluginTui(f.lines)?.heading).toBe("Easel");
+  },
+  "plugin-builtin-configure": (f) => {
+    expect(parsePluginTui(f.lines)?.rows[0]?.value).toBe("true");
+  },
+  "plugin-marketplace-details": (f) => {
+    expect(parsePluginTui(f.lines)?.view).toBe("details");
+  },
+  "plugin-add-marketplace": (f) => {
+    expect(parseDialogTui(f.lines)?.input?.label, "Add marketplace's field").toBe("Marketplace source");
+  },
+  "plugin-discover-search": (f) => {
+    expect(parsePluginTui(f.lines)?.keys?.inSearch, "Discover in search mode").toBe(true);
+  },
   // B794 — the transcript-share question of 2.1.334 (built from the binary's component)
   "survey-share-transcript": (f) => {
     expect(parseSessionSurvey(f.lines)?.choices.map((c) => c.key), "the share question's choices").toEqual(["y", "n", "d"]);

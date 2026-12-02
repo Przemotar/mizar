@@ -1,0 +1,44 @@
+# surface: plugin-discover-details
+# parser: parsePluginTui (src/lib/pty-plugin-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (drive.mjs, pd-discover-enter): /plugin walked tab by tab and row by row (D0082); the capturing account's own plugins, marketplaces, skills and paths replaced by neutral names of the same length (the columns as drawn)
+# anchors: ←/→ to switch
+# expect: a Discover plugin's page: name, Marketplace / Version / Author rows, a warning, the install-scope choices, Esc to go back
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /plugins                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plugins  Discover   Installed   Built-in   Marketplaces   Errors   Stats
+
+  frontend-design
+
+  Marketplace:  Anthropic Directory
+                Also listed in claude-plugins-official
+  Version:      1.1.1
+  Author:       Anthropic
+  Repository: anthropics/claude-plugins-official (plugins/frontend-design)
+  Installs exactly commit 9555ab2, the commit the Anthropic Directory lists
+
+  Frontend design skill for UI/UX implementation
+
+  Will install:
+  Component summary not available for remote plugin
+
+  ⚠ Plugins can run code on your computer, with access to your files and shell. Make sure you trust a plugin before 
+    installing, updating, or using it. Anthropic does not control what MCP servers, files, or other software are 
+    included in plugins and cannot verify that they will work as intended or that they won't change. See each plugin's
+    homepage for more information.
+
+  ❯ Install for you (user scope)
+    Install for all collaborators on this repository (project scope)
+    Install for you, in this repo only (local scope)
+    Open homepage
+    View repository
+    Not now
+
+  ↑/↓ to navigate · ←/→ to switch · Enter to select · Esc to go back

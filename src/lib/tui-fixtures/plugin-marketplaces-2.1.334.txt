@@ -1,0 +1,33 @@
+# surface: plugin-marketplaces
+# parser: parsePluginTui (src/lib/pty-plugin-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (drive.mjs, pl-r3): /plugin walked tab by tab and row by row (D0082); the capturing account's own plugins, marketplaces, skills and paths replaced by neutral names of the same length (the columns as drawn)
+# anchors: ←/→ to switch
+# expect: Marketplaces: `+ Add marketplace`, rows `✔ name  meta` with a source row each; Enter, no Space
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /plugins                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plugins  Discover   Installed   Built-in   Marketplaces   Errors   Stats
+
+  ❯ + Add marketplace
+    ✔ Anthropic Directory       3794 available · updated 54m ago
+      Built in
+    ✔ claude-plugins-official   316 available · 1 installed · updated 49m ago
+      anthropics/claude-plugins-official
+    ✔ team-skills              8 available · 2 installed · updated 1mo ago
+      ~/work/team-skills/v1
+    ✔ ops-kit                    1 available · updated 1mo ago
+      ~/work/ops-kit/v0.2
+    ✔ engine-agent-plugin        1 available · updated 1mo ago
+      Example-Org/engine-agent-plugin
+    ✔ engine-kit                 1 available · updated 1mo ago
+      ~/work/engine-kit-lab/engine-kit
+    ↓ 1 more
+
+  ↑/↓ to navigate · ←/→ to switch · Enter to select · Esc to close

@@ -1,0 +1,39 @@
+# surface: plugin-discover-list
+# parser: parsePluginTui (src/lib/pty-plugin-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (drive.mjs, pl-open): /plugin walked tab by tab and row by row (D0082); the capturing account's own plugins, marketplaces, skills and paths replaced by neutral names of the same length (the columns as drawn)
+# anchors: ←/→ to switch
+# expect: Discover: the search box `Search plugins…`, the marketplace filter row, rows `[ ] name  meta` with a description row each, `↓ N more`; Space to toggle, Enter to select
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /plugins                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plugins  Discover   Installed   Built-in   Marketplaces   Errors   Stats
+
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ⌕ Search plugins…                                                                                                │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+   All 3884 · Anthropic Directory 3793 · claude-plugins-official 313 · team-skills 6 · +3 more  (ctrl+s to filter by
+   marketplace)
+
+  ❯ [ ] frontend-design                                      Anthropic Directory · 1.3M installs
+        Frontend design skill for UI/UX implementation
+    [ ] Superpowers                                          Anthropic Directory · 1.2M installs
+        Core skills library for Claude Code: TDD, debugging, collaboration patterns, and proven techniques
+    [ ] code-review                                          Anthropic Directory · 481.8K installs
+        Automated code review for pull requests using multiple specialized agents with confidence-based scoring
+    [ ] context7                                             Anthropic Directory · 444.1K installs
+        Upstash Context7 MCP server for up-to-date documentation lookup. Connects to Context7's hosted remote MCP ser…
+    [ ] skill-creator                                        Anthropic Directory · 432.5K installs
+        Create new skills, improve existing skills, and measure skill performance. Use when users want to create a sk…
+    [ ] code-simplifier                                      Anthropic Directory · 373.4K installs
+        Agent that simplifies and refines code for clarity, consistency, and maintainability while preserving functio…
+
+    ↓ 3878 more
+
+  ↑/↓ to navigate · ←/→ to switch · Space to toggle · / to search · Enter to select · Esc to close
