@@ -468,7 +468,10 @@ pub(crate) fn boot_dialog_is_current(screen: &str) -> bool {
 }
 
 /// T1865: how long the FIRST send of a session waits for Claude Code's prompt before it goes anyway (logged).
-pub(crate) const CC_READY_WAIT_MS: u64 = 15_000;
+/// B784 (the Mac QA run 2.12): Claude Code drew its first prompt 10-16 s after spawn there (the
+/// user's start hooks and MCP servers load first: 16 161 ms, 16 257 ms measured), past the old
+/// 15 s, so a send made at the start went in before the prompt and was lost.
+pub(crate) const CC_READY_WAIT_MS: u64 = 30_000;
 
 /// T1865: has Claude Code drawn its main prompt in this ANSI-stripped text? The input row (`❯`)
 /// plus a footer row CC paints only there (`COMPOSER_FOOTER_MARKERS`), no boot dialog current.

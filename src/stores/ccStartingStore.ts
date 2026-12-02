@@ -3,7 +3,7 @@ import { listenEvent } from "@/lib/tauri";
 
 /**
  * T1865 - sessions whose send the backend is HOLDING because Claude Code has not drawn its prompt
- * yet (`write_session`, at most 15 s). The backend announces the hold on `cc-starting:<id>`
+ * yet (`write_session`, at most 30 s, B784). The backend announces the hold on `cc-starting:<id>`
  * (`{ held: true }` / `{ held: false }`); the composer reads it to say "Claude Code is starting...".
  */
 interface CcStartingState {
