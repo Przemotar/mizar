@@ -837,6 +837,9 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
     expect(d?.tabs, "/sandbox's tabs").toEqual({ titles: ["Mode", "Overrides", "Config"], current: 0 });
     expect(d?.options.map((o) => o.label)).toEqual(["Sandbox commands, with auto-allow", "Sandbox commands, with regular permissions", "No sandbox"]);
   },
+  "sandbox-mode-tabs-pane": (f) => {
+    expect(parseDialogTui(f.lines)?.tabs?.current, "/sandbox in a pane (▔ rule)").toBe(0);
+  },
   "sandbox-mode-list": (f) => {
     expect(parseDialogTui(f.lines)?.tabFocus, "/sandbox's list has the keys").toBe(false);
   },
@@ -852,6 +855,12 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
   "sandbox-config-on": (f) => {
     const d = parseDialogTui(f.lines.slice(-50), () => f.lines.slice(0, -50));
     expect(d?.tabs?.current, "/sandbox's Config read with the scrollback").toBe(2);
+  },
+  "sandbox-config-on-pane": (f) => {
+    expect(parseDialogTui(f.lines)?.tabs?.current, "/sandbox's Config, clipped at the screen's end").toBe(2);
+  },
+  "access-panel-pane": (f) => {
+    expect(parseDialogTui(f.lines)?.title, "/access in a pane (▔ rule)").toBe("Your programs");
   },
   "access-panel": (f) => {
     expect(parseDialogTui(f.lines)?.title).toBe("Your programs");

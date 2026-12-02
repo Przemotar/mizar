@@ -1216,5 +1216,248 @@
     ],
     "expect": "The conversation grows downwards while the turn runs; no frame where its height shrinks and grows back within a second, and no last row that comes and goes.",
     "cost": "S"
+  },
+  {
+    "id": "C55",
+    "area": "session",
+    "title": "/restart in a pane: Claude Code restarts and keeps the session; the pane keeps showing it and the next send",
+    "why": "B797 (cc-update 2.1.334, D0082): /restart is new ('Restart Claude Code and keep this session'; measured in a terminal: it answers 'Session resumed' in the same terminal). In a pane the process and its registry pid change under the pane; the pane must keep following the transcript (B483's process follow) and the next message must be answered there.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Reply with exactly the word BEFORE-RESTART."
+      },
+      {
+        "wait_for": "(^|\\n)BEFORE-RESTART\\s*(\\n|$)",
+        "timeout_s": 60,
+        "must": true
+      },
+      {
+        "send": "/restart"
+      },
+      {
+        "wait_ms": 8000,
+        "shot": "after-restart"
+      },
+      {
+        "send": "Reply with exactly the word AFTER-RESTART."
+      },
+      {
+        "wait_for": "(^|\\n)AFTER-RESTART\\s*(\\n|$)",
+        "timeout_s": 90,
+        "must": true
+      }
+    ],
+    "expect": "After /restart the pane says Claude Code restarted (its 'Session resumed' line, or a note) and keeps its history; the next message is answered in the same pane (AFTER-RESTART), with no 'session ended' and no second pane.",
+    "cost": "S"
+  },
+  {
+    "id": "C56",
+    "area": "cards",
+    "title": "/sandbox from its card: every tab, every choice, Close",
+    "why": "B797 (cc-update 2.1.334, D0082): /sandbox's card is driven through every case walked in Claude Code's own screen - the three tabs (Overrides and Config while the sandbox is off and on), the three modes, both overrides, the read-only Config, Close - each choice confirmed by Claude Code's own line.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "/sandbox"
+      },
+      {
+        "wait_for": "Sandbox commands, with auto-allow",
+        "timeout_s": 20,
+        "must": true,
+        "shot": "mode"
+      },
+      {
+        "click": "[data-testid=dialog-tui-tab][data-tab=\"Overrides\"]"
+      },
+      {
+        "wait_for": "Turn the sandbox on in the Mode tab",
+        "timeout_s": 10,
+        "must": true,
+        "shot": "overrides-off"
+      },
+      {
+        "click": "[data-testid=dialog-tui-tab][data-tab=\"Config\"]"
+      },
+      {
+        "wait_for": "Sandbox is not enabled",
+        "timeout_s": 10,
+        "must": true,
+        "shot": "config-off"
+      },
+      {
+        "click": "[data-testid=dialog-tui-tab][data-tab=\"Mode\"]"
+      },
+      {
+        "wait_for": "Sandbox commands, with regular permissions",
+        "timeout_s": 10,
+        "must": true
+      },
+      {
+        "click": "[data-testid=dialog-tui-option][data-label=\"Sandbox commands, with auto-allow\"]"
+      },
+      {
+        "wait_for": "Sandbox enabled with auto-allow",
+        "timeout_s": 15,
+        "must": true,
+        "shot": "auto-allow-done"
+      },
+      {
+        "send": "/sandbox"
+      },
+      {
+        "wait_for": "Sandbox commands, with auto-allow",
+        "timeout_s": 20,
+        "must": true
+      },
+      {
+        "click": "[data-testid=dialog-tui-tab][data-tab=\"Overrides\"]"
+      },
+      {
+        "wait_for": "Allow unsandboxed fallback",
+        "timeout_s": 10,
+        "must": true,
+        "shot": "overrides-on"
+      },
+      {
+        "click": "[data-testid=dialog-tui-option][data-label=\"Strict sandbox mode\"]"
+      },
+      {
+        "wait_for": "Strict sandbox mode - all commands",
+        "timeout_s": 15,
+        "must": true
+      },
+      {
+        "send": "/sandbox"
+      },
+      {
+        "wait_for": "Sandbox commands, with auto-allow",
+        "timeout_s": 20,
+        "must": true
+      },
+      {
+        "click": "[data-testid=dialog-tui-tab][data-tab=\"Overrides\"]"
+      },
+      {
+        "wait_for": "Allow unsandboxed fallback",
+        "timeout_s": 10,
+        "must": true
+      },
+      {
+        "click": "[data-testid=dialog-tui-option][data-label=\"Allow unsandboxed fallback\"]"
+      },
+      {
+        "wait_for": "Unsandboxed fallback allowed",
+        "timeout_s": 15,
+        "must": true
+      },
+      {
+        "send": "/sandbox"
+      },
+      {
+        "wait_for": "Sandbox commands, with auto-allow",
+        "timeout_s": 20,
+        "must": true
+      },
+      {
+        "click": "[data-testid=dialog-tui-tab][data-tab=\"Config\"]"
+      },
+      {
+        "wait_for": "Excluded commands",
+        "timeout_s": 10,
+        "must": true,
+        "shot": "config-on"
+      },
+      {
+        "click": "[data-testid=dialog-tui-close]"
+      },
+      {
+        "wait_ms": 2000,
+        "shot": "closed"
+      },
+      {
+        "send": "/sandbox"
+      },
+      {
+        "wait_for": "Sandbox commands, with regular permissions",
+        "timeout_s": 20,
+        "must": true
+      },
+      {
+        "click": "[data-testid=dialog-tui-option][data-label=\"Sandbox commands, with regular permissions\"]"
+      },
+      {
+        "wait_for": "Sandbox enabled with regular bash permissions",
+        "timeout_s": 15,
+        "must": true
+      },
+      {
+        "send": "/sandbox"
+      },
+      {
+        "wait_for": "No sandbox",
+        "timeout_s": 20,
+        "must": true
+      },
+      {
+        "click": "[data-testid=dialog-tui-option][data-label=\"No sandbox\"]"
+      },
+      {
+        "wait_for": "Sandbox disabled",
+        "timeout_s": 15,
+        "must": true,
+        "shot": "disabled"
+      }
+    ],
+    "expect": "Each tab click shows that tab's content; each choice closes the card and Claude Code's line confirms it (auto-allow, Strict, fallback, regular permissions, disabled); Config with the sandbox on lists Excluded commands and the read/write rules; Close closes the card with no line. The case's folder only is changed (its project settings).",
+    "cost": "S"
+  },
+  {
+    "id": "C57",
+    "area": "cards",
+    "title": "/access from its card: the panel's rows, Close, and no turn left open",
+    "why": "B797 (cc-update 2.1.334, D0082): /access is an info panel ('Your programs', Esc to close). The card shows its rows and Close sends Esc; the command opens no model turn (it is on the panel commands' list), so the next message goes at once. /tasks (B727's info panel) rides along: in a pane the rule above a panel is ▔, which the panel reader did not know before this case.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "/access"
+      },
+      {
+        "wait_for": "No programs to show|Your programs",
+        "timeout_s": 20,
+        "must": true,
+        "shot": "panel"
+      },
+      {
+        "click": "[data-testid=dialog-tui-close]"
+      },
+      {
+        "wait_ms": 1500,
+        "shot": "closed"
+      },
+      {
+        "send": "/tasks"
+      },
+      {
+        "wait_ms": 3000,
+        "shot": "tasks"
+      },
+      {
+        "click": "[data-testid=dialog-tui-close]"
+      },
+      {
+        "wait_ms": 1500
+      },
+      {
+        "send": "Reply with exactly the word ACCESS-DONE."
+      },
+      {
+        "wait_for": "(^|\\n)ACCESS-DONE\\s*(\\n|$)",
+        "timeout_s": 60,
+        "must": true
+      }
+    ],
+    "expect": "The card titled 'Your programs' with its rows and Close; after Close no card, no spinner; the next message is answered at once.",
+    "cost": "S"
   }
 ]

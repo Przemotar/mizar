@@ -51,4 +51,8 @@ pub const CC_SLASH_LISTS: &[(&str, &str)] = &[
         "2.1.332",
         include_str!("../../src/generated/cc-slash-commands.2.1.332.json"),
     ),
+    (
+        "2.1.334",
+        include_str!("../../src/generated/cc-slash-commands.2.1.334.json"),
+    ),
 ];

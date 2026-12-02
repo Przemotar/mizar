@@ -27,7 +27,7 @@ import type { RenderedMessage } from "@/lib/claude-session";
 // B726 (report 2026-11-30-2255, 2.1.332): `/chrome` opens its own dialog (Status / Extension / By
 // default, then Manage permissions / Reconnect extension / Turn on by default, Esc to close) and writes
 // nothing to the transcript while it is up; the pane mirrors it as a card (lib/pty-dialog-tui.ts).
-export const FULLSCREEN_TUI_COMMANDS: ReadonlySet<string> = new Set(["usage", "cost", "plugin", "plugins", "chrome", "tasks", "workflows", "mobile", "ide", "passes", "usage-credits", "privacy-settings", "rewind", "add-dir", "autocompact", "theme", "bug", "import", "auto-mode-setup", "artifacts"]);
+export const FULLSCREEN_TUI_COMMANDS: ReadonlySet<string> = new Set(["usage", "cost", "plugin", "plugins", "chrome", "tasks", "workflows", "mobile", "ide", "passes", "usage-credits", "privacy-settings", "rewind", "add-dir", "autocompact", "theme", "bug", "import", "auto-mode-setup", "artifacts", "sandbox", "access"]);
 
 /**
  * `true` when this command takes over the whole terminal.
@@ -113,6 +113,11 @@ export const CARD_BACKED_TUI_COMMANDS: ReadonlySet<string> = new Set([
   "auto-mode-setup",
   // B738 (2.1.332): the artifact browser (Attach, Copy URL).
   "artifacts",
+  // B797 (2.1.334, qa-run C56): /sandbox's tabbed panel (Mode, Overrides, Config) and /access's info
+  // panel. Sent as a message, /sandbox opened a turn nothing ended (a spinner over an idle Claude
+  // Code, the next command held "until this turn ends").
+  "sandbox",
+  "access",
 ]);
 
 /** `true` when the launcher mirrors this command's TUI as a card of its own. */

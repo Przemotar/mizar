@@ -1,0 +1,57 @@
+# surface: sandbox-config-on-pane
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, audit QA run (e2e/qa-run.mjs, case C56): /sandbox's Config tab with the sandbox on, in a Mizar pane at 200x50 - the panel is drawn from its top and its footer is below the screen (the probe's terminal showed the opposite: the top in the scrollback); paths anonymised
+# anchors: Excluded commands:
+# expect: a tabbed card with Config drawn, read only, its rows as drawn, no footer on screen
+---
+
+  ⎿  ✓ Unsandboxed fallback allowed - commands can run outside sandbox when necessary
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Sandbox  Mode   Overrides   Config
+
+  Excluded commands:  none
+  Reads denied:       ~/.claude/seed-admin, ~/.claude/daemon, ~/.claude/file-history, /private/tmp/cc-daemon-501,
+                      ~/.claude/bridge-spawn, ~/.claude/remote/run, /private/tmp/claude-501/bash-edit-diff, /dev/tty[p-w]*, ~/.claude/ide,
+                      ~/Library/Application Support/mizar-audit, ~/Library/Application Support/mizar-audit/session-host,
+                      ~/.mizar-audit/live-profiling-port, ~/.mizar-audit/mod
+  Writes allowed:     /dev/stdout, /dev/stderr, /dev/null, /dev/tty, /dev/dtracehelper, /dev/autofs_nowait, /tmp/claude, /private/tmp/claude, ~/.npm/_logs,
+                      ~/.claude/debug, ., /private/tmp/claude-501/
+  Writes denied:      ~/.claude/settings.json, /work/demo/.claude/settings.json,
+                      /work/demo/.claude/settings.local.json, /tmp/claude-501/claude-settings-0000.json, /Library/Application
+                      Support/ClaudeCode/managed-settings.json, /Library/Application Support/ClaudeCode/managed-settings.d,
+                      /work/demo/.claude/skills, /work/demo/.claude/hooks,
+                      ~/.claude/local, /work/demo/.claude/.cc-writes, ~/.claude/.cc-writes,
+                      ~/.claude/jobs, ~/.claude/seed-admin, ~/.claude/daemon, ~/.claude/file-history, /tmp/cc-daemon-501,
+                      ~/.claude/bridge-spawn, ~/.claude/child-logs, ~/Library/Caches/claude-cli-nodejs, /private/tmp/claude-501/bash-edit-diff,
+                      ~/.claude/shell-snapshots, ~/.claude/session-env, ~/.claude/plugins, ~/.claude/hooks,
+                      ~/.claude/skills, ~/.claude/workflows, ~/.claude/commands, ~/.claude/agents, ~/.claude/routines,
+                      ~/.claude/rules, ~/.claude/output-styles, ~/.claude/scheduled_tasks.json, ~/.claude/launch.json,
+                      ~/.claude/CLAUDE.md, ~/.claude/projects, ~/.claude/daemon.json, ~/.claude/policy-limits.json,
+                      ~/.claude/policy-limits.json.signature.json, ~/.claude/policy-limits.json.signature-iat.json,
+                      ~/.claude/policy-limits.json.stamp.json, ~/.claude/backups, ~/.claude/loop.md, ~/.claude/cowork_plugins,
+                      ~/.claude/dev-mods, /private/tmp/claude-501/-work-demo/00000000-0000-4000-8000-000000000000/tasks,
+                      /private/tmp/claude-501/plugin-tool-staging, /private/tmp/claude-host-501, ~/.mizar-audit/mod, ~/.claude/mcp-skill-archives,
+                      ~/.claude/mcp-discovery-cache, ~/.claude/shares, ~/.claude/cache/model-catalog, ~/.claude/todos,
+                      ~/.claude/statsig, ~/.claude/logs, ~/.claude/access-audit, ~/.claude/remote-settings-helper-consent,
+                      ~/.claude/remote-settings-consent.json, ~/.claude/remote-settings.json, ~/.claude/remote-settings.json.signature.json,
+                      ~/.claude/remote-settings.json.signature-iat.json, ~/.claude/remote-settings.json.synced-at, ~/.claude/state,
+                      ~/.claude/ssh, ~/.local/share/claude, ~/.local/share/claude/versions, ~/.local/bin/claude,
+                      ~/.cache/claude/staging, ~/.claude.json, ~/.claude-staging-oauth.json, ~/.claude-local-oauth.json,
+                      ~/.claude-custom-oauth.json, ~/.claude/.config.json, ~/.claude/.credentials.json, ~/.claude/.device-keys.json,
+                      ~/.config/anthropic, ~/.claude/ide, /work/demo/.claude/launch.json,
+                      /work/demo/.claude/workflows, /work/demo/.claude/routines,
+                      /work/demo/.claude/output-styles,
+                      /work/demo/.claude/scheduled_tasks.json,
+                      /work/demo/.claude/loop.md, /work/demo/.mcp.json,
+                      /work/demo/.claude/commands, /work/demo/.claude/agents,
+                      /work/.claude/launch.json, /work/.claude/workflows,
+                      /work/.claude/routines, /work/.claude/output-styles,
+                      /work/.claude/scheduled_tasks.json, /work/.claude/loop.md,
+                      /work/.mcp.json, /work/.claude/skills,
+                      /work/.claude/commands, /work/.claude/agents,
+                      /work/.claude/hooks, /work/.claude/settings.json,
+                      /work/.claude/settings.local.json, /scratch/.claude/launch.json,
+                      /scratch/.claude/workflows, /scratch/.claude/routines,
+                      /scratch/.claude/output-styles, /scratch/.claude/scheduled_tasks.json,
+                      /scratch/.claude/loop.md, /scratch/.mcp.json,                                                    ↓

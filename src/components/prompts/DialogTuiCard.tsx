@@ -29,6 +29,7 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
               aria-selected={tabs.current === i}
               className="lc-auq-tab"
               data-testid="dialog-tui-tab"
+              data-tab={t}
               data-current={tabs.current === i ? "1" : "0"}
               disabled={tabs.current === null}
               onClick={() => tabs.current !== null && tabs.current !== i && onTab(i - tabs.current)}
@@ -57,7 +58,7 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
       {screen.options.length > 0 && <div className="lc-auq-options" data-axis={screen.axis} style={screen.axis === "horizontal" ? { display: "flex", flexDirection: "row", flexWrap: "wrap", gap: 6 } : undefined}>
         {screen.options.map((o) => {
           const row = (
-          <button key={o.pos} className="lc-auq-option" data-testid="dialog-tui-option" data-live={o.selected ? "1" : "0"} data-checked={o.checked === undefined ? undefined : o.checked ? "1" : "0"} onClick={() => onSelect(o.pos)} style={screen.axis === "horizontal" ? { width: "auto", flex: "0 0 auto" } : undefined}>
+          <button key={o.pos} className="lc-auq-option" data-testid="dialog-tui-option" data-label={o.label} data-live={o.selected ? "1" : "0"} data-checked={o.checked === undefined ? undefined : o.checked ? "1" : "0"} onClick={() => onSelect(o.pos)} style={screen.axis === "horizontal" ? { width: "auto", flex: "0 0 auto" } : undefined}>
             {/* B737: a Space-toggle row shows its box or its value; a click toggles it (Space) */}
             <span>
               {o.checked !== undefined && <span aria-hidden="true" style={{ marginRight: 8 }}>{o.checked ? "☑" : "☐"}</span>}

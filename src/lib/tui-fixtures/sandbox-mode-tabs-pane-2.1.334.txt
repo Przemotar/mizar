@@ -1,0 +1,57 @@
+# surface: sandbox-mode-tabs-pane
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, audit QA run (e2e/qa-run.mjs, case C56): /sandbox in a Mizar pane at 200x50, Claude Code's screen from the app's hidden emulator; the folder path anonymised. In a pane the rule above the panel is `▔` (the probe's classic renderer drew `─`)
+# anchors: ←/→ to switch
+# expect: the same card as sandbox-mode-tabs: the tabs, Mode drawn, three choices, No sandbox in force, the tab row with the keys
+---
+
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   ~/work/demo
+
+▎ Using Haiku 5.5 (from .claude/settings.json) · /model
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Sandbox  Mode   Overrides   Config
+
+      Sandbox commands, with auto-allow
+      Sandbox commands, with regular permissions
+  ❯ ✔ No sandbox
+
+  Auto-allow mode: Commands will try to run in the sandbox automatically, and attempts to run outside of the sandbox fallback to regular permissions. Explicit ask/deny rules are always respected.
+
+  Learn more: https://code.claude.com/docs/en/sandboxing
+
+  ↓ to navigate · ←/→ to switch · Esc to close

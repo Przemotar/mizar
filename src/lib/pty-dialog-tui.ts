@@ -77,16 +77,16 @@ const FOOTER_RE = /(?:↑\s*\/\s*↓|↑↓)\s*to\s+(?:navigate|move)\b.*\bEnter
 /** B728 (2.1.332): "Enter to copy link · Esc to close", "Enter to confirm · Esc to cancel" - no arrows. */
 const ENTER_FOOTER_RE = /^\s*Enter\s+to\s+([a-z][a-z ]*?)\s*·\s*Esc\s+to\s+\w+\s*$/i;
 const CARET_RE = /^(\s*)[>❯]\s+(\S.*)$/;
-const RULE_RE = /^[\s─━—_=–-]+$/;
+// B797 (qa-run C57, 2.1.334): in a Mizar pane Claude Code draws the rule above a panel as `▔` (the
+// probe's classic renderer drew `─`): /access, and the tabbed /sandbox, measured.
+const RULE_RE = /^[\s─━▔—_=–-]+$/;
 /** How far above its footer a dialog may start. */
 const MAX_ROWS = 40;
 
 /** The dialog on screen, or null when there is none (or it is a numbered menu: the AUQ reader's). */
 export function parseDialogTui(screen: string[], above?: () => string[]): DialogTuiScreen | null {
   const lines = rowsBelowComposer(screen).map((l) => stripQuoteBar(l ?? "").replace(/\s+$/, ""));
-  // B797: a panel with tabs first - its list footer has arrows and Enter too
-  const tabbed = tabbedPanel(lines, above);
-  if (tabbed) return tabbed;
+
   // B698: /login's screens are the login card's (its browser step ends with "Esc to cancel" under a
   // rule, which read as a B727 info panel and put the card away)
   if (parseLoginScreen(lines)) return null;
@@ -96,6 +96,10 @@ export function parseDialogTui(screen: string[], above?: () => string[]): Dialog
   // B737: a Space-toggle panel first - its footer has arrows and Enter too; B738 the artifact browser
   const toggled = togglePanel(lines) ?? artifactsPanel(lines);
   if (toggled) return toggled;
+  // B797: a panel with tabs - its list footer has arrows and Enter too (after B737 / B738's own shapes,
+  // which carry tab rows of their own)
+  const tabbed = tabbedPanel(lines, above);
+  if (tabbed) return tabbed;
   let foot = -1;
   for (let i = lines.length - 1; i >= 0; i--) {
     if (FOOTER_RE.test(lines[i]!)) {
@@ -407,6 +411,8 @@ export function dialogSelectPlan(delta: number, axis?: "horizontal"): AuqKeyStep
 // Enter closes the panel and leaves one line (`✓ Sandbox enabled …`); Esc closes it with none. A tab
 // taller than the screen (/sandbox's Config, ~140 rows) starts in the scrollback: `above` gives it.
 const TABBED_FOOTER_RE = /←\s*\/\s*→\s*to\s+switch\b.*\bEsc\s+to\s+close\s*$/i;
+/** The rule above the tab row: `─` in the classic renderer, `▔` in a pane (qa-run C56, as /plugin and /usage). */
+const TABBED_RULE_RE = /^[\s─━▔]+$/;
 const TAB_ROW_RE = /^\s{0,4}(\S+(?: \S+)*)((?:\s{2,}\S+(?: \S+)*){2,})\s*$/;
 const TABBED_OPTION_RE = /^ {2}([❯>]| ) ([✔✓]| ) (\S.*)$/;
 /** Which of /sandbox's tabs a screen shows, by what only that tab draws. */
@@ -418,10 +424,11 @@ const SANDBOX_TABS: Record<string, RegExp> = {
 
 function tabbedPanel(viewport: string[], above?: () => string[]): DialogTuiScreen | null {
   const foot = lastContentRow(viewport);
-  if (foot < 0 || !TABBED_FOOTER_RE.test(viewport[foot]!)) return null;
+  if (foot < 0) return null;
+  if (!TABBED_FOOTER_RE.test(viewport[foot]!)) return clippedTabbedPanel(viewport, foot);
   const findHeader = (rows: string[], end: number): number => {
     for (let i = end - 1; i >= 1; i--) {
-      if (RULE_RE.test(rows[i - 1]!) && rows[i - 1]!.trim().length >= 8 && TAB_ROW_RE.test(rows[i]!)) return i;
+      if (TABBED_RULE_RE.test(rows[i - 1]!) && rows[i - 1]!.trim().length >= 8 && TAB_ROW_RE.test(rows[i]!)) return i;
     }
     return -1;
   };
@@ -469,6 +476,38 @@ function tabbedPanel(viewport: string[], above?: () => string[]): DialogTuiScree
     tabs: { titles, current: current >= 0 ? current : fallback >= 0 ? fallback : null },
     tabFocus: !/Enter\s+to\s+select/i.test(footer),
   };
+}
+
+/** B797 (qa-run C56, 2.1.334): in a pane a tab taller than the screen (/sandbox's Config with the sandbox
+ *  on) is drawn from its TOP and its footer falls below the screen: the rule, the tab row of one-word
+ *  tabs, rows to the screen's last row, no prompt box. Read as the same panel, its footer unknown; the
+ *  tab row has the keys (it does as a panel opens and after ←/→, the only ways to reach such a tab). */
+function clippedTabbedPanel(lines: string[], last: number): DialogTuiScreen | null {
+  if (last < lines.length - 2) return null; // it must run to the screen's end
+  for (let i = 1; i < last; i++) {
+    if (!(TABBED_RULE_RE.test(lines[i - 1]!) && lines[i - 1]!.trim().length >= 8)) continue;
+    const row = TAB_ROW_RE.exec(lines[i]!);
+    if (!row) continue;
+    const titles = row[2]!.trim().split(/\s{2,}/);
+    if (!/^[A-Z][a-z]+$/.test(row[1]!.trim()) || !titles.every((t) => /^[A-Z][a-z]{1,14}$/.test(t))) continue;
+    const body = lines.slice(i + 1, last + 1).filter((l) => l.trim() !== "");
+    // read only: no caret, no key line (a panel with choices or keys on screen is another reader's)
+    if (!body.length || body.some((l) => /[❯>]\s/.test(l.trimStart().slice(0, 2)) || /\bEsc\s+to\b|\bEnter\s+to\b/i.test(l))) return null;
+    const title = row[1]!.trim();
+    const shown = body.map((l) => l.trim());
+    const current = title === "Sandbox" ? titles.findIndex((t) => SANDBOX_TABS[t] && shown.some((x) => SANDBOX_TABS[t]!.test(x))) : -1;
+    const bi = Math.min(...body.map((l) => l.length - l.trimStart().length));
+    return {
+      title,
+      body: [...body.map((l) => l.slice(bi).trimEnd()), "…"],
+      after: [],
+      options: [],
+      footer: "",
+      tabs: { titles, current: current >= 0 ? current : null },
+      tabFocus: true,
+    };
+  }
+  return null;
 }
 
 /** B797: switch a tabbed panel's tab by `delta` (←/→). */

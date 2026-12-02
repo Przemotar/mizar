@@ -26,6 +26,12 @@ describe("B797 - /sandbox's tabs, each as Claude Code draws it", () => {
     expect(s?.after[0]).toMatch(/^Auto-allow mode: Commands will try to run in the sandbox/);
   });
 
+  it("in a Mizar pane (the rule above the panel is ▔): the same card", () => {
+    const s = parseDialogTui(screen("sandbox-mode-tabs-pane"));
+    expect(s?.tabs).toEqual({ titles: ["Mode", "Overrides", "Config"], current: 0 });
+    expect(labels(s)).toEqual(["  Sandbox commands, with auto-allow", "  Sandbox commands, with regular permissions", ">✔No sandbox"]);
+  });
+
   it("the list focused: Enter selects, the caret apart from the value in force", () => {
     const s = parseDialogTui(screen("sandbox-mode-list"));
     expect(s?.tabFocus).toBe(false);
@@ -66,6 +72,21 @@ describe("B797 - /sandbox's tabs, each as Claude Code draws it", () => {
   });
 });
 
+describe("B797 - /sandbox's Config in a pane, its footer below the screen", () => {
+  it("is the same tabbed card, read only, Config drawn", () => {
+    const s = parseDialogTui(screen("sandbox-config-on-pane"));
+    expect(s?.title).toBe("Sandbox");
+    expect(s?.tabs).toEqual({ titles: ["Mode", "Overrides", "Config"], current: 2 });
+    expect(s?.options).toEqual([]);
+    expect(s?.body[0]).toMatch(/^Excluded commands:\s+none$/);
+    expect(s?.tabFocus).toBe(true);
+  });
+  it("a screen whose last row is the prompt box is no clipped panel", () => {
+    const rows = screen("sandbox-config-on-pane");
+    expect(parseDialogTui([...rows.slice(0, -3), "─".repeat(60), "❯ ", "─".repeat(60)])).toBeNull();
+  });
+});
+
 describe("B797 - /sandbox's keys", () => {
   it("a choice from the tab row: ↓ into the list, the move, Enter - each a write of its own", () => {
     expect(dialogTabbedSelectPlan(-2, true)).toEqual([
@@ -83,6 +104,12 @@ describe("B797 - /sandbox's keys", () => {
 });
 
 describe("B797 - /access", () => {
+  it("in a Mizar pane (the rule above it is ▔): the same panel", () => {
+    const s = parseDialogTui(screen("access-panel-pane"));
+    expect(s?.title).toBe("Your programs");
+    expect(s?.body).toEqual(["No programs to show", "If you expected a program, ask your admin."]);
+  });
+
   it("is an info panel: its rows and Close", () => {
     const s = parseDialogTui(screen("access-panel"));
     expect(s?.title).toBe("Your programs");

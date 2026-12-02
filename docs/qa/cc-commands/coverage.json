@@ -1,8 +1,12 @@
 {
   "$comment": "B722 (run task 6, 2026-12-01): every command of Claude Code's / menu against what Mizar shows for it. how: mizar | card | dialog-card | question-card | transcript | line | model-turn | gap | unverified; a gap or an unverified row names its B line. Measured live on Claude Code 2.1.332 (cc-update drive, haiku, a throwaway folder); the menu itself is the 2.1.331 capture until cc-update records 2.1.332. scripts/__tests__/cc-command-coverage.b722.test.mjs holds it to the newest capture and to the code.",
-  "ccVersion": "2.1.332",
-  "menuCapture": "2.1.331",
+  "ccVersion": "2.1.334",
+  "menuCapture": "2.1.334",
   "commands": {
+    "access": {
+      "how": "dialog-card",
+      "note": "an info panel ('Your programs', Esc to close): the dialog card with no choices (B797, measured 2.1.334; an account in a program draws rows not reproduced here)"
+    },
     "add-dir": {
       "how": "dialog-card",
       "note": "the path field as the dialog card with its own field and Add (B729, measured 2.1.332)"
@@ -320,6 +324,10 @@
       "how": "transcript",
       "note": "answers with a <local-command-stdout> line the pane draws as a row; no 'no UI' note (B731, measured 2.1.332 with the transcript kept)"
     },
+    "restart": {
+      "how": "transcript",
+      "note": "Claude Code restarts in place and answers 'Session resumed'; the pane keeps its history and the next send (B797, qa-run C55, measured 2.1.334)"
+    },
     "resume": {
       "how": "mizar",
       "note": "Mizar's own UI (local-slash-command.ts)"
@@ -335,6 +343,10 @@
     "run-skill-generator": {
       "how": "model-turn",
       "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "sandbox": {
+      "how": "dialog-card",
+      "note": "the tabbed panel as the dialog card: Mode / Overrides / Config, each choice and Close driven from the card (B797, qa-run C56, measured 2.1.334)"
     },
     "schedule": {
       "how": "model-turn",
