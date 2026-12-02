@@ -113,10 +113,10 @@ mod tests {
     #[test]
     fn b772_percent_decoding_reads_what_encodeuricomponent_wrote() {
         assert_eq!(percent_decode("Faktura%20nr%201.pdf"), "Faktura nr 1.pdf");
-        assert_eq!(percent_decode("zd%C4%85%C5%BC.png"), "zdąż.png");
+        assert_eq!(percent_decode("caf%C3%A9%20%C3%BC.png"), "café ü.png");
         assert_eq!(percent_decode("50%"), "50%");
         assert_eq!(percent_decode("%zz%4"), "%zz%4");
-        assert_eq!(percent_decode("ą%"), "ą%");
+        assert_eq!(percent_decode("é%"), "é%");
     }
 
     #[test]
