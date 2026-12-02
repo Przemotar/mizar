@@ -1,0 +1,30 @@
+# surface: sandbox-mode-list
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (.claude/skills/cc-update/drive.mjs, sb3-mode-regular): a live Haiku session in a throwaway folder, every tab and row walked (D0082); paths anonymised
+# anchors: ←/→ to switch
+# expect: the Mode tab with the list focused (`↑/↓ … Enter to select`), the caret on No sandbox, ✔ on auto-allow
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /sandbox                                                                                                              
+  ⎿  ✓ Sandbox enabled with auto-allow for bash commands
+
+❯ /sandbox                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Sandbox  Mode   Overrides   Config
+
+    ✔ Sandbox commands, with auto-allow
+      Sandbox commands, with regular permissions
+  ❯   No sandbox
+
+  Auto-allow mode: Commands will try to run in the sandbox automatically, and attempts to run outside of the sandbox
+  fallback to regular permissions. Explicit ask/deny rules are always respected.
+
+  Learn more: https://code.claude.com/docs/en/sandboxing
+
+  ↑/↓ to navigate · ←/→ to switch · Enter to select · Esc to close

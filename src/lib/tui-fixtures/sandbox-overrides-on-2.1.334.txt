@@ -1,0 +1,32 @@
+# surface: sandbox-overrides-on
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (.claude/skills/cc-update/drive.mjs, sb3-overrides-1): a live Haiku session in a throwaway folder, every tab and row walked (D0082); paths anonymised
+# anchors: ←/→ to switch
+# expect: Overrides with the sandbox on: Allow unsandboxed fallback (✔, caret) and Strict sandbox mode, their explanations below
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /sandbox                                                                                                              
+  ⎿  ✓ Sandbox enabled with auto-allow for bash commands
+
+❯ /sandbox                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Sandbox  Mode   Overrides   Config
+
+  ❯ ✔ Allow unsandboxed fallback
+      Strict sandbox mode
+
+  Allow unsandboxed fallback: When a command fails due to sandbox restrictions, Claude can retry with
+  dangerouslyDisableSandbox to run outside the sandbox (falling back to default permissions).
+
+  Strict sandbox mode: All commands invoked by the model must run in the sandbox unless they are explicitly listed in
+  excludedCommands.
+
+  Learn more: https://code.claude.com/docs/en/sandboxing#configure-sandboxing
+
+  ↑/↓ to navigate · ←/→ to switch · Enter to select · Esc to close

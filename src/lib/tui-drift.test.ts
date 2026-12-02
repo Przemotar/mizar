@@ -52,6 +52,7 @@ import { extractLiveReply } from "./pty-reply";
 import { parseUsageLimitBanner } from "./cc-usage-limit";
 import { parsePluginTui } from "./pty-plugin-tui";
 import { parseUsageTui } from "./pty-usage-tui";
+import { parseDialogTui } from "./pty-dialog-tui";
 
 // T1770 F18 (worker s846): `new URL(import.meta.url).pathname` carries a leading slash on Windows
 // (`/C:/repo/...`), so every path built from it came out with a doubled drive letter and this file
@@ -822,6 +823,31 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
     const text = extractLiveReply(f.lines);
     expect(text, "the reply above a running tool was lost").toMatch(/^Publishing an Open-Source Desktop App: Plan/);
     expect(text).not.toMatch(/Running the 8-second|python3/);
+  },
+  // B797 — /sandbox's tabs and /access (cc-update 2.1.334, every tab and row walked, D0082)
+  "sandbox-mode-tabs": (f) => {
+    const d = parseDialogTui(f.lines);
+    expect(d?.tabs, "/sandbox's tabs").toEqual({ titles: ["Mode", "Overrides", "Config"], current: 0 });
+    expect(d?.options.map((o) => o.label)).toEqual(["Sandbox commands, with auto-allow", "Sandbox commands, with regular permissions", "No sandbox"]);
+  },
+  "sandbox-mode-list": (f) => {
+    expect(parseDialogTui(f.lines)?.tabFocus, "/sandbox's list has the keys").toBe(false);
+  },
+  "sandbox-overrides-off": (f) => {
+    expect(parseDialogTui(f.lines)?.tabs?.current).toBe(1);
+  },
+  "sandbox-overrides-on": (f) => {
+    expect(parseDialogTui(f.lines)?.options.map((o) => o.label)).toEqual(["Allow unsandboxed fallback", "Strict sandbox mode"]);
+  },
+  "sandbox-config-off": (f) => {
+    expect(parseDialogTui(f.lines)?.tabs?.current).toBe(2);
+  },
+  "sandbox-config-on": (f) => {
+    const d = parseDialogTui(f.lines.slice(-50), () => f.lines.slice(0, -50));
+    expect(d?.tabs?.current, "/sandbox's Config read with the scrollback").toBe(2);
+  },
+  "access-panel": (f) => {
+    expect(parseDialogTui(f.lines)?.title).toBe("Your programs");
   },
   // B792 — a tool whose name has a space (`Web Search(…)`) is a tool row, never the reply.
   "stream-reply-web-search-running": (f) => {

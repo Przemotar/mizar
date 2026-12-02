@@ -55,6 +55,9 @@ import {
 } from "@/lib/pty-repaint";
 import { createHeartbeatState, noteRepaint, beatOnStatusFrame } from "@/lib/pty-heartbeat";
 import { statusBeatKey, statusPublishChanged } from "@/lib/pty-status-key";
+// B797: a tabbed panel taller than the pane (/sandbox's Config, ~140 rows at 200 columns) starts in
+// the scrollback; read only when its footer is on screen and its tab row is not.
+const DIALOG_SCROLLBACK_ROWS = 200;
 // s839: the two per-pane rates the perf HUD reads; plain counters, as cheap with the HUD closed.
 import { notePtyBytes, noteParserTick, clearPaneCounters } from "@/lib/perf-counters";
 import { disposeTerminal } from "@/lib/xterm-dispose";
@@ -613,7 +616,7 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
           onUsageTuiRef.current?.(usageScreen);
         }
         // B726: a dialog with unnumbered choices - read last, when none of the screens above is up.
-        const dialogScreen = frameSettled && !feedbackScreen && !pluginScreen && !usageScreen ? visibleDialog(parseDialogTui(lines), isDriving(sessionId)) : null;
+        const dialogScreen = frameSettled && !feedbackScreen && !pluginScreen && !usageScreen ? visibleDialog(parseDialogTui(lines, () => rowsAbove(buf, DIALOG_SCROLLBACK_ROWS)), isDriving(sessionId)) : null;
         const dialogKey = dialogScreen ? JSON.stringify(dialogScreen) : null;
         if (frameSettled && dialogKey !== lastDialogKey.current) {
           lastDialogKey.current = dialogKey;

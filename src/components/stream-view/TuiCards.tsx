@@ -11,7 +11,7 @@ import { PluginTuiCard } from "../prompts/PluginTuiCard";
 import { UsageTuiCard } from "../prompts/UsageTuiCard";
 import { FeedbackTuiCard } from "../prompts/FeedbackTuiCard";
 import { DialogTuiCard } from "../prompts/DialogTuiCard";
-import { dialogClosePlan, dialogKeyAtPlan, dialogSelectPlan, dialogTogglePlan, dialogTypePlan, type DialogTuiScreen } from "@/lib/pty-dialog-tui";
+import { dialogClosePlan, dialogKeyAtPlan, dialogSelectPlan, dialogTabbedSelectPlan, dialogTabPlan, dialogTogglePlan, dialogTypePlan, type DialogTuiScreen } from "@/lib/pty-dialog-tui";
 import {
   feedbackSelectPlan,
   feedbackDiscardPlan,
@@ -340,8 +340,11 @@ export function buildTuiCards({
         // B737: on a Space-toggle panel a row with a box or a value toggles (Space); a bare row (Continue) takes Enter
         const o = dialogTui.options[pos];
         const toggles = dialogTui.toggle && o && (o.checked !== undefined || o.value !== undefined);
+        // B797: a tabbed panel (/sandbox) takes a ↓ into its list first while its tab row has the keys
+        if (dialogTui.tabs) return runFeedback(dialogTabbedSelectPlan(pos - dialogCaret, dialogTui.tabFocus === true), "dialog-tui-select");
         runFeedback(toggles ? dialogTogglePlan(pos - dialogCaret) : dialogSelectPlan(pos - dialogCaret, dialogTui.axis), "dialog-tui-select");
       }}
+      onTab={(delta) => runFeedback(dialogTabPlan(delta), "dialog-tui-tab")}
       onEnter={() => runFeedback(dialogSelectPlan(0), "dialog-tui-select")}
       onSubmitText={(text) => runFeedback(dialogTypePlan(text), "dialog-tui-text")}
       onCopyAt={(pos) => runFeedback(dialogKeyAtPlan(pos - dialogCaret, "c"), "dialog-tui-select")}

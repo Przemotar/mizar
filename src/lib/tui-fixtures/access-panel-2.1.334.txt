@@ -1,0 +1,21 @@
+# surface: access-panel
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (.claude/skills/cc-update/drive.mjs, access): a live Haiku session in a throwaway folder, every tab and row walked (D0082); paths anonymised
+# anchors: Esc to close
+# expect: /access on an account in no program: `Your programs`, `No programs to show`, `Esc to close` - an info panel
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /access                                                                                                               
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Your programs
+
+  No programs to show
+  If you expected a program, ask your admin.
+
+  Esc to close

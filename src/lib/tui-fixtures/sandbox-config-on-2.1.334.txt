@@ -1,0 +1,159 @@
+# surface: sandbox-config-on
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (.claude/skills/cc-update/drive.mjs, sb4-config): a live Haiku session in a throwaway folder, every tab and row walked (D0082); paths anonymised
+# anchors: ←/→ to switch
+# expect: Config with the sandbox on (captured at 160 rows; at 50 its top is in the scrollback): Excluded commands, Reads denied, Writes allowed, Writes denied, read only
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /sandbox                                                                                                              
+  ⎿  ✓ Sandbox enabled with auto-allow for bash commands
+
+❯ /sandbox                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Sandbox  Mode   Overrides   Config 
+
+  Excluded commands:  none
+  Reads denied:       ~/.claude/seed-admin, ~/.claude/daemon,
+                      ~/.claude/file-history, /private/tmp/cc-daemon-501,
+                      ~/.claude/bridge-spawn, ~/.claude/remote/run,
+                      /private/tmp/claude-501/bash-edit-diff, /dev/tty[p-w]*, ~/.claude/ide
+  Writes allowed:     /dev/stdout, /dev/stderr, /dev/null, /dev/tty, /dev/dtracehelper, /dev/autofs_nowait,
+                      /tmp/claude, /private/tmp/claude, ~/.npm/_logs, ~/.claude/debug,
+                      ., /private/tmp/claude-501/
+  Writes denied:      ~/.claude/settings.json,
+                      /tmp/demo/.claude/settings.json,
+                      /tmp/demo/.claude/settings.local.
+                      json, /tmp/claude-501/claude-settings-0000.json, /Library/Application
+                      Support/ClaudeCode/managed-settings.json, /Library/Application
+                      Support/ClaudeCode/managed-settings.d,
+                      /tmp/demo/.claude/skills,
+                      /tmp/demo/.claude/hooks,
+                      ~/.claude/local,
+                      /tmp/demo/.claude/.cc-writes,
+                      ~/.claude/.cc-writes, ~/.claude/jobs,
+                      ~/.claude/seed-admin, ~/.claude/daemon,
+                      ~/.claude/file-history, /tmp/cc-daemon-501,
+                      ~/.claude/bridge-spawn, ~/.claude/child-logs,
+                      ~/Library/Caches/claude-cli-nodejs, /private/tmp/claude-501/bash-edit-diff,
+                      ~/.claude/shell-snapshots, ~/.claude/session-env,
+                      ~/.claude/plugins, ~/.claude/hooks,
+                      ~/.claude/skills, ~/.claude/workflows,
+                      ~/.claude/commands, ~/.claude/agents,
+                      ~/.claude/routines, ~/.claude/rules,
+                      ~/.claude/output-styles, ~/.claude/scheduled_tasks.json,
+                      ~/.claude/launch.json, ~/.claude/CLAUDE.md,
+                      ~/.claude/projects, ~/.claude/daemon.json,
+                      ~/.claude/policy-limits.json,
+                      ~/.claude/policy-limits.json.signature.json,
+                      ~/.claude/policy-limits.json.signature-iat.json,
+                      ~/.claude/policy-limits.json.stamp.json, ~/.claude/backups,
+                      ~/.claude/loop.md, ~/.claude/cowork_plugins,
+                      ~/.claude/dev-mods, /private/tmp/claude-501/-tmp-demo
+                      -/00000000-0000-4000-8000-000000000000/tasks,
+                      /private/tmp/claude-501/plugin-tool-staging, /private/tmp/claude-host-501,
+                      ~/.claude/mcp-skill-archives, ~/.claude/mcp-discovery-cache,
+                      ~/.claude/shares, ~/.claude/cache/model-catalog,
+                      ~/.claude/todos, ~/.claude/statsig,
+                      ~/.claude/logs, ~/.claude/access-audit,
+                      ~/.claude/remote-settings-helper-consent,
+                      ~/.claude/remote-settings-consent.json,
+                      ~/.claude/remote-settings.json,
+                      ~/.claude/remote-settings.json.signature.json,
+                      ~/.claude/remote-settings.json.signature-iat.json,
+                      ~/.claude/remote-settings.json.synced-at, ~/.claude/state,
+                      ~/.claude/ssh, ~/.local/share/claude,
+                      ~/.local/share/claude/versions, ~/.local/bin/claude,
+                      ~/.cache/claude/staging, ~/.claude.json,
+                      ~/.claude-staging-oauth.json, ~/.claude-local-oauth.json,
+                      ~/.claude-custom-oauth.json, ~/.claude/.config.json,
+                      ~/.claude/.credentials.json, ~/.claude/.device-keys.json,
+                      ~/.config/anthropic, ~/.claude/ide,
+                      /tmp/demo/.claude/launch.json,
+                      /tmp/demo/.claude/workflows,
+                      /tmp/demo/.claude/routines,
+                      /tmp/demo/.claude/output-styles,
+                      /tmp/demo/.claude/scheduled_tasks
+                      .json, /tmp/demo/.claude/loop.md,
+                      /tmp/demo/.mcp.json,
+                      /tmp/demo/.claude/commands,
+                      /tmp/demo/.claude/agents,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo,
+                      /tmp/demo, /tmp/demo,
+                      /tmp/demo, /tmp/demo,
+                      /tmp/demo, /tmp/demo,
+                      /tmp/demo, /tmp/demo,
+                      /tmp/demo, /tmp/demo,
+                      /tmp/demo, /tmp/demo,
+                      /tmp/demo, /tmp/demo,
+                      /tmp/demo, /tmp/demo,
+                      /tmp/demo, /tmp/demo,
+                      /tmp/demo, /tmp/demo,
+                      /tmp/demo, /tmp/demo,
+                      /tmp/demo, /tmp/demo,
+                      /tmp/demo, /tmp/demo,
+                      /private/var/.claude/launch.json, /private/var/.claude/workflows, /private/var/.claude/routines,
+                      /private/var/.claude/output-styles, /private/var/.claude/scheduled_tasks.json,
+                      /private/var/.claude/loop.md, /private/var/.mcp.json, /private/var/.claude/skills,
+                      /private/var/.claude/commands, /private/var/.claude/agents, /private/var/.claude/hooks,
+                      /private/var/.claude/settings.json, /private/var/.claude/settings.local.json,
+                      /private/.claude/launch.json, /private/.claude/workflows, /private/.claude/routines,
+                      /private/.claude/output-styles, /private/.claude/scheduled_tasks.json, /private/.claude/loop.md,
+                      /private/.mcp.json, /private/.claude/skills, /private/.claude/commands,
+                      /private/.claude/agents, /private/.claude/hooks, /private/.claude/settings.json,
+                      /private/.claude/settings.local.json, /.claude/launch.json, /.claude/workflows,
+                      /.claude/routines, /.claude/output-styles, /.claude/scheduled_tasks.json, /.claude/loop.md,
+                      /.mcp.json, /.claude/skills, /.claude/commands, /.claude/agents, /.claude/hooks,
+                      /.claude/settings.json, /.claude/settings.local.json, ~/.mcp.json,
+                      ~/.claude/settings.local.json, /Users/.mcp.json,
+                      /tmp/demo/HEAD,
+                      /tmp/demo/objects,
+                      /tmp/demo/refs,
+                      /tmp/demo/.git,
+                      /tmp/demo/**/.[gG][iI][tT]/[cC][o
+                      O][nN][fF][iI][gG].[lL][oO][cC][kK], /tmp/demo
+                      -probe-FD5SOV/**/.[gG][iI][tT]/[cC][oO][nN][fF][iI][gG].[lL][oO][cC]K,
+                      /tmp/demo/**/.[gG][iI][tT]/[cC][o
+                      O][nN]ﬁ[gG].[lL][oO][cC][kK], /tmp/demo
+                      FD5SOV/**/.[gG][iI][tT]/[cC][oO][nN]ﬁ[gG].[lL][oO][cC]K, /tmp/demo
+                      yw5_k7kgc0000gn/T/demo/**/.[gG][iI][tT]/[cC][oO][nN][fF]ı[gG].[lL][oO][cC][kK],
+                      /tmp/demo/**/.[gG][iI][tT]/[cC][o
+                      O][nN][fF]ı[gG].[lL][oO][cC]K, ~/.[gG][iI][tT][cC][oO][nN][fF][iI][gG],
+                      ~/.[gG][iI][tT][cC][oO][nN]ﬁ[gG],
+                      ~/.[gG][iI][tT][cC][oO][nN][fF][iI][gG].[lL][oO][cC][kK],
+                      ~/.config/[gG][iI][tT], ~/.config/[gG][iI][tT].[lL][oO][cC][kK],
+                      ~/.gitconfig, ~/.config/git, ~/.ssh,
+                      ~/.claude/remote, /private/tmp/claude-501/claude-settings-0000.json,
+                      /private/tmp/cc-daemon-501, ~/.local/share/claude/versions/2.1.334
+
+  ←/→ to switch · Esc to close

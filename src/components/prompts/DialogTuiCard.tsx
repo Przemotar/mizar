@@ -4,7 +4,8 @@
 import { useState } from "react";
 import type { DialogTuiScreen } from "@/lib/pty-dialog-tui";
 
-export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyAt, onClose }: { screen: DialogTuiScreen; onSelect: (pos: number) => void; onEnter: () => void; onSubmitText: (text: string) => void; onCopyAt?: (pos: number) => void; onClose: () => void }) {
+export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyAt, onTab, onClose }: { screen: DialogTuiScreen; onSelect: (pos: number) => void; onEnter: () => void; onSubmitText: (text: string) => void; onCopyAt?: (pos: number) => void; onTab?: (delta: number) => void; onClose: () => void }) {
+  const tabs = screen.tabs;
   const [text, setText] = useState("");
   return (
     <div className="lc-auq" data-testid="dialog-tui-card">
@@ -12,6 +13,37 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
         <span className="lc-auq-dot" />
         <span>{screen.title}</span>
       </div>
+      {/* B797: a panel with tabs (/sandbox): each tab is Claude Code's ←/→ by its distance; where the
+          screen does not say which one is drawn, the arrows step one at a time */}
+      {tabs && onTab && (
+        <div className="lc-auq-tabs" data-testid="dialog-tui-tabs" role="tablist" style={{ display: "flex", gap: 6, padding: "0 12px 6px", flexWrap: "wrap", alignItems: "center" }}>
+          {tabs.current === null && (
+            <button className="lc-auq-btn" data-variant="ghost" data-testid="dialog-tui-tab-prev" onClick={() => onTab(-1)} title="Claude Code's ←" aria-label="Previous tab">
+              ‹
+            </button>
+          )}
+          {tabs.titles.map((t, i) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={tabs.current === i}
+              className="lc-auq-tab"
+              data-testid="dialog-tui-tab"
+              data-current={tabs.current === i ? "1" : "0"}
+              disabled={tabs.current === null}
+              onClick={() => tabs.current !== null && tabs.current !== i && onTab(i - tabs.current)}
+              title={tabs.current === null ? undefined : "Claude Code's ←/→"}
+            >
+              {t}
+            </button>
+          ))}
+          {tabs.current === null && (
+            <button className="lc-auq-btn" data-variant="ghost" data-testid="dialog-tui-tab-next" onClick={() => onTab(1)} title="Claude Code's →" aria-label="Next tab">
+              ›
+            </button>
+          )}
+        </div>
+      )}
       {screen.body.length > 0 && (
         <div
           className="lc-auq-body"
@@ -30,6 +62,8 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
             <span>
               {o.checked !== undefined && <span aria-hidden="true" style={{ marginRight: 8 }}>{o.checked ? "☑" : "☐"}</span>}
               {o.label}
+              {/* B797: the value in force (Claude Code's ✔) */}
+              {o.current && <span data-testid="dialog-tui-current" style={{ marginLeft: 10, color: "var(--fg-muted)" }}>✔ in use</span>}
               {o.value !== undefined && <span style={{ marginLeft: 10, color: "var(--fg-muted)" }}>{o.value}</span>}
               {o.detail && <span style={{ display: "block", fontSize: 11, color: "var(--fg-muted)", fontFamily: "var(--font-mono)" }}>{o.detail}</span>}
             </span>

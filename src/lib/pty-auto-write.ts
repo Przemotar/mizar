@@ -87,6 +87,8 @@ export const PTY_AUTO_WRITE_REASONS = [
   // B726: a CC dialog with unnumbered choices (/chrome and its kind) - a choice, and its Esc.
   "dialog-tui-select",
   "dialog-tui-close",
+  // B797: a tabbed panel's ←/→ (/sandbox's Mode, Overrides, Config).
+  "dialog-tui-tab",
   // B729: the text a dialog's field takes (/add-dir's path), then its Enter.
   "dialog-tui-text",
   // B147: the tray's Remove clears a message Claude Code never queued out of its input line (Ctrl+U).
@@ -126,6 +128,7 @@ export type PtyAutoWriteReason =
   | "feedback-tui-back"
   | "dialog-tui-select"
   | "dialog-tui-close"
+  | "dialog-tui-tab"
   | "dialog-tui-text"
   | "tray-remove"
   // B621: his Stop - a queue Claude Code handed back, or a send stranded in its input line, went to the box.

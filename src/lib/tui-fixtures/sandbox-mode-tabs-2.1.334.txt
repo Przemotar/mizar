@@ -1,0 +1,27 @@
+# surface: sandbox-mode-tabs
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (.claude/skills/cc-update/drive.mjs, sb-mode-0): a live Haiku session in a throwaway folder, every tab and row walked (D0082); paths anonymised
+# anchors: ←/→ to switch
+# expect: a fresh /sandbox: the tab row has the focus (`↓ to navigate · ←/→ to switch · Esc to close`), the Mode tab's three choices with ✔ on No sandbox; a card with the tabs, Mode current, three choices (No sandbox current), the focus on the tabs
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /sandbox                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Sandbox  Mode   Overrides   Config
+
+      Sandbox commands, with auto-allow
+      Sandbox commands, with regular permissions
+  ❯ ✔ No sandbox
+
+  Auto-allow mode: Commands will try to run in the sandbox automatically, and attempts to run outside of the sandbox 
+  fallback to regular permissions. Explicit ask/deny rules are always respected.
+
+  Learn more: https://code.claude.com/docs/en/sandboxing
+
+  ↓ to navigate · ←/→ to switch · Esc to close

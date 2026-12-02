@@ -1,0 +1,21 @@
+# surface: sandbox-overrides-off
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update one-off probe (.claude/skills/cc-update/drive.mjs, sb-overrides-0): a live Haiku session in a throwaway folder, every tab and row walked (D0082); paths anonymised
+# anchors: ←/→ to switch
+# expect: Overrides while the sandbox is off: no choices, `Turn the sandbox on in the Mode tab to set overrides`
+---
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /sandbox                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Sandbox  Mode   Overrides   Config
+
+  Sandbox is not enabled
+  Turn the sandbox on in the Mode tab to set overrides
+   
+  ←/→ to switch · Esc to close

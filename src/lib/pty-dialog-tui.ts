@@ -35,6 +35,8 @@ export interface DialogTuiOption {
   label: string;
   /** the row Claude Code's caret is on */
   selected: boolean;
+  /** B797: the value in force (a tabbed panel's ✔ row, /sandbox's mode) */
+  current?: boolean;
   /** B737: a Space-toggle row's box ([✔] / [ ]) */
   checked?: boolean;
   /** B737: a Space-toggle row's value as drawn ("on", "off", "Mixed") */
@@ -64,6 +66,11 @@ export interface DialogTuiScreen {
   /** B738: /artifacts' browser - each row has Attach (Enter) and Copy URL (c); deleting and renaming
    *  stay in Claude Code's own screen (they change the account). */
   artifacts?: boolean;
+  /** B797: a panel with tabs (`←/→ to switch`, /sandbox): their titles and which one is drawn (null
+   *  when the screen does not say) */
+  tabs?: { titles: string[]; current: number | null };
+  /** B797: the tab row has the keys (`↓ to navigate`): a choice takes a ↓ into the list first */
+  tabFocus?: boolean;
 }
 
 const FOOTER_RE = /(?:↑\s*\/\s*↓|↑↓)\s*to\s+(?:navigate|move)\b.*\bEnter\s+to\s+\w+.*\bEsc\s+to\s+\w+/i;
@@ -75,8 +82,11 @@ const RULE_RE = /^[\s─━—_=–-]+$/;
 const MAX_ROWS = 40;
 
 /** The dialog on screen, or null when there is none (or it is a numbered menu: the AUQ reader's). */
-export function parseDialogTui(screen: string[]): DialogTuiScreen | null {
+export function parseDialogTui(screen: string[], above?: () => string[]): DialogTuiScreen | null {
   const lines = rowsBelowComposer(screen).map((l) => stripQuoteBar(l ?? "").replace(/\s+$/, ""));
+  // B797: a panel with tabs first - its list footer has arrows and Enter too
+  const tabbed = tabbedPanel(lines, above);
+  if (tabbed) return tabbed;
   // B698: /login's screens are the login card's (its browser step ends with "Esc to cancel" under a
   // rule, which read as a B727 info panel and put the card away)
   if (parseLoginScreen(lines)) return null;
@@ -382,6 +392,96 @@ export function dialogSelectPlan(delta: number, axis?: "horizontal"): AuqKeyStep
   const steps: AuqKeyStep[] = [];
   const [fwd, back] = axis === "horizontal" ? ["\x1b[C", "\x1b[D"] : ["\x1b[B", "\x1b[A"];
   if (delta !== 0) steps.push({ keys: (delta > 0 ? fwd : back).repeat(Math.abs(delta)), delayMs: 0 });
+  steps.push({ keys: "\r", delayMs: steps.length ? 150 : 0 });
+  return steps;
+}
+
+// B797 (MEASURED on 2.1.334, every tab and row of /sandbox walked; fixtures sandbox-*-2.1.334): a
+// panel with tabs. Under a rule, the title and the tabs on one row (`Sandbox  Mode   Overrides
+// Config`, the drawn tab told only by colour); the choices at fixed columns - caret at 2, the ✔ of the
+// value in force at 4, the label at 6; explanations under them; the last row the footer:
+//   `↓ to navigate · ←/→ to switch · Esc to close`   the tab row has the keys (as the panel opens,
+//                                                     and after ←/→); the first ↓ only enters the list
+//   `↑/↓ to navigate · ←/→ to switch · Enter to select · Esc to close`   the list has them
+//   `←/→ to switch · Esc to close`                   a tab with nothing to choose
+// Enter closes the panel and leaves one line (`✓ Sandbox enabled …`); Esc closes it with none. A tab
+// taller than the screen (/sandbox's Config, ~140 rows) starts in the scrollback: `above` gives it.
+const TABBED_FOOTER_RE = /←\s*\/\s*→\s*to\s+switch\b.*\bEsc\s+to\s+close\s*$/i;
+const TAB_ROW_RE = /^\s{0,4}(\S+(?: \S+)*)((?:\s{2,}\S+(?: \S+)*){2,})\s*$/;
+const TABBED_OPTION_RE = /^ {2}([❯>]| ) ([✔✓]| ) (\S.*)$/;
+/** Which of /sandbox's tabs a screen shows, by what only that tab draws. */
+const SANDBOX_TABS: Record<string, RegExp> = {
+  Mode: /\bNo sandbox$|^Sandbox commands, with /,
+  Overrides: /unsandboxed fallback|^Strict sandbox mode|Turn the sandbox on in the Mode tab/,
+  Config: /^Excluded commands:|^Reads denied:|^Writes (?:allowed|denied):/,
+};
+
+function tabbedPanel(viewport: string[], above?: () => string[]): DialogTuiScreen | null {
+  const foot = lastContentRow(viewport);
+  if (foot < 0 || !TABBED_FOOTER_RE.test(viewport[foot]!)) return null;
+  const findHeader = (rows: string[], end: number): number => {
+    for (let i = end - 1; i >= 1; i--) {
+      if (RULE_RE.test(rows[i - 1]!) && rows[i - 1]!.trim().length >= 8 && TAB_ROW_RE.test(rows[i]!)) return i;
+    }
+    return -1;
+  };
+  let rows = viewport;
+  let end = foot;
+  let head = findHeader(rows, end);
+  if (head < 0 && above) {
+    const back = above().map((l) => stripQuoteBar(l ?? "").replace(/\s+$/, ""));
+    rows = [...back, ...viewport];
+    end = foot + back.length;
+    head = findHeader(rows, end);
+  }
+  if (head < 0) return null;
+  const tabRow = TAB_ROW_RE.exec(rows[head]!)!;
+  const title = tabRow[1]!.trim();
+  const titles = tabRow[2]!.trim().split(/\s{2,}/);
+  const block = rows.slice(head + 1, end);
+  const options: DialogTuiOption[] = [];
+  let firstOpt = -1;
+  let lastOpt = -1;
+  block.forEach((l, i) => {
+    const m = TABBED_OPTION_RE.exec(l);
+    if (!m || (lastOpt >= 0 && i !== lastOpt + 1)) return;
+    if (firstOpt < 0) firstOpt = i;
+    lastOpt = i;
+    options.push({ pos: options.length, label: m[3]!.trim(), selected: m[1] !== " ", current: m[2] !== " " });
+  });
+  const text = (from: number, to: number) => block.slice(from, to).filter((l) => l.trim() !== "");
+  const indent = (ls: string[]) => (ls.length ? Math.min(...ls.map((l) => l.length - l.trimStart().length)) : 0);
+  const before = options.length ? text(0, firstOpt) : text(0, block.length);
+  const after = options.length ? text(lastOpt + 1, block.length) : [];
+  const footer = rows[end]!.trim();
+  const shown = [...options.map((o) => o.label), ...before.map((l) => l.trim())];
+  const current = title === "Sandbox" ? titles.findIndex((t) => SANDBOX_TABS[t] && shown.some((s) => SANDBOX_TABS[t]!.test(s))) : -1;
+  // with nothing to tell the tabs apart (/sandbox's Config and Overrides while it is off), "Sandbox is
+  // not enabled" alone is Config's: Overrides says how to turn it on
+  const fallback = title === "Sandbox" && current < 0 && shown.length === 1 && /^Sandbox is not enabled$/.test(shown[0]!) ? titles.indexOf("Config") : -1;
+  const bi = indent(before);
+  return {
+    title,
+    body: before.map((l) => l.slice(bi).trimEnd()),
+    after: after.map((l) => l.trim()),
+    options,
+    footer,
+    tabs: { titles, current: current >= 0 ? current : fallback >= 0 ? fallback : null },
+    tabFocus: !/Enter\s+to\s+select/i.test(footer),
+  };
+}
+
+/** B797: switch a tabbed panel's tab by `delta` (←/→). */
+export function dialogTabPlan(delta: number): AuqKeyStep[] {
+  return delta === 0 ? [] : [{ keys: (delta > 0 ? "\x1b[C" : "\x1b[D").repeat(Math.abs(delta)), delayMs: 0 }];
+}
+
+/** B797: a tabbed panel's choice: ↓ into the list when the tab row has the keys (the caret then sits
+ *  on the row it showed), the caret moved, Enter. Separate writes, a repaint between them (s825). */
+export function dialogTabbedSelectPlan(delta: number, tabFocus: boolean): AuqKeyStep[] {
+  const steps: AuqKeyStep[] = [];
+  if (tabFocus) steps.push({ keys: "\x1b[B", delayMs: 0 });
+  if (delta !== 0) steps.push({ keys: (delta > 0 ? "\x1b[B" : "\x1b[A").repeat(Math.abs(delta)), delayMs: steps.length ? 150 : 0 });
   steps.push({ keys: "\r", delayMs: steps.length ? 150 : 0 });
   return steps;
 }
