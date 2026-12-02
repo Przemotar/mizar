@@ -14,6 +14,8 @@ const FIELD_CAP = 200_000;
 
 let file = null;
 let lines = [];
+/** B799: the session the buffered lines belong to. */
+let startedFor = null;
 let writing = Promise.resolve();
 
 async function where($) {
@@ -43,8 +45,14 @@ async function log($, ev, fields) {
 export const register = (on) => {
   // the session runs with the mod: its readers can be trusted for this session
   on("session.start", async ($, e, next) => {
-    file = null;
-    lines = [];
+    // B799 (2.1.334: a plugin's SessionStart can fire twice in one session): only a NEW session (a
+    // /clear's) starts its own file; a repeated start keeps the lines Mizar may not have read yet
+    const id = await $.session.id().catch(() => "unknown");
+    if (id !== startedFor) {
+      startedFor = id;
+      file = null;
+      lines = [];
+    }
     await log($, "session.start", { source: e.source });
     return next(e);
   });
