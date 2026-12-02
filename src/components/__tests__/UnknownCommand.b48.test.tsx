@@ -88,8 +88,12 @@ describe("B48 - a message that starts with an unknown /command", () => {
     expect(useMessageDeliveryStore.getState().stateOf("b-other")).toBe("pending");
   });
 
-  it("the bubble says it was not sent and where the text is", () => {
+  it("the bubble says what happened and where the text is", () => {
     render(<UserTextMessage text={TEXT} deliveryState="unknown-command" />);
-    expect(screen.getByTestId("delivery-unknown-command").textContent).toContain("the text is back in the input box");
+    const label = screen.getByTestId("delivery-unknown-command").textContent ?? "";
+    expect(label).toContain("the text is back in the input box");
+    // B787 (Mac QA, 2.1.334): the command reached Claude Code, which answered it - never "not sent"
+    expect(label).toContain("nothing ran");
+    expect(label).not.toMatch(/not sent/i);
   });
 });

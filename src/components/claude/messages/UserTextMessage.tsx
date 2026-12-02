@@ -266,11 +266,13 @@ export function UserTextMessage({ text, addMargin, timestamp, originLabel, deliv
         </div>
       )}
       {deliveryState === "unknown-command" && (
-        // B48: Claude Code read the leading `/word` as a command it does not have and sent nothing;
-        // like Claude Code, the text went back to the input box.
+        // B48: Claude Code read the leading `/word` as a command it does not have and did nothing with it;
+        // the text goes back to the input box. B787 (Mac QA, 2.1.334): it DID reach Claude Code, which
+        // answers `Unknown command` (and no longer puts the text back in its own line), so the bubble
+        // says what happened - nothing ran - not "not sent".
         <div
           data-testid="delivery-unknown-command"
-          title="The message starts with / and Claude Code has no command by that name, so it sent nothing. The text is back in the input box - remove or change the leading / and send it again."
+          title="The message starts with / and Claude Code has no command by that name: it answered Unknown command and did nothing else, nothing went to the model. The text is back in the input box - remove or change the leading / and send it again."
           style={{
             marginTop: 4,
             fontSize: 11,
@@ -280,7 +282,7 @@ export function UserTextMessage({ text, addMargin, timestamp, originLabel, deliv
             opacity: 0.9,
           }}
         >
-          not sent - unknown command, the text is back in the input box
+          unknown command - nothing ran, the text is back in the input box
         </div>
       )}
       {deliveryState === "refused" && (

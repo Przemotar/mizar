@@ -84,7 +84,8 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
 
 // B48 (owner report 2026-10-02 14:18): a message that began with `/` by accident. Claude Code
 // answers `Unknown command` and keeps the text; the pane now does the same - Claude Code's two rows,
-// the bubble "not sent", no spinner, and the text back in the input box. Both themes.
+// the bubble "unknown command - nothing ran" (B787: it reached Claude Code), no spinner, and the text
+// back in the input box. Both themes.
 const B48_TEXT = "/How does the fit stretch the image to the edges when I switch between two and three?";
 
 for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
