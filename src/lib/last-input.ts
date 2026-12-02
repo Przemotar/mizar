@@ -15,7 +15,12 @@ function listen(): void {
   window.addEventListener("pointerdown", note, { capture: true, passive: true });
 }
 
-/** Milliseconds since his last typing or press (Infinity before the first); starts listening. */
+// Listening starts when the app loads: started by the first caller instead, the first restored
+// history's later turn (B640 part 3 (2)) read no typing at all, because the keys he typed before
+// that history arrived went unheard, and mounted its list under his typing.
+listen();
+
+/** Milliseconds since his last typing or press (Infinity before the first). */
 export function msSinceInput(): number {
   listen();
   return performance.now() - lastInput;
