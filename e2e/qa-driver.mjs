@@ -281,6 +281,13 @@ export function splitSelectorList(sel) {
 
 /** `scope :text("Yes")` -> {css: "scope", text: "Yes"}; a plain selector has `text: null`. */
 export function parseTextPseudo(part) {
+  // B769 (the Mac QA run 2.12): qa-run's answer step uses Playwright's `:text-is("...")` (the whole
+  // text, exactly); it reached the driver as CSS and matched nothing.
+  const exact = /^(.*?)\s*:text-is\((["'])(.*)\2\)\s*$/s.exec(part);
+  if (exact) {
+    const esc = exact[3].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return { css: exact[1].trim() || "html", text: new RegExp(`^\\s*${esc}\\s*$`) };
+  }
   const m = /^(.*?)\s*:text\((["'])(.*)\2\)\s*$/s.exec(part);
   if (!m) return { css: part, text: null };
   return { css: m[1].trim() || "html", text: m[3] };
@@ -441,6 +448,14 @@ class UiLocator {
   async press(combo, opts = {}) {
     const { key, modifiers } = parsePwKey(combo);
     await this.#until(opts.timeout, (sel) => this.page.drv.key(key, modifiers, sel));
+  }
+  /** Playwright's locator.count, as far as the verbs tell: 0 when nothing resolves, else the
+   *  matches of the resolved selector (B769: qa-run's answer step called it; the Mac run died on it). */
+  async count() {
+    const sel = await this.resolve();
+    if (!sel) return 0;
+    const q = await this.page.drv.query(sel);
+    return q.ok ? (q.matches ?? 1) : 0;
   }
   async isVisible() {
     const sel = await this.resolve();
