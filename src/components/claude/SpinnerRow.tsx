@@ -136,12 +136,12 @@ export function SpinnerRow({ startedAt, inputTokens, outputTokens, effort, phase
   // rotating verb next to a real progress bar would be two instruments claiming the same fact, and
   // the rotating one is the invented half. No pulse, no shimmer — a bar that is moving already
   // says the session is alive (house style: no decorative motion once a real bar is moving).
+  // B801: before the early return below - a hook runs on every render
+  const { innerRef, minHeight } = useHeldHeight();
   if (compact) return <CompactProgressRow progress={compact} />;
   // Theme-aware: working = --accent (amber-600 in default dark), thinking =
   // --accent-hover (amber-500 gold). Both adapt to light / dark.
   const spinColor = isThinking ? "var(--fg-muted)" : "var(--fg-secondary)";
-  const { innerRef, minHeight } = useHeldHeight();
-
   return (
     <div
       data-testid="spinner-row"
