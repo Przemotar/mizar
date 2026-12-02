@@ -1,16 +1,13 @@
 import { useEffect, useState } from "react";
 import { statuslineGlobalGet, statuslineGlobalSet } from "@/lib/tauri";
 import { PRODUCT } from "@/lib/product";
+import { readLocalJson, writeLocalJson } from "@/lib/local-store";
 
 /** B770: "No thanks" is for good on this machine (Settings > Interface still has the switch). */
 export const USAGE_OFFER_DISMISSED_KEY = "mizar:usage-every-session-offer-dismissed";
 
 function dismissedForGood(): boolean {
-  try {
-    return window.localStorage.getItem(USAGE_OFFER_DISMISSED_KEY) === "1";
-  } catch {
-    return false;
-  }
+  return readLocalJson<boolean>(USAGE_OFFER_DISMISSED_KEY, false) === true;
 }
 
 /**
@@ -49,11 +46,7 @@ export function UsageEverySessionOffer({ figureMissing }: { figureMissing: boole
     }
   };
   const noThanks = () => {
-    try {
-      window.localStorage.setItem(USAGE_OFFER_DISMISSED_KEY, "1");
-    } catch {
-      /* no storage: hidden for this run only */
-    }
+    writeLocalJson(USAGE_OFFER_DISMISSED_KEY, true); // no storage: hidden for this run only
     setDismissed(true);
   };
 

@@ -60,7 +60,7 @@ describe("B770: the offer under the gauges", () => {
     await waitFor(() => expect(screen.getByTestId("usage-offer-popover").textContent).toMatch(/Could not turn it on/));
     fireEvent.click(screen.getByTestId("usage-offer-no"));
     expect(screen.queryByTestId("usage-offer")).toBeNull();
-    expect(window.localStorage.getItem(USAGE_OFFER_DISMISSED_KEY)).toBe("1");
+    expect(window.localStorage.getItem(USAGE_OFFER_DISMISSED_KEY)).toBe("true");
     cleanup();
     render(<UsageEverySessionOffer figureMissing />);
     expect(screen.queryByTestId("usage-offer")).toBeNull();
