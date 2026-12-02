@@ -910,7 +910,7 @@ mod b273_git_safety_tests {
     #[test]
     fn git_calls_turn_off_fsmonitor() {
         let cmd = crate::git_command();
-        assert_eq!(cmd.get_program(), "git");
+        assert_eq!(cmd.get_program(), crate::github_clone::git_program()); // B778: the resolved git
         let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
         assert_eq!(args, vec!["-c", "core.fsmonitor=false"]);
     }
