@@ -79,6 +79,19 @@ fn usable_tool(p: &Path) -> bool {
     p.is_file() && (!is_xcode_shim(p, cfg!(target_os = "macos")) || xcode_tools_present())
 }
 
+/// B778 (Mac code review 2.12): the program every launcher git call runs. `git_command` ran plain
+/// `git` from the app's own PATH - /usr/bin/git from Finder, the Xcode shim - so on a Mac without the
+/// Command Line Tools each status poll popped "install the developer tools". Resolved once: a real
+/// git, or on macOS a name that cannot spawn (the call fails as "git not found" and asks nothing).
+pub(crate) fn git_program() -> &'static str {
+    static GIT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    GIT.get_or_init(|| match resolve_tool("git") {
+        Some(p) => p.to_string_lossy().into_owned(),
+        None if cfg!(target_os = "macos") => "git-not-installed".into(),
+        None => "git".into(),
+    })
+}
+
 /// gh / git: on macOS / Linux the login shell's PATH first (Homebrew before /usr/bin - the app's
 /// own PATH from Finder is /usr/bin:/bin, where git is the Xcode shim), then the known places.
 pub(crate) fn resolve_tool(name: &str) -> Option<PathBuf> {

@@ -689,3 +689,19 @@ fn only_a_github_repository_reaches_git() {
     assert!(repo_of("/srv/work/alpha").is_err());
     assert!(repo_of("https://gitlab.com/acme/alpha-cli").is_err());
 }
+
+/// B778: the git every launcher call runs is a real one (here: the machine's), never the bare name
+/// a Finder start would resolve to the Xcode shim.
+#[test]
+fn b778_git_program_is_resolved_and_runs() {
+    let git = super::git_program();
+    if git == "git-not-installed" {
+        return; // a Mac without git: the name that cannot spawn is the point
+    }
+    assert!(std::path::Path::new(git).is_absolute() || cfg!(windows), "{git}");
+    let out = std::process::Command::new(git)
+        .arg("--version")
+        .output()
+        .expect("git runs");
+    assert!(out.status.success());
+}

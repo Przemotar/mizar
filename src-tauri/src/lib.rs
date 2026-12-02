@@ -174,7 +174,7 @@ pub(crate) const GIT_SAFE_ARGS: [&str; 2] = ["-c", "core.fsmonitor=false"];
 
 /// `git` with [`GIT_SAFE_ARGS`] first, windowless on Windows ([`silent_command`]).
 pub(crate) fn git_command() -> std::process::Command {
-    let mut cmd = silent_command("git");
+    let mut cmd = silent_command(github_clone::git_program()); // B778: never the Xcode shim alone
     cmd.args(GIT_SAFE_ARGS);
     cmd
 }
