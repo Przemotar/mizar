@@ -14,6 +14,8 @@ import { carriesFiles, fileUriListToPaths, routeFiles } from "@/lib/clipboard-fi
 import { webviewDropAvailable, webviewDropPaths } from "@/lib/webview-drop-paths";
 import { dropTargetAt, useFileDropOverStore } from "@/lib/app-shell/file-drop-over";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
+import { isMacPlatform } from "@/lib/platform-keys";
+import { stageDropped } from "@/lib/app-shell/stage-dropped";
 
 /** B295: how long a "left the window" dragleave waits for a dragover that says otherwise. */
 export const LEAVE_DEBOUNCE_MS = 80;
@@ -90,9 +92,16 @@ export function useFileDrop(): void {
           );
         }
       };
+      // B772: on the Mac a file from a guarded folder goes in as Mizar's copy, read through the
+      // drop's own File - taken now, the DataTransfer is emptied once this handler returns.
+      const dropped = Array.from(dt?.files ?? []).filter((f): f is File => typeof f?.name === "string");
+      const finish = (paths: string[]) => {
+        if (!isMacPlatform()) return attach(paths);
+        void stageDropped(paths, dropped).then(attach);
+      };
       const fromUriList = fileUriListToPaths(dt?.getData("text/uri-list") ?? "");
       if (fromUriList.length > 0) {
-        attach(fromUriList);
+        finish(fromUriList);
         return;
       }
       // R19: on Windows the drop's own `File`s go to the host through WebView2, which knows their
@@ -106,7 +115,7 @@ export function useFileDrop(): void {
         return;
       }
       void invoke<string[]>("clipboard_file_paths", { board: "drag" })
-        .then(attach)
+        .then(finish)
         .catch((err: unknown) => {
           // A chip with a basename is worse than no chip: it claims a file is attached that the
           // session cannot open. Say so instead.

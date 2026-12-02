@@ -653,6 +653,7 @@ pub fn run() {
             files::read_file_tail,
             files::write_file,
             files::save_clipboard_image,
+            files::drop_stage::stage_dropped_file,
             files::clipboard_file_paths,
             agents::open_agent_config,
             git_cmds::git_status_dir,

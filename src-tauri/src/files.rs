@@ -372,6 +372,9 @@ pub(crate) fn write_clipboard_image(bytes: Vec<u8>, mime: String) -> Result<Stri
     Ok(target.to_string_lossy().into_owned())
 }
 
+// B772: a dropped file from a guarded folder is copied before the session reads it.
+pub(crate) mod drop_stage;
+
 /// s839 - the ABSOLUTE paths of the files on a macOS pasteboard.
 ///
 /// A webview `File` has a name but no path in WKWebView, so paste/drop alone yields bare basenames

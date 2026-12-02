@@ -107,3 +107,8 @@ export async function readFileTail(path: string, maxBytes?: number): Promise<Fil
 export async function writeFile(agentId: string, subPath: string, contents: string): Promise<void> {
   return invoke("write_file", { agentId, subPath, contents });
 }
+
+/** B772: copy a dropped file's bytes into Mizar's drops folder; resolves to the copy's path. */
+export async function stageDroppedFile(bytes: Uint8Array, name: string): Promise<string> {
+  return invoke<string>("stage_dropped_file", bytes, { headers: { "x-file-name": encodeURIComponent(name) } });
+}

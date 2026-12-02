@@ -132,6 +132,34 @@ describe("B77 - a drop", () => {
   });
 });
 
+describe("B772 - on the Mac a file from Downloads goes in as Mizar's copy", () => {
+  it("THE CASE: the PDF from Downloads lands as the staged copy's path", async () => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const mocked = vi.mocked(invoke);
+    mocked.mockImplementation((async (cmd: string) =>
+      cmd === "stage_dropped_file" ? "/Users/p/.claude-launcher/drops/20261202-130000-project.pdf" : []) as never);
+    const platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    render(<Shell />);
+    const file = new File(["%PDF"], "project.pdf");
+    const ev = new Event("drop", { bubbles: true, cancelable: true }) as DragEvent;
+    Object.defineProperty(ev, "dataTransfer", {
+      value: {
+        types: ["Files", "text/uri-list"],
+        files: { length: 1, 0: file },
+        getData: (t: string) => (t === "text/uri-list" ? "file:///Users/p/Downloads/project.pdf" : ""),
+      },
+    });
+    await act(async () => {
+      window.dispatchEvent(ev);
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(mocked).toHaveBeenCalledWith("stage_dropped_file", expect.any(Uint8Array), { headers: { "x-file-name": "project.pdf" } });
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("/Users/p/.claude-launcher/drops/20261202-130000-project.pdf");
+    platform.mockRestore();
+    mocked.mockImplementation((async () => []) as never);
+  });
+});
+
 describe("B295 - the drop-over state", () => {
   it("a file drag over the second pane marks that composer only, and the drop lands there", () => {
     render(<TwoPanes />);
