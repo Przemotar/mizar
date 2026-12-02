@@ -72,7 +72,7 @@ export function AssistantBlock({
     // L15 point 8a (owner s845 09:38): the ANSWERED question is the decision the turn was made of,
     // so it renders expanded in a background pane too - never folded into a compact tool row. A
     // background pane is where he actually reads them: four panes, at most one of them focused.
-    if (isInlineTool(block.toolName) && (!isBackground || block.toolName === "AskUserQuestion")) {
+    if (isInlineTool(block.toolName) && (!isBackground || block.toolName === "AskUserQuestion" || block.toolName === "ExitPlanMode")) {
       return <ToolWidget block={block} />;
     }
     // Other standalone tools: the same quiet row a group step is.

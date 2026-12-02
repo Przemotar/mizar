@@ -190,6 +190,7 @@ const STATE_AREAS = [
   "89-b762-restore-frames",
   "89-b763-answer-frames",
   "89-b801-spinner-one-line",
+  "89-b786-plan",
   "94-b691-profiler",
   "89-b430-changes",
   "89-b395-group-header",

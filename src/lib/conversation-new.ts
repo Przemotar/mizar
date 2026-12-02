@@ -393,6 +393,8 @@ function doneTitle(block: ToolBlock): RowTitle {
     case "question":
       return { verb: "Question", name: "", full: "" };
     default: {
+      // B786: in Claude Code's words ("Entered plan mode"), not the tool's name
+      if (block.toolName === "EnterPlanMode") return { verb: "Entered plan mode", name: "", full: "" };
       const scheduled = scheduleTitle(block);
       if (scheduled) return scheduled;
       if (isMcpTool(block.toolName)) {

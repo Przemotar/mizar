@@ -13,6 +13,7 @@ import { GenericToolUI } from "./tools/GenericToolUI";
 import { SkillToolUI } from "./tools/SkillToolUI";
 import { InlineToolChip } from "./tools/InlineToolChip";
 import { AskUserQuestionToolUI } from "./tools/AskUserQuestionToolUI";
+import { PlanToolUI } from "./tools/PlanToolUI";
 import { toolDisplayName } from "@/lib/conversation-new";
 
 interface Props {
@@ -36,6 +37,8 @@ export function ToolWidget({ block }: Props) {
     case "ListAgents":        return <InlineToolChip toolName={toolName} {...props} />;
     // s836 pt.1: the question and the answer the operator gave, not a bare "Used AskUserQuestion".
     case "AskUserQuestion":   return <AskUserQuestionToolUI {...props} />;
+    // B786: the plan, whether he approved it, and where it was saved - as Claude Code shows it.
+    case "ExitPlanMode":      return <PlanToolUI {...props} />;
     // Default: any other name still renders gracefully. Nothing routes one here today (B264).
     // B314: an MCP tool by "<server> · <tool>", as its New-style row names it.
     default:                  return <GenericToolUI toolName={toolName} displayName={toolDisplayName(toolName)} {...props} />;

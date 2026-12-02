@@ -131,7 +131,8 @@ export function groupActions(messages: RenderedMessage[]): RenderUnit[] {
         // Only AskUserQuestion leaves the run (it becomes the Q&A card); every other tool, inline or
         // not, is a step of the card being built.
         // B184: a file sent to him (SendUserFile) is reply content, not a step: it leaves the run too
-        if (block.toolName === "AskUserQuestion" || block.toolName === SEND_USER_FILE) {
+        // B786: a plan (ExitPlanMode) is the decision of the turn, as a question is: it leaves the run
+        if (block.toolName === "AskUserQuestion" || block.toolName === SEND_USER_FILE || block.toolName === "ExitPlanMode") {
           const qExisting = cardBlockIdx.get(block.toolUseId);
           if (qExisting !== undefined) {
             units[qExisting] = { kind: "block", msgId: msg.id, block };

@@ -20,6 +20,8 @@ const INLINE_TOOLS: ReadonlySet<string> = new Set([
   "ToolSearch",
   "ListAgents",
   "SendMessage",
+  // B786: a plan he approved or turned down is the turn's content, not a step
+  "ExitPlanMode",
 ]);
 
 export function isInlineTool(toolName: string): boolean {

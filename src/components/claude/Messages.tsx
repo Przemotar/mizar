@@ -414,7 +414,7 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
       );
     }
     // T1838: a standalone action is a quiet row like a group step; the question card stays a card.
-    if (unit.kind === "block" && unit.block.type === "tool_use" && unit.block.toolName !== "AskUserQuestion") {
+    if (unit.kind === "block" && unit.block.type === "tool_use" && unit.block.toolName !== "AskUserQuestion" && unit.block.toolName !== "ExitPlanMode") {
       return (
         <div key={unitKey} style={{ paddingBottom: 4 }}>
           <NewActionRow block={unit.block} />
