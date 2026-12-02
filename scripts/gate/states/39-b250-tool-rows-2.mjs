@@ -16,7 +16,7 @@ import { step, spawnAndStream, settle } from "../harness.mjs";
 import { mustSee } from "../helpers.mjs";
 
 const fs = await import("node:fs");
-const PNG_A = fs.readFileSync(new URL("../../../screenshots/state-1-light.png", import.meta.url)).toString("base64");
+const PNG_A = fs.readFileSync(new URL("../../../screenshots/state-1-dark.png", import.meta.url)).toString("base64");
 const PNG_B = fs.readFileSync(new URL("../../../screenshots/state-2-dark.png", import.meta.url)).toString("base64");
 const img = (data) => [{ type: "image", source: { type: "base64", media_type: "image/png", data } }];
 const M = "claude-haiku-5-5";
