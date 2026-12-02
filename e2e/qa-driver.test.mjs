@@ -125,6 +125,8 @@ describe("the macOS twin", () => {
   it("opens a new instance in the background with the driver armed on its own port", () => {
     expect(macOpenArgs("/opt/A.app", 1447)).toEqual(["-g", "-n", "/opt/A.app", "--env", "LC_AUDIT_DRIVER=1", "--env", "LC_HOOK_PORT=1447", "--env", "CLAUDE_LAUNCHER_BACKGROUND_WINDOW=1"]);
     expect(macOpenArgs("/opt/A.app", 1447, { show: true })).toEqual(["-n", "/opt/A.app", "--env", "LC_AUDIT_DRIVER=1", "--env", "LC_HOOK_PORT=1447"]);
+    // B789: an isolated run's sessions read no user settings
+    expect(macOpenArgs("/opt/A.app", 1447, { isolate: true }).slice(-2)).toEqual(["--env", "LC_QA_SETTING_SOURCES=project,local"]);
   });
   it("reads one listening pid from lsof, refusing an ambiguous answer", () => {
     expect(parseLsofPid("4242\n")).toBe(4242);

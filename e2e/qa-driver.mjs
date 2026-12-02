@@ -154,7 +154,10 @@ export function mainCheckoutDir(launcherDir, runner = spawnSync) {
 }
 
 /** `open` arguments for the twin: a new instance, in the background unless `show`, driver armed. */
-export function macOpenArgs(app, port, { show = false } = {}) {
+/** B789: what an isolated run's sessions read - no user settings (the owner's hooks, his statusLine). */
+export const QA_SETTING_SOURCES = "project,local";
+
+export function macOpenArgs(app, port, { show = false, isolate = false } = {}) {
   return [
     ...(show ? [] : ["-g"]),
     "-n",
@@ -164,6 +167,8 @@ export function macOpenArgs(app, port, { show = false } = {}) {
     "--env",
     `LC_HOOK_PORT=${port}`,
     ...(show ? [] : ["--env", "CLAUDE_LAUNCHER_BACKGROUND_WINDOW=1"]),
+    // B789: the twin passes it to its sessions as --setting-sources (never the shipped Mizar)
+    ...(isolate ? ["--env", `LC_QA_SETTING_SOURCES=${QA_SETTING_SOURCES}`] : []),
   ];
 }
 

@@ -123,6 +123,24 @@ pub(crate) struct SpawnInputs {
     /// (Not `--add-dir`: MEASURED on 2.1.334 it asks at every start "Adding a new directory … No,
     /// exit / Yes, add it", with No under the caret.)
     pub drops_dir: Option<String>,
+    /// B789: the QA runner's isolation - `--setting-sources` for the audit twin's sessions only, so a
+    /// case runs without the owner's own hooks and settings (`qa_setting_sources`).
+    pub setting_sources: Option<String>,
+}
+
+/// B789: `LC_QA_SETTING_SOURCES` (set by e2e/qa-run.mjs when it starts the twin) as Claude Code's
+/// `--setting-sources`, never for the shipped Mizar, and only a list of user / project / local.
+pub(crate) fn qa_setting_sources(shipped: bool, value: Option<&str>) -> Option<String> {
+    let v = value?.trim();
+    if shipped
+        || v.is_empty()
+        || !v
+            .split(',')
+            .all(|s| matches!(s.trim(), "user" | "project" | "local"))
+    {
+        return None;
+    }
+    Some(v.to_string())
 }
 
 /// The exact spawn to perform: applied to `CommandBuilder` verbatim, in this order.
@@ -310,6 +328,10 @@ pub(super) fn claude_session_args(inputs: &SpawnInputs, args: &mut Vec<String>) 
     if let Some(dir) = &inputs.mod_dir {
         args.push("--plugin-dir".into());
         args.push(dir.clone());
+    }
+    if let Some(src) = &inputs.setting_sources {
+        args.push("--setting-sources".into());
+        args.push(src.clone());
     }
 }
 
@@ -572,6 +594,7 @@ mod spawn_builder_tests {
             mod_dir: None,
             resume_hint: None,
             drops_dir: None,
+            setting_sources: None,
         }
     }
 
@@ -958,6 +981,37 @@ mod spawn_builder_tests {
         });
         let v = settings_of(&locked);
         assert_eq!(v["permissions"]["disableBypassPermissionsMode"], "disable");
+    }
+
+    #[test]
+    fn b789_the_qa_runner_isolates_the_twin_only() {
+        assert_eq!(
+            super::qa_setting_sources(false, Some("project,local")).as_deref(),
+            Some("project,local")
+        );
+        assert_eq!(
+            super::qa_setting_sources(true, Some("project,local")),
+            None,
+            "never the shipped Mizar"
+        );
+        assert_eq!(super::qa_setting_sources(false, Some("project,--settings")), None);
+        assert_eq!(super::qa_setting_sources(false, None), None);
+        let plan = build_claude_spawn(&SpawnInputs {
+            setting_sources: Some("project,local".into()),
+            ..base()
+        });
+        let at = plan
+            .args
+            .iter()
+            .position(|a| a == "--setting-sources")
+            .expect("flag");
+        assert_eq!(plan.args[at + 1], "project,local");
+        let bg = super::background_start_args(&plan.args, false);
+        assert!(
+            bg.windows(2)
+                .any(|w| w[0] == "--setting-sources" && w[1] == "project,local"),
+            "kept in the background start"
+        );
     }
 
     #[test]

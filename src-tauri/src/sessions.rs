@@ -357,6 +357,11 @@ async fn spawn_session_pty(
             .map(|d| d.join(crate::files::drop_stage::STAGED_DIR))
             .filter(|d| std::fs::create_dir_all(d).is_ok())
             .map(|d| d.to_string_lossy().into_owned()),
+        // B789: the QA runner's isolation, the audit twin only
+        setting_sources: spawn_plan::qa_setting_sources(
+            crate::app_identity::is_shipped(),
+            std::env::var("LC_QA_SETTING_SOURCES").ok().as_deref(),
+        ),
     };
     let mut plan = build_claude_spawn(&inputs);
     // B518: true once the pane shows a session in Claude Code's background (`claude attach`).

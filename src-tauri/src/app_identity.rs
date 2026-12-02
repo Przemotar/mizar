@@ -85,6 +85,11 @@ fn current_identifier() -> &'static str {
     effective_identifier(IDENTIFIER, RUNTIME_IDENTIFIER.get().map(String::as_str))
 }
 
+/// B789: the shipped Mizar (not the audit twin or another identity).
+pub(crate) fn is_shipped() -> bool {
+    instance_suffix(current_identifier()).is_empty()
+}
+
 /// This identity's state directory: `~/.claude-launcher` for the shipped identity.
 pub(crate) fn state_dir() -> Option<PathBuf> {
     dirs::home_dir().map(|h| state_dir_in(&h, current_identifier()))

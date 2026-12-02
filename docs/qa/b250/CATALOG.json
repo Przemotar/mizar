@@ -737,11 +737,22 @@
   },
   {
     "id": "C47",
+    "real_settings": true,
     "area": "send",
     "title": "A pane closed with Keep running, opened again from Running in background, then a send",
-    "why": "B645 wake / B49 resume: a fresh claude attach to a running background session; the first send after it goes the echo path (B655, B656). Each message must reach Claude Code once (its transcript) and show one bubble. Part of the send set (his pick 2026-11-26, D0024).",
+    "why": "B645 wake / B49 resume: a fresh claude attach to a running background session; the first send after it goes the echo path (B655, B656). Each message must reach Claude Code once (its transcript) and show one bubble. Part of the send set (his pick 2026-11-26, D0024). B789: a first exchange and a restart first, so the folder's trust holds and the session is one in Claude Code's background (the first start in a fresh folder is a plain child, with no Keep running to offer).",
     "setup": "base",
     "steps": [
+      {
+        "send": "Reply with exactly one word: warm"
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "restart": true,
+        "settle_ms": 15000
+      },
       {
         "send": "Reply with exactly one word: alpha"
       },
@@ -749,7 +760,7 @@
         "wait_for": "· done \\d"
       },
       {
-        "click": ".lc-grid > .lc-pane [aria-label=\"Close session\"]"
+        "click": ".lc-grid > :nth-last-child(1 of .lc-pane) [aria-label=\"Close session\"]"
       },
       {
         "wait_ms": 1500
@@ -761,10 +772,7 @@
         "wait_ms": 5000
       },
       {
-        "click": "[data-testid=background-session-row]:has-text(\"Alpha\")"
-      },
-      {
-        "click": "[data-testid=background-session-row]:has-text(\"Alpha\") [data-testid=background-session-open]"
+        "click": "[data-testid$=\"-session-open\"]:text(\"C47\")"
       },
       {
         "wait_ms": 10000
@@ -1014,7 +1022,7 @@
         "wait_ms": 3000
       },
       {
-        "click": ".lc-grid > .lc-pane [aria-label=\"Close session\"]"
+        "click": ".lc-grid > :nth-last-child(1 of .lc-pane) [aria-label=\"Close session\"]"
       },
       {
         "wait_ms": 1500
@@ -1100,6 +1108,7 @@
   },
   {
     "id": "C52",
+    "real_settings": true,
     "area": "session",
     "title": "Mizar restarts while a turn runs: the re-attached pane shows what Claude Code wrote meanwhile, and the next send",
     "why": "B765 (reports 2026-12-02-0041, two panes): after a restart a re-attached pane stopped showing new records while Claude Code went on (its raw terminal showed a Bash call and an Edit). The tail opened the right file from its end; a mock restore draws live replies (gate 89-b765-restore-then-live), so the difference is a real background session re-attached across a real app restart. The first exchange gives the session a transcript and the first restart lets the folder's trust (answered in the first session) take effect, so the pane comes back as a session in Claude Code's background, the shape his panes have; the second restart lands while the Bash call runs (a foreground ping: 2.1.334 moves a bare sleep to the background itself).",

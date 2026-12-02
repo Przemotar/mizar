@@ -29,6 +29,10 @@
 //
 //   node e2e/qa-run.mjs --only C01 --port 1447 [--app "<path>/Mizar Audit.app"] [--dry]
 //
+// B789: the cases' sessions read no user settings (`--setting-sources project,local`: the owner's own
+// hooks named sessions and blocked a case's command); `--real-settings` keeps them, for the screen cases
+// cc-update runs on real settings on purpose.
+//
 // `--dry` (both platforms) starts the instance and drives only what spends nothing: each case's
 // sidebar row is found (by selector and by its text), photographed and read, a harmless Escape is
 // pressed, and the steps are listed as not driven. No session is opened, no model turn spent, and
@@ -61,6 +65,7 @@ import {
   bundleIdentifier,
   macOpenArgs,
   macStopTwin,
+  QA_SETTING_SOURCES,
   mainCheckoutDir,
   parseQaArgs,
   pidOnPort,
@@ -247,8 +252,13 @@ const readToken = async () => {
 };
 let browser = null;
 let page = null;
-/** B765: quits the audit instance and starts it again (macOS twin only); null where it cannot. */
+/** B765: quits the audit instance and starts it again (macOS twin only); null where it cannot.
+ *  B789: `restartTwin(isolate)` starts it in that mode (the cases' sessions with or without the
+ *  owner's own settings). */
 let restartTwin = null;
+/** B789: the mode the twin was started in; a case with `real_settings: true` needs it off (in an
+ *  isolated session the folder's trust is not kept, so no session reaches Claude Code's background). */
+let twinIsolated = !flag("real-settings");
 let stop = () => {};
 let VIEWPORT = null;
 if (ARGS.driver === "cdp") {
@@ -270,6 +280,8 @@ if (ARGS.driver === "cdp") {
       LC_AUDIT_DRIVER: "1",
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP} --disable-backgrounding-occluded-windows --disable-renderer-backgrounding`,
       WEBVIEW2_USER_DATA_FOLDER: join(process.env.TEMP ?? ".", `wv2-qa-${CDP}`),
+      // B789: the cases run without the owner's own hooks and settings (--real-settings keeps them)
+      ...(flag("real-settings") ? {} : { LC_QA_SETTING_SOURCES: QA_SETTING_SOURCES }),
     },
   });
   app.unref();
@@ -319,7 +331,7 @@ if (ARGS.driver === "cdp") {
     process.exit(2);
   }
   rmSync(tokenFile, { force: true });
-  const opened = spawnSync("open", macOpenArgs(APP, PORT, { show: flag("show") }), { encoding: "utf8" });
+  const opened = spawnSync("open", macOpenArgs(APP, PORT, { show: flag("show"), isolate: !flag("real-settings") }), { encoding: "utf8" });
   if (opened.status !== 0) {
     console.error(`qa-run: open failed (${opened.status}): ${(opened.stderr ?? "").trim()}`);
     process.exit(2);
@@ -372,13 +384,14 @@ if (ARGS.driver === "cdp") {
   });
   // B765: a `restart` step - the twin quits and starts again, as his Mizar does on a restart; the
   // case's session lives on in Claude Code's background and its pane re-attaches on the new start.
-  restartTwin = async () => {
+  restartTwin = async (isolate = twinIsolated) => {
     const was = pid;
+    twinIsolated = isolate;
     log(`  restart: ${JSON.stringify(macStopTwin(pid, APP))}`);
     for (let i = 0; i < 20 && twinPids(APP).length; i++) await sleep(500);
     rmSync(tokenFile, { force: true });
     token = null;
-    const again = spawnSync("open", macOpenArgs(APP, PORT, { show: flag("show") }), { encoding: "utf8" });
+    const again = spawnSync("open", macOpenArgs(APP, PORT, { show: flag("show"), isolate }), { encoding: "utf8" });
     if (again.status !== 0) throw new Error(`restart: open failed (${again.status}): ${(again.stderr ?? "").trim()}`);
     pid = null;
     for (let i = 0; i < 60 && !pid; i++) {
@@ -506,6 +519,13 @@ for (const c of cases) {
     results.push(res);
     writeFileSync(join(OUT, "results.json"), JSON.stringify(results, null, 2));
     continue;
+  }
+  // B789: a case that needs the owner's own settings (a session in Claude Code's background) runs on
+  // a twin started without the isolation, and the next isolated case gets it back
+  const wantIsolated = !flag("real-settings") && !c.real_settings;
+  if (restartTwin && wantIsolated !== twinIsolated) {
+    log(`  twin: ${wantIsolated ? "isolated" : "with the owner's settings"} for ${c.id}: ${await restartTwin(wantIsolated).catch((e) => `FAILED ${e.message}`)}`);
+    await sleep(4000);
   }
   try {
     const sel = `[data-agent-id="${agentId(c)}"]`;
