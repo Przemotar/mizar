@@ -124,7 +124,7 @@ for (const [how, theme, platform, width, height] of CASES) {
       if (worst > 4) throw new Error(`b480: while typing, the end went ${worst} px under the composer`);
       // B507 (report in chat 2026-11-09, B500's regression): cleared, the box is one line again -
       // the measure must not read the height it was held at
-      await p.keyboard.press("Control+A");
+      await p.keyboard.press("ControlOrMeta+A"); // Control+A on a Mac moves to the line start
       await p.keyboard.press("Backspace");
       await settle(p, 300);
       await p.keyboard.type("1. tak", { delay: 2 });
