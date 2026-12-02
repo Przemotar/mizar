@@ -240,16 +240,21 @@ pub(crate) fn run_shim(session_uuid: &str) {
 /// payload first, then the shim's id when it differs. A payload with no usable `session_id` keeps the
 /// shim's id alone. Pure.
 pub(crate) fn reading_ids(stdin_text: &str, shim_uuid: &str) -> Vec<String> {
-    let own = serde_json::from_str::<serde_json::Value>(stdin_text)
+    match payload_session_id(stdin_text) {
+        Some(id) if id != shim_uuid => vec![id, shim_uuid.to_string()],
+        _ => vec![shim_uuid.to_string()],
+    }
+}
+
+/// The session id Claude Code puts in its statusline JSON, when it is one a file may be named by
+/// (letters, digits, dashes; at most 64). Pure.
+pub(crate) fn payload_session_id(stdin_text: &str) -> Option<String> {
+    serde_json::from_str::<serde_json::Value>(stdin_text)
         .ok()
         .and_then(|v| v.get("session_id").and_then(|s| s.as_str()).map(str::to_string))
         .filter(|s| {
             !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
-        });
-    match own {
-        Some(id) if id != shim_uuid => vec![id, shim_uuid.to_string()],
-        _ => vec![shim_uuid.to_string()],
-    }
+        })
 }
 
 #[cfg(test)]

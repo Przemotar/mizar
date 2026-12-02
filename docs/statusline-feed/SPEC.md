@@ -77,6 +77,21 @@ for the limits.
    `[1m]` marker heuristic if the readings cover every spawned session's first reply; measured
    first, a separate backlog line.
 
+## Sessions Mizar did not start (B767, D0081, 2026-12-02)
+
+Claude Code's background sessions (and any terminal's) use the user's own statusLine, not the
+per-spawn shim, so with the token request gone (D0078) their usage reached no one. Settings >
+Interface "Usage from every session" (off by default; `statusline_global.rs`) puts Mizar in front
+of the user's statusLine command in Claude Code's user `settings.json`:
+`"<exe>" --statusline-global --echo | <the user's command>` (a command with its own `&`, `;`, `|`
+goes in parentheses). The step prints its stdin unchanged for the user's command, which draws the
+same line, and stores the reading under the session id Claude Code names, in the folder the feed
+reads. The shell Claude Code runs the line in joins the two: Mizar starts no process (B293). No
+statusLine of the user's: the step alone, printing nothing. Only the command's string is edited
+(byte for byte back on off); a copy of the file goes to `<state dir>/claude-settings.backup.json`
+before each write; a test build (the audit twin) refuses unless Claude Code's folder is isolated;
+at start, a step naming a program that is gone is pointed at the running Mizar.
+
 ## Verification
 
 - Rust: `cargo test --lib statusline_shim` - parse of the docs' sample payload (epoch `resets_at`,

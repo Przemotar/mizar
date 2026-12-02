@@ -23,7 +23,7 @@ import { useConversationStyleStore, type ActionGroupsMode } from "@/stores/conve
 import { useAgentsStore } from "@/stores/agentsStore";
 import { readSendDefault, writeSendDefault, type SendMode } from "@/lib/send-mode";
 import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";
-import { externalBypassGet, externalBypassSet, liveProfilingGet, liveProfilingSet, pathCommandGet, pathCommandSet, emptyProjectRoot, projectsRootGet, projectsRootSet, reportDir, windowFillGet, windowFillSet, type ProjectsRootInfo, type ReportDir } from "@/lib/tauri";
+import { externalBypassGet, externalBypassSet, liveProfilingGet, liveProfilingSet, pathCommandGet, pathCommandSet, statuslineGlobalGet, statuslineGlobalSet, emptyProjectRoot, projectsRootGet, projectsRootSet, reportDir, windowFillGet, windowFillSet, type ProjectsRootInfo, type ReportDir } from "@/lib/tauri";
 import { readRemoteControlDefault, saveRemoteControlDefault } from "@/lib/remote-control";
 import { hasSpace, readNewProjectsRoot, SPACE_WARNING, writeNewProjectsRoot } from "@/lib/new-projects-root";
 import { RECAP_AWAY_CHOICES, useUiPrefsStore } from "@/stores/uiPrefsStore";
@@ -471,6 +471,7 @@ function NewProjectsFolderSection() {
  *  WKWebView has no DevTools protocol port. Takes effect at the next start. */
 /** The backend switches, read lazily: a missing backend (a test, a browser) reads as "not known". */
 const PATH_COMMAND = { get: () => pathCommandGet(), set: (on: boolean) => pathCommandSet(on) };
+const USAGE_EVERY_SESSION = { get: () => statuslineGlobalGet(), set: (on: boolean) => statuslineGlobalSet(on) };
 const LIVE_PROFILING = { get: () => liveProfilingGet(), set: (on: boolean) => liveProfilingSet(on) };
 /** A switch whose state lives in the backend (live profiling, the mizar command): read once, set
  *  through the backend, its refusal shown under it. */
@@ -629,6 +630,12 @@ export function InterfaceSection() {
         description="Your 5-hour and 7-day Claude usage at the bottom of the sidebar, as Claude Code reports it in its status line. On by default."
         on={quotaGaugeOn}
         onToggle={() => setQuotaGaugeOn(!quotaGaugeOn)}
+      />
+      {/* B767 / D0081: sessions Mizar did not start report usage only to the user's own statusLine */}
+      <BackendToggleRow
+        label="Usage from every session"
+        description="Claude Code reports usage only to a status line command. Sessions Mizar did not start (in Claude Code's background, in other terminals) report to yours, so this puts Mizar in front of your statusLine in Claude Code's settings.json: your line looks as before. A copy of the file is kept first. Off by default; off puts your line back as it was."
+        {...USAGE_EVERY_SESSION}
       />
       <SpendReferenceRow />
       <ToggleRow

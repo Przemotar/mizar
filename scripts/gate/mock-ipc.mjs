@@ -308,6 +308,9 @@ export const MOCK = `
     // O0067: Settings > Interface "Add the mizar command to PATH" (window.__pathCommand)
     path_command_get: () => window.__pathCommand ?? false,
     path_command_set: (args) => { window.__pathCommand = Boolean(args?.on); return null; },
+    // B767: Settings > Interface "Usage from every session" (window.__statuslineGlobal)
+    statusline_global_get: () => window.__statuslineGlobal ?? false,
+    statusline_global_set: (args) => { window.__statuslineGlobal = Boolean(args?.on); return null; },
     // B392: "Show in Explorer / Finder" - the path the drawer handed over, for the state to read.
     reveal_in_file_manager: (args) => { (window.__mockRevealed ??= []).push(args?.path); return null; },
     read_file_base64: () => window.__mockFileBase64 ?? null,

@@ -158,6 +158,16 @@ export async function pathCommandSet(on: boolean): Promise<void> {
   return invoke("path_command_set", { on });
 }
 
+/** B767: is "Usage from every session" on (Mizar in front of the user's statusLine)? */
+export async function statuslineGlobalGet(): Promise<boolean> {
+  return invoke<boolean>("statusline_global_get");
+}
+
+/** B767: put Mizar in front of the user's statusLine, or take it out. Rejects with a readable reason. */
+export async function statuslineGlobalSet(on: boolean): Promise<void> {
+  return invoke("statusline_global_set", { on });
+}
+
 /** B642: the flight recorder's web view notes, one batch (a build without the recorder ignores it). */
 export async function flightNotes(notes: Array<Record<string, unknown>>): Promise<void> {
   return invoke<void>("flight_notes", { notes });

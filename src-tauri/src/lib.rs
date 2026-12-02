@@ -102,6 +102,7 @@ mod slash;
 mod spawn_policy; // B419 (4): no skipped permissions from outside without the setting; token deny rules.
 mod status_api; // B138: read-only session status for other local apps + mizar://focus/<slot>.
 mod statusline_feed; // B297: the readings the shim stores, parsed, listed and pushed to the UI.
+mod statusline_global; // B767 / D0081: usage from every session - Mizar in front of the user's statusLine (opt-in).
 mod statusline_shim; // T1775 (s847): the 5h/7d figures come from Claude Code's own statusline.
 pub mod subagent;
 pub mod subagent_context; // T1888 (s852): Debug usage + Context panel for a subagent.
@@ -294,6 +295,9 @@ pub fn run_statusline_shim(session_uuid: &str) {
     statusline_shim::run_shim(session_uuid);
 }
 
+/// B767: `<exe> --statusline-global [--echo]`, the step in front of the user's statusLine; true = it ran.
+pub use statusline_global::run_from_args as run_statusline_global;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(windows)]
@@ -426,7 +430,8 @@ pub fn run() {
             mizar_mod::start_watcher(app.handle().clone());
             // O0067: a mizar command written by a Mizar that moved names this one
             std::thread::spawn(path_command::refresh);
-            // B452: the spend rate counts every session on the machine (its transcripts' usage).
+            std::thread::spawn(statusline_global::refresh); // B767: a moved Mizar's step names this one
+                                                            // B452: the spend rate counts every session on the machine (its transcripts' usage).
             machine_usage::start(app.handle().clone());
             // B506: a frozen main thread is logged at once, with the threads' stacks on Windows.
             main_thread_watch::start(app.handle().clone(), tauri::Manager::path(app).app_log_dir().ok());
@@ -635,6 +640,8 @@ pub fn run() {
             cdp_switch::live_profiling_set,
             path_command::path_command_get,
             path_command::path_command_set,
+            statusline_global::statusline_global_get,
+            statusline_global::statusline_global_set,
             open_default::open_url,
             files::path_exists,
             files::preview_path_exists,

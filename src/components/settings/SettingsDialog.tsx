@@ -114,8 +114,8 @@ export function SettingsDialog({ open, onClose, initialTab }: Props) {
         </div>
         <footer className="lc-dialog-foot">
           <span>
-            Every change here applies immediately and lives in {PRODUCT} only; nothing here writes Claude
-            Code&apos;s own settings.
+            Every change here applies immediately and lives in {PRODUCT} only; Claude Code&apos;s own settings
+            change only while Usage from every session is on.
           </span>
         </footer>
       </div>

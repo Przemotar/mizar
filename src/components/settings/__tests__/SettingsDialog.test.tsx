@@ -61,11 +61,12 @@ describe("ordering — the operator's decision", () => {
 });
 
 describe("this app only", () => {
-  it("marks the launcher-only settings as this-app and claims no global writes", () => {
+  // B767: the one exception, named where the claim is made
+  it("marks the launcher-only settings as this-app and names the one switch that writes Claude Code's settings", () => {
     render(<SettingsDialog open onClose={() => {}} />);
     expect(screen.getAllByText(/this app/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/global · this machine/i)).toBeNull();
-    expect(document.body.textContent).toMatch(/nothing here writes Claude\s+Code.s own settings/);
+    expect(document.body.textContent).toMatch(/Claude Code.s own settings\s+change only while Usage from every session is on/);
   });
 });
 

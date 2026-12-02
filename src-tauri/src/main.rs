@@ -21,6 +21,11 @@ fn main() {
         claude_launcher_lib::run_statusline_shim(&session);
         return;
     }
+    // B767 / D0081: the step Mizar puts in front of the user's own statusLine (Settings > Interface
+    // "Usage from every session"): prints stdin for the user's command, stores the reading, exits.
+    if !link && claude_launcher_lib::run_statusline_global(&args) {
+        return;
+    }
     if args.iter().any(|a| a == "--version" || a == "-V") {
         println!(
             "claude-launcher {} (Tauri 2.10, T205 Phase 4A-4E + 4F Sub-1 MSYS sanitize + Plan Mode button)",

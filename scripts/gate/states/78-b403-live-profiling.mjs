@@ -3,10 +3,11 @@
 // DevTools port at the next start) and not on the Mac (WKWebView has none); the switch reads its
 // state from the backend and writes it back. Both themes.
 // O0067 (his pick 27.11): "Add the mizar command to PATH" on both, off by default, written back the same way.
+// B767 / D0081: "Usage from every session" (Mizar in front of the user's statusLine), the same.
 import { step, settle } from "../harness.mjs";
 
 // B697: a public build (the recorder not built in) shows "Record performance on this computer", off.
-const INIT = "window.__b403Profiling = false; window.__pathCommand = false; window.__mockRecording = { built_in: false, on: false };";
+const INIT = "window.__b403Profiling = false; window.__pathCommand = false; window.__statuslineGlobal = false; window.__mockRecording = { built_in: false, on: false };";
 
 for (const [theme, platform] of [["dark", "win"], ["light", "mac"]]) {
   await step(`403-live-profiling-${platform}-${theme}`, {
@@ -38,6 +39,11 @@ for (const [theme, platform] of [["dark", "win"], ["light", "mac"]]) {
       const mizar = await p.evaluate(() => window.__pathCommand);
       console.log(`    o0067 ${platform} ${theme}: before ${mizarBefore}, set ${mizar}`);
       if (mizarBefore !== "false" || mizar !== true) throw new Error(`o0067: the mizar switch is missing, not off by default, or did not write 'on' (${mizarBefore}, ${mizar})`);
+      const usageBefore = await flip(/Usage from every session/);
+      await settle(p, 300);
+      const usage = await p.evaluate(() => window.__statuslineGlobal);
+      console.log(`    b767 ${platform} ${theme}: before ${usageBefore}, set ${usage}`);
+      if (usageBefore !== "false" || usage !== true) throw new Error(`b767: the usage switch is missing, not off by default, or did not write 'on' (${usageBefore}, ${usage})`);
       const recBefore = await flip(/Record performance on this computer/);
       await settle(p, 300);
       const rec = await p.evaluate(() => window.__recordingSet);
