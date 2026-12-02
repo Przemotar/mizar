@@ -835,8 +835,9 @@ mod request_limit_tests {
     /// Everything the server sends on `s` until it closes the connection (or 5 s pass).
     fn read_until_closed(s: &mut std::net::TcpStream) -> String {
         use std::io::Read;
-        s.set_read_timeout(Some(std::time::Duration::from_secs(5)))
-            .unwrap();
+        // macOS refuses the option (EINVAL) on a socket the server has already closed - the very
+        // answer this waits for; the read below then returns at once.
+        let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(5)));
         let mut bytes = Vec::new();
         let _ = s.read_to_end(&mut bytes);
         String::from_utf8_lossy(&bytes).into_owned()

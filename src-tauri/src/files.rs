@@ -576,6 +576,14 @@ pub(crate) fn resolve_preview_candidates_labeled(
             return Vec::new();
         }
         if let Some(home) = dirs::home_dir() {
+            // On macOS / Linux a backslash is a file-name character, so `~\work\a.png` joined as is
+            // was one file named `work\a.png` (the B365 test, red on the Mac): the separators of the
+            // spelling Claude Code prints on Windows become this OS's.
+            let rest = if cfg!(windows) {
+                rest.to_string()
+            } else {
+                rest.replace('\\', "/")
+            };
             let joined = home.join(rest);
             if crate::path::is_remote_path(&joined.to_string_lossy()) {
                 return Vec::new();

@@ -6,6 +6,8 @@ use super::*;
 fn watch_folder_hands_over_each_kept_path_once_per_batch() {
     let dir = std::env::temp_dir().join(format!("i0022-watch-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
+    // FSEvents names the real path: on macOS the temp folder sits behind the /var -> /private/var link.
+    let dir = std::fs::canonicalize(&dir).unwrap();
     let (tx, rx) = std::sync::mpsc::channel::<Vec<PathBuf>>();
     watch_folder(
         "i0022-test",
