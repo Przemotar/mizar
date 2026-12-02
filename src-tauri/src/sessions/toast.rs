@@ -481,6 +481,20 @@ mod mac_banner {
         unsafe impl NSObjectProtocol for BannerDelegate {}
 
         unsafe impl NSUserNotificationCenterDelegate for BannerDelegate {
+            // B779 (Mac code review 2.12): without this the center drops a banner while Mizar is
+            // the active app - a turn ending in the main window while a detached pane window has
+            // focus is toasted (the main window is not focused) and never shown. The caller has
+            // already decided a banner is wanted, so it is always presented.
+            // SAFETY: the signature matches the protocol method.
+            #[unsafe(method(userNotificationCenter:shouldPresentNotification:))]
+            fn should_present(
+                &self,
+                _center: &NSUserNotificationCenter,
+                _notification: &NSUserNotification,
+            ) -> bool {
+                true
+            }
+
             // SAFETY: the signature matches the protocol method.
             #[unsafe(method(userNotificationCenter:didActivateNotification:))]
             fn did_activate(&self, center: &NSUserNotificationCenter, notification: &NSUserNotification) {
