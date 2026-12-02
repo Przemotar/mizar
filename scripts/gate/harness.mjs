@@ -219,6 +219,15 @@ async function shot(name, { width = 1440, height = 900, theme = "dark", drive, e
     });`);
   }
   const page = await ctx.newPage();
+  // B776 (2.12): on a Mac the app's shortcuts take Cmd alone (Control is the text field's own key
+  // there), so a state's "Control+<key>" app shortcut is pressed as "Meta+<key>" when the page is
+  // a Mac. Editing keys (select all, copy, paste, cut, Enter) keep Control: the host's browser,
+  // not the app, handles those.
+  if (platform === "mac") {
+    const press = page.keyboard.press.bind(page.keyboard);
+    page.keyboard.press = (key, opts) =>
+      press(/^Control\+(?![aAcCvVxX]$|Enter$)/.test(key) ? key.replace(/^Control\+/, "Meta+") : key, opts);
+  }
   // 2026-11-25 (the plan's definition of done, §4.2: a timing spec also under CPU load):
   // GATE_CPU_THROTTLE=4 slows the page's CPU four times (Chrome's DevTools throttling)
   if (Number(process.env.GATE_CPU_THROTTLE) > 1) {
