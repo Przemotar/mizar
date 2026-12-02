@@ -7,13 +7,13 @@ import { cleanup } from "@testing-library/react";
 const cleanupWorktree = vi.fn();
 const notifyPaneReady = vi.fn(async () => {});
 const runWorktreeSetup = vi.fn();
-let emitLine: ((p: { run_id: string; line: string }) => void) | null = null;
+let _emitLine: ((p: { run_id: string; line: string }) => void) | null = null;
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null), Channel: class {} }));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(async (_name: string, cb: (e: { payload: { run_id: string; line: string } }) => void) => {
-    emitLine = (payload) => cb({ payload });
+    _emitLine = (payload) => cb({ payload });
     return () => {
-      emitLine = null;
+      _emitLine = null;
     };
   }),
 }));
