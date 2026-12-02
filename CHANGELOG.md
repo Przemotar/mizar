@@ -6,6 +6,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 ## [Unreleased] - fold into the next release's notes at `pnpm release:cut` (this section is not a release)
 
+- **The usage gauges no longer show 0 % from a session that has not answered yet.** A session's status line written before its first reply carries no real figures; it no longer counts. With two accounts in use, the gauges follow the figure Claude Code reported last, no longer the window that resets later.
+
 - **The usage request to Anthropic is yours to turn on.** The 5-hour and 7-day gauges now show only the figures Claude Code itself reports in its status line, and no sign-in token is read. Settings > Interface > Usage figures from Anthropic (off by default) adds the figures from Anthropic's usage endpoint, which needs Claude Code's stored sign-in token; README > Privacy says what is sent.
 
 - **A heads-up before a cold big send.** A session over 200k tokens whose prompt cache has expired opens at once as always; the first Enter of your message shows one line above the box - how long it has been idle, the tokens this send re-reads and what that costs - and a second Enter sends it (Esc keeps the draft). Smaller or still-warm sessions send straight away. Settings > New sessions > Context sets the size (Off, 100k to 500k).

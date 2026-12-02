@@ -123,7 +123,7 @@ describe("B370 - the gauge does not follow whichever session wrote last", () => 
     expect(accountLimits(ended, NOW)).toBeNull();
   });
 
-  it("a later reset beats a higher figure of an earlier, still open window", () => {
+  it("B768: of two open windows (two accounts) the newest figure wins, not the later reset", () => {
     const by = {
       alpha: reading("alpha", NOW - 1000, 90, null, {
         rate_limits: { five_hour: { pct: 90, resets_at: iso(NOW + 1 * H) }, seven_day: { pct: null, resets_at: null } },
@@ -131,8 +131,8 @@ describe("B370 - the gauge does not follow whichever session wrote last", () => 
       beta: reading("beta", NOW - 5000, 3, null),
     };
     const rl = accountLimits(by, NOW)!;
-    expect(rl.five_hour_pct).toBe(3);
-    expect(rl.five_hour_resets_at).toBe(FIVE_RESET);
+    expect(rl.five_hour_pct).toBe(90);
+    expect(rl.five_hour_resets_at).toBe(iso(NOW + 1 * H));
   });
 
   it("the same figure in the same window keeps the newest write's freshness", () => {

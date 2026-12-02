@@ -86,6 +86,7 @@ export function fromBeforeSwitch(snapshot: Record<string, string> | null | undef
 }
 
 function sampleOf(r: StatuslineReading): LimitsSample | null {
+  if (beforeFirstCall(r)) return null; // B768: no response's figure
   const five = r.rate_limits?.five_hour?.pct ?? null;
   const seven = r.rate_limits?.seven_day?.pct ?? null;
   if (five === null && seven === null) return null;
@@ -121,7 +122,19 @@ export function mergeReading(
   const prev = bySession[r.session_uuid];
   if (prev && prev.at > r.at) return bySession;
   if (prev && prev.at === r.at && prev.stale === r.stale) return bySession;
-  return { ...bySession, [r.session_uuid]: r };
+  // B768: the figures' own instant survives a redraw that repeats them (B370: every idle session
+  // rewrites its file with its last response's figures, so a write's `at` is not the figure's).
+  const same = prev && limitSignature(prev) === limitSignature(r) && prev.cost_usd === r.cost_usd;
+  const figure_at = same ? (prev.figure_at ?? prev.at) : r.at;
+  return { ...bySession, [r.session_uuid]: { ...r, figure_at } };
+}
+
+/** B768 (his report 2.12, Mac): a reading written before the session's first API call (no cost,
+ *  nothing measured) carries whatever Claude Code had at start, not a response's headers; measured:
+ *  5h 0 % and 7d 0 % with a 7d reset of neither of his accounts. Its limits are no figure. Pure. */
+export function beforeFirstCall(r: StatuslineReading): boolean {
+  // Absent fields are unknown, not zero (SPEC): only a reading that SAYS cost 0 and nothing measured.
+  return r.cost_usd === 0 && r.context_window?.measured === false && !r.context_window.total_input;
 }
 
 /** B370: two resets this close are the same window (Claude Code's are whole epoch seconds). */
@@ -134,8 +147,11 @@ type LimitKey = "five_hour" | "seven_day";
  * rewrites its statusline file on its own redraws, carrying the figure from ITS last API response,
  * so the newest file is not the newest figure (measured 2026-10-26: six sessions wrote within 21 s
  * with 7d 45, 45, 45, 44, 33 and 31 %; the gauge followed whichever wrote last and flipped). Within
- * one window usage only grows: the latest window wins, then the highest figure, then the newest
- * write. A window whose reset has passed holds no current figure and is skipped; so is a figure
+ * one window usage only grows: the highest figure wins, then the newest write.
+ * B768 (his word 2.12, two accounts: "it should take the last one"): two different open windows
+ * are two accounts (or a reset Anthropic granted); the NEWEST figure wins (`figure_at`, the instant
+ * the session's figures last changed, so a redraw repeating an old figure does not make it new),
+ * no longer the later reset. A reading from before its session's first API call is no figure. A window whose reset has passed holds no current figure and is skipped; so is a figure
  * without a reset in a stale reading (nothing would ever expire it).
  * mizar-7d-stale (his report 27.11): a live reading beats a stale one first. "Usage only grows" does
  * not hold across a reset Anthropic grants inside the window: a closed session's day-old 98 % beat
@@ -146,7 +162,7 @@ function bestFor(readings: StatuslineReading[], key: LimitKey, nowMs: number): S
   let bestReset = -Infinity;
   for (const r of readings) {
     const w = r.rate_limits?.[key];
-    if (w?.pct == null) continue;
+    if (w?.pct == null || beforeFirstCall(r)) continue;
     const parsed = w.resets_at ? Date.parse(w.resets_at) : NaN;
     const reset = Number.isFinite(parsed) ? parsed : -Infinity;
     if (reset === -Infinity ? r.stale : reset <= nowMs) continue;
@@ -162,7 +178,7 @@ function bestFor(readings: StatuslineReading[], key: LimitKey, nowMs: number): S
         reset === bestReset || (reset !== -Infinity && bestReset !== -Infinity && Math.abs(reset - bestReset) <= SAME_WINDOW_MS);
       if (same) {
         if (w.pct < bestPct || (w.pct === bestPct && r.at <= best.at)) continue;
-      } else if (reset < bestReset) {
+      } else if ((r.figure_at ?? r.at) <= (best.figure_at ?? best.at)) {
         continue;
       }
     }

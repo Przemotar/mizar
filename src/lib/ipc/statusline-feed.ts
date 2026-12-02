@@ -43,6 +43,9 @@ export interface StatuslineReading {
     seven_day: { pct: number | null; resets_at: string | null };
   };
   cc_version: string | null;
+  /** B768: set by the feed store, never by Rust - when this session's limit figures last changed
+   *  (RFC 3339). A redraw that repeats the same figures keeps the earlier instant. */
+  figure_at?: string;
 }
 
 /** The event the Rust watcher emits per new or changed reading. */
