@@ -313,6 +313,7 @@ pub(crate) fn process_identity(pid: i32) -> Option<(String, u64)> {
 
 /// B774: `ps`'s elapsed time `[[dd-]hh:]mm:ss` in seconds. macOS's `ps` has no `etimes` (seconds)
 /// keyword - it exits 1, so every identity was None there; `etime` is on macOS and Linux. Pure.
+#[cfg(any(not(windows), test))] // its caller, process_identity, is not built on Windows
 pub(crate) fn etime_secs(s: &str) -> Option<u64> {
     let (days, rest) = match s.trim().split_once('-') {
         Some((d, r)) => (d.parse::<u64>().ok()?, r),

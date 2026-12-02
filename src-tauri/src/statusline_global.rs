@@ -36,6 +36,108 @@ fn backup_path() -> Option<PathBuf> {
     crate::app_identity::state_dir().map(|d| d.join("claude-settings.backup.json"))
 }
 
+/// B805: the switch as the user left it, kept in Mizar's own folder. "On" read from settings.json
+/// alone is lost when another tool rewrites the statusLine without Mizar's step (2.12: another
+/// tool's watchdog did); this file says the step belongs there and is put back.
+fn wanted_path() -> Option<PathBuf> {
+    crate::app_identity::state_dir().map(|d| d.join("statusline-global.on"))
+}
+
+fn wanted() -> bool {
+    wanted_path().is_some_and(|p| p.exists())
+}
+
+fn set_wanted(on: bool) {
+    let Some(path) = wanted_path() else { return };
+    let done = if on {
+        crate::statusline_shim::write_atomically(&path, "on\n").map_err(|e| e.to_string())
+    } else {
+        match std::fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+            _ => Ok(()),
+        }
+    };
+    if let Err(e) = done {
+        log::warn!(
+            "[statusline-global] could not keep the switch ({on}) in {}: {e}",
+            path.display()
+        );
+    }
+}
+
+/// B805: what to do with the settings text when the user wants Mizar's step there: `None` = nothing
+/// (it stands, or the user does not want it); `Some` = the text with the step put back in front of
+/// whatever command stands now (or alone when there is none). Pure.
+pub(crate) fn restore_text(
+    text: &str,
+    exe: &str,
+    windows: bool,
+    wanted: bool,
+) -> Option<Result<String, String>> {
+    if !wanted || is_installed(text) {
+        return None;
+    }
+    Some(install_text(text, exe, windows))
+}
+
+/// B805: at most this many put-backs in a day; past it another tool keeps taking the step out, and
+/// Mizar stops rewriting the user's file (a log line says so) rather than fight over it.
+const RESTORES_PER_DAY: usize = 3;
+
+/// B805: may Mizar put its step back now, given the times it already did? Records `now` when yes.
+/// Pure over its arguments.
+pub(crate) fn may_restore(done: &mut Vec<std::time::Instant>, now: std::time::Instant) -> bool {
+    let day = std::time::Duration::from_secs(24 * 60 * 60);
+    done.retain(|t| now.saturating_duration_since(*t) < day);
+    if done.len() >= RESTORES_PER_DAY {
+        return false;
+    }
+    done.push(now);
+    true
+}
+
+static RESTORED: std::sync::Mutex<Vec<std::time::Instant>> = std::sync::Mutex::new(Vec::new());
+static GAVE_UP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// B805: the user wants the step and settings.json has lost it: put it back (the file kept first),
+/// and say in the log what stood there instead.
+fn restore_if_stripped(path: &Path, exe: &Path) {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return;
+    };
+    let Some(result) = restore_text(&text, &exe.to_string_lossy(), cfg!(windows), wanted()) else {
+        return;
+    };
+    let after = match result {
+        Ok(after) => after,
+        Err(e) => return log::warn!("[statusline-global] the step is gone and cannot be put back: {e}"),
+    };
+    let allowed = RESTORED
+        .lock()
+        .map(|mut done| may_restore(&mut done, std::time::Instant::now()))
+        .unwrap_or(false);
+    if !allowed {
+        if !GAVE_UP.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            log::warn!(
+                "[statusline-global] another program keeps taking Mizar's step out of the status line \
+                 ({RESTORES_PER_DAY} put-backs today); left as it is - Settings > Interface turns it on again"
+            );
+        }
+        return;
+    }
+    let stood = parse_root(&text)
+        .ok()
+        .and_then(|r| current_command(&r).ok().flatten())
+        .unwrap_or_else(|| "(no statusLine)".into());
+    match write_settings(path, &text, &after) {
+        Ok(()) => log::warn!(
+            "[statusline-global] settings.json was rewritten without Mizar's step (by another program); \
+             put back in front of: {stood}"
+        ),
+        Err(e) => log::warn!("[statusline-global] could not put the step back: {e}"),
+    }
+}
+
 /// The statusLine command for this exe, in front of the user's `original` command (or alone). A
 /// command with its own `&`, `;`, `|` or a line break goes in parentheses, so the pipe feeds all of
 /// it, as Claude Code's stdin did. Pure.
@@ -311,36 +413,83 @@ fn set(on: bool) -> Result<(), String> {
     } else {
         remove_text(&before)?
     };
-    write_settings(&path, &before, &after)
+    // B805: off is kept before the write, so the settings watch never puts back what the user took out
+    if !on {
+        set_wanted(false);
+    }
+    write_settings(&path, &before, &after)?;
+    if on {
+        set_wanted(true);
+        GAVE_UP.store(false, std::sync::atomic::Ordering::Relaxed);
+        if let Ok(mut done) = RESTORED.lock() {
+            done.clear();
+        }
+    }
+    Ok(())
 }
 
 /// At start: Mizar's step names a program that is gone (Mizar moved: an update, another build), so
-/// Claude Code's line would lose its readings - point it at this Mizar. A test build leaves it.
+/// Claude Code's line would lose its readings - point it at this Mizar. B805: the step the user wants
+/// and another program took out is put back, and from then on a change of settings.json is watched
+/// for the same. A test build leaves it all.
 pub(crate) fn refresh() {
     let Some(path) = settings_path() else { return };
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return;
-    };
-    let Some(command) = parse_root(&text)
-        .ok()
-        .and_then(|r| current_command(&r).ok().flatten())
-    else {
-        return;
-    };
-    if !is_ours(&command) || named_exe(&command).is_some_and(|p| Path::new(&p).exists()) {
-        return;
-    }
     let Ok(exe) = std::env::current_exe() else { return };
     if is_test_build(&exe) {
         return;
     }
-    match install_text(&text, &exe.to_string_lossy(), cfg!(windows)) {
-        Ok(after) => {
-            if let Err(e) = write_settings(&path, &text, &after) {
-                log::warn!("[statusline-global] could not point the status line at this Mizar: {e}");
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        let command = parse_root(&text)
+            .ok()
+            .and_then(|r| current_command(&r).ok().flatten());
+        match command {
+            Some(c) if is_ours(&c) => {
+                // B805: turned on before the switch was kept in Mizar's folder: keep it now
+                if !wanted() {
+                    set_wanted(true);
+                }
+                if !named_exe(&c).is_some_and(|p| Path::new(&p).exists()) {
+                    match install_text(&text, &exe.to_string_lossy(), cfg!(windows)) {
+                        Ok(after) => {
+                            if let Err(e) = write_settings(&path, &text, &after) {
+                                log::warn!(
+                                    "[statusline-global] could not point the status line at this Mizar: {e}"
+                                );
+                            }
+                        }
+                        Err(e) => log::warn!("[statusline-global] {e}"),
+                    }
+                }
             }
+            _ => restore_if_stripped(&path, &exe),
         }
-        Err(e) => log::warn!("[statusline-global] {e}"),
+    }
+    watch_settings(path, exe);
+}
+
+/// B805: settings.json changed (another program, or the user by hand): put the step back if the
+/// switch is on and the step is gone. Claude Code's folder is watched alone, not its subfolders.
+fn watch_settings(path: PathBuf, exe: PathBuf) {
+    let Some(dir) = path.parent().map(Path::to_path_buf) else {
+        return;
+    };
+    let name = path.file_name().map(|n| n.to_os_string());
+    let watched = crate::statusline_feed::watch_folder(
+        "statusline-global-settings",
+        &dir,
+        notify::RecursiveMode::NonRecursive,
+        std::time::Duration::from_secs(2),
+        move |p| p.file_name().map(|n| n.to_os_string()) == name,
+        move |_| {
+            if wanted() {
+                restore_if_stripped(&path, &exe);
+            }
+        },
+    );
+    if let Err(e) = watched {
+        log::warn!(
+            "[statusline-global] settings.json is not watched: {e}; the step is checked at each start"
+        );
     }
 }
 
@@ -515,6 +664,60 @@ mod tests {
             None
         );
         assert_eq!(crate::statusline_shim::payload_session_id("not json"), None);
+    }
+
+    // B805: another program rewrote the statusLine with its own command alone (2.12: a watchdog's
+    // fresh wrap): with the switch on, Mizar's step goes back in front of what stands now, the
+    // other program's new command kept whole; with the switch off nothing is touched
+    #[test]
+    fn b805_a_stripped_step_is_put_back_in_front_when_the_switch_is_on() {
+        let wrapped = install_text(HIS, EXE_WIN, true).unwrap();
+        let theirs = r#""C:/Python/pythonw.exe" -I -S "C:/vd/notice.py" "C:/vd/data""#;
+        let stripped = replace_command_in_text(&wrapped, &command_of(&wrapped).unwrap(), theirs).unwrap();
+        assert!(!is_installed(&stripped));
+
+        let back = restore_text(&stripped, EXE_WIN, true, true).unwrap().unwrap();
+        assert_eq!(
+            command_of(&back).unwrap(),
+            format!(r#""D:\Apps\Mizar\mizar.exe" --statusline-global --echo | {theirs}"#)
+        );
+        assert_eq!(parse_root(&back).unwrap()["statusLine"]["refreshInterval"], 30);
+        assert_eq!(parse_root(&back).unwrap()["theme"], "dark");
+
+        assert!(
+            restore_text(&stripped, EXE_WIN, true, false).is_none(),
+            "off: left alone"
+        );
+        assert!(
+            restore_text(&back, EXE_WIN, true, true).is_none(),
+            "standing: nothing to do"
+        );
+        // the statusLine removed altogether: the step stands alone again
+        let none = restore_text("{\n  \"theme\": \"dark\"\n}\n", "/opt/mizar", false, true)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            command_of(&none).as_deref(),
+            Some("'/opt/mizar' --statusline-global")
+        );
+        // a file Mizar cannot read is refused, never rewritten
+        assert!(restore_text("{ not json", EXE_WIN, true, true).unwrap().is_err());
+    }
+
+    // B805: a program that keeps taking the step out is not fought: three put-backs a day, then
+    // none until the day has passed
+    #[test]
+    fn b805_put_backs_stop_after_three_in_a_day() {
+        let t0 = std::time::Instant::now();
+        let mut done = Vec::new();
+        let min = std::time::Duration::from_secs(60);
+        assert!(may_restore(&mut done, t0));
+        assert!(may_restore(&mut done, t0 + min));
+        assert!(may_restore(&mut done, t0 + 2 * min));
+        assert!(!may_restore(&mut done, t0 + 3 * min));
+        assert!(!may_restore(&mut done, t0 + 60 * min));
+        let next_day = t0 + std::time::Duration::from_secs(24 * 60 * 60) + 3 * min;
+        assert!(may_restore(&mut done, next_day));
     }
 
     // B767: a test build (the audit twin) never points the user's real Claude Code at itself
