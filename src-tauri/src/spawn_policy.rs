@@ -425,12 +425,25 @@ pub fn rule_path(native: &str) -> String {
 /// outside spawn while the setting is off (review 2) - `permissions.disableBypassPermissionsMode:
 /// "disable"` (Claude Code 2.1.316's schema; merged restrictively, so this value wins over the
 /// user's and the project's settings).
-pub fn spawn_settings(files: &ProtectedFiles, lock_bypass: bool) -> Option<serde_json::Value> {
-    if files.is_empty() && !lock_bypass {
+pub fn spawn_settings(
+    files: &ProtectedFiles,
+    lock_bypass: bool,
+    readable: Option<&str>,
+) -> Option<serde_json::Value> {
+    // B780: an absolute folder only (a relative one or a flag-like value is no rule of ours)
+    let readable = readable.filter(|d| !d.starts_with('-') && Path::new(d).is_absolute());
+    if files.is_empty() && !lock_bypass && readable.is_none() {
         return None;
     }
     let mut permissions = serde_json::Map::new();
     let mut settings = serde_json::Map::new();
+    // B780: Mizar's own folder of dropped copies is read without a card (Read only, no Edit)
+    if let Some(dir) = readable {
+        permissions.insert(
+            "allow".into(),
+            serde_json::json!([format!("Read({}/**)", rule_path(dir))]),
+        );
+    }
     if !files.dirs.is_empty() {
         let deny: Vec<String> = files
             .dirs
@@ -681,7 +694,7 @@ mod tests {
     #[test]
     fn the_config_and_session_host_folders_are_denied() {
         let files = protected_files_in(&[Path::new("/opt/cfg"), Path::new("/opt/local/session-host")]);
-        let v = spawn_settings(&files, false).expect("something to protect");
+        let v = spawn_settings(&files, false, None).expect("something to protect");
         let deny: Vec<&str> = v["permissions"]["deny"]
             .as_array()
             .unwrap()
@@ -711,12 +724,12 @@ mod tests {
 
     #[test]
     fn an_outside_spawn_with_the_setting_off_cannot_reach_bypass_mode() {
-        let v = spawn_settings(&ProtectedFiles::default(), true).expect("the lock alone");
+        let v = spawn_settings(&ProtectedFiles::default(), true, None).expect("the lock alone");
         assert_eq!(v["permissions"]["disableBypassPermissionsMode"], "disable");
-        let v = spawn_settings(&protected_files_in(&[Path::new("/opt/cfg")]), true).unwrap();
+        let v = spawn_settings(&protected_files_in(&[Path::new("/opt/cfg")]), true, None).unwrap();
         assert_eq!(v["permissions"]["disableBypassPermissionsMode"], "disable");
         assert_eq!(v["permissions"]["deny"].as_array().unwrap().len(), 4);
-        assert_eq!(spawn_settings(&ProtectedFiles::default(), false), None);
+        assert_eq!(spawn_settings(&ProtectedFiles::default(), false, None), None);
     }
 
     #[test]
@@ -726,6 +739,6 @@ mod tests {
         // One unsafe folder does not cost the safe one its rules.
         let kept = protected_files_in(&[Path::new("/opt/a&b"), Path::new("/opt/cfg")]);
         assert_eq!(kept.dirs, ["/opt/cfg"]);
-        assert_eq!(spawn_settings(&ProtectedFiles::default(), false), None);
+        assert_eq!(spawn_settings(&ProtectedFiles::default(), false, None), None);
     }
 }

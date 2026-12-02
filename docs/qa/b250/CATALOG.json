@@ -1638,5 +1638,31 @@
     ],
     "expect": "Each click shows the next screen as a card: the Built-in list with its sections, the row marked 'will turn off' then not, Easel's page with its rows and actions, its options with the value moving and back, the marketplace's page; the search filters Discover; Close closes /plugin and the next message is answered.",
     "cost": "S"
+  },
+  {
+    "id": "C59",
+    "area": "session",
+    "title": "A dropped copy is read without Claude Code's 'outside the project' card (the drops folder is an added dir)",
+    "why": "B780 (Mac pass pick): a file dropped from a guarded folder becomes Mizar's copy in <state>/drops (B772), outside the project, and Claude Code asked to read it each time in default mode. Sessions now start with --add-dir <state>/drops. In manual mode a card would hold the turn and the answer would never come.",
+    "setup": "base",
+    "steps": [
+      {
+        "shell": "mkdir -p \"$HOME/.claude-launcher-audit/drops\" && printf 'zebra-word ok\\n' > \"$HOME/.claude-launcher-audit/drops/b780-probe.txt\" && echo made"
+      },
+      {
+        "send": "Read the file ~/.claude-launcher-audit/drops/b780-probe.txt with the Read tool and reply with exactly its first word and nothing else."
+      },
+      {
+        "wait_for": "(^|\\n)zebra-word\\s*(\\n|$)",
+        "timeout_s": 90,
+        "must": true,
+        "shot": "read"
+      },
+      {
+        "shell": "rm -f \"$HOME/.claude-launcher-audit/drops/b780-probe.txt\" && echo removed"
+      }
+    ],
+    "expect": "The session reads the copy and answers zebra-word, with no permission card about a path outside the project.",
+    "cost": "S"
   }
 ]

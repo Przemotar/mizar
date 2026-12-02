@@ -118,6 +118,11 @@ pub(crate) struct SpawnInputs {
     /// B623: the program Claude Code's exit hint names (`CLAUDE_CODE_RESUME_HINT_COMMAND`), so it
     /// reads `mizar --resume <id>`; `None` = Claude Code's own hint (no such command on PATH).
     pub resume_hint: Option<String>,
+    /// B780: Mizar's folder of dropped copies (B772): a `Read` allow rule in the per-spawn settings, so
+    /// a file dropped from a guarded folder is read without Claude Code's "outside the project" card.
+    /// (Not `--add-dir`: MEASURED on 2.1.334 it asks at every start "Adding a new directory … No,
+    /// exit / Yes, add it", with No under the caret.)
+    pub drops_dir: Option<String>,
 }
 
 /// The exact spawn to perform: applied to `CommandBuilder` verbatim, in this order.
@@ -289,7 +294,12 @@ pub(super) fn claude_session_args(inputs: &SpawnInputs, args: &mut Vec<String>) 
     args.extend(crate::statusline_shim::settings_args(
         inputs.shim_exe.as_deref(),
         &inputs.session_uuid,
-        crate::spawn_policy::spawn_settings(&inputs.protected_files, inputs.lock_bypass).as_ref(),
+        crate::spawn_policy::spawn_settings(
+            &inputs.protected_files,
+            inputs.lock_bypass,
+            inputs.drops_dir.as_deref(),
+        )
+        .as_ref(),
     ));
     if let Some(sp) = &inputs.system_prompt_file {
         args.push(system_prompt_flag(inputs.system_prompt_append).into());
@@ -561,6 +571,7 @@ mod spawn_builder_tests {
             lock_bypass: false,
             mod_dir: None,
             resume_hint: None,
+            drops_dir: None,
         }
     }
 
@@ -947,6 +958,31 @@ mod spawn_builder_tests {
         });
         let v = settings_of(&locked);
         assert_eq!(v["permissions"]["disableBypassPermissionsMode"], "disable");
+    }
+
+    #[test]
+    fn b780_dropped_copies_are_readable_by_a_rule_not_an_added_dir() {
+        let dir = if cfg!(windows) {
+            "C:\\state\\drops"
+        } else {
+            "/state/drops"
+        };
+        let plan = build_claude_spawn(&SpawnInputs {
+            drops_dir: Some(dir.into()),
+            ..base()
+        });
+        assert!(
+            !plan.args.iter().any(|a| a == "--add-dir"),
+            "no --add-dir (it asks at every start)"
+        );
+        let at = plan
+            .args
+            .iter()
+            .position(|a| a == "--settings")
+            .expect("--settings");
+        let v: serde_json::Value = serde_json::from_str(&plan.args[at + 1]).unwrap();
+        let rule = format!("Read({}/**)", crate::spawn_policy::rule_path(dir));
+        assert_eq!(v["permissions"]["allow"], serde_json::json!([rule]));
     }
 
     #[test]

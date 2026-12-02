@@ -352,6 +352,11 @@ async fn spawn_session_pty(
         // B618: the mod that tells the pane about a permission prompt and a turn's end
         mod_dir: crate::mizar_mod::ensure_installed(),
         resume_hint: resume_hint::resume_hint_here(), // B623 / O0067
+        // B780: the dropped copies' folder, made if missing (Claude Code wants an existing directory)
+        drops_dir: crate::app_identity::state_dir()
+            .map(|d| d.join(crate::files::drop_stage::STAGED_DIR))
+            .filter(|d| std::fs::create_dir_all(d).is_ok())
+            .map(|d| d.to_string_lossy().into_owned()),
     };
     let mut plan = build_claude_spawn(&inputs);
     // B518: true once the pane shows a session in Claude Code's background (`claude attach`).
