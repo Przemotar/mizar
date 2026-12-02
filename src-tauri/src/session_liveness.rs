@@ -311,10 +311,26 @@ pub(crate) fn process_identity(pid: i32) -> Option<(String, u64)> {
     Some((line.to_string(), start.parse().ok()?))
 }
 
+/// B774: `ps`'s elapsed time `[[dd-]hh:]mm:ss` in seconds. macOS's `ps` has no `etimes` (seconds)
+/// keyword - it exits 1, so every identity was None there; `etime` is on macOS and Linux. Pure.
+pub(crate) fn etime_secs(s: &str) -> Option<u64> {
+    let (days, rest) = match s.trim().split_once('-') {
+        Some((d, r)) => (d.parse::<u64>().ok()?, r),
+        None => (0, s.trim()),
+    };
+    let parts: Vec<u64> = rest.split(':').map(|p| p.parse().ok()).collect::<Option<_>>()?;
+    let (h, m, sec) = match parts.as_slice() {
+        [m, s] => (0, *m, *s),
+        [h, m, s] => (*h, *m, *s),
+        _ => return None,
+    };
+    Some(days * 86_400 + h * 3600 + m * 60 + sec)
+}
+
 #[cfg(not(windows))]
 pub(crate) fn process_identity(pid: i32) -> Option<(String, u64)> {
     let out = std::process::Command::new("ps")
-        .args(["-o", "etimes=,args=", "-p", &pid.to_string()])
+        .args(["-o", "etime=,args=", "-p", &pid.to_string()])
         .output()
         .ok()?;
     if !out.status.success() {
@@ -326,7 +342,7 @@ pub(crate) fn process_identity(pid: i32) -> Option<(String, u64)> {
         .duration_since(std::time::UNIX_EPOCH)
         .ok()?
         .as_secs();
-    Some((line.trim().to_string(), now.checked_sub(age.parse().ok()?)?))
+    Some((line.trim().to_string(), now.checked_sub(etime_secs(age)?)?))
 }
 
 /// B459: is the OS's process `pid` still the claude that wrote this registry file? A killed claude
@@ -581,6 +597,33 @@ fn attach_blocking(socket: &str, session: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn b774_ps_elapsed_time_in_every_shape() {
+        use super::etime_secs;
+        assert_eq!(etime_secs("00:07"), Some(7));
+        assert_eq!(etime_secs("  12:34"), Some(754));
+        assert_eq!(etime_secs("01:02:03"), Some(3723));
+        assert_eq!(etime_secs("2-01:02:03"), Some(2 * 86_400 + 3723));
+        assert_eq!(etime_secs("abc"), None);
+        assert_eq!(etime_secs("1:2:3:4"), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn b774_this_process_has_an_identity() {
+        let (line, started) =
+            super::process_identity(std::process::id() as i32).expect("ps answers for this process");
+        assert!(!line.is_empty());
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        assert!(
+            started <= now && now - started < 3600,
+            "started {started}, now {now}"
+        );
+    }
+
     use super::*;
 
     // VERBATIM shapes (the argv IS the contract this module parses).
