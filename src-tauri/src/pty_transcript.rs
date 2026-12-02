@@ -221,7 +221,7 @@ fn note_unforwarded_attachment(kind: &str) {
     static SEEN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
     // Prompt plumbing + bookkeeping CC's own TUI does not render either. Forwarding any of these
     // would be strictly worse than silence (the first one alone is 2 716 lines in 45 days).
-    const KNOWN_DROPPED: [&str; 22] = [
+    const KNOWN_DROPPED: [&str; 24] = [
         "total_tokens_reminder",
         "batching_reminder_sent",
         "bash_output_audience_note",
@@ -245,6 +245,11 @@ fn note_unforwarded_attachment(kind: &str) {
         "session_context",
         "instructions",
         "silent_turn_reminder",
+        // B795 (census 2.12, 2.1.334): MCP servers' instructions put into the context (since 2.1.260;
+        // its size is a context load, observability/context_load.rs) and the account's organization
+        // id (since 2.1.295). Claude Code's screen shows neither.
+        "mcp_instructions_delta",
+        "credential_org",
     ];
     if kind.is_empty() || KNOWN_DROPPED.contains(&kind) {
         return;

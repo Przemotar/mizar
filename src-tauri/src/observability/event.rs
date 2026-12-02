@@ -120,7 +120,7 @@ pub enum ObservabilityEvent {
         /// T1745: the record's `uuid`; the preview fetches the FULL text by it (the store keeps sizes,
         /// never payloads). Empty = not resolvable.
         record_uuid: String,
-        /// Family: "instructions" | "hook" | "skill_listing" | "agent_listing" | "deferred_tools" |
+        /// Family: "instructions" | "hook" | "skill_listing" | "agent_listing" | "deferred_tools" | "mcp_instructions" |
         /// "session_context" | "prompt_snapshot" | the raw attachment type for small metadata.
         label: String,
         /// Human detail: the file path (+ its type), the hook name (+ event), "50 skills", ...

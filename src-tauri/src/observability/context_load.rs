@@ -137,6 +137,7 @@ pub(super) const STARTUP_LOAD_TYPES: &[&str] = &[
     "skill_listing",
     "agent_listing_delta",
     "deferred_tools_delta",
+    "mcp_instructions_delta",
     "session_context",
     "environment",
     "model",
@@ -441,6 +442,22 @@ pub fn extract_context_load_events(session_id: &str, line: &str, turn: u32) -> V
                 events.push(mk("deferred_tools", format!("{n} deferred tools"), bytes));
             }
         }
+        // B795 (measured 2.1.334): `{addedNames: [servers], addedBlocks: ["## <server>\n<instructions>"]}`
+        "mcp_instructions_delta" => {
+            let bytes = json_str_len(a.get("addedBlocks"));
+            let n = a
+                .get("addedNames")
+                .and_then(|l| l.as_array())
+                .map(|l| l.len())
+                .unwrap_or(0);
+            if bytes > 0 {
+                events.push(mk(
+                    "mcp_instructions",
+                    format!("{n} MCP server instructions"),
+                    bytes,
+                ));
+            }
+        }
         "session_context" => {
             let bytes = a.get("context").map(|c| c.to_string().len() as u64).unwrap_or(0);
             if bytes > 0 {
@@ -603,6 +620,20 @@ mod context_load_tests {
         assert_eq!(
             loads(a, 1),
             vec![("agent_listing".into(), "2 agent types".into(), 25, 0)]
+        );
+    }
+
+    #[test]
+    fn b795_mcp_instructions_are_a_context_load() {
+        let m = r###"{"type":"attachment","attachment":{"type":"mcp_instructions_delta","addedNames":["docs","mail"],"addedBlocks":["## docs\nabc","## mail\nde"],"removedNames":[]}}"###;
+        assert_eq!(
+            loads(m, 1),
+            vec![(
+                "mcp_instructions".into(),
+                "2 MCP server instructions".into(),
+                21,
+                0
+            )]
         );
     }
 

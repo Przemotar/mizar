@@ -1142,6 +1142,7 @@ const START_TITLES: Record<string, string> = {
   skill_listing: "Skill catalogue",
   agent_listing: "Agent catalogue",
   deferred_tools: "Deferred tools (incl. MCP)",
+  mcp_instructions: "MCP server instructions",
   session_context: "Session context",
 };
 
