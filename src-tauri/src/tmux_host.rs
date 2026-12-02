@@ -154,6 +154,10 @@ pub(crate) fn new_session_args(
 
 mod env_file;
 pub(crate) use env_file::*;
+// The tests reach the two helpers the glob above leaves out (they are not the crate's API); without
+// this `cargo test --lib` did not compile on the Mac, the platform this module builds on.
+#[cfg(test)]
+use env_file::{check_env_dir_owner, sweep_stale_env_files_in};
 
 pub(crate) fn attach_args(socket: &str, config: &Path, name: &str) -> Vec<String> {
     let mut args = base_args(socket, config);

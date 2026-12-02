@@ -61,7 +61,7 @@ impl Drop for EnvFile {
 
 /// B334: the env dir must belong to this user: a directory someone else owns (and so can read or
 /// swap files in) is refused, and the spawn falls back to the direct host.
-fn check_env_dir_owner(dir: &Path, meta: &std::fs::Metadata) -> Result<(), String> {
+pub(super) fn check_env_dir_owner(dir: &Path, meta: &std::fs::Metadata) -> Result<(), String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -81,7 +81,7 @@ fn check_env_dir_owner(dir: &Path, meta: &std::fs::Metadata) -> Result<(), Strin
 
 /// B334: remove the env files in `dir` older than `STALE_ENV_FILE` (a spawn that never finished).
 /// Only in a directory this user owns.
-fn sweep_stale_env_files_in(dir: &Path) {
+pub(super) fn sweep_stale_env_files_in(dir: &Path) {
     match std::fs::symlink_metadata(dir) {
         Ok(meta) if meta.is_dir() && check_env_dir_owner(dir, &meta).is_ok() => {}
         _ => return,
