@@ -8,6 +8,10 @@
 
 pub(crate) const MINIMIZE_ID: &str = "lc-window-minimize";
 pub(crate) const CLOSE_WINDOW_ID: &str = "lc-window-close";
+/// B782 (Mac pass 2.12, HIG): Settings in the app menu and Report a Problem in Help - a Mac app's
+/// own places for them (the page already opens both by key; the menu showed neither).
+pub(crate) const SETTINGS_ID: &str = "lc-app-settings";
+pub(crate) const REPORT_ID: &str = "lc-help-report";
 /// B773: the app menu's Quit, ours instead of the predefined one.
 pub(crate) const QUIT_ID: &str = "lc-app-quit";
 
@@ -36,7 +40,19 @@ pub(crate) fn build<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Resu
             &unbound(CLOSE_WINDOW_ID, "Close Window")?,
         ],
     )?;
-    let help_menu = Submenu::with_id_and_items(app, tauri::menu::HELP_SUBMENU_ID, "Help", true, &[])?;
+    let help_menu = Submenu::with_id_and_items(
+        app,
+        tauri::menu::HELP_SUBMENU_ID,
+        "Help",
+        true,
+        &[&MenuItem::with_id(
+            app,
+            REPORT_ID,
+            "Report a Problem…",
+            true,
+            None::<&str>,
+        )?],
+    )?;
     Menu::with_items(
         app,
         &[
@@ -46,6 +62,8 @@ pub(crate) fn build<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Resu
                 true,
                 &[
                     &PredefinedMenuItem::about(app, None, Some(about))?,
+                    &PredefinedMenuItem::separator(app)?,
+                    &MenuItem::with_id(app, SETTINGS_ID, "Settings…", true, Some("CmdOrCtrl+,"))?,
                     &PredefinedMenuItem::separator(app)?,
                     &PredefinedMenuItem::services(app, None)?,
                     &PredefinedMenuItem::separator(app)?,
@@ -98,6 +116,8 @@ pub(crate) enum MenuAction {
     Minimize,
     CloseWindow,
     Quit,
+    Settings,
+    Report,
 }
 
 pub(crate) fn action_for(id: &str) -> Option<MenuAction> {
@@ -107,6 +127,10 @@ pub(crate) fn action_for(id: &str) -> Option<MenuAction> {
         Some(MenuAction::CloseWindow)
     } else if id == QUIT_ID {
         Some(MenuAction::Quit)
+    } else if id == SETTINGS_ID {
+        Some(MenuAction::Settings)
+    } else if id == REPORT_ID {
+        Some(MenuAction::Report)
     } else {
         None
     }
@@ -120,6 +144,21 @@ pub(crate) fn on_event<R: tauri::Runtime>(app: &tauri::AppHandle<R>, id: &str) {
     if action == MenuAction::Quit {
         return quit_through_close(app);
     }
+    // B782: the page's own events open Settings and the report dialog (the same paths its keys use)
+    let page_event = match action {
+        MenuAction::Settings => Some("lc-open-settings"),
+        MenuAction::Report => Some("lc-open-report"),
+        _ => None,
+    };
+    if let Some(name) = page_event {
+        if let Some(main) = app.get_webview_window("main") {
+            let _ = main.eval(format!(
+                "window.dispatchEvent(new CustomEvent('{name}', {{ detail: null }}))"
+            ));
+            let _ = main.set_focus();
+        }
+        return;
+    }
     let window = app
         .webview_windows()
         .into_values()
@@ -129,7 +168,7 @@ pub(crate) fn on_event<R: tauri::Runtime>(app: &tauri::AppHandle<R>, id: &str) {
     let _ = match action {
         MenuAction::Minimize => window.minimize(),
         MenuAction::CloseWindow => window.close(),
-        MenuAction::Quit => Ok(()),
+        MenuAction::Quit | MenuAction::Settings | MenuAction::Report => Ok(()),
     };
 }
 
@@ -183,5 +222,13 @@ mod tests {
             "the predefined Quit skips the window's guard"
         );
         assert!(build.contains("QUIT_ID") && build.contains("CmdOrCtrl+Q"));
+    }
+
+    #[test]
+    fn b782_settings_and_report_have_their_mac_places() {
+        assert_eq!(action_for(SETTINGS_ID), Some(MenuAction::Settings));
+        assert_eq!(action_for(REPORT_ID), Some(MenuAction::Report));
+        let menu = include_str!("app_menu.rs");
+        assert!(menu.contains(r#"SETTINGS_ID, "Settings…", true, Some("CmdOrCtrl+,")"#));
     }
 }
