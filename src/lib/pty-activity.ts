@@ -342,9 +342,11 @@ function extractActivityCounter(lines: string[]): { summary: string; detail: str
     const m =
       line.match(/^[^\p{L}\p{N}]*\s*(Thinking for\b[^\n]*?)(?:\s*·\s*[\dhms\s]+…?)?$/u) ??
       // s804: also plain activity lines (`● Reading 1 file…`, `● Running …`); the trailing
-      // ellipsis keeps the model's prose (`● Reading the boot file.`) out.
+      // ellipsis keeps the model's prose (`● Reading the boot file.`) out. B766: `● Calling <mcp
+      // server>[, running 1 shell command]…` too - without it only the bullet's dark frames read
+      // (as B463's sentence) and the line blinked with the bullet.
       line.match(
-        /^[^\p{L}\p{N}]*\s*((?:Reading|Searching|Running|Listing|Writing|Editing|Fetching|Creating|Waiting|Thinking)\b[^\n]*?)\s*…$/u,
+        /^[^\p{L}\p{N}]*\s*((?:Reading|Searching|Running|Listing|Writing|Editing|Fetching|Creating|Waiting|Thinking|Calling)\b[^\n]*?)\s*…$/u,
       );
     if (!m) continue;
     const summary = m[1].replace(/…$/, "").trim();

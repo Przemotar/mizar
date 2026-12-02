@@ -43,12 +43,17 @@ const SUMMARY_COUNT_RE =
  *  through `claude attach`: `● Calling slow-mail · 3s…`): a running MCP call under the same blinking
  *  bullet - a whole short row ending in the ellipsis, the hint left off on the pane's path. */
 const MCP_CALLING_RE = /^Calling \S[^,;:!?…]{0,40}?(?:…|\.\.\.)$/;
+/** B766 (report 2026-12-02-0025: `● Calling magnific, running 1 shell command…` blinked): a running MCP
+ *  call folded into a summary row with other tools is a clause with no count, `Calling <server>`. */
+const MCP_CLAUSE_RE = /^calling \S+(?: \S+){0,2}$/i;
 function isToolSummaryRow(head: string): boolean {
   if (EXPAND_HINT_RE.test(head) || MCP_CALLING_RE.test(head)) return true;
   const clauses = head.replace(/(?:…|\.\.\.)$/, "").split(/,\s*/);
   if (clauses.length > 4) return false;
   // Every clause is "<verb> [for] <n> <things>"; prose with a number has more words around it.
-  return clauses.every((c) => SUMMARY_CLAUSE_RE.test(c.trim()) && (SUMMARY_COUNT_RE.test(c) || /^thought for \d+s$/i.test(c.trim())) && c.trim().split(/\s+/).length <= 5);
+  const counted = (c: string) => SUMMARY_CLAUSE_RE.test(c.trim()) && (SUMMARY_COUNT_RE.test(c) || /^thought for \d+s$/i.test(c.trim())) && c.trim().split(/\s+/).length <= 5;
+  // An MCP call's clause counts only beside a counted one (a lone `Calling …` is MCP_CALLING_RE's).
+  return clauses.some(counted) && clauses.every((c) => counted(c) || MCP_CLAUSE_RE.test(c.trim()));
 }
 
 /**
