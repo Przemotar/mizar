@@ -60,7 +60,7 @@ import { MidTurnTray } from "./MidTurnTray";
 import { RecapAwayCard } from "./RecapAwayCard";
 import { latestOpenRecap } from "@/lib/recap";
 import { SessionSurveyRow } from "./SessionSurveyRow";
-import type { SessionSurvey } from "@/lib/pty-survey";
+import { surveyKeyPlan, type SessionSurvey } from "@/lib/pty-survey";
 import type { FeedbackTuiScreen } from "@/lib/pty-feedback-tui";
 import { useInterruptRestore } from "./use-interrupt-restore";
 import { useRewindDone } from "./use-rewind-done";
@@ -727,8 +727,16 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
         <ContentWidthBlock testId="session-survey-width-block">
           <SessionSurveyRow
             survey={survey}
-            // His click, so a plain key send like the raw terminal's - one key, no Enter.
-            onAnswer={(key) => void ptySendKeys(sessionId, key).catch((e) => console.error("session survey answer failed", e))}
+            // His click, so a plain key send like the raw terminal's - its keys, no Enter (B794: the
+            // share question's Yes is `y`, then a Tab of its own).
+            onAnswer={(choice) => {
+              void (async () => {
+                for (const step of surveyKeyPlan(choice)) {
+                  if (step.delayMs) await new Promise((r) => setTimeout(r, step.delayMs));
+                  await ptySendKeys(sessionId, step.keys);
+                }
+              })().catch((e) => console.error("session survey answer failed", e));
+            }}
           />
         </ContentWidthBlock>
       )}

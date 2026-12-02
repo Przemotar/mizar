@@ -1,0 +1,18 @@
+# surface: survey-share-transcript
+# parser: parseSessionSurvey (src/lib/pty-survey.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, cc-update: BUILT from the 2.1.334 binary's own component (the question and link strings, the choice boxes `y Tab: Yes` width 13, `n: No` width 7, `d: Don't ask again`, a 2-column margin, the link on its own row) - the survey cannot be asked for on demand; the surrounding rows are neutral
+# anchors: Can Anthropic look at your session transcript
+# expect: the share question with three choices: Yes (y, then Tab), No (n), Don't ask again (d); never mirrored as reply text
+---
+❯ Fix the flaky test in the parser
+
+⏺ I fixed the flaky test: the parser now waits for the whole frame before it reads the menu.
+
+● Can Anthropic look at your session transcript to help us improve Claude Code?
+  https://code.claude.com/docs/en/data-usage#session-quality-surveys
+  y Tab: Yes   n: No  d: Don't ask again
+
+────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────

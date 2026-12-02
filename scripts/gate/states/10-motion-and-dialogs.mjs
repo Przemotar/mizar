@@ -317,6 +317,27 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
   });
 }
 
+// B794 (cc-update 2.1.334): the transcript-share question - Yes is `y`, then a Tab of its own (Claude Code
+// takes that Tab only as a keypress by itself); No and Don't ask again are one key each.
+await step("149-b794-share-question-dark", {
+  theme: "dark",
+  width: 1200,
+  drive: async (p) => {
+    await spawnAndStream(convo, sid)(p);
+    await p.evaluate(() => { window.__LC_E2E__ = true; });
+    await p.evaluate((sessId) => window.dispatchEvent(new CustomEvent("lc-probe-survey", { detail: { sessionId: sessId, survey: {
+      question: "Can Anthropic look at your session transcript to help us improve Claude Code?",
+      choices: [{ key: "y", label: "Yes", keys: ["y", "\t"] }, { key: "n", label: "No" }, { key: "d", label: "Don't ask again" }],
+    } } })), sid);
+    await settle(p, 400);
+    await mustSee(p, "[data-testid='session-survey']", "the share question");
+    await p.locator("[data-testid='session-survey-y']").click();
+    await settle(p, 400);
+    const sent = await p.evaluate(() => window.__sentKeys ?? []);
+    if (JSON.stringify(sent) !== JSON.stringify(["y", "\t"])) throw new Error(`b794: Yes sent ${JSON.stringify(sent)}, want ["y","\\t"] as two writes`);
+  },
+});
+
 // B117 (owner report 2026-10-12 00:00: "we have no UI for feedback"): Claude Code 2.1.296's
 // `/feedback` as a card in the composer's place - the drafts picker (dark 1440) and a draft's review
 // (light 900). Neutral drafts. Send is the review's Enter and nothing else; a discard asks twice.

@@ -3,9 +3,9 @@
 // sends that one key, exactly what pressing it in the terminal does. The session keeps working
 // meanwhile, so this is not a question card and it never blocks the composer.
 
-import type { SessionSurvey } from "@/lib/pty-survey";
+import type { SessionSurvey, SurveyChoice } from "@/lib/pty-survey";
 
-export function SessionSurveyRow({ survey, onAnswer }: { survey: SessionSurvey; onAnswer: (key: string) => void }) {
+export function SessionSurveyRow({ survey, onAnswer }: { survey: SessionSurvey; onAnswer: (choice: SurveyChoice) => void }) {
   return (
     <div
       data-testid="session-survey"
@@ -32,8 +32,8 @@ export function SessionSurveyRow({ survey, onAnswer }: { survey: SessionSurvey; 
           type="button"
           className="btn-ghost"
           data-testid={`session-survey-${c.key}`}
-          title={`Answer with ${c.key}, as in the terminal`}
-          onClick={() => onAnswer(c.key)}
+          title={c.keys ? `Answer with ${c.keys.map((k) => (k === "\t" ? "Tab" : k)).join(" then ")}, as in the terminal` : `Answer with ${c.key}, as in the terminal`}
+          onClick={() => onAnswer(c)}
           style={{ fontSize: 12, padding: "1px 8px" }}
         >
           {c.label}

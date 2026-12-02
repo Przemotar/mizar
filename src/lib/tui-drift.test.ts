@@ -53,6 +53,7 @@ import { parseUsageLimitBanner } from "./cc-usage-limit";
 import { parsePluginTui } from "./pty-plugin-tui";
 import { parseUsageTui } from "./pty-usage-tui";
 import { parseDialogTui } from "./pty-dialog-tui";
+import { parseSessionSurvey } from "./pty-survey";
 
 // T1770 F18 (worker s846): `new URL(import.meta.url).pathname` carries a leading slash on Windows
 // (`/C:/repo/...`), so every path built from it came out with a doubled drive letter and this file
@@ -823,6 +824,10 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
     const text = extractLiveReply(f.lines);
     expect(text, "the reply above a running tool was lost").toMatch(/^Publishing an Open-Source Desktop App: Plan/);
     expect(text).not.toMatch(/Running the 8-second|python3/);
+  },
+  // B794 — the transcript-share question of 2.1.334 (built from the binary's component)
+  "survey-share-transcript": (f) => {
+    expect(parseSessionSurvey(f.lines)?.choices.map((c) => c.key), "the share question's choices").toEqual(["y", "n", "d"]);
   },
   // B801 — the message above a permission card is the same with the folded tool row's bullet lit or off
   "permission-pending-summary-lit": (f) => {

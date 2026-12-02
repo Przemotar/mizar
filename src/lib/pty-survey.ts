@@ -14,6 +14,8 @@
 export interface SurveyChoice {
   key: string;
   label: string;
+  /** B794: the keys to send, when more than its one key (`y Tab: Yes`: `y`, then a Tab of its own) */
+  keys?: string[];
 }
 
 export interface SessionSurvey {
@@ -23,10 +25,15 @@ export interface SessionSurvey {
 
 const BULLET_RE = /^[●⏺]\s+(\S.*)$/;
 const ITEM_RE = /(\d):\s+(\S+(?: \S+)*?)(?=\s{2,}\d:|\s*$)/g;
+/** B794 (2.1.334, from the binary's component): `y Tab: Yes   n: No  d: Don't ask again`. */
+const LETTER_ITEM_RE = /([a-z])( Tab)?:\s+(\S+(?: \S+)*?)(?=\s{2,}[a-z](?: Tab)?:|\s*$)/g;
+/** B794: the share question's link, on its own row between the question and its choices. */
+const LINK_ROW_RE = /^\s*https?:\/\/\S+\s*$/;
 
 /** The choices of a `1: Bad    2: Fine    0: Dismiss` row, or null when the row is anything else. */
 export function parseChoiceRow(row: string): SurveyChoice[] | null {
   const trimmed = row.trim();
+  if (/^[a-z](?: Tab)?:\s/.test(trimmed)) return parseLetterRow(trimmed);
   if (!/^\d:\s/.test(trimmed)) return null;
   const choices: SurveyChoice[] = [];
   let consumed = "";
@@ -40,14 +47,38 @@ export function parseChoiceRow(row: string): SurveyChoice[] | null {
   return choices;
 }
 
+/** B794: the share question's row - letter keys, every character an item, "Don't ask again" among them. */
+function parseLetterRow(trimmed: string): SurveyChoice[] | null {
+  const choices: SurveyChoice[] = [];
+  let consumed = "";
+  for (const m of trimmed.matchAll(LETTER_ITEM_RE)) {
+    choices.push(m[2] ? { key: m[1]!, label: m[3]!, keys: [m[1]!, "\t"] } : { key: m[1]!, label: m[3]! });
+    consumed += m[0];
+  }
+  if (consumed.replace(/\s+/g, "") !== trimmed.replace(/\s+/g, "")) return null;
+  if (choices.length < 2 || !choices.some((c) => /^don['’]t ask again$/i.test(c.label))) return null;
+  return choices;
+}
+
+/** The row with the question above choices row `i`: right above, or above the link row (B794). */
+export function surveyQuestionRow(lines: readonly string[], i: number): number {
+  return LINK_ROW_RE.test(lines[i - 1] ?? "") ? i - 2 : i - 1;
+}
+
 /** The rating Claude Code shows under the conversation, or null. Only the bottom-most one counts. */
 export function parseSessionSurvey(lines: string[]): SessionSurvey | null {
   for (let i = lines.length - 1; i > 0; i--) {
     const choices = parseChoiceRow(lines[i] ?? "");
     if (!choices) continue;
-    const head = BULLET_RE.exec((lines[i - 1] ?? "").trimEnd());
+    const head = BULLET_RE.exec((lines[surveyQuestionRow(lines, i)] ?? "").trimEnd());
     if (!head) return null;
     return { question: head[1]!.trim(), choices };
   }
   return null;
+}
+
+/** B794: the keys a choice sends - its own, or each of `keys` as a write of its own (Claude Code takes
+ *  the share question's Tab only as a keypress by itself). */
+export function surveyKeyPlan(choice: SurveyChoice): { keys: string; delayMs: number }[] {
+  return (choice.keys ?? [choice.key]).map((k, i) => ({ keys: k, delayMs: i === 0 ? 0 : 150 }));
 }

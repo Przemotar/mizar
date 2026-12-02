@@ -161,6 +161,8 @@ export function extractLiveReply(
     if (!head) return null;
     // B125: CC's one-key rating prompt is answered from its own row, never mirrored.
     if (parseChoiceRow(lines[i + 1] ?? "")) return null;
+    // B794: the share question has its link on the row between
+    if (/^\s*https?:\/\/\S+\s*$/.test(lines[i + 1] ?? "") && parseChoiceRow(lines[i + 2] ?? "")) continue;
     if (MONITOR_EVENT_ROW_RE.test(head)) {
       skippedEvent = true;
       continue;
