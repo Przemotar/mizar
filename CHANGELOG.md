@@ -6,6 +6,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 ## [Unreleased] - fold into the next release's notes at `pnpm release:cut` (this section is not a release)
 
+- **Usage from background sessions, offered where it is missing.** When the 7-day gauge has no figure or an old one and Usage from every session is off, a small chip under the gauges says background sessions are not counted; Turn on sets it (it edits Claude Code's settings.json, a copy kept first), No thanks hides the chip for good. It is never turned on without your click.
+
 - **The usage gauges no longer show 0 % from a session that has not answered yet.** A session's status line written before its first reply carries no real figures; it no longer counts. With two accounts in use, the gauges follow the figure Claude Code reported last, no longer the window that resets later.
 
 - **The usage request to Anthropic is yours to turn on.** The 5-hour and 7-day gauges now show only the figures Claude Code itself reports in its status line, and no sign-in token is read. Settings > Interface > Usage figures from Anthropic (off by default) adds the figures from Anthropic's usage endpoint, which needs Claude Code's stored sign-in token; README > Privacy says what is sent.

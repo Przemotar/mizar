@@ -17,6 +17,7 @@ import { QuickMuteButton } from "./QuickMuteButton";
 import { DirectHostBanner } from "@/components/app/DirectHostBanner";
 import { IdleWaitChip } from "@/components/shell/IdleWaitChip";
 import { AccountMenu } from "./AccountMenu";
+import { UsageEverySessionOffer } from "./UsageEverySessionOffer";
 import { useChangedSinceMount, useLiveChange } from "@/lib/use-live-change";
 import { PRODUCT } from "@/lib/product";
 import { useSpendRateAlerts } from "@/lib/use-spend-rate";
@@ -286,6 +287,8 @@ export function AppBar({
         {/* T1841: the direct-host note and T1818's pending wait - shown only while they say something. */}
         <DirectHostBanner />
         <IdleWaitChip />
+        {/* B770: the offer to count background sessions, only while the 7-day figure is missing or old */}
+        <UsageEverySessionOffer figureMissing={gaugeOn && (appQuota.sevenDay.pct === null || appQuota.reading.stale)} />
       </div>
       <div className="lc-sb-util" data-testid="sidebar-util-row">
         {/* B206 (owner pick A): the initials open the account popover (B265: no near-limit chip). */}
