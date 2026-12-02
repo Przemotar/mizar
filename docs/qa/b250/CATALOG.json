@@ -1156,5 +1156,33 @@
     ],
     "expect": "After the restart the pane comes back with its history and the running Bash call; when the sleep ends, the Bash result and the reply RESTART-SURVIVED appear in the pane without any action; a message sent after the restart is answered in the pane (SECOND-TURN-OK).",
     "cost": "S"
+  },
+  {
+    "id": "C53",
+    "area": "stream",
+    "title": "A web search while it runs: Mizar's row only, never Claude Code's raw 'Web Search(...)' row as reply text",
+    "why": "B792 (report 2026-10-27-0922): under Mizar's own 'Searching the web ...' row the pane drew Claude Code's raw tool row 'Web Search(\"...\") (ctrl+b to run in background)' as if it were reply text. The live-reply screen reader (src/lib/pty-reply.ts) tells a tool call by /^[A-Z][A-Za-z0-9_]*\\(/, which a name with a space does not match. Frames of the pane and of Claude Code's screen while the search runs are the fixture for the fix.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Use the WebSearch tool once to search for: tauri 2 release notes. Then reply with one short sentence naming the newest version you found."
+      },
+      {
+        "frames": 14,
+        "every_ms": 500,
+        "until": "Do you want to proceed|· done \\d"
+      },
+      {
+        "answer_if_card": "Yes",
+        "within_s": 5
+      },
+      {
+        "frames": 50,
+        "every_ms": 600,
+        "until": "· done \\d"
+      }
+    ],
+    "expect": "While the search runs the pane shows its own search row ('Searching the web ...' or the grouped activity line) and the spinner; no row reading 'Web Search(\"...\")' or '(ctrl+b to run in background)' in the reply text. At the end one tool row for the search and the reply sentence.",
+    "cost": "S"
   }
 ]

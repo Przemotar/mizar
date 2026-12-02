@@ -823,6 +823,13 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
     expect(text, "the reply above a running tool was lost").toMatch(/^Publishing an Open-Source Desktop App: Plan/);
     expect(text).not.toMatch(/Running the 8-second|python3/);
   },
+  // B792 — a tool whose name has a space (`Web Search(…)`) is a tool row, never the reply.
+  "stream-reply-web-search-running": (f) => {
+    expect(extractLiveReply(f.lines), "the web search's tool row was mirrored as reply text").toBeNull();
+  },
+  "stream-reply-web-search-permission": (f) => {
+    expect(extractLiveReply(f.lines), "the web search's tool row was mirrored as reply text").toBeNull();
+  },
   // B162 — a task notification under the bullet opens a turn; it is never the reply.
   "stream-reply-notice": (f) => {
     expect(extractLiveReply(f.lines), "the task notification was mirrored as the reply").toBeNull();

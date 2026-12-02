@@ -1,0 +1,57 @@
+# surface: stream-reply-web-search-running
+# parser: extractLiveReply (src/lib/pty-reply.ts)
+# cc-version: 2.1.334
+# captured: 2026-12-02, audit QA run (e2e/qa-run.mjs, case C53): a live Haiku session at 200x50 asked for one WebSearch, Claude Code's screen from the app's hidden emulator (frame 04-f000-t00000s); the folder path anonymised
+# anchors: esc to interrupt
+# expect: a running web search: Claude Code's tool row `⏺ Web Search("…")` with `⎿  Searching: …` under it while the model waits; no reply text on this screen, so the live reply is null (B792: the tool's name has a space and the row was mirrored as reply text)
+---
+
+ ▐▛███▛█   Claude Code v2.1.334
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   ~/work/demo
+
+▎ Using Haiku 5.5 (from .claude/settings.json) · /model
+
+❯ Use the WebSearch tool once to search for: tauri 2 release notes. Then reply with one short sentence naming the newest version you found.
+
+⏺ Web Search("tauri 2 release notes")
+  ⎿  Searching: tauri 2 release notes
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+✻ Thinking… (3s · ↓ 80 tokens)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── greeting-session-bash-calls ─
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · esc to interrupt · ← 1 agent

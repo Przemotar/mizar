@@ -26,8 +26,10 @@ const CARET = "❯";
 
 /** The thinking rows Claude Code draws with the same bullet. Never a reply. */
 const THINKING_RE = /^(Thinking for|Thought for)\b/;
-/** A tool call: `Read(path)`, `Bash(cmd)`, `Task(...)`. The bullet is shared with those too. */
-const TOOL_CALL_RE = /^[A-Z][A-Za-z0-9_]*\(/;
+/** A tool call: `Read(path)`, `Bash(cmd)`, `Task(...)`. The bullet is shared with those too.
+ *  B792 (MEASURED on 2.1.334, fixtures web-search-*): the web tools draw a name with a space,
+ *  `Web Search("…")`, `Web Fetch(…)`; a name of up to three capitalised words, the bracket right after. */
+const TOOL_CALL_RE = /^[A-Z][A-Za-z0-9_]*(?: [A-Z][A-Za-z0-9_]*){0,2}\(/;
 /**
  * B52: CC 2.1.28x folds a run of tool calls into ONE summary row under the bullet (`Reading 1 file…
  * (ctrl+o to expand)`, `Thought for 8s, searched for 1 pattern, ran 1 shell command`), and that bullet
