@@ -8,6 +8,8 @@
 
 pub(crate) const MINIMIZE_ID: &str = "lc-window-minimize";
 pub(crate) const CLOSE_WINDOW_ID: &str = "lc-window-close";
+/// B773: the app menu's Quit, ours instead of the predefined one.
+pub(crate) const QUIT_ID: &str = "lc-app-quit";
 
 /// The macOS app menu: Tauri's default, with Minimize and Close Window carrying no key.
 #[cfg(target_os = "macos")]
@@ -50,7 +52,17 @@ pub(crate) fn build<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Resu
                     &PredefinedMenuItem::hide(app, None)?,
                     &PredefinedMenuItem::hide_others(app, None)?,
                     &PredefinedMenuItem::separator(app)?,
-                    &PredefinedMenuItem::quit(app, None)?,
+                    // B773 (Mac code review 2.12): the predefined Quit went straight to AppKit's
+                    // terminate - no close request, so the window's guard (the mid-turn ask,
+                    // keep-or-end) never ran and direct-host sessions died mid-turn. Ours sends
+                    // the main window through its close path and quits once it has gone.
+                    &MenuItem::with_id(
+                        app,
+                        QUIT_ID,
+                        format!("Quit {}", pkg.name),
+                        true,
+                        Some("CmdOrCtrl+Q"),
+                    )?,
                 ],
             )?,
             &Submenu::with_items(
@@ -85,6 +97,7 @@ pub(crate) fn build<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Resu
 pub(crate) enum MenuAction {
     Minimize,
     CloseWindow,
+    Quit,
 }
 
 pub(crate) fn action_for(id: &str) -> Option<MenuAction> {
@@ -92,6 +105,8 @@ pub(crate) fn action_for(id: &str) -> Option<MenuAction> {
         Some(MenuAction::Minimize)
     } else if id == CLOSE_WINDOW_ID || id == format!("{CLOSE_WINDOW_ID}-file") {
         Some(MenuAction::CloseWindow)
+    } else if id == QUIT_ID {
+        Some(MenuAction::Quit)
     } else {
         None
     }
@@ -102,6 +117,9 @@ pub(crate) fn action_for(id: &str) -> Option<MenuAction> {
 pub(crate) fn on_event<R: tauri::Runtime>(app: &tauri::AppHandle<R>, id: &str) {
     use tauri::Manager;
     let Some(action) = action_for(id) else { return };
+    if action == MenuAction::Quit {
+        return quit_through_close(app);
+    }
     let window = app
         .webview_windows()
         .into_values()
@@ -111,7 +129,32 @@ pub(crate) fn on_event<R: tauri::Runtime>(app: &tauri::AppHandle<R>, id: &str) {
     let _ = match action {
         MenuAction::Minimize => window.minimize(),
         MenuAction::CloseWindow => window.close(),
+        MenuAction::Quit => Ok(()),
     };
+}
+
+/// B773: Quit = the main window's close request (its guard asks, waits or ends sessions as for the
+/// red button); once the window has gone the app exits, detached windows included. A cancelled ask
+/// leaves the window, and the watch ends after an hour.
+#[cfg(target_os = "macos")]
+fn quit_through_close<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    use tauri::Manager;
+    let Some(main) = app.get_webview_window("main") else {
+        return app.exit(0);
+    };
+    if main.close().is_err() {
+        return app.exit(0);
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(3600);
+        while std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            if app.get_webview_window("main").is_none() {
+                return app.exit(0);
+            }
+        }
+    });
 }
 
 #[cfg(test)]
@@ -127,5 +170,18 @@ mod tests {
             Some(MenuAction::CloseWindow)
         );
         assert_eq!(action_for("something-else"), None);
+    }
+
+    #[test]
+    fn b773_quit_is_ours_so_it_goes_through_the_close_guard() {
+        assert_eq!(action_for(QUIT_ID), Some(MenuAction::Quit));
+        let menu = include_str!("app_menu.rs");
+        let build = &menu
+            [menu.find("pub(crate) fn build").unwrap()..menu.find("pub(crate) enum MenuAction").unwrap()];
+        assert!(
+            !build.contains("PredefinedMenuItem::quit"),
+            "the predefined Quit skips the window's guard"
+        );
+        assert!(build.contains("QUIT_ID") && build.contains("CmdOrCtrl+Q"));
     }
 }
