@@ -71,7 +71,7 @@ pub(crate) fn recent_folders(
                 .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
                 .filter(|(t, _)| *t >= since)
                 .collect();
-            fresh.sort_by(|a, b| b.0.cmp(&a.0));
+            fresh.sort_by_key(|e| std::cmp::Reverse(e.0));
             fresh
         })
         .filter(|fresh| !fresh.is_empty())

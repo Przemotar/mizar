@@ -245,6 +245,7 @@ fn process_sample() -> Value {
 /// B750 (B684 part 2, the user 28.11: Mizar's footprint on the machine): `root` and every process
 /// under it in a (pid, ppid) list - the app, its session hosts, Claude Code and what they start. A
 /// pid that is its own parent (pid 0 on Windows) is not walked twice. Pure.
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 pub(crate) fn tree_of(procs: &[(u32, u32)], root: u32) -> Vec<u32> {
     let mut out = vec![root];
     let mut i = 0;

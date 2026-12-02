@@ -98,7 +98,9 @@ pub(crate) const PROFILER_LABEL: &str = "detached_profiler_main";
 const PAGE_READ_EVERY: std::time::Duration = std::time::Duration::from_secs(60);
 #[cfg_attr(not(windows), allow(dead_code))]
 const PAGE_READ_CLOSED_EVERY_N: u64 = 5;
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 pub(crate) const PAGE_PERIOD_OPEN_MS: u64 = 15 * 60_000;
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 pub(crate) const PAGE_PERIOD_CLOSED_MS: u64 = 60 * 60_000;
 const PAGE_SAMPLES_KEEP: usize = 48;
 
@@ -115,6 +117,7 @@ pub(crate) struct PageSample {
 
 /// One period's reads; `read` returns the period's sample once it is over. Pure.
 #[derive(Debug, Default)]
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 pub(crate) struct PagePeriod {
     start_ms: u64,
     min_kb: Option<u64>,
@@ -123,6 +126,7 @@ pub(crate) struct PagePeriod {
 }
 
 impl PagePeriod {
+    #[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
     pub(crate) fn read(
         &mut self,
         now_ms: u64,
@@ -547,6 +551,7 @@ pub(crate) struct PageMemory {
 }
 
 /// Fill a PageMemory from `Memory.getDOMCounters` and `Runtime.getHeapUsage` answers. Pure.
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 pub(crate) fn page_memory_from(dom: &Value, heap: &Value) -> PageMemory {
     let kb = |v: &Value| v.as_f64().map(|b| (b / 1024.0).round() as u64);
     PageMemory {

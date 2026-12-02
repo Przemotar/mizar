@@ -13,12 +13,14 @@
 use std::path::PathBuf;
 
 /// Anthropic's installer lines (claude.ai/install.*), as the screen shows them.
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 pub(crate) const WINDOWS_INSTALL: &str = "irm https://claude.ai/install.ps1 | iex";
 #[cfg_attr(windows, allow(dead_code))] // used on macOS and Linux; its test runs everywhere
 pub(crate) const UNIX_INSTALL: &str = "curl -fsSL https://claude.ai/install.sh | bash";
 
 /// The PowerShell the terminal runs: install, then sign in with the binary the installer just put
 /// in `~/.local/bin` (this window's PATH predates it).
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 pub(crate) fn windows_script() -> String {
     format!(
         "{WINDOWS_INSTALL}; $c = Join-Path $env:USERPROFILE '.local\\bin\\claude.exe'; \

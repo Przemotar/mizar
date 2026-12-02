@@ -28,6 +28,7 @@ fn path_in(dir: &Path) -> PathBuf {
     dir.join(FILE)
 }
 
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 pub(crate) fn write_in(dir: &Path, failure: &str, action: &str) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     let note = CrashNote {
@@ -54,6 +55,7 @@ fn dir_of(app: &tauri::AppHandle) -> Option<PathBuf> {
 }
 
 /// Called by the recovery when it acted; a failure to write is only logged.
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 pub(crate) fn note(app: &tauri::AppHandle, failure: &str, action: &str) {
     // B624: every crash the recovery acts on also joins the view's history
     crate::view_history::note(

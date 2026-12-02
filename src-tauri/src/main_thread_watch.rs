@@ -17,6 +17,7 @@ const PING_EVERY: Duration = Duration::from_secs(2);
 pub const BLOCKED_AFTER_MS: u64 = 10_000;
 /// The watcher's own tick later than this = the process was suspended (sleep), not blocked.
 const SUSPENDED_AFTER_MS: u64 = 7_000;
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 const KEEP_DUMPS: usize = 3;
 /// B642: a ping the main thread answered this late goes into the flight recorder.
 const SLOW_MAIN_MS: u64 = 200;
@@ -151,6 +152,7 @@ pub fn start(app: tauri::AppHandle, dump_dir: Option<PathBuf>) {
 }
 
 /// The newest `keep` dumps stay; older `main-thread-hang-*.dmp` files go.
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 fn prune_dumps(dir: &Path, keep: usize) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;

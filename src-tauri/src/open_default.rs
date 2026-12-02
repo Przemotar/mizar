@@ -153,6 +153,7 @@ pub(crate) async fn reveal_in_file_manager(path: String) -> Result<(), String> {
 /// Explorer's own argument for "open the folder with this item selected". The path goes in quotes
 /// after the comma, exactly as Explorer parses it (a path with a space split otherwise); a Windows
 /// path cannot hold a `"`.
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 pub(crate) fn explorer_select_arg(path: &str) -> String {
     format!("/select,\"{}\"", path.replace('/', "\\"))
 }

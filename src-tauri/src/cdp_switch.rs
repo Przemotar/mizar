@@ -30,6 +30,7 @@ pub const BROWSER_ARGS: &str =
 /// WebView2's extra browser arguments with the debugging port added, keeping what was already set.
 /// Nothing set: the window's own arguments ([`BROWSER_ARGS`]) ride along, since the variable can
 /// take the place of the configured ones.
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 pub fn browser_args(existing: Option<&str>, port: u16) -> String {
     let flag = format!("--remote-debugging-port={port}");
     match existing.map(str::trim).filter(|s| !s.is_empty()) {

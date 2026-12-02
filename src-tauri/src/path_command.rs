@@ -63,6 +63,7 @@ fn same_dir(a: &str, b: &str) -> bool {
 }
 
 /// A PATH list with `dir` in it (appended once; an entry already there stays where it is).
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 fn path_with(list: &str, dir: &str, sep: char) -> String {
     if list.split(sep).any(|e| same_dir(e, dir)) {
         return list.to_string();
@@ -76,6 +77,7 @@ fn path_with(list: &str, dir: &str, sep: char) -> String {
 }
 
 /// A PATH list without `dir` (every spelling of it); the other entries untouched, in order.
+#[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 fn path_without(list: &str, dir: &str, sep: char) -> String {
     list.split(sep)
         .filter(|e| !same_dir(e, dir))
