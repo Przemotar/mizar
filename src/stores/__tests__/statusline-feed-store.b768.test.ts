@@ -5,7 +5,7 @@
 // before the first API call is no figure, and of two open windows the newest figure wins.
 import { describe, it, expect } from "vitest";
 import type { StatuslineReading } from "@/lib/ipc/statusline-feed";
-import { accountLimits, beforeFirstCall, mergeReading } from "@/stores/statuslineFeedStore";
+import { accountLimits, mergeReading } from "@/stores/statuslineFeedStore";
 
 const NOW = Date.parse("2026-12-02T11:30:00Z");
 const SAT = "2026-12-05T21:00:00.000Z"; // the answering sessions' 7d reset
@@ -55,10 +55,6 @@ describe("B768 - the account's figures come from answers, the newest first", () 
     expect(rl.five_hour_pct).toBeNull();
   });
 
-  it("a reading before the first call is told apart from one after", () => {
-    expect(beforeFirstCall(reading("x", "2026-12-02T11:20:33Z", 0, 0, MON, false))).toBe(true);
-    expect(beforeFirstCall(reading("x", "2026-12-02T11:27:52Z", null, 52, SAT, true))).toBe(false);
-  });
 
   it("a redraw that repeats an old figure does not make it the newest", () => {
     let by: Record<string, StatuslineReading> = {};

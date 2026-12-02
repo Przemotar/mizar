@@ -4,7 +4,7 @@ import { PRODUCT } from "@/lib/product";
 import { readLocalJson, writeLocalJson } from "@/lib/local-store";
 
 /** B770: "No thanks" is for good on this machine (Settings > Interface still has the switch). */
-export const USAGE_OFFER_DISMISSED_KEY = "mizar:usage-every-session-offer-dismissed";
+const USAGE_OFFER_DISMISSED_KEY = "mizar:usage-every-session-offer-dismissed";
 
 function dismissedForGood(): boolean {
   return readLocalJson<boolean>(USAGE_OFFER_DISMISSED_KEY, false) === true;

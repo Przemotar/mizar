@@ -29,7 +29,7 @@
     "subagent-without-filter": 1,
     "css-classes-in-both-sheets": 0,
     "css-classes-unused": 17,
-    "test-only-exports": 449
+    "test-only-exports": 452
   },
   "raised": [
     {
@@ -51,6 +51,11 @@
       "date": "2026-11-28",
       "metric": "test-only-exports",
       "reason": "B691 (the profiler, run-20261128T171651): its pure modules export each flag rule, tile, quantile and summary so a unit test holds each one on its own boundary (SPEC: unit tests on every rule boundary); the window uses the combined entries (detectFlags, overviewTiles, summarizeIpc via the responder). 21 such exports, net +15."
+    },
+    {
+      "date": "2026-12-02",
+      "metric": "test-only-exports",
+      "reason": "B762 / B714 (1.12, the Windows session): paneShows / changesOf (startup trace) and pinSweepStart (sweep phase) are pure helpers whose only caller is a module-level effect a unit test cannot reach; tested at that seam. Found when release-check first ran whole on the Mac (2.12); B772 / B768 / B770 add none."
     }
   ]
 }

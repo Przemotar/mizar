@@ -7,11 +7,11 @@
 import { stageDroppedFile } from "@/lib/tauri";
 
 /** Above this a dropped file keeps its path (the bytes would cross IPC in one piece). */
-export const STAGE_MAX_BYTES = 200 * 1024 * 1024;
+const STAGE_MAX_BYTES = 200 * 1024 * 1024;
 
 /** The folders macOS guards per app (TCC): Desktop, Documents, Downloads, iCloud Drive, the File
  *  Provider clouds (Dropbox, Google Drive...), and every other volume. Pure. */
-export function needsStaging(path: string): boolean {
+function needsStaging(path: string): boolean {
   return (
     /^\/Users\/[^/]+\/(Desktop|Documents|Downloads)(\/|$)/.test(path) ||
     /^\/Users\/[^/]+\/Library\/(Mobile Documents|CloudStorage)\//.test(path) ||
@@ -22,7 +22,7 @@ export function needsStaging(path: string): boolean {
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
 /** For each path, the dropped `File` that carries it: same name, taken in order. Pure. */
-export function matchFiles(paths: string[], files: File[]): (File | null)[] {
+function matchFiles(paths: string[], files: File[]): (File | null)[] {
   const left = [...files];
   return paths.map((p) => {
     const i = left.findIndex((f) => f.name === baseName(p));

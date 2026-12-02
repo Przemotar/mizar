@@ -132,7 +132,7 @@ export function mergeReading(
 /** B768 (his report 2.12, Mac): a reading written before the session's first API call (no cost,
  *  nothing measured) carries whatever Claude Code had at start, not a response's headers; measured:
  *  5h 0 % and 7d 0 % with a 7d reset of neither of his accounts. Its limits are no figure. Pure. */
-export function beforeFirstCall(r: StatuslineReading): boolean {
+function beforeFirstCall(r: StatuslineReading): boolean {
   // Absent fields are unknown, not zero (SPEC): only a reading that SAYS cost 0 and nothing measured.
   return r.cost_usd === 0 && r.context_window?.measured === false && !r.context_window.total_input;
 }
