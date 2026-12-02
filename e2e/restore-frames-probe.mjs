@@ -41,8 +41,14 @@ const CONFIG = auditConfigDir();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (s) => console.log(s);
 
-if (process.platform !== "win32") (log("restore-frames: Windows only (the session host)"), process.exit(3));
-if (!existsSync(APP)) (log(`restore-frames: no audit exe at ${APP}`), process.exit(3));
+if (process.platform !== "win32") {
+  log("restore-frames: Windows only (the session host)");
+  process.exit(3);
+}
+if (!existsSync(APP)) {
+  log(`restore-frames: no audit exe at ${APP}`);
+  process.exit(3);
+}
 
 const guardPids = [
   ...mainLauncherPids(),
