@@ -211,6 +211,9 @@ async fn spawn_session_pty(
             "spawn_session_pty: uuid={session_uuid} runs in Claude Code's background (job {job}) - attaching"
         );
     }
+    // B793: a session that never got a message runs nowhere and has no transcript: it starts fresh
+    let running = attach_job.is_some() || crate::host_client::is_hosted(&session_uuid);
+    let resuming = resuming && !guard::resume_finds_nothing(running, &working_dir, &session_uuid);
     // Flags only for a choice made for this launch (see the `-p` path).
     let permission = overrides.permission.as_deref().unwrap_or("").to_string();
     // B433: Settings > New sessions (kept in Rust, so outside spawns follow it too), else the

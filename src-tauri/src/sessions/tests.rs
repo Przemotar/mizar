@@ -144,3 +144,17 @@ fn transcript_path_builds_under_home_claude_projects() {
         "unexpected transcript path tail: {tail:?}"
     );
 }
+
+/// B793 (qa-run C52, Mac twin): a restored pane of a session that never got a message ended at once
+/// ('exit 1: claude --resume <id>', "No conversation found"): running nowhere with no transcript, it
+/// starts fresh; a session running in a host or Claude Code's background is joined, not restarted.
+#[test]
+fn b793_a_resume_with_nothing_to_open_starts_fresh() {
+    let dir = std::path::Path::new("C:/no/such/b793-project");
+    let uuid = "b793-0000-4c1d-9e0a-000000000000";
+    assert!(super::guard::resume_finds_nothing(false, dir, uuid));
+    assert!(
+        !super::guard::resume_finds_nothing(true, dir, uuid),
+        "running somewhere: joined"
+    );
+}

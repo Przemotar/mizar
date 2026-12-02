@@ -105,3 +105,20 @@ pub(super) fn occupancy_guard(
     }
     Ok(())
 }
+
+/// B793 (qa-run C52): a restored pane of a session that never got a message asked for `--resume` of
+/// it, and Claude Code exited 1 ("No conversation found"). A resume that finds nothing to open - the
+/// session runs nowhere (no background job, no host) and has no transcript - starts fresh under its id.
+pub(super) fn resume_finds_nothing(running: bool, working_dir: &std::path::Path, uuid: &str) -> bool {
+    let projects = crate::model::cc_user_dir().map(|d| d.join("projects"));
+    let on_disk = projects.is_some_and(|p| {
+        crate::path::locate_transcript(&p, &claude_project_slug(working_dir), uuid).is_some()
+    });
+    let nothing = !running && !on_disk;
+    if nothing {
+        log::info!(
+            "spawn_session_pty: {uuid} has no transcript and runs nowhere - a fresh session under its id"
+        );
+    }
+    nothing
+}
