@@ -42,6 +42,13 @@ export function useRecoveryArrival(show: boolean): boolean {
 
 /** T350: the recovery toast when status = error / ended: Restart, Close pane, Dismiss. Exported for
  *  the T1411 override button's component test (the e2e gate depends on its label). */
+/** B781 (the Mac pass 2.12): a restored pane whose project is no longer in the list failed with
+ *  the backend's bare "unknown agent: <id>". The project's id, or null for any other message. Pure. */
+function goneProject(message: string | null | undefined): string | null {
+  const m = /^unknown agent: (.+)$/.exec((message ?? "").trim());
+  return m ? m[1] : null;
+}
+
 export function RecoveryToast({
   status,
   endedOutside = false,
@@ -60,6 +67,8 @@ export function RecoveryToast({
 }: RecoveryToastProps) {
   // One source of truth: the prefix the backend put on the message. `occupied` stays as the legacy
   // caller flag (a refusal whose text the caller already classified).
+  const gone = status === "error" ? goneProject(errorMessage) : null;
+  if (gone) errorMessage = `"${gone}" is no longer in your projects, so this pane cannot start. Close it, or add the project again.`;
   const kind = classifyRefusal(errorMessage) ?? (occupied ? "override" : null);
   const canOverride = kind === "idle" || kind === "override";
   // s830: a WARNING (his informed risk) is amber, a hard refusal red.
@@ -80,6 +89,8 @@ export function RecoveryToast({
             ? "This project's folder does not exist"
             : endedOutside
             ? ENDED_OUTSIDE_TITLE
+            : gone
+            ? "This project was removed"
             : status === "error"
             ? "Session failed to start"
             : "Session ended";
@@ -249,7 +260,7 @@ export function RecoveryToast({
           >
             Resume
           </button>
-        ) : (
+        ) : gone ? null : (
           <button
             type="button"
             data-testid="error-restart"
