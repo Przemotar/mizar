@@ -93,6 +93,16 @@ pub(crate) fn which_cached(name: &str) -> Option<PathBuf> {
             return hit;
         }
     }
+    // B775: an app opened from Finder / the Dock has launchd's PATH (/usr/bin:/bin:/usr/sbin:/sbin),
+    // so Homebrew's tmux (and every tool there) was never found; search the PATH sessions get.
+    #[cfg(not(windows))]
+    let found = {
+        let inherited = std::env::var("PATH").unwrap_or_default();
+        let enriched = enrich_path(&inherited, dirs::home_dir().as_deref(), false);
+        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
+        which::which_in(name, Some(enriched), cwd).ok()
+    };
+    #[cfg(windows)]
     let found = which::which(name).ok();
     if let Ok(mut c) = which_cache().lock() {
         c.insert(name.to_string(), (found.clone(), now));
