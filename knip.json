@@ -3,9 +3,7 @@
   "entry": [
     "src/**/*.test.{ts,tsx}",
     "scripts/**/*.mjs",
-    "e2e/**/*.mjs",
-    "docs/redesign/**/*.mjs",
-    ".claude/skills/**/*.{mjs,ts}"
+    "e2e/**/*.mjs"
   ],
   "project": [
     "src/**/*.{ts,tsx,css}",
