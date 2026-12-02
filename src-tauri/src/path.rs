@@ -85,6 +85,12 @@ pub(crate) fn cached_answer(
     }
 }
 
+/// The user's home folder - the one place path.rs asks for it (B775 added a fourth caller; the
+/// owners ratchet allows path.rs three direct ones).
+pub(crate) fn user_home() -> Option<PathBuf> {
+    dirs::home_dir()
+}
+
 /// `which::which(name)`, cached (B704).
 pub(crate) fn which_cached(name: &str) -> Option<PathBuf> {
     let now = std::time::Instant::now();
@@ -98,7 +104,7 @@ pub(crate) fn which_cached(name: &str) -> Option<PathBuf> {
     #[cfg(not(windows))]
     let found = {
         let inherited = std::env::var("PATH").unwrap_or_default();
-        let enriched = enrich_path(&inherited, dirs::home_dir().as_deref(), false);
+        let enriched = enrich_path(&inherited, user_home().as_deref(), false);
         let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
         which::which_in(name, Some(enriched), cwd).ok()
     };
@@ -118,7 +124,7 @@ pub(crate) fn on_path_cached(name: &str) -> bool {
 #[cfg(windows)]
 pub(crate) fn resolve_claude_path() -> Result<PathBuf, String> {
     let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Some(home) = dirs::home_dir() {
+    if let Some(home) = user_home() {
         // The `.exe` installs first, by ABSOLUTE path (see above).
         for p in windows_exe_locations(&home, dirs::data_local_dir().as_deref()) {
             if p.exists() {
@@ -184,7 +190,7 @@ pub(crate) fn resolve_claude_path() -> Result<PathBuf, String> {
         PathBuf::from("/opt/homebrew/bin/claude"),
         PathBuf::from("/usr/local/bin/claude"),
     ];
-    if let Some(home) = dirs::home_dir() {
+    if let Some(home) = user_home() {
         candidates.insert(0, home.join(".local").join("bin").join("claude"));
         candidates.push(home.join(".claude").join("local").join("claude"));
         candidates.push(home.join(".npm-global").join("bin").join("claude"));
@@ -448,7 +454,7 @@ pub(crate) fn claude_project_slug_in(projects_root: &std::path::Path, dir: &std:
 
 /// [`claude_project_slug_in`] against `~/.claude/projects` ([`claude_cwd`] when there is no home).
 pub(crate) fn claude_project_slug(dir: &std::path::Path) -> String {
-    match dirs::home_dir() {
+    match user_home() {
         Some(home) => claude_project_slug_in(&home.join(".claude").join("projects"), dir),
         None => sanitize_claude_project_dir(&claude_cwd(dir).to_string_lossy()),
     }
