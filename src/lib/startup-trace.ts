@@ -5,6 +5,8 @@
 // rows a person can see, or nothing - and the app log gets one line per CHANGE, with the time since
 // start. After the window it stops; nothing samples later.
 
+import { listRowsInView } from "@/lib/list-in-view";
+
 /** What a pane shows in one frame. Pure over the pane's element. */
 export function paneShows(pane: Element): string {
   const has = (sel: string) => pane.querySelector(sel) !== null;
@@ -14,10 +16,10 @@ export function paneShows(pane: Element): string {
   if (has("[data-testid='resume-loading']")) parts.push("loading");
   if (has("[data-testid='transcript-last-screen']")) parts.push("last-screen");
   if (has("[data-testid='transcript-last-screen-bridge']")) parts.push("bridge");
-  const rows = [...pane.querySelectorAll<HTMLElement>("[data-testid='virtuoso-item-list'] > [data-index]")];
-  if (rows.length) {
-    const visible = rows.some((row) => (typeof row.checkVisibility === "function" ? row.checkVisibility({ visibilityProperty: true }) : true));
-    parts.push(visible ? "list" : "list-hidden");
+  // B762 (verified 3.12): a drawn row is not a seen one - "list" only with a row in the view
+  if (has("[data-testid='virtuoso-item-list'] > [data-index]")) {
+    const view = pane.querySelector<HTMLElement>("[data-testid='transcript']");
+    parts.push(listRowsInView(pane as HTMLElement, view) ? "list" : "list-hidden");
   }
   return parts.length ? parts.join("+") : "nothing";
 }

@@ -217,6 +217,8 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
   const pendingSkillBodyRef = useRef<string | null>(null);
   // T524: the scroll container as state (not just a ref), so Messages gets the element once it mounts.
   const [scrollContainerEl, setScrollContainerEl] = useState<HTMLDivElement | null>(null);
+  // B762: where a restored pane's last screen covers the view while its list takes over
+  const [coverSlot, setCoverSlot] = useState<HTMLDivElement | null>(null);
   // B527: Claude Code's latest recap, while nothing came after it (a scan back to the last turn).
   // B537: Claude Code writes one only after he was away (the pane reports his focus, cc-focus.ts).
   const openRecap = latestOpenRecap(messages);
@@ -500,6 +502,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
     }}>
       {/* T1783: the cap is one level below the scroller, so the scrollbar hugs the pane's edge. */}
       <ContentWidthBlock>
+      <div ref={setCoverSlot} className="lc-restore-cover-slot" />
       <ConversationExportButton
         messages={messages}
         sessionId={tab.session?.session_id}
@@ -601,6 +604,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
         scrollToEndKey={resumeScrollKey}
         staticScreen={staticScreen}
         onReach={mountList}
+        coverSlot={coverSlot}
         onAway={setAway}
         turnInProgress={turnState.inProgress}
         // B415: a card asking him (question, permission) pauses the turn; its groups stay open

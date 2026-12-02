@@ -1935,6 +1935,10 @@ html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: non
    lets the layers below show through - the same colour, as the pane's ground is --bg-base too */
 .lc-pane[data-attn="working"] .lc-stream-view,
 .lc-pane[data-warm] .lc-stream-view { background: transparent !important; }
+/* B762: the restored last screen covers the VISIBLE view while the list takes over (it scrolls to its top, then its end): a slot
+   stuck to the top of the width cap, no room taken; the cover spans the view (12px top padding over, 8px bottom kept), rows at its bottom */
+.lc-restore-cover-slot { position: sticky; top: 0; height: 0; z-index: 3; }
+.lc-restore-cover { position: absolute; top: -12px; left: 0; right: 0; padding-bottom: 8px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; background: var(--bg-base); pointer-events: none; }
 .lc-pane-header-row1 {
   /* positioned, so it paints over the header's sweep (below); its popovers keep their own
      relative wrappers */

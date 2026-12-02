@@ -8,7 +8,9 @@ import { latestApiErrorEnd } from "@/lib/api-error-record";
 import { ApiErrorActions } from "./messages/ApiErrorActions";
 import { useDropResetPlan } from "@/lib/reset-resume";
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
+import { listRowsInView } from "@/lib/list-in-view";
 import type { RenderedMessage } from "@/lib/claude-session";
 import { stopRequestedTaskIds } from "@/lib/task-notification";
 import { taskNotificationGroups } from "@/lib/task-notification-groups";
@@ -76,6 +78,9 @@ interface Props {
   /** B640 part 3 (2): he reached for a pane still drawn as its last screen (a wheel, a press, a
    *  reading key): the list mounts now. */
   onReach?: () => void;
+  /** B762: a box stuck to the top of the scroll parent's visible area (StreamView's first child),
+   *  where the last screen covers the view while the list takes over. Absent: no cover (tests). */
+  coverSlot?: HTMLElement | null;
   /** B633: his messages offer Rewind to here (a pane between turns). Default false. */
   rewindable?: boolean;
 }
@@ -161,27 +166,10 @@ function useListWidth(scrollParent: HTMLElement | null | undefined): { width: nu
 
 /** B749: the longest the last screen stays over a list that has not drawn yet. B762 (his restart
  *  trace 1.12: five panes restoring at once, the list hidden ~230 ms past the bridge): 500 ms was
- *  too short on a loaded machine; the bridge shows the same rows, so holding it longer costs nothing. */
+ *  too short on a loaded machine; the cover shows the same rows, so holding it longer costs nothing. */
 const BRIDGE_MAX_MS = 3000;
 
-const rowVisible = (row: HTMLElement, root: HTMLElement): boolean => {
-  if (typeof row.checkVisibility === "function") return row.checkVisibility({ visibilityProperty: true });
-  for (let el: HTMLElement | null = row; el && el !== root; el = el.parentElement) {
-    if (getComputedStyle(el).visibility === "hidden") return false;
-  }
-  return true;
-};
-
-/** B749: the list in `root` shows at least one row (Virtuoso keeps its first rows hidden while it
- *  measures them). B762: any row counts, not only the first (the first can stay hidden). */
-export function listShowsRows(root: HTMLElement | null): boolean {
-  if (!root) return false;
-  const rows = root.querySelectorAll<HTMLElement>("[data-testid='virtuoso-item-list'] > [data-index]");
-  for (const row of rows) if (rowVisible(row, root)) return true;
-  return false;
-}
-
-function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParent, footer, scrollToEndKey, onAway, turnInProgress = false, turnPaused = false, sessionId, isBackground = false, fadeReplies = true, staticScreen = false, onReach, rewindable = false }: Props) {
+function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParent, footer, scrollToEndKey, onAway, turnInProgress = false, turnPaused = false, sessionId, isBackground = false, fadeReplies = true, staticScreen = false, onReach, rewindable = false, coverSlot = null }: Props) {
   // T1748: a finished worker's report is a `user` record with `<task-notification>` XML; its header
   // comes from the DISPATCH and notifications for one agent stack, so both derive from the whole list.
   const notificationGroups = useMemo(() => taskNotificationGroups(messages), [messages]);
@@ -499,23 +487,28 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
   // B640 part 3 (2): his reach for a pane still drawn as its last screen mounts the list at once.
   const drawnStatic = Boolean(scrollParent && !isTranscriptMode && staticScreen && heightEstimates);
   // B749 (found by the frame pass, B745): Virtuoso draws no row in its first frames, so the history
-  // vanished for ~170 ms between the last screen and the list. The last screen stays over the list
-  // until the list draws its first rows (at most BRIDGE_MAX_MS).
+  // vanished for ~170 ms between the last screen and the list. B762 (verified 3.12 on his restart):
+  // in those frames the list also scrolls - to its top (the banner alone), then to its end - so the
+  // last screen covers the VIEW, not the list's top: it sits in the cover slot stuck to the top of
+  // the visible area, and goes when the list's last row is in view (at most BRIDGE_MAX_MS).
   const staticRowsRef = useRef<ReactNode>(null);
   const wasStaticRef = useRef(false);
   const [bridging, setBridging] = useState(false);
   useLayoutEffect(() => {
     if (wasStaticRef.current && !drawnStatic && staticRowsRef.current) setBridging(true);
+    // B762 (the in-view frame check): the last screen's first frame stood at the view's top (the
+    // banner) and reached its end a frame later; it is at its end before it is painted
+    if (drawnStatic && !wasStaticRef.current && scrollParent) transcriptScroll(scrollParent).request({ kind: "end" }, "last screen drawn");
     wasStaticRef.current = drawnStatic;
-  }, [drawnStatic]);
+  }, [drawnStatic, scrollParent]);
   useEffect(() => {
     if (!bridging) return;
     // Virtuoso draws its first rows hidden while it measures them (itemsRendered fires then), so
-    // the bridge waits for a row that is really visible, frame by frame
+    // the cover waits for the last row really in view, frame by frame
     const until = performance.now() + BRIDGE_MAX_MS;
     let raf = 0;
     const check = () => {
-      if (performance.now() >= until || listShowsRows(listRef.current)) {
+      if (performance.now() >= until || listRowsInView(listRef.current, scrollParent ?? null, displayRowsRef.current.length - 1)) {
         setBridging(false);
         return;
       }
@@ -523,7 +516,7 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
     };
     raf = requestAnimationFrame(check);
     return () => cancelAnimationFrame(raf);
-  }, [bridging]);
+  }, [bridging, scrollParent]);
   useEffect(() => {
     if (!drawnStatic || !scrollParent || !onReach) return;
     const reach = (e: Event) => {
@@ -566,15 +559,18 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
       );
     }
     return (
-      <div ref={listRef} style={bridging ? { position: "relative" } : undefined}>
-        {bridging && (
+      <div ref={listRef}>
+        {bridging && coverSlot && createPortal(
           <div
             aria-hidden
             data-testid="transcript-last-screen-bridge"
-            style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 1, background: "var(--bg-base)", pointerEvents: "none" }}
+            className="lc-restore-cover"
+            style={{ height: scrollParent.clientHeight }}
           >
             {staticRowsRef.current}
-          </div>
+            <VirtuosoFooter context={{ footer }} />
+          </div>,
+          coverSlot,
         )}
         <Virtuoso<ListRow, MessagesContext>
           ref={virtuosoRef}
