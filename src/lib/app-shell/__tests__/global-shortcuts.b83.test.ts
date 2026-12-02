@@ -214,3 +214,33 @@ describe("B83 global shortcuts", () => {
     expect(closeTabWithConfirm).not.toHaveBeenCalled();
   });
 });
+
+// B776 (Mac code review 2.12): on the Mac the app's modifier is Cmd alone. Control+K is the text
+// field's delete-to-end-of-line there, and Control+W / Control+M are terminal habits.
+describe("B776 - Control is not Cmd on the Mac", () => {
+  const press = (k: string, mods: { meta?: boolean; ctrl?: boolean }) =>
+    new KeyboardEvent("keydown", { key: k, metaKey: !!mods.meta, ctrlKey: !!mods.ctrl, bubbles: true, cancelable: true });
+
+  it("Control+K / Control+W leave the field alone; Cmd+K opens the palette", () => {
+    const platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    const c = ctx();
+    const ctrlK = press("k", { ctrl: true });
+    handleGlobalShortcut(ctrlK, c);
+    expect(c.togglePalette).not.toHaveBeenCalled();
+    expect(ctrlK.defaultPrevented).toBe(false);
+    const ctrlW = press("w", { ctrl: true });
+    handleGlobalShortcut(ctrlW, c);
+    expect(ctrlW.defaultPrevented).toBe(false);
+    handleGlobalShortcut(press("k", { meta: true }), c);
+    expect(c.togglePalette).toHaveBeenCalledTimes(1);
+    platform.mockRestore();
+  });
+
+  it("elsewhere Ctrl+K still opens it", () => {
+    const platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
+    const c = ctx();
+    handleGlobalShortcut(press("k", { ctrl: true }), c);
+    expect(c.togglePalette).toHaveBeenCalledTimes(1);
+    platform.mockRestore();
+  });
+});

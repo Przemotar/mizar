@@ -21,6 +21,15 @@ import { minimizeToDock, restoreFromDock } from "@/lib/dock-flight";
 import { usePerfHudStore } from "@/stores/perfHudStore";
 import { openProfilerWindow } from "@/lib/profiler-window";
 import { useAgentsStore } from "@/stores/agentsStore";
+import { isMacPlatform } from "@/lib/platform-keys";
+
+/** B776 (Mac code review 2.12): the app's shortcut modifier. On the Mac it is Cmd alone - Control is
+ *  a key of its own there (Control+K deletes to the end of the line in any text field, Control+W
+ *  and Control+M are terminal habits), so Control+K no longer opens the palette. Elsewhere Ctrl,
+ *  and Cmd / Win as before. */
+function appModifier(e: KeyboardEvent): boolean {
+  return isMacPlatform() ? e.metaKey && !e.ctrlKey : e.ctrlKey || e.metaKey;
+}
 
 export interface ShortcutContext {
   /** One of the shell's own overlays is open (palette, help, settings, diagnostics, usage, search,
@@ -55,7 +64,7 @@ function typedWithFocusNowhere(e: KeyboardEvent): boolean {
 export function handleGlobalShortcut(e: KeyboardEvent, ctx: ShortcutContext): void {
   // T302a: Cmd+B / Ctrl+B → toggle sidebar collapse. It was a listener of its own, never gated by
   // the overlays, so it is checked before the gate.
-  if ((e.ctrlKey || e.metaKey) && e.key === "b" && !e.shiftKey && !e.altKey) {
+  if (appModifier(e) && e.key === "b" && !e.shiftKey && !e.altKey) {
     if (!inTextField()) {
       e.preventDefault();
       ctx.toggleSidebar();
@@ -71,7 +80,7 @@ export function handleGlobalShortcut(e: KeyboardEvent, ctx: ShortcutContext): vo
   // R10: every shell dialog and modal overlay (Report a problem, Resume, confirms, project
   // dialogs) - none of them had a flag here, so Ctrl+W closed the pane behind them.
   if (ctx.overlayOpen || anyDialogOpen()) {
-    const isPaletteToggle = (e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K");
+    const isPaletteToggle = appModifier(e) && (e.key === "k" || e.key === "K");
     const isHelpToggle = e.key === "?" && !e.ctrlKey && !e.metaKey && !e.altKey;
     if (!isPaletteToggle && !isHelpToggle) return;
   }
@@ -94,7 +103,7 @@ export function handleGlobalShortcut(e: KeyboardEvent, ctx: ShortcutContext): vo
   // focus nowhere goes to the active pane's composer (the key's own insert follows the focus).
   // B628 (his pick 2026-11-24, Inbox): Ctrl+Z / Cmd+Z while a row action's Undo shows takes the
   // action back - never inside a text field or a terminal (their own undo keeps the key)
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z" && !inTextField()) {
+  if (appModifier(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z" && !inTextField()) {
     const inbox = useInboxStore.getState();
     if (inbox.undo) {
       e.preventDefault();
@@ -125,7 +134,7 @@ export function handleGlobalShortcut(e: KeyboardEvent, ctx: ShortcutContext): vo
     }
   }
 
-  if (!(e.ctrlKey || e.metaKey)) return;
+  if (!appModifier(e)) return;
   const state = useTabsStore.getState();
   const active = state.tabs.find((t) => t.tabId === state.activeTabId);
 
