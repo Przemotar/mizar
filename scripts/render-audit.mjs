@@ -184,6 +184,11 @@ const STATE_AREAS = [
   "89-b633-rewind",
   "89-b634-worktree-setup",
   "89-b635-cold-send",
+  // B745 / B762 / B763: flows recorded frame by frame (scripts/gate/frames.mjs); they ran only by
+  // --states until B763 put them in the gate (their asserts were not part of the verdict)
+  "89-b745-transition-frames",
+  "89-b762-restore-frames",
+  "89-b763-answer-frames",
   "94-b691-profiler",
   "89-b430-changes",
   "89-b395-group-header",

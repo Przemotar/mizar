@@ -1,74 +1,102 @@
-// Gate state B763 (his report 1.12: confirming an answer on a question card "also blinked oddly"):
-// a pane with Claude Code's question card, a click on an answer, then Claude Code's screen moving on,
-// recorded every animation frame. Measured: frames with neither the card nor the composer (a gap),
-// and how far the conversation's last line moves between two frames (a jump).
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { LAUNCHER } from "../env.mjs";
-import { sid, convo } from "../fixtures.mjs";
+// Gate state B763 (his report 1.12: answering a question card "also blinked oddly"): the answer of a
+// one-question card recorded frame by frame (scripts/gate/frames.mjs). Claude Code redraws its screen
+// at once (the menu gone, its "User answered" row, the spinner), and writes the turn's records - the
+// message before the question, the question and its answer - to the transcript about a second later
+// (MEASURED: a paused turn flushes its assistant record only with the answer, T1771). The message
+// above the card must stay on screen through that second: from the answer until the transcript's
+// records are drawn, every frame shows it (B54 draws it above the card from the screen), and the card,
+// once gone, does not come back.
 import { step, spawnAndStream, settle } from "../harness.mjs";
+import { sid } from "../fixtures.mjs";
+import { bareFrames, framesSummary, startFrames, stopFrames } from "../frames.mjs";
 
-const SINGLE_Q = readFileSync(join(LAUNCHER, "src", "lib", "tui-fixtures", "auq-single-2.1.295.txt"), "utf8")
-  .split("\n---\n")[1].replace(/\n$/, "").split("\n").join("\r\n");
-const screenOf = (p, text) => p.evaluate(([s2, c]) => window.__mockEmit("session:" + s2, { type: "data", chunk: c }), [sid, "\x1b[2J\x1b[H" + text]);
+const RULE = "─".repeat(40);
+// two rows: a one-row message above a question is read as the question's own header (by design)
+const MESSAGE = "I need one detail before I write the plan.";
+const MESSAGE_2 = "The plan differs a lot between the two fruits.";
+const init = { type: "system", subtype: "init", session_id: sid, model: "claude-haiku-5-5", tools: ["AskUserQuestion"], mcp_servers: [], plugins: [] };
+const ASK = "Ask me which fruit, then write a plan for it.";
+// Claude Code 2.1.295's one-question card (fixture auq-single-2.1.295) under the paused turn's message.
+const QUESTION = [
+  `❯ ${ASK}`,
+  "",
+  `⏺ ${MESSAGE}`,
+  `  ${MESSAGE_2}`,
+  "",
+  RULE,
+  " ☐ Fruit ",
+  "  ",
+  "Which fruit?",
+  "",
+  "❯ 1. Apple",
+  "     red",
+  "  2. Pear",
+  "     green",
+  "  3. Type something.",
+  RULE,
+  "  4. Chat about this",
+  "",
+  "Enter to select · ↑/↓ to navigate · Esc to cancel",
+];
+const ANSWERED = [
+  `❯ ${ASK}`,
+  "",
+  `⏺ ${MESSAGE}`,
+  `  ${MESSAGE_2}`,
+  "",
+  "⏺ User answered Claude's questions:",
+  "  ⎿  · Which fruit? → Apple",
+  "",
+  "✻ Thinking… (2s · esc to interrupt)",
+  "",
+  RULE,
+  "❯ ",
+  RULE,
+];
+const screen = (rows) => "\x1b[2J\x1b[H" + rows.join("\r\n");
+const RECORDS = [
+  { type: "assistant", message: { id: "msg_b763", role: "assistant", model: "claude-haiku-5-5", content: [{ type: "text", text: `${MESSAGE}\n${MESSAGE_2}` }] } },
+  { type: "assistant", message: { id: "msg_b763", role: "assistant", model: "claude-haiku-5-5", content: [{ type: "tool_use", id: "tu_b763", name: "AskUserQuestion", input: { questions: [{ question: "Which fruit?", header: "Fruit", multiSelect: false, options: [{ label: "Apple", description: "red" }, { label: "Pear", description: "green" }] }] } }] } },
+  { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "tu_b763", content: 'User has answered your questions: "Which fruit?"="Apple". You can now continue with the user\'s answers in mind.' }] } },
+].map((r) => JSON.stringify(r));
 
 await step("89-b763-answer-frames-dark", {
   theme: "dark",
   width: 1400,
   drive: async (p) => {
-    await spawnAndStream(convo.slice(0, 4), sid)(p);
+    await spawnAndStream([init, { type: "user", origin: { kind: "human" }, message: { role: "user", content: ASK } }], sid)(p);
     for (let k = 0; k < 3; k++) {
-      await screenOf(p, SINGLE_Q);
-      await p.waitForTimeout(400);
+      await p.evaluate(([s2, c]) => window.__mockEmit("session:" + s2, { type: "data", chunk: c }), [sid, screen(QUESTION)]);
+      await settle(p, 700);
     }
-    await p.waitForSelector("[data-testid='pty-auq-option']", { timeout: 8000 });
-    await settle(p, 500);
-    await p.evaluate(() => {
-      window.__lcFrames = [];
-      const t0 = performance.now();
-      const snap = () => {
-        const pane = document.querySelector(".lc-pane");
-        const card = pane?.querySelector("[data-testid='pty-auq-card']");
-        const composer = pane?.querySelector("[data-testid='composer']");
-        const visible = (el) => !!el && el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== "hidden";
-        const rows = pane ? [...pane.querySelectorAll("[data-testid='virtuoso-item-list'] > [data-index]")] : [];
-        const lastRow = rows.at(-1);
-        window.__lcFrames.push({
-          t: Math.round(performance.now() - t0),
-          card: visible(card),
-          composer: visible(composer),
-          lastTop: lastRow ? Math.round(lastRow.getBoundingClientRect().top) : null,
-        });
-        if (performance.now() - t0 < 2500) requestAnimationFrame(snap);
-      };
-      requestAnimationFrame(snap);
+    await p.waitForSelector("[data-testid='pty-auq-card']", { timeout: 8000 });
+    await startFrames(p, {
+      probe: { card: "[data-testid='pty-auq-card']", message: `text:${MESSAGE.slice(0, 40)}`, answered: "text:Which fruit?" },
+      ms: 3500,
     });
-    await p.locator("[data-testid='pty-auq-option']").first().click({ force: true });
-    // Claude Code takes the answer: its screen leaves the question
-    for (let k = 0; k < 3; k++) {
-      await screenOf(p, "● Pear it is.\r\n\r\n❯ ");
-      await p.waitForTimeout(250);
+    // the answer as Claude Code takes it: its screen first, its records ~0.9 s later
+    await settle(p, 200);
+    await p.evaluate(([s2, c]) => window.__mockEmit("session:" + s2, { type: "data", chunk: c }), [sid, screen(ANSWERED)]);
+    await settle(p, 900);
+    await p.evaluate(([s2, ls]) => { for (const line of ls) window.__mockEmit("claude-stream:" + s2, { type: "stdout", line }); }, [sid, RECORDS]);
+    await settle(p, 2600);
+    const frames = await stopFrames(p);
+    // the sequence, consecutive equal frames folded, for the log
+    const seq = [];
+    for (const f of frames) {
+      const k = `${f.card ? "card" : "-"}/${f.message ? "msg" : "-"}`;
+      if (seq[seq.length - 1]?.k !== k) seq.push({ k, t: f.t });
     }
-    await settle(p, 1800);
-    const frames = await p.evaluate(() => window.__lcFrames ?? []);
-    const gap = frames.filter((f) => !f.card && !f.composer);
-    let jumps = 0;
-    let biggest = 0;
-    for (let i = 1; i < frames.length; i++) {
-      const a = frames[i - 1].lastTop;
-      const b = frames[i].lastTop;
-      if (a === null || b === null) continue;
-      const d = Math.abs(b - a);
-      if (d > 4) jumps++;
-      biggest = Math.max(biggest, d);
-    }
-    const cardGone = frames.findIndex((f) => !f.card);
-    console.log(
-      `    b763 answer: ${frames.length} frames over ${frames.at(-1)?.t ?? 0} ms; card gone at +${cardGone < 0 ? "never" : frames[cardGone].t} ms; ` +
-        `${gap.length} frame(s) with neither card nor composer${gap.length ? ` (first at +${gap[0].t} ms)` : ""}; ${jumps} jump(s) of the last line, the biggest ${biggest} px`,
-    );
-    // measured clean 1.12 (one question): asserted; his blink was on a two-question form (B763 open)
-    if (cardGone < 0) throw new Error("b763: the card never left after the answer");
-    if (gap.length) throw new Error(`b763: ${gap.length} frame(s) with neither the card nor the composer`);
+    console.log(`    b763 answer: ${seq.map((s) => `+${s.t} ${s.k}`).join(" → ")}`);
+    const landed = (f) => !f.card && f.message && f.t > 1200;
+    const bad = bareFrames(frames, { from: (f) => f.card, until: landed, ok: (f) => f.message });
+    console.log(`    b763 answer: ${framesSummary(frames, bad)}`);
+    if (!frames.some((f) => f.card) || !frames.some((f) => !f.card)) throw new Error("b763: the card never showed or never left");
+    if (bad.length) throw new Error(`b763: ${bad.length} frame(s) without the message above the card after the answer, first at +${bad[0].t} ms`);
+    // the blink he saw (measured before the fix: card, gone, the card AGAIN for the frames until the
+    // answer's record landed, gone): once the answer took the card away, it stays away
+    const left = frames.findIndex((f, i) => i > 0 && frames[i - 1].card && !f.card);
+    const back = left < 0 ? -1 : frames.findIndex((f, i) => i > left && f.card);
+    if (back >= 0) throw new Error(`b763: the answered card came back at +${frames[back].t} ms`);
   },
 });

@@ -57,6 +57,10 @@ export interface AuqLifecycleState {
    *  with Claude Code's async launch ack, and no `<task-notification>` has named it yet. They
    *  outlive turns; while one runs, its prompts can read like the main session's. */
   bgAgents: string[];
+  /** B763: the questions this turn's screen showed as a card and then took away (answered there).
+   *  On the PTY transport their AskUserQuestion record lands only after the answer; it must not
+   *  raise the card again for the moment before its tool_result. */
+  answered: string[];
 }
 
 /** The open calls the witness sees: the main session's, plus a stand-in Agent call per background
@@ -86,6 +90,7 @@ export const AUQ_INITIAL: AuqLifecycleState = {
   openUses: [],
   screen: null,
   bgAgents: [],
+  answered: [],
 };
 
 export type AuqEvent =
@@ -109,6 +114,9 @@ export type AuqEvent =
   | { kind: "buffer-menu"; menu: AuqMenu | null }
   /** s837 pt.2 - the grace window expired: show the held buffer-only card after all */
   | { kind: "hold-release" };
+
+/** B763: a question's text as both sources spell it (the screen may wrap or pad it). */
+const questionKey = (text: string): string => text.replace(/\s+/g, " ").trim().toLowerCase();
 
 export function auqReduce(state: AuqLifecycleState, evt: AuqEvent): AuqLifecycleState {
   switch (evt.kind) {
@@ -140,6 +148,11 @@ export function auqReduce(state: AuqLifecycleState, evt: AuqEvent): AuqLifecycle
       }
       const built = auqMenusFromToolUse(evt.auq.input);
       if (!built.length) return state;
+      // B763: the screen already took this question's card away (answered there): the late record
+      // only arms its id, so the tool_result right after it is the answer it is.
+      if (!state.menu && !state.held && built.some((b) => state.answered.includes(questionKey(b.header)))) {
+        return { ...state, pendingId: evt.auq.id ?? "pending", transcriptMenus: built, answered: [] };
+      }
       // s836 pt.1 - the TRANSCRIPT now owns the card's text, so a buffer card already on screen is
       // RE-BUILT from the payload (keeping only the live caret) instead of being left to stand.
       // Before this, whichever source arrived first won, and on a 2-question menu that was the
@@ -169,6 +182,7 @@ export function auqReduce(state: AuqLifecycleState, evt: AuqEvent): AuqLifecycle
         openUses: state.openUses,
         screen: state.screen,
         bgAgents: state.bgAgents,
+        answered: state.answered,
       };
     }
 
@@ -208,7 +222,12 @@ export function auqReduce(state: AuqLifecycleState, evt: AuqEvent): AuqLifecycle
       // extra rows; everything readable comes from the payload. `mergeAuqMenus` returns null when
       // the two cannot be matched (a resume dialog, a permission prompt, an unrelated menu) and the
       // buffer card then stands on its own exactly as before.
-      if (!evt.menu) return { ...state, menu: null, held: null, screen: null };
+      if (!evt.menu) {
+        // B763: a question card (no special source) the screen took away was answered there.
+        const gone = state.menu && !state.menu.source ? [state.menu.header, ...(state.menu.review ?? []).map((r) => r.question)] : [];
+        const answered = gone.length ? [...state.answered, ...gone.map(questionKey)] : state.answered;
+        return { ...state, menu: null, held: null, screen: null, answered };
+      }
       const witnessed = witnessToolUse(evt.menu, witnessUses(state, state.openUses));
       const seen = witnessed ?? evt.menu;
       const screen = evt.menu;
