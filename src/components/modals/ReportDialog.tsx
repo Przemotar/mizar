@@ -38,6 +38,7 @@ import { useLiveChange } from "@/lib/use-live-change";
 import { PRODUCT } from "@/lib/product";
 import { formatShortcut, isWindowsPlatform } from "@/lib/platform-keys";
 import { useProgramStatusStore } from "@/stores/programStatusStore";
+import { readScreen } from "@/lib/pty-screen-registry";
 import { ReportShots, type ReportShot } from "./ReportShots";
 
 /** B81 (owner request 2026-10-07): the clip is the NEXT few seconds after the click. */
@@ -99,6 +100,25 @@ function paneStateOf(tab: Tab): ReportPaneState {
     programStatus: tab.session?.session_id
       ? (useProgramStatusStore.getState().bySession[tab.session.session_id] ?? null)
       : null,
+    // B817: what Claude Code drew (the hidden terminal) and the spinner row's heights, read at the
+    // moment the dialog opens, the same moment as the window capture
+    screen: tab.session?.session_id ? (readScreen(tab.session.session_id)?.lines ?? null) : null,
+    spinner: spinnerFacts(el ?? null),
+  };
+}
+
+/** B817: the pane's spinner row - its height, the height it holds (B801) and its rows' own. */
+function spinnerFacts(pane: Element | null): ReportPaneState["spinner"] {
+  const row = pane?.querySelector<HTMLElement>("[data-testid='spinner-row']");
+  if (!row) return null;
+  const content = row.querySelector("[data-testid='spinner-row-content']");
+  const held = Number.parseFloat(row.style.minHeight);
+  const at = Number(row.dataset.heldAt);
+  return {
+    rowPx: Math.round(row.getBoundingClientRect().height),
+    heldPx: Number.isFinite(held) ? Math.round(held) : null,
+    contentPx: Math.round(content?.getBoundingClientRect().height ?? 0),
+    heldForMs: Number.isFinite(at) && at > 0 ? Math.max(0, Date.now() - at) : null,
   };
 }
 

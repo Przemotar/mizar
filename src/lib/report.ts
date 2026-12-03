@@ -5,6 +5,7 @@ import type { RenderedMessage } from "@/lib/claude-session";
 import { fencedCodeBlock } from "@/lib/conversation-export";
 import type { FreezeFacts, SlowCall } from "@/lib/view-health-rules";
 import { programStatusNotAsked, programStatusSummary, type ProgramStatusRecord } from "@/lib/osc7501";
+import { PRODUCT } from "@/lib/product";
 
 /** Must match `SCREENSHOT_MARKER` in `src-tauri/src/report.rs`. */
 export const SCREENSHOT_MARKER = "<!-- screenshot -->";
@@ -27,6 +28,25 @@ export interface ReportPaneState {
   window: { width: number; height: number } | null;
   /** B94: the last OSC 7501 state Claude Code sent this pane (`undefined` = not looked up). */
   programStatus?: ProgramStatusRecord | null;
+  /** B817: Claude Code's own screen - the rows of the pane's hidden terminal when the report was
+   *  opened (`null`: no pane holds the buffer). What Mizar drew is the screenshot; this is what it
+   *  read, so a report can tell a row Claude Code drew from one Mizar made. */
+  screen?: string[] | null;
+  /** B817: the spinner row under a running turn: its height, the height it holds (B801) and that of
+   *  its rows now, and how long ago the held height was set (`null`: no spinner row). */
+  spinner?: { rowPx: number; heldPx: number | null; contentPx: number; heldForMs: number | null } | null;
+}
+
+/** B817: how many of the screen's last rows a report keeps. */
+export const REPORT_SCREEN_ROWS = 60;
+
+/** B817: the screen's rows for a report - trailing blank rows dropped, the last REPORT_SCREEN_ROWS,
+ *  each row's right padding trimmed and secrets redacted. */
+export function screenForReport(lines: readonly string[]): string[] {
+  const rows = lines.map((l) => redactSecrets(l.replace(/\s+$/, "")));
+  let end = rows.length;
+  while (end > 0 && !rows[end - 1]) end--;
+  return rows.slice(Math.max(0, end - REPORT_SCREEN_ROWS), end);
 }
 
 export interface ReportContext {
@@ -242,6 +262,17 @@ export function buildReportMarkdown(raw: ReportContext, opts: { conversation?: b
         `- View: ${p.solo ? "full window" : p.minimized ? "minimized to the dock" : "in the grid"}`,
         `- Side panels: ${p.sidePanels.length ? p.sidePanels.join(", ") : "none"}`,
         `- Pane on screen (CSS px): ${rect}`,
+        ...(p.spinner !== undefined
+          ? [
+              `- Spinner row: ${
+                p.spinner
+                  ? `${p.spinner.rowPx} px; its rows ${p.spinner.contentPx} px; held height ${
+                      p.spinner.heldPx === null ? "none" : `${p.spinner.heldPx} px`
+                    }${p.spinner.heldForMs === null ? "" : `, set ${(p.spinner.heldForMs / 1000).toFixed(1)} s before the report`}`
+                  : "none (no turn running in the pane)"
+              }`,
+            ]
+          : []),
       ]
     : ["- No pane was active when the report was opened."];
   const transcript = ctx.transcriptPath
@@ -284,6 +315,20 @@ export function buildReportMarkdown(raw: ReportContext, opts: { conversation?: b
           "",
         ]
       : ["## Conversation", "", CONVERSATION_LEFT_OUT, ""]),
+    // B817: the screen quotes the conversation - the report file only, never the public issue
+    ...(withConversation && p && p.screen !== undefined
+      ? [
+          "## Claude Code's screen (the pane's hidden terminal)",
+          "",
+          p.screen && screenForReport(p.screen).length
+            ? `What Claude Code drew when the report was opened, the last ${screenForReport(p.screen).length} rows (secrets redacted); the screenshot shows what ${PRODUCT} made of it:\n\n` +
+              fencedCodeBlock(screenForReport(p.screen).join("\n"), "text")
+            : p.screen
+              ? "(the screen was blank)"
+              : "(no terminal buffer for this pane)",
+          "",
+        ]
+      : []),
     "## App log",
     "",
     ...(withConversation

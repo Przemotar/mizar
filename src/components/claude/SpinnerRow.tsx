@@ -137,7 +137,7 @@ export function SpinnerRow({ startedAt, inputTokens, outputTokens, effort, phase
   // the rotating one is the invented half. No pulse, no shimmer — a bar that is moving already
   // says the session is alive (house style: no decorative motion once a real bar is moving).
   // B801: before the early return below - a hook runs on every render
-  const { innerRef, minHeight } = useHeldHeight();
+  const { innerRef, minHeight, heldAt } = useHeldHeight();
   if (compact) return <CompactProgressRow progress={compact} />;
   // Theme-aware: working = --accent (amber-600 in default dark), thinking =
   // --accent-hover (amber-500 gold). Both adapt to light / dark.
@@ -145,6 +145,8 @@ export function SpinnerRow({ startedAt, inputTokens, outputTokens, effort, phase
   return (
     <div
       data-testid="spinner-row"
+      // B817: a report reads the height the row holds and since when
+      data-held-at={heldAt ?? undefined}
       title={liveTags && liveTags.length > 0 ? `Claude Code state: ${liveTags.join(", ")}` : undefined}
       style={{
         margin: "8px 0",
@@ -267,8 +269,10 @@ export const HELD_HEIGHT_MS = 1500;
  * and gives height back only after HELD_HEIGHT_MS without growing: a run of quick calls holds still,
  * and when the work settles it shrinks once. The turn's end unmounts the row (nothing is held after).
  */
-export function useHeldHeight(holdMs = HELD_HEIGHT_MS): { innerRef: (el: HTMLDivElement | null) => void; minHeight: number | undefined } {
+export function useHeldHeight(holdMs = HELD_HEIGHT_MS): { innerRef: (el: HTMLDivElement | null) => void; minHeight: number | undefined; heldAt: number | null } {
   const [held, setHeld] = useState<number | undefined>(undefined);
+  // B817: when the held height was last set (a report says how long the row has held it)
+  const [heldAt, setHeldAt] = useState<number | null>(null);
   const heldRef = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [el, setEl] = useState<HTMLDivElement | null>(null);
@@ -282,6 +286,7 @@ export function useHeldHeight(holdMs = HELD_HEIGHT_MS): { innerRef: (el: HTMLDiv
         if (h !== heldRef.current) {
           heldRef.current = h;
           setHeld(h);
+          setHeldAt(Date.now());
         }
         return;
       }
@@ -291,6 +296,7 @@ export function useHeldHeight(holdMs = HELD_HEIGHT_MS): { innerRef: (el: HTMLDiv
         const now = Math.ceil(el.getBoundingClientRect().height);
         heldRef.current = now;
         setHeld(now);
+        setHeldAt(Date.now());
       }, holdMs);
     });
     ro.observe(el);
@@ -300,7 +306,7 @@ export function useHeldHeight(holdMs = HELD_HEIGHT_MS): { innerRef: (el: HTMLDiv
       timer.current = null;
     };
   }, [el, holdMs]);
-  return { innerRef: setEl, minHeight: held };
+  return { innerRef: setEl, minHeight: held, heldAt };
 }
 
 /**
