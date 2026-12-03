@@ -2,7 +2,9 @@
 import { dirname, resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync, mkdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { waitForStableFile } from "./dist-wait.mjs";
+import { distIsStale } from "./dist-fresh.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -33,9 +35,19 @@ export const DIST = join(LAUNCHER, "dist");
     stableMs: existsSync(index) ? 600 : 1_500,
     onWait: () => console.log("render-audit: dist/index.html is being rebuilt - waiting for it (up to 60 s)"),
   });
-  if (!settled) {
+  if (!settled && !existsSync(index)) {
     console.error("render-audit: run `pnpm build` first (dist/index.html missing)");
     process.exit(1);
+  }
+  // B818: a source newer than the build means the gate would judge the previous build - build first
+  // (`GATE_NO_BUILD=1` keeps dist as it is, for a run that means to look at an older build)
+  if (process.env.GATE_NO_BUILD !== "1" && !process.argv.includes("--self-test") && !process.argv.includes("--list") && distIsStale(LAUNCHER, index)) {
+    console.log("render-audit: dist/ is older than the sources - building it first (pnpm build)");
+    const r = spawnSync("pnpm -s build", { cwd: LAUNCHER, stdio: "inherit", shell: true });
+    if (r.status !== 0) {
+      console.error("render-audit: `pnpm build` failed - the gate does not judge an older build");
+      process.exit(1);
+    }
   }
 }
 
