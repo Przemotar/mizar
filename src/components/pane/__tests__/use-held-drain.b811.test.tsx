@@ -33,7 +33,7 @@ describe("B811: a message held only for the start goes while the session works",
   });
 
   it("taken back into a busy session, it is written at once, as a mid-turn message", () => {
-    useQueueStore.getState().push("t1", "the long message", "s1", undefined, undefined, true);
+    useQueueStore.getState().push("t1", "the long message", "s1", undefined, undefined, true, true);
     run("busy", 1);
     vi.advanceTimersByTime(250);
     expect(sent).toEqual(["the long message"]);
@@ -48,21 +48,28 @@ describe("B811: a message held only for the start goes while the session works",
     expect(sent).toEqual([]);
   });
 
+  it("a new session's start-up wait still waits for ready (busy is its boot output too)", () => {
+    useQueueStore.getState().push("t1", "first message", "s1", undefined, undefined, true);
+    run("busy");
+    vi.advanceTimersByTime(250);
+    expect(sent).toEqual([]);
+  });
+
   it("a slash command held for the start waits for ready too, and nothing goes into an open menu", () => {
-    useQueueStore.getState().push("t1", "/compact", "s1", undefined, undefined, true);
+    useQueueStore.getState().push("t1", "/compact", "s1", undefined, undefined, true, true);
     const first = run("busy");
     vi.advanceTimersByTime(250);
     expect(sent).toEqual([]);
     first.unmount();
     useQueueStore.setState({ byTab: {} });
-    useQueueStore.getState().push("t1", "words", "s1", undefined, undefined, true);
+    useQueueStore.getState().push("t1", "words", "s1", undefined, undefined, true, true);
     run("busy", 0, true);
     vi.advanceTimersByTime(250);
     expect(sent).toEqual([]);
   });
 
   it("while the session still spawns nothing goes", () => {
-    useQueueStore.getState().push("t1", "words", "s1", undefined, undefined, true);
+    useQueueStore.getState().push("t1", "words", "s1", undefined, undefined, true, true);
     run("spawning");
     vi.advanceTimersByTime(250);
     expect(sent).toEqual([]);

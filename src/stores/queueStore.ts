@@ -41,6 +41,10 @@ export interface QueueItem {
   /** B250 M2: typed while Claude Code was still on a start-up question (folder trust, a new MCP
    *  server): it goes by itself once the session is ready, never into the question. */
   waitsForStart?: boolean;
+  /** B811: carried into a NEW pane that attaches to a session already running (a take-back from
+   *  another window, a restore): once the pane holds the session it goes even mid-turn, as Claude
+   *  Code queues it. A start-up wait without this flag still waits for ready. */
+  afterAttach?: boolean;
 }
 
 interface QueueState {
@@ -52,6 +56,7 @@ interface QueueState {
     echoId?: string,
     attachmentPaths?: string[],
     waitsForStart?: boolean,
+    afterAttach?: boolean,
   ) => void;
   remove: (tabId: string, id: string) => void;
   /** Shift the head item; returns it or null if queue was empty. */
@@ -88,7 +93,7 @@ let seq = 0;
 
 export const useQueueStore = create<QueueState>((set, get) => ({
   byTab: {},
-  push: (tabId, text, sessionId = null, echoId, attachmentPaths, waitsForStart) => {
+  push: (tabId, text, sessionId = null, echoId, attachmentPaths, waitsForStart, afterAttach) => {
     const trimmed = text.trim();
     if (!trimmed) return;
     const item: QueueItem = {
@@ -99,6 +104,7 @@ export const useQueueStore = create<QueueState>((set, get) => ({
       echoId,
       attachmentPaths,
       ...(waitsForStart ? { waitsForStart } : {}),
+      ...(waitsForStart && afterAttach ? { afterAttach } : {}),
     };
     set((state) => ({
       byTab: {

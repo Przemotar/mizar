@@ -26,13 +26,14 @@ export function useHeldDrain({
   const [kick, setKick] = useState(0);
   // B811 (report 2026-12-03-1133: a message taken back from another window's session sat as "Held ·
   // sends by itself once the session has started" for the whole of a 36 min turn, then was lost when
-  // the app closed): a message held only for the session to START (a take-back, a restore, a start-up
-  // question) goes as soon as the session runs - Claude Code takes a message mid-turn and queues it
-  // itself, as the composer's own mid-turn send does. A message held for the turn's end (and a slash
-  // command) still waits for ready.
+  // the app closed): a message carried into a pane that attaches to a RUNNING session (a take-back, a
+  // restore) goes once the pane holds it, mid-turn too - Claude Code takes a message mid-turn and
+  // queues it itself, as the composer's own mid-turn send does. A new session's start-up wait, a
+  // message held for the turn's end and a slash command still wait for ready: "busy" is any recent
+  // output, a booting Claude Code's too (send-check S5 caught a first message sent into the boot).
   const headStartOnly = useQueueStore((s) => {
     const head = s.byTab[tab.tabId]?.[0];
-    return !!head?.waitsForStart && !slashWaitsForTurnEnd(head.text);
+    return !!head?.waitsForStart && !!head.afterAttach && !slashWaitsForTurnEnd(head.text);
   });
   useEffect(() => {
     const midTurn = paneState === "busy" && headStartOnly;

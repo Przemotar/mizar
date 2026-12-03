@@ -195,7 +195,8 @@ export function restoreComposer(tabId: string, carry: ComposerCarry): void {
   if (carry.stash.length) writeStash(tabId, carry.stash);
   if (carry.attachments.length) useAttachmentsStore.getState().restore(tabId, carry.attachments);
   // B810: the previous run's queue first (it was there before), each waiting for the session to be ready
-  for (const item of carry.queue ?? []) useQueueStore.getState().push(tabId, item.text, item.sessionId, undefined, item.attachmentPaths, true);
+  // B811: both are carried into a pane that attaches to a running session: they go once it holds it
+  for (const item of carry.queue ?? []) useQueueStore.getState().push(tabId, item.text, item.sessionId, undefined, item.attachmentPaths, true, true);
   const q = carry.queued;
-  if (q) useQueueStore.getState().push(tabId, q.text, q.sessionId, undefined, q.attachmentPaths, true);
+  if (q) useQueueStore.getState().push(tabId, q.text, q.sessionId, undefined, q.attachmentPaths, true, true);
 }
