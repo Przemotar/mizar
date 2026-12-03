@@ -14,10 +14,12 @@
 // keystroke.
 
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
-import { useQueueStore } from "@/stores/queueStore";
+import { useQueueStore, type QueueItem } from "@/stores/queueStore";
+import { readLocalJson, removeLocal, writeLocalJson } from "@/lib/local-store";
 
 const DRAFT_PREFIX = "lc-draft:";
 const STASH_PREFIX = "lc-stash:";
+const QUEUE_PREFIX = "lc-queue:";
 
 /** The unsent text of this pane's composer. `""` when there is none. */
 export function readDraft(tabId: string): string {
@@ -90,6 +92,36 @@ export function clearDrafts(tabId: string): void {
   } catch {
     // best-effort
   }
+  removeLocal(QUEUE_PREFIX + tabId);
+}
+
+// B810 (the maintainer 3.12: a long message waiting in a pane's queue was gone when the app was
+// closed - the queue lived only in memory): each pane's queue is written beside its draft on every
+// change, and a restore carries it to the new pane like the draft, where it waits for the session.
+
+/** What a queued message keeps on disk (its bubble id and edit state belong to this run). */
+export type SavedQueueItem = Pick<QueueItem, "text" | "sessionId" | "queuedAt" | "attachmentPaths">;
+
+function readQueue(tabId: string): SavedQueueItem[] {
+  const parsed = readLocalJson<unknown>(QUEUE_PREFIX + tabId, []);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((q): q is SavedQueueItem => !!q && typeof q.text === "string" && q.text.trim() !== "");
+}
+
+/** A full storage costs the copy on disk, never the queue in memory. */
+function writeQueue(tabId: string, items: readonly QueueItem[]): void {
+  if (items.length === 0) removeLocal(QUEUE_PREFIX + tabId);
+  else writeLocalJson(QUEUE_PREFIX + tabId, items.map(({ text, sessionId, queuedAt, attachmentPaths }): SavedQueueItem => ({ text, sessionId, queuedAt, ...(attachmentPaths?.length ? { attachmentPaths } : {}) })));
+}
+
+/** Keeps every pane's queue on disk while it changes; returns the stop. Called once per window. */
+export function persistQueues(): () => void {
+  return useQueueStore.subscribe((s, prev) => {
+    if (s.byTab === prev.byTab) return;
+    for (const tabId of new Set([...Object.keys(s.byTab), ...Object.keys(prev.byTab)])) {
+      if (s.byTab[tabId] !== prev.byTab[tabId]) writeQueue(tabId, s.byTab[tabId] ?? []);
+    }
+  });
 }
 
 // B2 — a restart that replaces the tab (model / effort change on a fresh session, T1877; the model
@@ -106,6 +138,8 @@ export interface ComposerCarry {
   /** B610 part 2: a message sent while another window held the session - it waits in the new pane's
    *  tray and goes by itself once the pane holds the session (the same drain as a start-up send). */
   queued?: { text: string; sessionId: string | null; attachmentPaths?: string[] };
+  /** B810: the previous run's queue of this pane, oldest first. */
+  queue?: SavedQueueItem[];
 }
 
 /** Read this pane's unsent text, stash and queued attachments (nothing is removed). */
@@ -133,7 +167,8 @@ export function pruneStaleDrafts(keep: Set<string>): void {
     for (let i = 0; i < store.length; i++) {
       const key = store.key(i);
       if (!key) continue;
-      const id = key.startsWith(DRAFT_PREFIX) ? key.slice(DRAFT_PREFIX.length) : key.startsWith(STASH_PREFIX) ? key.slice(STASH_PREFIX.length) : null;
+      const prefix = [DRAFT_PREFIX, STASH_PREFIX, QUEUE_PREFIX].find((pre) => key.startsWith(pre));
+      const id = prefix ? key.slice(prefix.length) : null;
       if (id !== null && !keep.has(id)) stale.push(key);
     }
     stale.forEach((k) => store.removeItem(k));
@@ -148,9 +183,10 @@ export function carryFromPreviousRun(oldTabId: string | undefined): ComposerCarr
   if (!oldTabId) return undefined;
   const draft = readDraft(oldTabId);
   const stash = readStash(oldTabId);
-  if (!draft && !stash.length) return undefined;
+  const queue = readQueue(oldTabId);
+  if (!draft && !stash.length && !queue.length) return undefined;
   clearDrafts(oldTabId);
-  return { draft, stash, attachments: [] };
+  return { draft, stash, attachments: [], ...(queue.length ? { queue } : {}) };
 }
 
 /** Put a captured composer under a (new) pane's tab id. */
@@ -158,6 +194,8 @@ export function restoreComposer(tabId: string, carry: ComposerCarry): void {
   if (carry.draft) writeDraft(tabId, carry.draft);
   if (carry.stash.length) writeStash(tabId, carry.stash);
   if (carry.attachments.length) useAttachmentsStore.getState().restore(tabId, carry.attachments);
+  // B810: the previous run's queue first (it was there before), each waiting for the session to be ready
+  for (const item of carry.queue ?? []) useQueueStore.getState().push(tabId, item.text, item.sessionId, undefined, item.attachmentPaths, true);
   const q = carry.queued;
   if (q) useQueueStore.getState().push(tabId, q.text, q.sessionId, undefined, q.attachmentPaths, true);
 }

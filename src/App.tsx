@@ -52,7 +52,7 @@ import { bindWindowFocus, useWindowFocusStore } from "@/stores/windowFocusStore"
 import { startAppHiddenWatch } from "@/lib/app-hidden";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { isSessionTab, useTabsStore } from "@/stores/tabsStore";
-import { pruneDraftsAtStart } from "@/lib/draft-prune";
+import { startDraftKeeping } from "@/lib/draft-prune";
 import { startAutoCheck } from "@/stores/releaseUpdateStore";
 import { useGlobalShortcuts } from "@/lib/app-shell/global-shortcuts";
 import { useWindowCloseGuard } from "@/lib/app-shell/use-window-close-guard";
@@ -181,7 +181,7 @@ function MainShell() {
   // B378: the idle /exit of background sessions runs from the main window's start, whatever the
   // sidebar shows (lib/idle-background.ts).
   useEffect(() => startIdleBackgroundExit(), []);
-  useEffect(() => pruneDraftsAtStart(), []); // B724: a previous run's drafts, main window only
+  useEffect(() => startDraftKeeping(), []); // B724 + B810: a previous run's drafts go, queues are kept; main window only
   // B461: a pane whose session was resumed elsewhere lets go when its turn has ended.
   useEffect(() => startPaneYield(), []);
   // B691.3: the profiler's live IPC feed (observes only while the profiler window asks)

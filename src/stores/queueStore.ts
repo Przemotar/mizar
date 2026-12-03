@@ -1,9 +1,9 @@
 import { create } from "zustand";
 
 // Per-tab command queue. Lets the user compose multiple prompts while
-// Claude Code is mid-response, then ship them sequentially. Intentionally
-// volatile (Zustand, not localStorage) — queues should reset on app
-// restart; persisted-queue surprises are worse than re-typing.
+// Claude Code is mid-response, then ship them sequentially. B810: no longer
+// volatile - draft-store's persistQueues keeps each pane's queue on disk and a
+// restore carries it to the new pane (a closed app lost a long queued message).
 //
 // Keyed by `tabId`. When a tab closes, App.tsx calls `clearTab(tabId)`
 // so stale entries don't accumulate.
