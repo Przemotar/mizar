@@ -11,9 +11,9 @@ import type { AuqMenu } from "./pty-auq";
 const screenCard: AuqMenu = {
   header: "Which fruit?",
   options: [
-    { index: 1, label: "Apple", description: "red" },
-    { index: 2, label: "Pear", description: "green" },
-  ] as AuqMenu["options"],
+    { index: 1, label: "Apple", desc: "red", selected: true },
+    { index: 2, label: "Pear", desc: "green", selected: false },
+  ],
   tabTitles: null,
   multiSelect: false,
 };

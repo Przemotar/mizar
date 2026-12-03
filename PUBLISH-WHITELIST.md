@@ -68,6 +68,7 @@ allow docs/orchestration-integration-surface.md
 allow docs/qa/b250/CATALOG.json
 allow docs/qa/cc-commands/coverage.json
 allow docs/qa/cc-commands/README.md
+allow docs/qa/cc-commands/walks/*.json
 allow docs/qa/b250/README.md
 allow docs/qa/send/CATALOG.json
 allow docs/qa/attention/CATALOG.json

@@ -2,6 +2,7 @@
 // title and status rows as drawn, one button per choice, Close. Every action is Claude Code's own key
 // on its own screen (lib/pty-dialog-tui.ts); nothing here decides for him.
 import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { DialogTuiScreen } from "@/lib/pty-dialog-tui";
 
 export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyAt, onTab, onClose }: { screen: DialogTuiScreen; onSelect: (pos: number) => void; onEnter: () => void; onSubmitText: (text: string) => void; onCopyAt?: (pos: number) => void; onTab?: (delta: number) => void; onClose: () => void }) {
@@ -19,7 +20,7 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
         <div className="lc-auq-tabs" data-testid="dialog-tui-tabs" role="tablist" style={{ display: "flex", gap: 6, padding: "0 12px 6px", flexWrap: "wrap", alignItems: "center" }}>
           {tabs.current === null && (
             <button className="lc-auq-btn" data-variant="ghost" data-testid="dialog-tui-tab-prev" onClick={() => onTab(-1)} title="Claude Code's ←" aria-label="Previous tab">
-              ‹
+              <ChevronLeft size={14} aria-hidden />
             </button>
           )}
           {tabs.titles.map((t, i) => (
@@ -40,7 +41,7 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
           ))}
           {tabs.current === null && (
             <button className="lc-auq-btn" data-variant="ghost" data-testid="dialog-tui-tab-next" onClick={() => onTab(1)} title="Claude Code's →" aria-label="Next tab">
-              ›
+              <ChevronRight size={14} aria-hidden />
             </button>
           )}
         </div>
