@@ -72,7 +72,7 @@ export function parseResumeDialog(lines: string[]): AuqMenu | null {
 // (~/.claude.json stays untouched: trusting a folder is his click).
 const TRUST_QUESTION_RES = [
   /accessing workspace/i,
-  /is this a project you created or one you trust/i,
+  /is this a (?:project|directory) you created or one you trust/i,
   /trust the files in this folder/i,
   /trust this folder/i,
 ];
@@ -90,6 +90,24 @@ function trustWorkspacePath(lines: string[]): string | null {
     if (t) return t;
   }
   return null;
+}
+
+/** B788 (Mac QA C28: the card dropped Claude Code's own lines, e.g. what trusting the folder lets
+ *  run): Claude Code's words on the trust screen, from its question to "Security guide", the warning
+ *  or the options - a terminal's wrapped rows joined, its paragraphs kept. */
+const TRUST_ASKS = /hasn.t worked here before|is this a (?:project|directory) you created or one you trust|trust the files in this folder/i;
+
+function trustProse(lines: string[]): string {
+  const start = lines.findIndex((l) => TRUST_ASKS.test(l));
+  if (start < 0) return "";
+  const paras: string[][] = [[]];
+  for (const raw of lines.slice(start)) {
+    const t = raw.trim();
+    if (/^security guide$/i.test(t) || /^[>❯▶⚠]/.test(t) || /enter to confirm/i.test(t) || TRUST_AFFIRMATIVE.test(t) || TRUST_NEGATIVE.test(t)) break;
+    if (t) paras.at(-1)!.push(t);
+    else if (paras.at(-1)!.length) paras.push([]);
+  }
+  return paras.filter((p) => p.length).map((p) => p.join(" ")).join("\n");
 }
 
 export function parseTrustDialog(lines: string[]): AuqMenu | null {
@@ -112,8 +130,9 @@ export function parseTrustDialog(lines: string[]): AuqMenu | null {
       ? `Claude Code asks: trust this folder? ${dir}`
       : "Claude Code asks: trust this folder?",
     preamble:
-      `The session does not start until you answer. ${PRODUCT} never records trust for you - ` +
-      "the choice is yours.",
+      [trustProse(lines), `The session does not start until you answer. ${PRODUCT} never records trust for you - the choice is yours.`]
+        .filter(Boolean)
+        .join("\n"),
     ...(warning ? { warning } : {}),
     // B250 A3: Claude Code's own labels, once ("No (No, continue ...)" said the answer twice).
     options: rows.map((r, idx) => ({

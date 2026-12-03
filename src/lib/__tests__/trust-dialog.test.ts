@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import { parseMcpServerDialog, parseTrustDialog } from "@/lib/pty-auq";
 import { formatSessionEnd, lastMeaningfulLine } from "@/lib/session-end";
@@ -217,5 +219,35 @@ describe("formatSessionEnd (s836 point 15)", () => {
   });
   it("skips trailing blank rows", () => {
     expect(lastMeaningfulLine(["a", "b", "   ", ""])).toBe("b");
+  });
+});
+
+// B788 (Mac QA C28): the card dropped Claude Code's own words on the trust screen - what trusting the
+// folder lets run. They come first now, Mizar's own sentence after them.
+describe("B788: the trust card carries Claude Code's words", () => {
+  it("the 2.1.332 short screen: the question and what Claude Code may do, wrapped rows joined", () => {
+    const fixture = readFileSync(join(__dirname, "../tui-fixtures/trust-dialog-short-2.1.332.txt"), "utf8").split("---\n")[1]!.split("\n");
+    const menu = parseTrustDialog(fixture)!;
+    expect(menu.preamble).toContain(
+      "Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from your team).",
+    );
+    expect(menu.preamble).toContain("Claude Code'll be able to read, edit, and execute files here.");
+    expect(menu.preamble).not.toMatch(/Accessing workspace|trust-probe|Security guide|No, exit/);
+    expect(menu.preamble!.split("\n").at(-1)).toMatch(/never records trust for you/);
+  });
+
+  // the wording of the 2.1.332 / 2.1.334 binaries for a session in a folder it has not worked in
+  it("the newer wording: what loads and can run commands", () => {
+    const menu = parseTrustDialog([
+      " Accessing workspace:",
+      " /mock/qa",
+      " This session hasn't worked here before. Is this a directory you created or one you trust?",
+      " Claude Code'll be able to read, edit, and execute files here. Its skills, commands, and agents load and can run",
+      " commands, and so can the git settings of its repository. Your answer holds for this session.",
+      " ❯ No, exit",
+      "   Yes, I trust this folder",
+    ])!;
+    expect(menu.preamble).toContain("Its skills, commands, and agents load and can run commands, and so can the git settings of its repository.");
+    expect(menu.header).toContain("/mock/qa");
   });
 });
