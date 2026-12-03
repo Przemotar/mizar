@@ -70,6 +70,9 @@ export const RULES = [
       // The one real address the repo is SUPPOSED to carry: the commit co-author line, which is a
       // no-reply mailbox belonging to the model vendor, not to a person.
       /noreply@anthropic\.com/,
+      // Not an address at all: a pnpm dependency patch is named `<package>@<version>.patch` (B806's
+      // react-virtuoso patch); matched as a version followed by `.patch` only.
+      /@\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?\.patch\b/,
       // Not an address at all: the retina asset convention (`icons/128x128@2x.png`) is
       // `<name>@<scale>x.<ext>`, which is address-SHAPED. Matched narrowly so a real address ending
       // in an image extension is impossible to smuggle through it.

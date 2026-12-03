@@ -110,6 +110,10 @@ await step("89-b762-restore-frames-dark", {
     if (blinked.length) throw new Error(`b762: ${blinked.length} pane(s) lost their history from view after it showed`);
     if (vanished.length) throw new Error(`b762: the history vanished for ${vanished.length} frame(s) after it showed`);
     if (bare.length) throw new Error(`b762: ${bare.length} bare frame(s) before the history`);
+    // B806: the newest line stands still as the cover and then the list take over from the last screen
+    // (it moved 4 px up while rows were measured in whole pixels)
+    const moved = perPane.filter((p) => p.ys.length && Math.max(...p.ys) - Math.min(...p.ys) > 1);
+    if (moved.length) throw new Error(`b806: the newest line moved in ${moved.length} pane(s): ${JSON.stringify(moved.map((p) => p.ys))}`);
   },
 });
 
