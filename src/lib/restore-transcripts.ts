@@ -26,3 +26,24 @@ export async function uuidsWithTranscript(
   );
   return found;
 }
+
+/**
+ * B809 (31b0f0f's B793 change marked EVERY surviving session as having no transcript, so a restart's
+ * re-attached panes loaded no history - the gate's restore state showed the banner alone): which of
+ * the sessions that live on in their hosts have no conversation on disk (B793: they never got a
+ * message, so their panes load nothing and warn of no lost file). Only a session whose folder and id
+ * are known and whose file was looked for and is absent counts as having none; a failed look counts
+ * every session as having one (a history read that finds nothing costs less than a history hidden).
+ */
+export async function survivorsWithoutTranscript(
+  items: RestoreCandidate[],
+  tails: (items: Array<[string, string]>) => Promise<Array<{ uuid: string }>>,
+): Promise<Set<string>> {
+  const asked = items.filter((it): it is Required<RestoreCandidate> => !!it.sessionUuid && !!it.workingDir);
+  if (asked.length === 0) return new Set();
+  const found = await tails(asked.map((it) => [it.workingDir, it.sessionUuid]))
+    .then((rows) => new Set(rows.map((r) => r.uuid)))
+    .catch(() => null);
+  if (found === null) return new Set();
+  return new Set(asked.map((it) => it.sessionUuid).filter((u) => !found.has(u)));
+}

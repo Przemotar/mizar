@@ -6,9 +6,9 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { restoreOverrides, useTabsStore } from "@/stores/tabsStore";
-import { uuidsWithTranscript } from "@/lib/restore-transcripts";
+import { survivorsWithoutTranscript, uuidsWithTranscript } from "@/lib/restore-transcripts";
 import { carryFromPreviousRun } from "@/lib/draft-store";
-import { listResumableSessions } from "@/lib/ipc/resume";
+import { listResumableSessions, sessionLastLines } from "@/lib/ipc/resume";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { resolveProjectColor } from "@/lib/project-prefs";
 import { readAgentExtras, type AgentExtended } from "@/lib/agent-extras";
@@ -60,15 +60,15 @@ export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] }
       .catch(() => false);
     // B116: without a surviving host, a pane whose conversation is on disk resumes it. A snapshot
     // from before the folder was saved falls back to the agent's folder.
-    const onDisk = sessionsSurvive
-      ? new Set<string>()
-      : await uuidsWithTranscript(
-          snapshot.map((s) => ({
-            sessionUuid: s.sessionUuid,
-            workingDir: s.workingDir ?? agents.find((a) => a.id === s.agentId)?.working_dir ?? undefined,
-          })),
-          listResumableSessions,
-        );
+    const candidates = snapshot.map((s) => ({
+      sessionUuid: s.sessionUuid,
+      workingDir: s.workingDir ?? agents.find((a) => a.id === s.agentId)?.working_dir ?? undefined,
+    }));
+    // B809: a surviving session is looked for on disk too (one tail read each); only one found
+    // absent loads no history (B793)
+    const missing = sessionsSurvive ? await survivorsWithoutTranscript(candidates, sessionLastLines) : null;
+    const onDisk = sessionsSurvive ? null : await uuidsWithTranscript(candidates, listResumableSessions);
+    const transcriptOnDisk = (uuid: string | undefined) => !!uuid && (missing ? !missing.has(uuid) : !!onDisk?.has(uuid));
     try {
       // B640: every pane is placed at once (openTab inserts its placeholder before its first await),
       // so the grid takes its final shape in one step and a pane's history mounting later resizes no
@@ -80,7 +80,7 @@ export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] }
         // s829 (backlog #4): carry a USER rename across the restore. `openTab` resolves void, so the
         // new pane is identified by diffing the tab ids around its synchronous placement.
         const before = new Set(useTabsStore.getState().tabs.map((t) => t.tabId));
-        const spawned = openTab(snap.agentId, snap.label, restoreOverrides(snap, sessionsSurvive, !!snap.sessionUuid && onDisk.has(snap.sessionUuid)), carryFromPreviousRun(snap.tabId), { after: previous })
+        const spawned = openTab(snap.agentId, snap.label, restoreOverrides(snap, sessionsSurvive, transcriptOnDisk(snap.sessionUuid)), carryFromPreviousRun(snap.tabId), { after: previous })
           .catch((err) => console.warn(`restore: openTab(${snap.agentId}) failed`, err));
         spawns.push(spawned);
         previous = spawned;
