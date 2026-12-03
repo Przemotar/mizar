@@ -90,6 +90,8 @@ export function useResumeHistory({
   useEffect(() => {
     if (!resumeUuid) return;
     if (!transcriptDir) return;
+    // B793: a restored session that never got a message has no history (the spawn starts it fresh)
+    if (tab.overrides.no_history) return;
     let cancelled = false;
     setResumeLoading(true);
     // s398 perf (T757): fetch only the newest RESUME_PARSE_CAP messages — the prior code

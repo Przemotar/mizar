@@ -30,7 +30,7 @@ export interface TabSnapshot {
  */
 export function restoreOverrides(snap: TabSnapshot, sessionsSurvive: boolean, transcriptOnDisk = false): SessionOverrides {
   if (!snap.sessionUuid || (!sessionsSurvive && !transcriptOnDisk)) return snap.overrides;
-  return { ...snap.overrides, resume_uuid: snap.sessionUuid };
+  return { ...snap.overrides, resume_uuid: snap.sessionUuid, ...(transcriptOnDisk ? {} : { no_history: true }) };
 }
 
 const STORAGE_KEY = "claude-launcher:last-tabs";

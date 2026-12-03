@@ -58,6 +58,10 @@ export async function readSessionBacklog(sessionId: string): Promise<SessionBack
 }
 
 export interface SessionOverrides {
+  /** B793: the UI's own mark (the backend ignores it): a restored session with no transcript on disk -
+   *  it never got a message - so its pane loads no history (there is none to load, and the miss is no
+   *  lost file). */
+  no_history?: boolean;
   permission?: string;
   effort?: string;
   model?: string;

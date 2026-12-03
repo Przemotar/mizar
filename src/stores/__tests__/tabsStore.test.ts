@@ -414,6 +414,10 @@ describe("tabsStore — recovery snapshot persistence", () => {
     // the transcript is on disk; with none (never got a message) the restore stays a fresh spawn.
     expect(restoreOverrides(snap!, false)).not.toHaveProperty("resume_uuid");
     expect(restoreOverrides(snap!, false, true)).toMatchObject({ effort: "high", resume_uuid: "1c411ebe-live" });
+    // B793: a surviving session with no transcript (it never got a message) is asked for back, and its
+    // pane loads no history - there is none, and the miss is not a lost file to warn about
+    expect(restoreOverrides(snap!, true, false)).toMatchObject({ resume_uuid: "1c411ebe-live", no_history: true });
+    expect(restoreOverrides(snap!, true, true)).not.toHaveProperty("no_history");
     expect(snap!.workingDir).toBe("/repo");
     // A snapshot written before this field existed restores as it always did.
     expect(restoreOverrides({ agentId: "alpha", label: "A", overrides: {} }, true)).toEqual({});
