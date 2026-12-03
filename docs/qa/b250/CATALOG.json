@@ -772,7 +772,7 @@
         "wait_ms": 5000
       },
       {
-        "click": "[data-testid$=\"-session-open\"]:text(\"C47\")"
+        "click": "[data-testid$=\"-session-open\"] :text(\"C47\")"
       },
       {
         "wait_ms": 10000

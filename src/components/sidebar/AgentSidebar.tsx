@@ -1,7 +1,7 @@
 import { openResumePicker } from "@/components/session/ResumeModal";
 import { projectStatus } from "@/lib/refusal";
 import { useColorOverrides, useProjectFileStore } from "@/stores/projectFileStore";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { useCcStatusStore } from "@/stores/ccStatusStore";
 import { useTabsStore } from "@/stores/tabsStore";
@@ -102,9 +102,17 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
   const machine = useDetachedSessionsStore((s) => s.machine);
   const detachedRead = useDetachedSessionsStore((s) => s.read);
   const paneIdsKey = useTabsStore((s) => paneSessionIds(s.tabs).sort().join(","));
-  // a pane's session id arrives after its spawn: read the last-message lines for it at once
+  // a pane's session id arrives after its spawn: read the last-message lines for it at once.
+  // B789 (C47, Mac and PC): a pane closed with Keep running left its session out of the list until
+  // the next 15 s poll (the LAST pane's close did not refresh at all, and the kept session is listed
+  // a moment after its pane goes): read now and again shortly after, on every change, to none too
+  const firstPaneIds = useRef(true);
   useEffect(() => {
-    if (paneIdsKey) void useDetachedSessionsStore.getState().refresh();
+    if (firstPaneIds.current && !paneIdsKey) return;
+    firstPaneIds.current = false;
+    void useDetachedSessionsStore.getState().refresh();
+    const again = window.setTimeout(() => void useDetachedSessionsStore.getState().refresh(), 2000);
+    return () => window.clearTimeout(again);
   }, [paneIdsKey]);
   const detached = useMemo(
     () => (detachedRead ? detachedRows(hosted, machine, new Set(paneIdsKey ? paneIdsKey.split(",") : [])) : []),
