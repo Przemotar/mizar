@@ -187,6 +187,14 @@ function useFollowEnd({
   const settleScrollReadRef = useRef<() => void>(() => {});
   if (scrollParent) transcriptScroll(scrollParent).virtuoso = virtuosoRef;
 
+  // B762 (the in-view frame check): the pin's first step before the first paint - a restored last
+  // screen's first frame stood at the view's top (the banner alone) and reached its end a frame later
+  useLayoutEffect(() => {
+    if (!scrollToEndKey || unitCount === 0 || !scrollParent || Date.now() - lastUpScrollTs.current < 1500) return;
+    transcriptScroll(scrollParent).request({ kind: "end" }, "resume pin");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollToEndKey]);
+
   useEffect(() => {
     if (!scrollToEndKey || unitCount === 0 || !scrollParent) return;
     const owner = transcriptScroll(scrollParent);

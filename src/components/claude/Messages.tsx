@@ -492,35 +492,57 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
   // last screen covers the VIEW, not the list's top: it sits in the cover slot stuck to the top of
   // the visible area, and goes when the list's last row is in view (at most BRIDGE_MAX_MS).
   const staticRowsRef = useRef<ReactNode>(null);
+  // where the last screen's rows stood in the view (px from the view's top), so the cover draws them
+  // there: a short history at the top, a long one at the bottom
+  const staticBoxRef = useRef<{ top: number; height: number } | null>(null);
+  // his reach (a wheel, a press, a reading key) mounts the list on purpose: the cover then goes on any
+  // row in view, since he is leaving the end
+  const reachedRef = useRef(false);
   const wasStaticRef = useRef(false);
   const [bridging, setBridging] = useState(false);
   useLayoutEffect(() => {
-    if (wasStaticRef.current && !drawnStatic && staticRowsRef.current) setBridging(true);
-    // B762 (the in-view frame check): the last screen's first frame stood at the view's top (the
-    // banner) and reached its end a frame later; it is at its end before it is painted
-    if (drawnStatic && !wasStaticRef.current && scrollParent) transcriptScroll(scrollParent).request({ kind: "end" }, "last screen drawn");
+    if (wasStaticRef.current && !drawnStatic && staticRowsRef.current && staticBoxRef.current) setBridging(true);
     wasStaticRef.current = drawnStatic;
-  }, [drawnStatic, scrollParent]);
+  }, [drawnStatic]);
+  useLayoutEffect(() => {
+    if (!drawnStatic || !scrollParent) return;
+    const measure = () => {
+      const rows = listRef.current?.querySelectorAll<HTMLElement>("[data-testid='transcript-last-screen'] > [data-index]");
+      if (!rows?.length) return;
+      const view = scrollParent.getBoundingClientRect();
+      const pad = parseFloat(getComputedStyle(scrollParent).paddingTop) || 0;
+      const top = Math.max(0, rows[0]!.getBoundingClientRect().top - view.top);
+      const bottom = Math.min(scrollParent.clientHeight, rows[rows.length - 1]!.getBoundingClientRect().bottom - view.top);
+      staticBoxRef.current = bottom > top ? { top: top - pad, height: bottom - top } : null;
+    };
+    measure();
+    scrollParent.addEventListener("scroll", measure, { passive: true });
+    return () => scrollParent.removeEventListener("scroll", measure);
+  });
   useEffect(() => {
     if (!bridging) return;
     // Virtuoso draws its first rows hidden while it measures them (itemsRendered fires then), so
-    // the cover waits for the last row really in view, frame by frame
+    // the cover waits for the last row really in view (any row after his reach), frame by frame
     const until = performance.now() + BRIDGE_MAX_MS;
     let raf = 0;
     const check = () => {
-      if (performance.now() >= until || listRowsInView(listRef.current, scrollParent ?? null, displayRowsRef.current.length - 1)) {
+      const last = reachedRef.current ? undefined : displayRowsRef.current.length - 1;
+      if (performance.now() >= until || listRowsInView(listRef.current, scrollParent ?? null, last)) {
         setBridging(false);
+        reachedRef.current = false;
         return;
       }
       raf = requestAnimationFrame(check);
     };
     raf = requestAnimationFrame(check);
     return () => cancelAnimationFrame(raf);
-  }, [bridging, scrollParent]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bridging]);
   useEffect(() => {
     if (!drawnStatic || !scrollParent || !onReach) return;
     const reach = (e: Event) => {
       if (e instanceof KeyboardEvent && !isReadingKey(e)) return;
+      reachedRef.current = true;
       onReach();
     };
     const opts = { capture: true, passive: true };
@@ -563,12 +585,12 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
         {bridging && coverSlot && createPortal(
           <div
             aria-hidden
+            inert
             data-testid="transcript-last-screen-bridge"
             className="lc-restore-cover"
-            style={{ height: scrollParent.clientHeight }}
+            style={staticBoxRef.current ?? undefined}
           >
             {staticRowsRef.current}
-            <VirtuosoFooter context={{ footer }} />
           </div>,
           coverSlot,
         )}

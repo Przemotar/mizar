@@ -68,10 +68,6 @@ window.__lcFrames = [];
         loading: !!p.querySelector("[data-testid='resume-loading']"),
         starting: !!p.querySelector("[data-testid='spawning-overlay']"),
         top: p.querySelector("[data-testid='transcript']")?.scrollTop ?? null,
-        sh: p.querySelector("[data-testid='transcript']")?.scrollHeight ?? null,
-        last: !!p.querySelector("[data-testid='transcript-last-screen']"),
-        bridge: !!p.querySelector("[data-testid='transcript-last-screen-bridge']"),
-        rows: p.querySelectorAll("[data-testid='virtuoso-item-list'] > [data-index]").length,
         // where the newest message sits in the pane (a jump between the last screen, the cover and the list)
         y: (() => { const el = [...p.querySelectorAll("p, li, div")].find((e) => e.children.length === 0 && (e.textContent ?? "").includes("two fixes") && inView(e)); return el ? Math.round(el.getBoundingClientRect().top - p.getBoundingClientRect().top) : null; })(),
       })),
@@ -108,10 +104,6 @@ await step("89-b762-restore-frames-dark", {
       perPane.push({ pane: i, ys, firstMs: at < 0 ? null : seq[at].t, goneFrames: gone.length, goneFrom: gone[0]?.t ?? null, goneTo: gone.at(-1)?.t ?? null, tops: [...new Set(gone.map((s) => s.top))].slice(0, 4) });
     }
     console.log(`    b762 per pane: ${JSON.stringify(perPane)}`);
-    if (process.env.B762_DUMP) {
-      const at = frames.findIndex((f) => f.each?.[0]?.history);
-      for (const f of frames.slice(Math.max(0, at - 3), at + 14)) console.log(`      +${f.t} ${JSON.stringify(f.each?.[0])}`);
-    }
     // the mock restore measured clean (1.12: 0 and 0 at x1 and x4, 300 messages, 5 panes): asserted
     if (first < 0) throw new Error("b762: the restored history never showed");
     const blinked = perPane.filter((p) => p.goneFrames);
