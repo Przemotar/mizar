@@ -199,11 +199,28 @@ function firstUnitIdx(row: DisplayRow): number {
  * is expanded; its closing reply follows it always - B23).
  * Rows outside background turns pass through unchanged, in order.
  */
+/** The row key of a background turn. */
+const turnKey = (turn: BackgroundTurn, unitKeys: string[]) => `bg-${unitKeys[turn.start] ?? turn.start}`;
+
+/**
+ * B765 (two reports 2.12): the background turn the session is IN while its turn runs
+ * (the last turn, a notification started it, no message of his after it) - its row stays open so
+ * the work shows as it comes, as a running action group does (B415); null when nothing runs or the
+ * running turn is an ordinary one.
+ */
+export function runningBackgroundKey(units: RenderUnit[], unitKeys: string[], live: boolean): string | null {
+  if (!live) return null;
+  const last = findBackgroundTurns(units).at(-1);
+  return last && last.end === units.length - 1 ? turnKey(last, unitKeys) : null;
+}
+
 export function collapseBackgroundTurns(
   rows: DisplayRow[],
   units: RenderUnit[],
   unitKeys: string[],
   expanded: ReadonlySet<string>,
+  /** B765: the running turn's key (open unless he closed it while it runs). */
+  live: { running?: string | null; closed?: ReadonlySet<string> } = {},
 ): ListRow[] {
   const turns = findBackgroundTurns(units);
   if (turns.length === 0) return rows;
@@ -218,8 +235,8 @@ export function collapseBackgroundTurns(
       out.push(row);
       continue;
     }
-    const key = `bg-${unitKeys[turn.start] ?? turn.start}`;
-    const open = expanded.has(key);
+    const key = turnKey(turn, unitKeys);
+    const open = expanded.has(key) || (key === live.running && !live.closed?.has(key));
     if (!emitted.has(turn)) {
       emitted.add(turn);
       out.push({ kind: "background", key, turn, expanded: open });

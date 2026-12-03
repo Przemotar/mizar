@@ -17,7 +17,7 @@ import { taskNotificationGroups } from "@/lib/task-notification-groups";
 import { PaneSessionContext, AgentDirectoryContext, SessionCwdContext } from "./pane-session-context";
 import { buildAgentDirectory, type KnownAgent } from "@/lib/agent-directory";
 import { groupActions, computeUnitKeys } from "@/lib/action-grouping";
-import { buildDisplayRows, collapseBackgroundTurns, type ListRow } from "@/lib/background-turns";
+import { buildDisplayRows, collapseBackgroundTurns, runningBackgroundKey, type ListRow } from "@/lib/background-turns";
 import { useGroupsBeforeTurn, useHeldRunning } from "@/lib/live-groups";
 import { useConversationStyleStore } from "@/stores/conversationStyleStore";
 import { BackgroundTurnRow } from "./BackgroundTurnRow";
@@ -218,28 +218,33 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
     return rows;
   }, [units, unitKeys, notificationGroups]);
 
-  // T1830: the expanded background-turn rows, by row key.
+  // T1830: the expanded background-turn rows, by row key. B765: the turn a notification started and
+  // the session is still working in stays open (its work in view, as a running group, B415) unless
+  // he closes it; it folds when the turn ends.
   const [expandedFolds, setExpandedFolds] = useState<ReadonlySet<string>>(() => new Set());
+  const [closedRunning, setClosedRunning] = useState<ReadonlySet<string>>(() => new Set());
+  const runningFold = useMemo(() => runningBackgroundKey(units, unitKeys, turnInProgress), [units, unitKeys, turnInProgress]);
   const toggleFold = useCallback(
-    (key: string) =>
-      setExpandedFolds((prev) => {
+    (key: string) => {
+      const flip = (prev: ReadonlySet<string>) => {
         const next = new Set(prev);
         if (next.has(key)) next.delete(key);
         else next.add(key);
         return next;
-      }),
-    [],
+      };
+      if (key === runningFold && !expandedFolds.has(key)) setClosedRunning(flip);
+      else setExpandedFolds(flip);
+    },
+    [runningFold, expandedFolds],
   );
   // T1830: a turn a background notification started collapses to one row.
   const displayRows = useMemo<ListRow[]>(
     () =>
-      collapseBackgroundTurns(
-        buildDisplayRows(units, unitKeys),
-        units,
-        unitKeys,
-        expandedFolds,
-      ),
-    [units, unitKeys, expandedFolds],
+      collapseBackgroundTurns(buildDisplayRows(units, unitKeys), units, unitKeys, expandedFolds, {
+        running: runningFold,
+        closed: closedRunning,
+      }),
+    [units, unitKeys, expandedFolds, runningFold, closedRunning],
   );
 
   // B633: the open Rewind card of this pane (one at a time), the unit it sits under, and from where
