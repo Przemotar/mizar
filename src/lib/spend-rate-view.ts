@@ -4,6 +4,7 @@
 // an unrounded figure moved: the driver evaluates up to once a second under load.
 
 import type { SpendSnapshot } from "@/stores/spendRateStore";
+import type { WorkKind } from "@/lib/work-owner";
 
 export interface SpendRateView {
   snap: SpendSnapshot;
@@ -22,6 +23,8 @@ export interface DrawnRate {
   spark: { pts: string; usualY: number | null } | null;
   /** B453 "Last 15 minutes": one row per agent (project), biggest $/h first. */
   card: CardRow[];
+  /** B651: at 2x the usual pace or more, the row that drives it ("alpha $50/h of $120/h"); else null. */
+  driver: string | null;
   /** The 15-minute rate as drawn ("$4.2/h"), the card's head. */
   total: string;
   /** The rate at the drawn precision, for the reference line and the forecast; null = unknown. */
@@ -42,6 +45,10 @@ export interface AgentGroup {
   subagents: number;
   /** The model of its biggest-spending session. */
   model: string | null;
+  /** B651: what its sessions are (conversation, run, test), in first-seen order. */
+  kinds: WorkKind[];
+  /** B651: its biggest session's own name, when the group's name does not already say it. */
+  session: string | null;
 }
 
 /** One drawn row of the card. */
@@ -103,21 +110,26 @@ export function agentGroups(snap: SpendSnapshot | null): AgentGroup[] {
   if (!snap) return [];
   const by = new Map<string, AgentGroup & { top: number }>();
   for (const t of snap.top) {
-    const key = t.agentId ? `a:${t.agentId}` : t.outside && t.project ? `p:${t.project}` : `s:${t.sessionUuid}`;
-    const name = t.agentName || (t.outside ? t.project : null) || t.name || t.sessionUuid.slice(0, 8);
+    // B651: a test is its own row ("test · <runner>"), never folded into the runner's conversations
+    const key = t.kind === "test" ? `t:${t.agentName}` : t.agentId ? `a:${t.agentId}` : t.agentName ? `o:${t.agentName}` : t.outside && t.project ? `p:${t.project}` : `s:${t.sessionUuid}`;
+    const name = (t.agentName || (t.outside ? t.project : null) || t.name || t.sessionUuid.slice(0, 8))!;
+    const own = t.name && t.name !== name && !name.endsWith(` · ${t.name}`) ? t.name : null;
     const usdPerH = t.share * snap.ratePerH;
     const g = by.get(key);
     if (!g) {
-      by.set(key, { key, name: name!, outside: !t.agentId && !!t.outside, agentId: t.agentId ?? null, usdPerH, share: t.share, sessions: 1, subagents: t.subagents ?? 0, model: t.model || null, top: usdPerH });
+      by.set(key, { key, name, outside: !!t.outside, agentId: t.agentId ?? null, usdPerH, share: t.share, sessions: 1, subagents: t.subagents ?? 0, model: t.model || null, kinds: t.kind ? [t.kind] : [], session: own, top: usdPerH });
       continue;
     }
     g.usdPerH += usdPerH;
     g.share += t.share;
     g.sessions += 1;
     g.subagents += t.subagents ?? 0;
+    g.outside = g.outside && !!t.outside;
+    if (t.kind && !g.kinds.includes(t.kind)) g.kinds.push(t.kind);
     if (usdPerH > g.top) {
       g.top = usdPerH;
       g.model = t.model || g.model;
+      g.session = own;
     }
   }
   return [...by.values()]
@@ -131,20 +143,32 @@ export function cardRows(snap: SpendSnapshot | null, limit = CARD_ROWS): CardRow
   const shown = groups.length > limit ? groups.slice(0, limit - 1) : groups;
   const rows: CardRow[] = shown.map((g) => {
     const meta = [
-      g.outside ? "outside" : null,
+      g.outside && !g.kinds.includes("test") ? "outside" : null,
+      // B651: a run nobody types into says so (a conversation is the row's plain reading; a test says it in its name)
+      g.kinds.includes("run") ? (g.kinds.includes("conversation") ? "conversation + run" : "run") : null,
       g.subagents > 0 ? `${g.subagents} subagent${g.subagents === 1 ? "" : "s"}` : null,
-      g.sessions > 1 ? `${g.sessions} sessions` : null,
+      g.sessions > 1 ? `${g.sessions} sessions` : g.session ? `"${g.session}"` : null,
       g.model,
     ]
       .filter(Boolean)
       .join(" · ");
-    return { key: g.key, name: g.name, meta, usd: formatRate(g.usdPerH), dot: g.agentId ? "agent" : g.outside ? "outside" : "none", agentId: g.agentId };
+    return { key: g.key, name: g.name, meta, usd: formatRate(g.usdPerH), dot: g.agentId && !g.kinds.includes("test") ? "agent" : g.outside ? "outside" : "none", agentId: g.agentId };
   });
   if (groups.length > limit) {
     const rest = groups.slice(limit - 1);
     rows.push({ key: "rest", name: `${rest.length} more`, meta: "", usd: formatRate(rest.reduce((a, g) => a + g.usdPerH, 0)), dot: "none", agentId: null });
   }
   return rows;
+}
+
+/** B651: at `DRIVER_MULTIPLE` x the usual pace or more, the card names the row that drives it. */
+export const DRIVER_MULTIPLE = 2;
+
+/** Pure: "alpha $50.6/h of $120/h" when the rate is at least twice the usual; else null. */
+export function rateDriver(snap: SpendSnapshot | null): string | null {
+  if (!snap || snap.multiple === null || snap.multiple < DRIVER_MULTIPLE) return null;
+  const top = agentGroups(snap)[0];
+  return top ? `${top.name} ${formatRate(top.usdPerH)} of ${formatRate(snap.ratePerH)}` : null;
 }
 
 /** The rate rounded as `formatRate` draws it (so the card re-renders only when the text moves). */
@@ -164,6 +188,7 @@ export function drawRate(v: SpendRateView | null): DrawnRate {
     label: rateAriaLabel(snap, known),
     spark: snap && known ? sparkGeometry(snap.spark, snap.usual.usdPerHour) : null,
     card: known ? cardRows(snap) : [],
+    driver: known ? rateDriver(snap) : null,
     total: snap && known ? formatRate(snap.ratePerH) : "",
     ratePerH: snap && known ? drawnPrecision(snap.ratePerH) : null,
   };

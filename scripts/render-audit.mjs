@@ -156,6 +156,7 @@ const STATE_AREAS = [
   "82-b372-bg-command-finished",
   "83-b398-rate-row",
   "83-b453-rate-card",
+  "83-b651-owner-names",
   "84-b394-stop-hook-working",
   "85-b415-groups-fold",
   "85-b417-ended-outside",

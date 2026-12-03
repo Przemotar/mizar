@@ -6,6 +6,7 @@
 
 import type { SpendAlert, SpendSnapshot } from "@/stores/spendRateStore";
 import type { PaneActivity } from "@/stores/paneActivityStore";
+import type { WorkOwner } from "@/lib/work-owner";
 
 /** The timer's beat. The figures move by the minute; the alert's hold is 5 minutes. */
 export const SPEND_EVAL_EVERY_MS = 30_000;
@@ -19,6 +20,8 @@ export interface SessionTabs {
   subagents: Record<string, number>;
   /** B453: the agent (project) the tab runs, by id and the name the sidebar shows. */
   agents: Record<string, { id: string; name: string }>;
+  /** B651: the owner of a session no pane shows (its folder from the usage records); absent = none known. */
+  ownerOf?: (sessionUuid: string, cwd: string | undefined) => WorkOwner | null;
 }
 
 interface TabLike {
@@ -51,20 +54,28 @@ export function sessionTabs(
 
 /** Pure: the snapshot with a tab's label where the reading named no session; B452: a session no
  *  pane shows is named by its project folder (B453: and marked outside); B453: each session shown
- *  in a pane carries its agent. */
+ *  in a pane carries its agent; B651: one no pane shows carries the agent that owns its work and
+ *  its kind (a pane's is a conversation). */
 export function withTabNames(
   snap: SpendSnapshot,
   labels: Record<string, string>,
   agents: SessionTabs["agents"] = {},
+  ownerOf?: SessionTabs["ownerOf"],
 ): SpendSnapshot {
   type Top = SpendSnapshot["top"][number];
   const join = (t: Top): Top | null => {
     const agent = agents[t.sessionUuid];
     const label = labels[t.sessionUuid];
+    const owner = !agent && !label && ownerOf ? ownerOf(t.sessionUuid, t.cwd) : null;
     const name = t.name ? null : label || t.project || null;
-    const outside = !t.name && !label && !agent && !!t.project;
-    if (!agent && !name) return null;
-    return { ...t, ...(name ? { name } : {}), ...(agent ? { agentId: agent.id, agentName: agent.name } : {}), ...(outside ? { outside: true } : {}) };
+    const outside = !t.name && !label && !agent && (!!t.project || !!owner);
+    if (!agent && !name && !owner) return null;
+    const who = agent
+      ? { agentId: agent.id, agentName: agent.name, kind: "conversation" as const }
+      : owner
+        ? { ...(owner.agentId ? { agentId: owner.agentId } : {}), agentName: owner.name, kind: owner.kind }
+        : {};
+    return { ...t, ...(name ? { name } : {}), ...who, ...(outside ? { outside: true } : {}) };
   };
   const joined = snap.top.map((t) => join(t));
   if (!joined.some(Boolean)) return snap;
@@ -105,7 +116,7 @@ export function startSpendRateDriver(deps: SpendDriverDeps): () => void {
     const before = deps.lastAlert();
     const snap = deps.evaluate(now());
     const after = deps.lastAlert();
-    deps.onSnapshot(withTabNames(snap, tabs.labels, tabs.agents));
+    deps.onSnapshot(withTabNames(snap, tabs.labels, tabs.agents, tabs.ownerOf));
     if (after && after !== before) {
       const uuid = after.sessionUuid;
       const name = after.name || (uuid ? tabs.labels[uuid] : undefined) || null;

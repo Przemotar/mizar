@@ -10,6 +10,7 @@
 import { create } from "zustand";
 import type { StatuslineReading } from "@/lib/ipc/statusline-feed";
 import type { MachineUsageRecord } from "@/lib/ipc/machine-usage";
+import type { WorkKind } from "@/lib/work-owner";
 import { prettyModel } from "@/lib/subagent-list";
 import {
   ALERT_IDLE,
@@ -66,6 +67,8 @@ export interface SessionInfo {
   subagents?: number;
   /** B452: the session's project folder, the hover's name for a session Mizar does not show. */
   project?: string;
+  /** B651: its whole folder, to name the agent that owns the work. */
+  cwd?: string;
 }
 
 /** The alert that fired, for the attention channel (Stage 2) to pick up and word. */
@@ -97,6 +100,8 @@ export interface SessionAgent {
   agentId?: string;
   agentName?: string;
   outside?: boolean;
+  /** B651: a conversation, a run nobody types into, or a test another session started. */
+  kind?: WorkKind;
 }
 
 /** B453: the card groups sessions per agent, so the snapshot carries every session that spent in
@@ -233,8 +238,8 @@ export const useSpendRateStore = create<SpendRateState>((set, get) => ({
         cache_creation_1h: r.cache_creation_1h,
       };
       const was = info[key];
-      if (!was || (!was.project && r.project) || (!was.model && r.model)) {
-        info = { ...info, [key]: { name: was?.name ?? null, model: was?.model ?? (r.model ? prettyModel(r.model) : null), ...(was?.subagents !== undefined ? { subagents: was.subagents } : {}), project: was?.project || r.project || undefined } };
+      if (!was || (!was.project && r.project) || (!was.cwd && r.cwd) || (!was.model && r.model)) {
+        info = { ...info, [key]: { name: was?.name ?? null, model: was?.model ?? (r.model ? prettyModel(r.model) : null), ...(was?.subagents !== undefined ? { subagents: was.subagents } : {}), project: was?.project || r.project || undefined, cwd: was?.cwd || r.cwd || undefined } };
       }
       const parts = spreadOverMinutes(usdOfUsage(usage, r.model), r.at_ms, r.at_ms);
       if (parts.length === 0) continue;

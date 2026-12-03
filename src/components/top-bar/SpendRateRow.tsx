@@ -60,6 +60,11 @@ export function SpendRateCard({ d, quota, id, className, note = null }: { d: Dra
         <b>Last 15 minutes</b>
         {d.total && <span className="r" data-testid="rate-card-total">{d.total}</span>}
       </div>
+      {d.driver && (
+        <p className="fcl" data-tone="amber" data-testid="rate-card-driver">
+          Most of it: {d.driver}
+        </p>
+      )}
       {d.card.length > 0 ? (
         <ol className="lc-rate-ledger">
           {d.card.map((r) => (

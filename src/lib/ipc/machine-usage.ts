@@ -10,6 +10,8 @@ export interface MachineUsageRecord {
   session_id: string;
   /** The project folder's name, "" when unknown. */
   project: string;
+  /** B651: the session's whole folder, "" when unknown (absent from an older backend). */
+  cwd?: string;
   api_call_id: string;
   at_ms: number;
   model: string;

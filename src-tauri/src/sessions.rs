@@ -40,6 +40,8 @@ pub(crate) use toast::*;
 mod backlog;
 pub(crate) use backlog::*;
 mod listing;
+// B651: the Claude Code session that started an outside one
+mod spawned_by;
 pub(crate) use listing::*;
 mod close;
 pub(crate) use close::*;

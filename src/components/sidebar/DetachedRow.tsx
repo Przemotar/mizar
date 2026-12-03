@@ -9,7 +9,8 @@ import { useState } from "react";
 import clsx from "clsx";
 import { Check, Pin } from "lucide-react";
 import { agentInitials, inkOn } from "@/lib/agent-initials";
-import { agentForCwd, agentForSessionCwd, BACKGROUND_CHANGED_EVENT, folderName, formatAge, readIdlePins, stateWord, writeIdlePins } from "@/lib/background-sessions";
+import { workOwner } from "@/lib/work-owner";
+import { agentForCwd, agentForSessionCwd, BACKGROUND_CHANGED_EVENT, folderName, inCcBackground, formatAge, readIdlePins, stateWord, writeIdlePins } from "@/lib/background-sessions";
 import { offersClose, type DetachedRow } from "@/lib/detached-rows";
 import { noteSeen } from "@/stores/paneSignalStore";
 import { openSessionInPane } from "@/lib/open-session";
@@ -47,8 +48,11 @@ export function DetachedRowButton({
   // B459: a take over that failed says so on its row (the old Elsewhere list did)
   const takeOverFailed = useTakeover((s) => (s.failed?.uuid === row.uuid ? s.failed : null));
   const agent = row.kind === "background" ? agentForCwd(agents, row.cwd) : agentForSessionCwd(agents, row.cwd);
-  const project = agent?.label ?? folderName(row.cwd);
-  const badgeColor = agent ? color(agent.id) : "var(--fg-muted)";
+  // B651: named by the agent that owns the work: a test copy is "test · <runner>", not the project its folder ends with
+  const owner = row.kind === "outside" ? workOwner(agents, { cwd: row.cwd, spawnedByCwd: row.machine?.spawned_by_cwd, run: !!row.machine && (inCcBackground(row.machine) || row.machine.entrypoint.startsWith("sdk")) }) : null;
+  const project = (owner?.kind === "test" ? owner.name : null) ?? agent?.label ?? owner?.name ?? folderName(row.cwd);
+  const tinted = !!agent && owner?.kind !== "test";
+  const badgeColor = tinted ? color(agent.id) : "var(--fg-muted)";
   const state = stateWord(row.state);
   const idleMs = row.lastActivityMs === null ? null : now - row.lastActivityMs;
   const time = row.state === "working" || idleMs === null ? formatAge(row.startedAt, now) : compactAge(idleMs);
@@ -106,7 +110,7 @@ export function DetachedRowButton({
         title={`${project}${row.title ? ` · ${row.title}` : ""}\n${state ? `Now: ${state}\n` : ""}Not attached: ${row.kind === "background" ? "it runs in Claude Code's background or a session host" : "another program holds it"}. Click to ${row.kind === "background" ? (agent || !row.cwd ? "attach it in a pane" : `add ${folderName(row.cwd)} to your projects and attach it there`) : "watch it in a pane"}.\nSession ${row.uuid}\nFolder: ${row.cwd ?? "unknown"}`}
       >
         <span className="lc-sb-session-l1">
-          <span className="lc-agent-badge is-small" aria-hidden style={{ background: badgeColor, color: agent ? inkOn(badgeColor) : "var(--bg-surface)" }}>
+          <span className="lc-agent-badge is-small" aria-hidden style={{ background: badgeColor, color: tinted ? inkOn(badgeColor) : "var(--bg-surface)" }}>
             {agentInitials(project)}
           </span>
           <span className="lc-sb-session-agent">{project}</span>

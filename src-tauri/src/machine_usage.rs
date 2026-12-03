@@ -38,6 +38,9 @@ pub struct UsageRecord {
     pub session_id: String,
     /// The project folder's name (the last part of the session's cwd), for the hover's list.
     pub project: String,
+    /// B651: the session's whole folder, so the UI can name the agent that owns the work (a
+    /// worktree's project, a test copy's runner) instead of the folder's last segment.
+    pub cwd: String,
     pub api_call_id: String,
     pub at_ms: i64,
     pub model: String,
@@ -204,15 +207,16 @@ pub fn parse_line(line: &str, subagent: bool, fallback_session: Option<&str>) ->
         .filter(|s| !s.is_empty())
         .map(str::to_string)
         .or_else(|| fallback_session.map(str::to_string))?;
-    let project = v
-        .get("cwd")
-        .and_then(|x| x.as_str())
-        .and_then(|c| c.rsplit(['/', '\\']).find(|p| !p.is_empty()))
+    let cwd = v.get("cwd").and_then(|x| x.as_str()).unwrap_or("");
+    let project = cwd
+        .rsplit(['/', '\\'])
+        .find(|p| !p.is_empty())
         .unwrap_or("")
         .to_string();
     let rec = UsageRecord {
         session_id,
         project,
+        cwd: cwd.to_string(),
         api_call_id,
         at_ms,
         model: model.to_string(),

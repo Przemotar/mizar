@@ -79,6 +79,9 @@ pub struct MachineSession {
     pub title: Option<String>,
     /// B619: what it is doing, from the one status source (`cc_status`); `None` = only `status` is known.
     pub state: Option<String>,
+    /// B651: the folder of the Claude Code session that started this one (the nearest ancestor
+    /// process that is a session); `None` = a person or a program no session ran started it.
+    pub spawned_by_cwd: Option<String>,
 }
 
 /// B459: who is left once this launcher's own and the dead are gone (a crashed process leaves its
@@ -180,11 +183,13 @@ fn machine_sessions(
     }
     let ids: Vec<&str> = outside.iter().map(|p| p.session_id.as_str()).collect();
     let states = crate::cc_status::states_for(&ids, &procs);
+    let mut spawners = super::spawned_by::spawner_cwds(&outside, &procs);
     outside
         .into_iter()
         .zip(states)
         .map(|(p, st)| MachineSession {
             state: st.map(|(word, _)| word),
+            spawned_by_cwd: spawners.remove(&p.session_id),
             title: projects_root.as_deref().and_then(|root| outside_title(root, &p)),
             session_uuid: p.session_id,
             pid: p.pid,

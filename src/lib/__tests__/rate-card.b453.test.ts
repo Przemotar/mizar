@@ -47,7 +47,8 @@ describe("per-agent rows", () => {
     const rows = cardRows(SNAP(top));
     expect(rows.map((r) => [r.name, r.meta, r.usd, r.dot])).toEqual([
       ["alpha", "1 subagent · 2 sessions · Opus 5.5", "$15.0/h", "agent"],
-      ["beta", "6 subagents · Opus 5.5", "$9.0/h", "agent"],
+      // B651: a group of one session says that session's own name
+      ["beta", '6 subagents · "beta work" · Opus 5.5', "$9.0/h", "agent"],
       ["delta", "outside · Opus 5.5", "$4.5/h", "outside"],
       ["abcdef01", "", "$1.5/h", "none"],
     ]);

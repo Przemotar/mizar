@@ -284,6 +284,8 @@ export interface MachineSession {
   title: string | null;
   /** B619: what it is doing, from the one status source (Rust `cc_status`); null = only `status`. */
   state?: string | null;
+  /** B651: the folder of the Claude Code session that started this one; null = none did. */
+  spawned_by_cwd?: string | null;
 }
 
 export async function listMachineSessions(): Promise<MachineSession[]> {

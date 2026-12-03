@@ -18,7 +18,9 @@ import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { useWindowFocusStore } from "@/stores/windowFocusStore";
 import { attentionSound } from "@/lib/sound-feedback";
-import { sessionTabs, startSpendRateDriver } from "@/lib/spend-rate-driver";
+import { sessionTabs, startSpendRateDriver, type SessionTabs } from "@/lib/spend-rate-driver";
+import { workOwner } from "@/lib/work-owner";
+import { useDetachedSessionsStore } from "@/stores/detachedSessionsStore";
 import { startMachineUsageFeed } from "@/lib/machine-usage-feed";
 import { handOffSpendAlert } from "@/lib/spend-alert";
 import { drawRate, drawnKey, type DrawnRate, type SpendRateView } from "@/lib/spend-rate-view";
@@ -46,6 +48,13 @@ const realSink: AlertSink = (alert, tabId) => {
 };
 
 /** B453: the sidebar's name per agent id, for the card's per-agent rows. */
+/** B651: the owner of a session no pane shows - from what the Inbox's reads saw of it (who started
+ *  it, a run or not), else from the folder its usage records name. */
+const ownerOf: NonNullable<SessionTabs["ownerOf"]> = (uuid, cwd) => {
+  const o = useDetachedSessionsStore.getState().origins[uuid];
+  return workOwner(useAgentsStore.getState().agents, { cwd: o?.cwd ?? cwd, spawnedByCwd: o?.spawnedByCwd, run: o?.run });
+};
+
 function agentLabels(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const a of useAgentsStore.getState().agents) out[a.id] = a.label;
@@ -74,7 +83,7 @@ function startShared(): () => void {
     evaluate: (nowMs) => store.getState().evaluate(nowMs),
     noteSubagents: (uuid, n) => store.getState().noteSubagents(uuid, n),
     lastAlert: () => store.getState().lastAlert,
-    sessions: () => sessionTabs(useTabsStore.getState().tabs, usePaneActivityStore.getState().byTab, agentLabels()),
+    sessions: () => ({ ...sessionTabs(useTabsStore.getState().tabs, usePaneActivityStore.getState().byTab, agentLabels()), ownerOf }),
     onSnapshot: (snap) => publish({ snap, known: store.getState().machineFeed || Object.keys(store.getState().marks).length > 0 || snap.ratePerH > 0 }),
     onAlert: (alert, tabId) => {
       if (![...alertVotes.values()].some(Boolean)) return;

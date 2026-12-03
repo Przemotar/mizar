@@ -41,7 +41,7 @@ describe("SpendRateCard", () => {
   it("no reference: the rows and the gauge's own week projection, no reference line", () => {
     render(<SpendRateCard d={drawRate({ snap: SNAP, known: true })} quota={WEEK} id="c" className="lc-sb-rate-card" />);
     expect(screen.getByTestId("rate-card-total").textContent).toBe("$85.0/h");
-    expect(screen.getAllByTestId("rate-card-row").map((r) => r.textContent)).toEqual(["beta · 6 subagents · Opus 5.5$59.5/h", "delta · outside · Opus 5.5$25.5/h"]);
+    expect(screen.getAllByTestId("rate-card-row").map((r) => r.textContent)).toEqual(["beta · 6 subagents · \"t\" · Opus 5.5$59.5/h", "delta · outside · Opus 5.5$25.5/h"]);
     expect(screen.queryByTestId("rate-card-reference")).toBeNull();
     expect(screen.getByTestId("rate-card-forecast").textContent).toBe("At this pace the week ends at ~71%.");
   });
