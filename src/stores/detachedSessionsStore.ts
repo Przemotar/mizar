@@ -6,38 +6,12 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { listBackgroundSessions, listMachineSessions, sessionLastLines, type HostedSession, type MachineSession } from "@/lib/tauri";
-import { BACKGROUND_CHANGED_EVENT, inCcBackground } from "@/lib/background-sessions";
+import { BACKGROUND_CHANGED_EVENT } from "@/lib/background-sessions";
+import { mergeOrigins, type SessionOrigin } from "@/lib/work-owner";
 import { pollWhileVisible } from "@/lib/visible-poll";
 import { onSessionChange } from "@/lib/session-change";
 import { useLastRequestStore } from "@/stores/lastRequestStore";
 import { useTabsStore } from "@/stores/tabsStore";
-
-/** B651: a session's origin, as `workOwner` reads it. */
-export interface SessionOrigin {
-  cwd: string;
-  spawnedByCwd: string | null;
-  run: boolean;
-}
-export const ORIGINS_MAX = 300;
-
-/** Pure: `prev` with the sessions just read (the same object when nothing changed); the newest `ORIGINS_MAX` kept. */
-export function mergeOrigins(prev: Record<string, SessionOrigin>, hosted: readonly HostedSession[], machine: readonly MachineSession[]): Record<string, SessionOrigin> {
-  const next: Record<string, SessionOrigin> = { ...prev };
-  let changed = false;
-  const put = (uuid: string, o: SessionOrigin) => {
-    const was = next[uuid];
-    if (was && was.cwd === o.cwd && was.spawnedByCwd === o.spawnedByCwd && was.run === o.run) return;
-    delete next[uuid];
-    next[uuid] = o;
-    changed = true;
-  };
-  for (const h of hosted) if (h.cwd) put(h.session_uuid, { cwd: h.cwd, spawnedByCwd: null, run: true });
-  for (const m of machine) if (m.cwd) put(m.session_uuid, { cwd: m.cwd, spawnedByCwd: m.spawned_by_cwd ?? null, run: inCcBackground(m) || m.entrypoint.startsWith("sdk") });
-  if (!changed) return prev;
-  const keys = Object.keys(next);
-  for (const k of keys.slice(0, Math.max(0, keys.length - ORIGINS_MAX))) delete next[k];
-  return next;
-}
 
 /** How often the lists are re-read (a process starts and ends on its own). */
 export const DETACHED_POLL_MS = 15_000;

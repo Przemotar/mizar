@@ -162,10 +162,10 @@ export function cardRows(snap: SpendSnapshot | null, limit = CARD_ROWS): CardRow
 }
 
 /** B651: at `DRIVER_MULTIPLE` x the usual pace or more, the card names the row that drives it. */
-export const DRIVER_MULTIPLE = 2;
+const DRIVER_MULTIPLE = 2;
 
 /** Pure: "alpha $50.6/h of $120/h" when the rate is at least twice the usual; else null. */
-export function rateDriver(snap: SpendSnapshot | null): string | null {
+function rateDriver(snap: SpendSnapshot | null): string | null {
   if (!snap || snap.multiple === null || snap.multiple < DRIVER_MULTIPLE) return null;
   const top = agentGroups(snap)[0];
   return top ? `${top.name} ${formatRate(top.usdPerH)} of ${formatRate(snap.ratePerH)}` : null;

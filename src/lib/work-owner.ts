@@ -4,8 +4,8 @@
 // system's temp, or one a Claude Code session started in a folder no project holds) is
 // "test · <the agent that runs it>". One rule for the spend card and the Inbox rows. Pure.
 
-import type { AgentConfig } from "@/lib/tauri";
-import { agentForSessionCwd, folderName, normPath } from "@/lib/background-sessions";
+import type { AgentConfig, HostedSession, MachineSession } from "@/lib/tauri";
+import { agentForSessionCwd, folderName, inCcBackground, normPath } from "@/lib/background-sessions";
 
 /** What the session is: his conversation, a run nobody types into, or a test another session started. */
 export type WorkKind = "conversation" | "run" | "test";
@@ -27,7 +27,7 @@ export interface WorkFacts {
 }
 
 /** A copy in the system's temp folder (Windows %TEMP%, macOS /var/folders, /tmp). */
-export function isTempCopy(cwd: string | null | undefined): boolean {
+function isTempCopy(cwd: string | null | undefined): boolean {
   if (!cwd) return false;
   const p = `${normPath(cwd)}/`;
   return /\/appdata\/local\/temp\//.test(p) || /^(\/private)?\/tmp\//.test(p) || /^(\/private)?\/var\/folders\//.test(p);
@@ -45,4 +45,34 @@ export function workOwner(agents: readonly Agent[], f: WorkFacts): WorkOwner | n
   const runner = f.spawnedByCwd ? agentForSessionCwd(agents, f.spawnedByCwd) : null;
   const runnerName = runner ? runner.label || runner.id : f.spawnedByCwd ? folderName(f.spawnedByCwd) : folderName(f.cwd ?? null);
   return { agentId: runner?.id ?? null, name: `test · ${runnerName}`, kind: "test" };
+}
+
+/** A session nobody types into: Claude Code's background, or a program through the SDK / `claude -p`. */
+export const isRun = (m: Pick<MachineSession, "kind" | "entrypoint">): boolean => inCcBackground(m) || m.entrypoint.startsWith("sdk");
+
+/** B651: a session's origin, as `workOwner` reads it. */
+export interface SessionOrigin {
+  cwd: string;
+  spawnedByCwd: string | null;
+  run: boolean;
+}
+const ORIGINS_MAX = 300;
+
+/** Pure: `prev` with the sessions just read (the same object when nothing changed); the newest `ORIGINS_MAX` kept. */
+export function mergeOrigins(prev: Record<string, SessionOrigin>, hosted: readonly HostedSession[], machine: readonly MachineSession[]): Record<string, SessionOrigin> {
+  const next: Record<string, SessionOrigin> = { ...prev };
+  let changed = false;
+  const put = (uuid: string, o: SessionOrigin) => {
+    const was = next[uuid];
+    if (was && was.cwd === o.cwd && was.spawnedByCwd === o.spawnedByCwd && was.run === o.run) return;
+    delete next[uuid];
+    next[uuid] = o;
+    changed = true;
+  };
+  for (const h of hosted) if (h.cwd) put(h.session_uuid, { cwd: h.cwd, spawnedByCwd: null, run: true });
+  for (const m of machine) if (m.cwd) put(m.session_uuid, { cwd: m.cwd, spawnedByCwd: m.spawned_by_cwd ?? null, run: isRun(m) });
+  if (!changed) return prev;
+  const keys = Object.keys(next);
+  for (const k of keys.slice(0, Math.max(0, keys.length - ORIGINS_MAX))) delete next[k];
+  return next;
 }

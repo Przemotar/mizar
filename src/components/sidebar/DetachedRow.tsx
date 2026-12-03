@@ -9,8 +9,8 @@ import { useState } from "react";
 import clsx from "clsx";
 import { Check, Pin } from "lucide-react";
 import { agentInitials, inkOn } from "@/lib/agent-initials";
-import { workOwner } from "@/lib/work-owner";
-import { agentForCwd, agentForSessionCwd, BACKGROUND_CHANGED_EVENT, folderName, inCcBackground, formatAge, readIdlePins, stateWord, writeIdlePins } from "@/lib/background-sessions";
+import { isRun, workOwner } from "@/lib/work-owner";
+import { agentForCwd, agentForSessionCwd, BACKGROUND_CHANGED_EVENT, folderName, formatAge, readIdlePins, stateWord, writeIdlePins } from "@/lib/background-sessions";
 import { offersClose, type DetachedRow } from "@/lib/detached-rows";
 import { noteSeen } from "@/stores/paneSignalStore";
 import { openSessionInPane } from "@/lib/open-session";
@@ -49,7 +49,7 @@ export function DetachedRowButton({
   const takeOverFailed = useTakeover((s) => (s.failed?.uuid === row.uuid ? s.failed : null));
   const agent = row.kind === "background" ? agentForCwd(agents, row.cwd) : agentForSessionCwd(agents, row.cwd);
   // B651: named by the agent that owns the work: a test copy is "test · <runner>", not the project its folder ends with
-  const owner = row.kind === "outside" ? workOwner(agents, { cwd: row.cwd, spawnedByCwd: row.machine?.spawned_by_cwd, run: !!row.machine && (inCcBackground(row.machine) || row.machine.entrypoint.startsWith("sdk")) }) : null;
+  const owner = row.kind === "outside" ? workOwner(agents, { cwd: row.cwd, spawnedByCwd: row.machine?.spawned_by_cwd, run: !!row.machine && isRun(row.machine) }) : null;
   const project = (owner?.kind === "test" ? owner.name : null) ?? agent?.label ?? owner?.name ?? folderName(row.cwd);
   const tinted = !!agent && owner?.kind !== "test";
   const badgeColor = tinted ? color(agent.id) : "var(--fg-muted)";

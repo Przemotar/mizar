@@ -2,10 +2,9 @@
 // work. FAILS BEFORE: the card and the Inbox named a session by its folder's last segment ("work",
 // "fix-1"), and a test copy whose folder ends with a project's name was taken for that project.
 import { describe, it, expect } from "vitest";
-import { isTempCopy, workOwner } from "./work-owner";
+import { mergeOrigins, workOwner } from "./work-owner";
 import { withTabNames } from "./spend-rate-driver";
-import { agentGroups, cardRows, drawRate, rateDriver } from "./spend-rate-view";
-import { mergeOrigins, ORIGINS_MAX } from "@/stores/detachedSessionsStore";
+import { agentGroups, cardRows, drawRate } from "./spend-rate-view";
 import type { SpendSnapshot } from "@/stores/spendRateStore";
 import type { MachineSession } from "@/lib/tauri";
 
@@ -29,7 +28,6 @@ describe("B651 workOwner", () => {
   it("a temp copy is a test even when its folder ends with a project's name", () => {
     const cwd =
       "D:\\dev\\AppData\\Local\\Temp\\cc\\ab12\\projects\\alpha";
-    expect(isTempCopy(cwd)).toBe(true);
     expect(workOwner(AGENTS, { cwd })).toEqual({
       agentId: null,
       name: "test · alpha",
@@ -38,9 +36,9 @@ describe("B651 workOwner", () => {
     expect(
       workOwner(AGENTS, { cwd, spawnedByCwd: "D:/dev/projects/beta" }),
     ).toEqual({ agentId: "beta", name: "test · beta", kind: "test" });
-    expect(isTempCopy("/private/var/folders/x1/T/cc/alpha")).toBe(true);
-    expect(isTempCopy("/tmp/bench/work")).toBe(true);
-    expect(isTempCopy("D:/dev/projects/alpha")).toBe(false);
+    // macOS temp folders and /tmp count too
+    expect(workOwner(AGENTS, { cwd: "/private/var/folders/x1/T/cc/alpha" })?.kind).toBe("test");
+    expect(workOwner(AGENTS, { cwd: "/tmp/bench/work" })?.kind).toBe("test");
   });
 
   it("a session another session started in a folder no project holds is that agent's test", () => {
@@ -168,11 +166,11 @@ describe("B651 the spend card", () => {
   });
 
   it("at twice the usual pace or more the card names the row that drives it; below, nothing", () => {
-    expect(rateDriver(joined)).toBe("alpha $40.0/h of $100/h");
+    expect(drawRate({ snap: joined, known: true }).driver).toBe("alpha $40.0/h of $100/h");
     expect(drawRate({ snap: joined, known: true }).driver).toBe(
       "alpha $40.0/h of $100/h",
     );
-    expect(rateDriver({ ...joined, multiple: 1.9 })).toBeNull();
+    expect(drawRate({ snap: { ...joined, multiple: 1.9 }, known: true }).driver).toBeNull();
     expect(drawRate({ snap: joined, known: false }).driver).toBeNull();
   });
 
@@ -238,11 +236,11 @@ describe("B651 mergeOrigins", () => {
     expect(b).toBe(a);
   });
 
-  it("holds the newest ORIGINS_MAX", () => {
-    const many = Array.from({ length: ORIGINS_MAX + 5 }, (_, i) => m(`s${i}`));
+  it("holds the newest 300", () => {
+    const many = Array.from({ length: 300 + 5 }, (_, i) => m(`s${i}`));
     const o = mergeOrigins({}, [], many);
-    expect(Object.keys(o)).toHaveLength(ORIGINS_MAX);
+    expect(Object.keys(o)).toHaveLength(300);
     expect(o.s0).toBeUndefined();
-    expect(o[`s${ORIGINS_MAX + 4}`]).toBeDefined();
+    expect(o[`s${300 + 4}`]).toBeDefined();
   });
 });
