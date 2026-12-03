@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ChevronDown, Square, SquareCheck } from "lucide-react";
-import { type AuqMenu, isFreeTextOption, isChatExitOption, isFileExcerpt } from "@/lib/pty-auq";
+import { type AuqMenu, isFreeTextOption, isChatExitOption, isFileExcerpt, excerptAbove } from "@/lib/pty-auq";
 import { AutoDenyClock, AutoDenyDrain, autoDenySeconds } from "./AutoDenyDrain";
 import { useLiveChange } from "@/lib/use-live-change";
 import { EASE_OUT, MOTION_MOVE_MS, motionEnabled } from "@/lib/motion";
@@ -437,6 +437,10 @@ export function PtyAuqPrompt({
         )}
         {/* B585 (24a): a start-up dialog's title comes first, as Claude Code draws it. */}
         {titleFirst && <div className="lc-auq-question">{menu.header}</div>}
+        {!file && menu.preamble && isFileExcerpt(menu.preamble) && excerptAbove(menu.preamble) && (
+          // B788 (Mac QA C04): the excerpt starts where Claude Code's screen did; the rows above it are named
+          <div className="lc-auq-note" data-testid="pty-auq-file-above">{excerptAbove(menu.preamble).trim()}</div>
+        )}
         {!file && menu.preamble &&
           (isFileExcerpt(menu.preamble) ? (
             <pre className="lc-auq-file" data-testid="pty-auq-file">

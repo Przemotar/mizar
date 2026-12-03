@@ -26,6 +26,14 @@ export function isFileExcerpt(text: string): boolean {
   return numbered * 2 >= rows.length;
 }
 
+/** B788 (Mac QA C04): a file excerpt read off Claude Code's screen starts where the screen did (rows
+ *  114-120 of 120): the line that says how many rows are above it, or "" from row 1. */
+export function excerptAbove(text: string): string {
+  const first = /^\s*(\d+)\s/.exec(text.split("\n").find((l) => l.trim()) ?? "");
+  const above = first ? Number(first[1]) - 1 : 0;
+  return above > 0 ? `↑ ${above} more line${above === 1 ? "" : "s"} above\n` : "";
+}
+
 export function stripQuoteBar(line: string): string {
   return line.replace(QUOTE_BAR_RE, "$1");
 }

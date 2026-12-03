@@ -16,7 +16,7 @@
 export type { AuqMenu } from "./pty-auq/types";
 export { STARTUP_DIALOG_SOURCES } from "./pty-auq/types";
 export { unreadableMenuFromScreen, optionRow, splitPreviewPanel, menuFrameKey, parsePendingAssistantText, parseAuqMenu, parseReviewAnswers, AUQ_SCROLLBACK_ROWS, parseAuqMenuWithScrollback, PENDING_TEXT_SCROLLBACK_ROWS, withPendingTextFromScrollback } from "./pty-auq/menu-screen";
-export { isFileExcerpt, stripQuoteBar } from "./pty-auq/screen-text";
+export { excerptAbove, isFileExcerpt, stripQuoteBar } from "./pty-auq/screen-text";
 export { parseResumeDialog, parseTrustDialog, parseMcpServerDialog, parseSubagentScopeConfirm } from "./pty-auq/dialogs";
 export { auqSelectKeys, isFreeTextOption, withChatExitRow, isChatExitOption, runAuqPlan, MENU_REFRESH_MS, menuScreenKey, shouldHandOnMenu } from "./pty-auq/driving";
 export type { AuqKeyStep } from "./pty-auq/driving";

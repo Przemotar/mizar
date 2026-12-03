@@ -60,6 +60,12 @@ describe("the Write permission card shows the file as a readable preview (T1849 
     expect(r).toMatch(/font-family:\s*var\(--font-mono\)/);
   });
 
+  // B788 (Mac QA C04): the excerpt starts at row 4 of the file; the card says what is above it
+  it("names the rows above an excerpt that starts mid-file, outside the file block", () => {
+    render(<PtyAuqPrompt menu={menu(FILE_ROWS)} {...noop} />);
+    expect(screen.getByTestId("pty-auq-file-above").textContent).toBe("↑ 3 more lines above");
+  });
+
   it("the card body never scrolls sideways, and a prose note keeps its line breaks", () => {
     expect(rule(".lc-auq > .lc-auq-body")).toMatch(/overflow-x:\s*hidden/);
     expect(rule(".lc-auq-note")).toMatch(/white-space:\s*pre-line/);
