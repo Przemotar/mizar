@@ -135,7 +135,11 @@ const HOOK_PROMPT = `let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{con
 const NOTEBOOK = JSON.stringify({ cells: [{ cell_type: "code", execution_count: null, metadata: {}, outputs: [], source: ["print(1)"] }], metadata: {}, nbformat: 4, nbformat_minor: 5 });
 function setupFiles(c) {
   // defaultMode "default": the owner's own settings run in auto mode, which asks nothing (pilot C01)
-  const settings = { permissions: { allow: ["Bash(sleep:*)", "Bash(seq:*)", "Bash(node:*)"], defaultMode: "default" }, model: "haiku", disableAllHooks: true };
+  // B803 (MEASURED 3.12 on 2.1.332: a project's disableAllHooks turns Mizar's own mod off - 0 events
+  // instead of 2 - so the cases tested the screen-reader fallback, not what he runs): hooks stay on
+  // where the session reads no user settings (B789's isolation already keeps his hooks out); only a
+  // case on his real settings turns them all off, and its mod is off with them
+  const settings = { permissions: { allow: ["Bash(sleep:*)", "Bash(seq:*)", "Bash(node:*)"], defaultMode: "default" }, model: "haiku", disableAllHooks: Boolean(c.real_settings || flag("real-settings")) };
   const files = [
     { path: "README.md", text: "# QA project\nFirst line for subagents.\n" },
     { path: "notes.txt", text: "alpha\nold value\ngamma\n" },
