@@ -107,7 +107,10 @@ export function CcInspector({ tab, sessionId, workingDir, onClose }: Props) {
     onClose();
     // Open the raw terminal FIRST: the real command draws a TUI overlay the rich view cannot
     // render, and handing it off without somewhere to see it would recreate the `/effort` hang.
-    window.dispatchEvent(new CustomEvent("lc-open-debug-terminal", { detail: { sessionId } }));
+    // B813 (report 2026-12-03-0024): /mcp's windows (the server list, a server's Authenticate /
+    // Reconnect / Disable, the sign-in wait) are read by the pane's dialog card, so /mcp goes to the
+    // pane itself - every step Claude Code offers, clickable, no raw terminal.
+    if (active !== "mcp") window.dispatchEvent(new CustomEvent("lc-open-debug-terminal", { detail: { sessionId } }));
     void writeSession(sessionId, cmd).catch((err: unknown) =>
       console.warn("hand-off to TUI failed:", err),
     );
@@ -181,7 +184,7 @@ export function CcInspector({ tab, sessionId, workingDir, onClose }: Props) {
         </span>
         {sessionId && (
           <button type="button" onClick={handOff} className="btn-ghost">
-            Open {TABS.find((t) => t.key === active)?.command} in the terminal
+            {active === "mcp" ? "Open Claude Code's /mcp" : <>Open {TABS.find((t) => t.key === active)?.command} in the terminal</>}
           </button>
         )}
       </div>
@@ -218,7 +221,7 @@ function FileList({ workingDir }: { workingDir: string | null }) {
  *  terminal to hand it to, otherwise typed in Claude Code. */
 function NextStep({ creates = false }: { creates?: boolean }) {
   const { canHandOff, command } = useContext(ReadContext);
-  const where = canHandOff ? <>Open {command} in the terminal (below)</> : <>Run {command} in Claude Code</>;
+  const where = canHandOff ? (command === "/mcp" ? <>Open Claude Code&apos;s /mcp (below)</> : <>Open {command} in the terminal (below)</>) : <>Run {command} in Claude Code</>;
   return (
     <p className="lc-cci-next">
       {where}

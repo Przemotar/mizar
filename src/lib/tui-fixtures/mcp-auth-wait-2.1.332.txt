@@ -1,0 +1,14 @@
+# surface: mcp-auth-wait
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.332
+# captured: 2026-12-03 00:25, the maintainer's session after /mcp > a server > Authenticate (Mizar's stuck-screen capture, report 2026-12-03-0024); the reply above the rule trimmed, the server name replaced
+# anchors: Authenticate with | Waiting for you to sign in | Esc to go back
+# expect: an info panel (no choices) the pane shows as a card with its Esc
+---
+✻ Baked for 11s · done 0:21 · 2 shells still running
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Authenticate with example-server                                                                                                                                                                        
+
+  ✶ Waiting for you to sign in with your browser…                                                                                                                                                        
+
+  Esc to go back                                                                                                                                                                                         

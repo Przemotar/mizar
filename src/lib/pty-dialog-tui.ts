@@ -84,6 +84,9 @@ const RULE_RE = /^[\s─━▔—_=–-]+$/;
 const MAX_ROWS = 40;
 
 /** The dialog on screen, or null when there is none (or it is a numbered menu: the AUQ reader's). */
+/** B813: a row's leading status mark in a list like /mcp's servers. */
+const STATUS_MARK_RE = /^[✔✓⚠…✘✗◯○]\s/;
+
 export function parseDialogTui(screen: string[], above?: () => string[]): DialogTuiScreen | null {
   const lines = rowsBelowComposer(screen).map((l) => stripQuoteBar(l ?? "").replace(/\s+$/, ""));
 
@@ -132,10 +135,16 @@ export function parseDialogTui(screen: string[], above?: () => string[]): Dialog
   const m = CARET_RE.exec(block[caretAt]!)!;
   // B732: /theme marks the current row "❯ ✔ Dark mode" - its siblings' labels sit under the text after
   // the mark, two columns right of the caret row's label
-  const labelCol = block[caretAt]!.indexOf(m[2]!) + (/^✔\s/.test(m[2]!) ? 2 : 0);
+  const rawCol = block[caretAt]!.indexOf(m[2]!);
+  const labelCol = rawCol + (/^✔\s/.test(m[2]!) ? 2 : 0);
+  // B813 (report 2026-12-03-0024): /mcp's server list starts every row with its status (✔ connected,
+  // ⚠ needs sign-in, … pending), so its siblings sit in the caret row's own label column; its group
+  // headings ("Other MCPs") have no status and are no choices
+  const statusList = STATUS_MARK_RE.test(m[2]!);
   const isSibling = (l: string) => {
     const lead = l.length - l.trimStart().length;
-    return l.trim() !== "" && lead === labelCol && !CARET_RE.test(l);
+    if (l.trim() === "" || CARET_RE.test(l)) return false;
+    return lead === labelCol || (statusList && lead === rawCol && STATUS_MARK_RE.test(l.trim()));
   };
   let first = caretAt;
   while (first > 0 && isSibling(block[first - 1]!)) first--;
@@ -374,7 +383,8 @@ function enterPanel(block: string[], footer: string, verb: string): DialogTuiScr
 // B727 (measured on 2.1.332): an info panel - /goal, /tasks, /workflows, /mobile's QR code, /ide -
 // ends with a bare "Esc to close" as the LAST row on screen; it has no choices (a caret row in it,
 // /tasks's "❯ Earlier in this session (0)", is shown as drawn). Its block starts below the rule above it.
-const INFO_FOOTER_RE = /^\s*Esc\s+to\s+(?:close|cancel)\s*$/i;
+// B813: /mcp's sign-in wait ("Authenticate with <server> · Waiting for you to sign in…") ends with "Esc to go back".
+const INFO_FOOTER_RE = /^\s*Esc\s+to\s+(?:close|cancel|go back)\s*$/i;
 
 function infoPanel(lines: string[]): DialogTuiScreen | null {
   const foot = lastContentRow(lines);

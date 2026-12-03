@@ -1,0 +1,47 @@
+# surface: mcp-detail-auth
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.332
+# captured: 2026-12-03, cc-update drive.mjs (live PTY 120x40, haiku, a throwaway folder; --mcp-config with a local server answering 401 and a stdio one, --strict-mcp-config); paths anonymised
+# anchors: Disable in this project
+# expect: a server that needs sign-in: Authenticate / Disable in this project / Back
+---
+ ▐▛███▛█   Claude Code v2.1.332
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   ~\AppData\Local\Temp\<work>
+
+
+❯ /mcp                                                                                                                  
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  needs-auth
+  MCP server
+
+  Status:           ⚠ needs sign-in
+  URL:              http://127.0.0.1:47813
+  Config location:  Dynamically configured
+
+  ❯ Authenticate
+    Disable in this project
+    Back
+
+  ↑/↓ to navigate · Enter to select · Esc to go back
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -744,6 +744,28 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
   },
   // B812: 2.1.332 frames it with a rule of U+2594 and ends it with "Enter to confirm · Esc to cancel"; the
   // rows are trimmed as the live reader trims them (the capture keeps the padding)
+  // B813: /mcp's windows on 2.1.332 (a local server asking sign-in, a stdio one) are dialog cards
+  "mcp-list": (f) => {
+    const d = parseDialogTui(f.lines.map((l) => l.trimEnd()));
+    expect(d?.title).toBe("MCP servers");
+    expect(d?.options.map((o) => o.label.split(/\s{2,}/)[0])).toEqual(["✔ claude-in-chrome", "… local-tool", "⚠ needs-auth"]);
+    expect(d?.body).toContain("Other MCPs");
+  },
+  "mcp-detail": (f) => {
+    const d = parseDialogTui(f.lines.map((l) => l.trimEnd()));
+    expect(d?.options.map((o) => o.label)).toEqual(["View tools", "Reconnect", "Disable in this project", "Back"]);
+  },
+  "mcp-detail-auth": (f) => {
+    const d = parseDialogTui(f.lines.map((l) => l.trimEnd()));
+    expect(d?.title).toBe("needs-auth");
+    expect(d?.options.map((o) => o.label)).toEqual(["Authenticate", "Disable in this project", "Back"]);
+  },
+  "mcp-auth-wait": (f) => {
+    const d = parseDialogTui(f.lines.map((l) => l.trimEnd()));
+    expect(d?.title).toBe("Authenticate with example-server");
+    expect(d?.options).toEqual([]);
+    expect(d?.footer).toBe("Esc to go back");
+  },
   "confirm-switch-model-2-1-332": (f) => {
     const m = parseAuqMenu(f.lines.map((l) => l.trimEnd()));
     expect(m, "the 2.1.332 model-switch confirm is no longer recognised").not.toBeNull();
