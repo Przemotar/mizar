@@ -117,7 +117,9 @@ interface TabsState {
     carry?: ComposerCarry,
     /** B337: `title` = the session's own title (Claude Code's `ai-title`, as a Recent row shows it),
      *  so a resumed pane names it from its first frame; not a rename, a later `ai-title` replaces it. */
-    opts?: { title?: string | null; after?: Promise<unknown> },
+    /** B815: `at` = the tab's index in `tabs` (a reopen keeps the slot of the pane it replaces); absent = the
+     *  last slot (B133). */
+    opts?: { title?: string | null; after?: Promise<unknown>; at?: number },
   ) => Promise<void>;
   /** T1371: adopt an ALREADY-RUNNING session (e.g. spawned into a detached window) as a grid tab, no
    *  new spawn. A duplicate session_id focuses the existing tab. Returns the tabId. */
@@ -270,8 +272,12 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     // otherwise be lost (s545). B2: the carried draft is stored under the new id before the
     // placeholder mounts.
     if (carry) restoreComposer(tabId, carry);
-    // B133: a new session takes the last slot and flashes once.
-    set((state) => ({ tabs: [...state.tabs, placeholder], activeTabId: tabId, arrivedTabId: tabId, arrivedSeq: state.arrivedSeq + 1 }));
+    // B133: a new session takes the last slot and flashes once; B815: a reopen takes its old slot (`at`).
+    set((state) => {
+      const at = opts?.at === undefined ? state.tabs.length : Math.max(0, Math.min(state.tabs.length, opts.at));
+      const tabs = [...state.tabs.slice(0, at), placeholder, ...state.tabs.slice(at)];
+      return { tabs, activeTabId: tabId, arrivedTabId: tabId, arrivedSeq: state.arrivedSeq + 1 };
+    });
     try {
       // B640: `after` = the spawn waits its turn (a restore places every pane at once, so the grid
       // takes its final shape in one step, and spawns them one by one).

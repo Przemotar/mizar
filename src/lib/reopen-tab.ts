@@ -16,6 +16,12 @@ export async function reopenTab(
   const store = useTabsStore.getState();
   let carry = o.carry === false ? undefined : captureComposer(tab.tabId);
   if (o.send) carry = { ...(carry ?? { stash: [], attachments: [] }), draft: "", queued: o.send };
-  await store.closeTab(tab.tabId, o.keep ? { keep: true } : undefined);
-  await store.openTab(tab.agentId, tab.label, overrides, carry, o.title !== false && tab.sessionTitle ? { title: tab.sessionTitle } : undefined);
+  // B815 (report 2026-12-03-1634: his send took back a pane in the top-right slot and it came back
+  // bottom-right): the new pane takes the old one's slot, placed in the same step the old one goes
+  // (closeTab removes it before its first await), so the grid never reflows to one pane fewer and
+  // back; its spawn waits for the old process (`after`), as the awaited close did before.
+  const at = store.tabs.findIndex((t) => t.tabId === tab.tabId);
+  const closing = store.closeTab(tab.tabId, o.keep ? { keep: true } : undefined);
+  const title = o.title !== false && tab.sessionTitle ? tab.sessionTitle : undefined;
+  await store.openTab(tab.agentId, tab.label, overrides, carry, { ...(title ? { title } : {}), after: closing, ...(at >= 0 ? { at } : {}) });
 }
