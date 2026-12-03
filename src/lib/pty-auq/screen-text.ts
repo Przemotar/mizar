@@ -38,4 +38,6 @@ export function stripQuoteBar(line: string): string {
   return line.replace(QUOTE_BAR_RE, "$1");
 }
 
-export const DIVIDER_RE = /^[\s─—_=–-]+$/;
+// B812 (report 2026-12-02-2029): Claude Code 2.1.332 frames the model-switch confirm with a rule of
+// U+2594 (upper one-eighth block); the lower one (U+2581) counts as well.
+export const DIVIDER_RE = /^[\s─—_=–▔▁-]+$/;

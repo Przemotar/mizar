@@ -1,0 +1,29 @@
+# surface: confirm-switch-model-2-1-332
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.332
+# captured: 2026-12-02 20:29, the maintainer's session switching Sonnet 5.5 -> Opus 5.5 by /model (Mizar's auq-unreadable capture, report 2026-12-02-2029); the opening rows (banner, the earlier reply) trimmed
+# anchors: Switch model? | Your next response will be slower | Enter to confirm
+# expect: the model-switch confirm, framed by a rule of U+2594, parses into Yes / No with the question as header; the footer is no option's description
+---
+✻ Cogitated for 7s · done 20:28
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Switch model?
+  Your next response will be slower and use more tokens
+
+  This conversation is cached for the current model. Switching to Opus 5.5 means the full history gets re-read.
+                                                                                                                                                                                                        
+  ❯ 1. Yes, switch to Opus 5.5
+    2. No, go back                                                                                                                                                                                      
+
+  Enter to confirm · Esc to cancel                                                                                                                                                                      

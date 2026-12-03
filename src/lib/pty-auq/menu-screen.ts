@@ -56,6 +56,10 @@ export function unreadableMenuFromScreen(lines: string[]): AuqMenu | null {
 // s825: the PERMISSION prompt (CC 2.1.263) ends with `Esc to cancel · Tab to amend`; outside the
 // footer class it read as the last option's description.
 const FOOTER_RE = /Enter to select.*(navigate|cancel)|Esc to cancel.*Tab to amend/i;
+/** B812 (report 2026-12-02-2029): Claude Code 2.1.332 ends the model-switch confirm with this row. It is
+ *  the confirm route's bottom (route 3 stays: the question is promoted above its explanation), never
+ *  the last option's description. */
+const CONFIRM_FOOTER_RE = /^\s*Enter to confirm\s*·\s*Esc to cancel\s*$/i;
 
 // s825: CC 2.1.263 draws the caret as `❯` (was `>`); both are accepted.
 const OPTION_RE = /^(\s*)([>❯]?)\s*(\d+)\.\s+(.*\S)\s*$/;
@@ -387,7 +391,7 @@ function parseMenuAt(screenLines: string[], opts: { mutedRows?: boolean[] }, bar
   // Anchor at the footer (the CURRENT menu's bottom); without a footer (Submit screen) anchor at end.
   let anchor = bareRoute ? bareFooter : lines.length;
   for (let i = lines.length - 1; i >= 0 && !bareRoute; i--) {
-    if (FOOTER_RE.test(lines[i])) {
+    if (FOOTER_RE.test(lines[i]) || (confirmScan && CONFIRM_FOOTER_RE.test(lines[i]))) {
       anchor = i;
       break;
     }

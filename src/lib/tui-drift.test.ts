@@ -742,6 +742,14 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
     expect(m!.options.map((o) => o.label)).toEqual(["Yes, switch to Sonnet 5.5", "No, go back"]);
     expect(m!.options[0]!.selected).toBe(true);
   },
+  // B812: 2.1.332 frames it with a rule of U+2594 and ends it with "Enter to confirm · Esc to cancel"; the
+  // rows are trimmed as the live reader trims them (the capture keeps the padding)
+  "confirm-switch-model-2-1-332": (f) => {
+    const m = parseAuqMenu(f.lines.map((l) => l.trimEnd()));
+    expect(m, "the 2.1.332 model-switch confirm is no longer recognised").not.toBeNull();
+    expect(m!.header).toBe("Switch model?");
+    expect(m!.options.map((o) => [o.label, o.desc ?? ""])).toEqual([["Yes, switch to Opus 5.5", ""], ["No, go back", ""]]);
+  },
   "echoed-numbered-list-2-1-284": (f) => {
     expect(parseAuqMenu(f.lines), "a numbered user message was read as a question card (B17)").toBeNull();
   },
