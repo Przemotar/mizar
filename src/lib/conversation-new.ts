@@ -851,10 +851,16 @@ export function buildGroupHeader(items: readonly GroupItem[]): GroupHeader {
   let declinedCommands = 0;
   let planSaved = false;
   let planUpdated = false;
+  // B786 (qa-run C15): Claude Code draws "Entered plan mode"; the group named the tool instead
+  let enteredPlan = false;
   let background = 0;
   for (const b of tools) {
     // B250 A16: Claude Code's plumbing is not an action of the group.
     if (isHiddenTool(b.toolName)) continue;
+    if (b.toolName === "EnterPlanMode" && b.result && !b.result.isError) {
+      enteredPlan = true;
+      continue;
+    }
     // B324 (a): a call he declined is his own choice, not an error - out of the "N errors" count
     // (its row keeps the cross icon and red style; the header says "declined a command").
     if (b.result?.isError && !isDeclined(b) && !isStoppedByUser(b)) errors += 1;
@@ -982,6 +988,7 @@ export function buildGroupHeader(items: readonly GroupItem[]): GroupHeader {
     phrases.push({ text: `ran ${joinAnd(words)}` });
   }
   if (background) phrases.push({ text: `started ${plural(background, "a command", "commands")} in background` });
+  if (enteredPlan) phrases.push({ text: "entered plan mode" });
   if (planSaved) phrases.push({ text: "saved the plan" });
   else if (planUpdated) phrases.push({ text: "updated the plan" });
   if (searches) phrases.push({ text: `searched ${plural(searches, "once", "times")}` });

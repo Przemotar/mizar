@@ -93,6 +93,12 @@ describe("B250 A17 - the plan Claude Code saves is not a project file", () => {
     expect(headerText([item(planWrite)])).toBe("Saved the plan");
     expect(headerText([item(planWrite), item(projectWrite)])).toBe("Created 1 file · saved the plan");
   });
+  // B786 (qa-run C15 on 2.1.332): Claude Code draws "Entered plan mode" for the call; the group named
+  // the tool ("Saved the plan · EnterPlanMode")
+  it("entering plan mode reads as Claude Code says it", () => {
+    const enter = block("EnterPlanMode", "ep1", {}, { content: "Entered plan mode. You should now focus on exploring the codebase", isError: false });
+    expect(headerText([item(enter), item(planWrite)])).toBe("Entered plan mode · saved the plan");
+  });
   it("a file named like a plan elsewhere is still a project file", () => {
     const local = block("Write", "w2", { file_path: "/mock/qa/C15/plans/notes.md", content: "x" }, { content: "ok", isError: false });
     expect(rowTitle(local).verb).toBe("Created");
