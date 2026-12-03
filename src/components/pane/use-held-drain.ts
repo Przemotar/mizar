@@ -24,9 +24,20 @@ export function useHeldDrain({
 }): void {
   // B621: a command Mizar answered itself leaves the pane ready - nothing else would wake the drain
   const [kick, setKick] = useState(0);
+  // B811 (report 2026-12-03-1133: a message taken back from another window's session sat as "Held ·
+  // sends by itself once the session has started" for the whole of a 36 min turn, then was lost when
+  // the app closed): a message held only for the session to START (a take-back, a restore, a start-up
+  // question) goes as soon as the session runs - Claude Code takes a message mid-turn and queues it
+  // itself, as the composer's own mid-turn send does. A message held for the turn's end (and a slash
+  // command) still waits for ready.
+  const headStartOnly = useQueueStore((s) => {
+    const head = s.byTab[tab.tabId]?.[0];
+    return !!head?.waitsForStart && !slashWaitsForTurnEnd(head.text);
+  });
   useEffect(() => {
-    if (paneState !== "ready") return;
-    if (resultsOwed > 0) return;
+    const midTurn = paneState === "busy" && headStartOnly;
+    if (paneState !== "ready" && !midTurn) return;
+    if (resultsOwed > 0 && !midTurn) return;
     // s813: NEVER drain into a pane showing a TUI menu (the CR would answer it; the resume dialog
     // once became /compact). menuOpen is reactive, so held messages send once it clears.
     if (menuOpen) return;
@@ -80,8 +91,8 @@ export function useHeldDrain({
           }),
         );
       });
-      turnSignal(tab.tabId, { kind: "userInput", now: Date.now() });
+      turnSignal(tab.tabId, { kind: "userInput", now: Date.now(), midTurn });
     }, 200);
     return () => window.clearTimeout(t);
-  }, [paneState, menuOpen, resultsOwed, tab.session?.session_id, tab.tabId, kick, setOrphanedQueue]);
+  }, [paneState, menuOpen, resultsOwed, tab.session?.session_id, tab.tabId, kick, setOrphanedQueue, headStartOnly]);
 }
