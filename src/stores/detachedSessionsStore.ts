@@ -6,7 +6,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { listBackgroundSessions, listMachineSessions, sessionLastLines, type HostedSession, type MachineSession } from "@/lib/tauri";
-import { BACKGROUND_CHANGED_EVENT } from "@/lib/background-sessions";
+import { BACKGROUND_CHANGED_EVENT, PANE_KEPT_EVENT } from "@/lib/background-sessions";
 import { mergeOrigins, type SessionOrigin } from "@/lib/work-owner";
 import { pollWhileVisible } from "@/lib/visible-poll";
 import { onSessionChange } from "@/lib/session-change";
@@ -15,6 +15,9 @@ import { useTabsStore } from "@/stores/tabsStore";
 
 /** How often the lists are re-read (a process starts and ends on its own). */
 export const DETACHED_POLL_MS = 15_000;
+
+/** B807: how long a kept pane's own row stands in for the list's (the list names it within ~2 s). */
+export const KEPT_ROW_MS = 10_000;
 
 interface DetachedState {
   hosted: HostedSession[];
@@ -27,7 +30,17 @@ interface DetachedState {
    *  ends so its spend in the last minutes still names its owner; the newest `ORIGINS_MAX`. */
   origins: Record<string, SessionOrigin>;
   now: number;
+  /** B807: rows of sessions a pane's close kept running, until the list's own read names them. */
+  kept: Record<string, { row: HostedSession; until: number }>;
+  keepRow: (row: HostedSession) => void;
   refresh: () => Promise<void>;
+}
+
+/** B807: the list's rows plus the kept rows it does not name yet (and not expired). */
+export function withKept(listed: HostedSession[], kept: DetachedState["kept"], now: number): { hosted: HostedSession[]; kept: DetachedState["kept"] } {
+  const names = new Set(listed.map((h) => h.session_uuid));
+  const left = Object.fromEntries(Object.entries(kept).filter(([uuid, k]) => !names.has(uuid) && k.until > now));
+  return { hosted: [...listed, ...Object.values(left).map((k) => k.row)], kept: left };
 }
 
 export const useDetachedSessionsStore = create<DetachedState>((set, get) => ({
@@ -37,12 +50,18 @@ export const useDetachedSessionsStore = create<DetachedState>((set, get) => ({
   lastLine: {},
   origins: {},
   now: Date.now(),
+  kept: {},
+  keepRow: (row) =>
+    set((s) => ({
+      kept: { ...s.kept, [row.session_uuid]: { row, until: Date.now() + KEPT_ROW_MS } },
+      hosted: s.hosted.some((h) => h.session_uuid === row.session_uuid) ? s.hosted : [...s.hosted, row],
+    })),
   refresh: async () => {
     const [hosted, machine] = await Promise.all([
       listBackgroundSessions().then((l) => (Array.isArray(l) ? l : []), () => [] as HostedSession[]),
       listMachineSessions().then((l) => (Array.isArray(l) ? l : []), () => get().machine),
     ]);
-    set((s) => ({ hosted, machine, read: true, now: Date.now(), origins: mergeOrigins(s.origins, hosted, machine) }));
+    set((s) => ({ ...withKept(hosted, s.kept, Date.now()), machine, read: true, now: Date.now(), origins: mergeOrigins(s.origins, hosted, machine) }));
     // every row's tail is held (read when first held): the panes' sessions and the detached ones
     const items = new Map<string, string>();
     for (const t of useTabsStore.getState().tabs) if (t.session?.session_id && t.session.working_dir) items.set(t.session.session_id, t.session.working_dir);
@@ -80,9 +99,15 @@ export function useDetachedSessionsPoll(): void {
     const refresh = () => void useDetachedSessionsStore.getState().refresh();
     const stop = pollWhileVisible(refresh, DETACHED_POLL_MS);
     window.addEventListener(BACKGROUND_CHANGED_EVENT, refresh);
+    const kept = (e: Event) => {
+      const row = (e as CustomEvent<HostedSession>).detail;
+      if (row?.session_uuid) useDetachedSessionsStore.getState().keepRow(row);
+    };
+    window.addEventListener(PANE_KEPT_EVENT, kept);
     return () => {
       stop();
       window.removeEventListener(BACKGROUND_CHANGED_EVENT, refresh);
+      window.removeEventListener(PANE_KEPT_EVENT, kept);
       for (const release of rowHolds.values()) release();
       rowHolds.clear();
     };

@@ -25,6 +25,18 @@ export function endingDone(sessionId: string): void {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(BACKGROUND_CHANGED_EVENT));
 }
 
+/**
+ * B807 (a UX pass 3.12): a pane closed with Keep running left its session in no place for up
+ * to ~2 s - the pane went at once, the background list named it only on a later read. The close
+ * announces the session it kept, with what the pane knew of it, and the list shows that row at
+ * once until its own read names the session (detachedSessionsStore).
+ */
+export const PANE_KEPT_EVENT = "lc-pane-kept";
+
+export function announceKept(row: HostedSession): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent<HostedSession>(PANE_KEPT_EVENT, { detail: row }));
+}
+
 /** I0032: the session ids this window's panes hold (live, resuming, watched); the sidebar's and the idle exit's one rule. */
 export const paneSessionIds = (tabs: readonly Pick<Tab, "session" | "overrides" | "kind" | "watching">[]): string[] =>
   tabs.map((t) => t.session?.session_id ?? t.overrides?.resume_uuid ?? (t.kind === "watch" ? t.watching?.session_uuid : null) ?? "").filter(Boolean);

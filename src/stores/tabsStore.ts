@@ -8,7 +8,7 @@ import { forgetPaneExpand } from "@/stores/paneExpandStore";
 import { forgetActivityLine } from "@/stores/activityLineStore";
 import { forgetLogin } from "@/stores/loginStore";
 import { useCcStatusStore } from "@/stores/ccStatusStore";
-import { endingDone, markEnding } from "@/lib/background-sessions";
+import { announceKept, endingDone, markEnding } from "@/lib/background-sessions";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
 import { restoreComposer, type ComposerCarry } from "@/lib/draft-store";
 import { readFromStorage as readLaunchOptions } from "@/lib/launch-options";
@@ -379,6 +379,23 @@ export const useTabsStore = create<TabsState>((set, get) => ({
         soloTabId: state.soloTabId === tabId ? null : state.soloTabId,
       };
     });
+    // B807: a session kept running shows in the background list from this frame, from the pane's
+    // own facts, until the list's read names it (a reopen's new pane holds it, so it stays hidden then)
+    if (tab.session && opts?.keep) {
+      const started = Date.parse(tab.session.process_started_at ?? tab.session.spawned_at);
+      announceKept({
+        session_uuid: tab.session.session_id,
+        cwd: tab.session.working_dir || null,
+        started_at: Number.isFinite(started) ? started : Date.now(),
+        claude_pid: null,
+        host_pid: 0,
+        memory_bytes: null,
+        exited: false,
+        last_activity_ms: Date.now(),
+        title: tab.sessionTitle ?? null,
+        cc_state: null,
+      });
+    }
     // Release per-tab / per-session caches so memory follows LIVE tabs (s545).
     useQueueStore.getState().clearTab(tabId);
     usePaneActivityStore.getState().clear(tabId);
