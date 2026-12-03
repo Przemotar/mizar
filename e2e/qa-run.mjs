@@ -273,6 +273,9 @@ if (ARGS.driver === "cdp") {
   }
   const PROTECTED = mainLauncherPids();
   rmSync(join(CONFIG_DIR, `control-token-${PORT}`), { force: true });
+  // a fresh webview profile each run: the last run's panes (restored at start) drove a case's sends
+  // into another case's session (release check 3.12, send-check S1 wrote into a restored S5 pane)
+  rmSync(join(process.env.TEMP ?? ".", `wv2-qa-${CDP}`), { recursive: true, force: true });
   const app = spawn(BIN, ["--audit-driver"], {
     windowsHide: backgroundWindowHide(),
     detached: true,
