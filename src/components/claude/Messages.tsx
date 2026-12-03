@@ -31,7 +31,7 @@ import { type CachedRow, sameDeps, unitDeps, useStableValue, sameSet, sameAgentD
 import { MessageDispatch } from "./messages/MessageDispatch";
 import { AssistantBlock } from "./messages/AssistantBlock";
 import { FreshRows } from "@/lib/fresh-rows";
-import { lastScreenStart, rememberRowHeight, rowHeightEstimates } from "@/lib/row-heights";
+import { lastScreenStart, rememberRowHeight, rowHeightEstimates, rowLayoutHeight } from "@/lib/row-heights";
 import { isRewindable, rewindLoss, sameWordsAfter } from "@/lib/rewind";
 import { useRewindStore } from "@/lib/rewind-run";
 import { defaultRewindChoice } from "./messages/Rewind";
@@ -134,23 +134,8 @@ function isOwnSentRow(msg: RenderedMessage, notificationGroups: ReadonlyMap<stri
   return msg.role === "user" && !msg.originLabel && !notificationGroups.has(msg.id);
 }
 
-/** B509: a row's size from layout, which no transform (the grid's FLIP scale) changes. */
-const itemLayoutSize = (el: HTMLElement, field: "offsetHeight" | "offsetWidth") => {
-  if (field !== "offsetHeight") return el[field];
-  // B806: the used height, fractional. offsetHeight rounds each row to a whole pixel: a screen of
-  // rows summed ~3 px over their drawn height, the list scrolled its end that much too far, and the
-  // newest line moved up 4 px as the list took over from the last screen (gate 89-b762). A computed
-  // height is layout too, so the grid FLIP's scale still does not count (B509).
-  // offsetHeight is the border box: a content-box height gets its padding and border back, and a
-  // value further than the rounding from offsetHeight (an `auto`, a row mid-change) is not used.
-  const whole = el.offsetHeight;
-  const cs = getComputedStyle(el);
-  let h = parseFloat(cs.height);
-  if (cs.boxSizing !== "border-box") {
-    for (const v of [cs.paddingTop, cs.paddingBottom, cs.borderTopWidth, cs.borderBottomWidth]) h += parseFloat(v) || 0;
-  }
-  return Number.isFinite(h) && Math.abs(h - whole) < 1 ? h : whole;
-};
+/** B509: a row's size from layout, which no transform (the grid's FLIP scale) changes; B806: fractional. */
+const itemLayoutSize = (el: HTMLElement, field: "offsetHeight" | "offsetWidth") => (field === "offsetHeight" ? rowLayoutHeight(el) : el[field]);
 
 /** B640 part 3: the width the row heights are kept and looked up at (the list's scroll parent).
  *  B625: read when the scroll parent resizes, never per measured row - a `clientWidth` read inside

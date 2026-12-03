@@ -138,3 +138,21 @@ export function flushRowHeights(): void {
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("pagehide", flushRowHeights);
 }
+
+/**
+ * B806: a row's layout height, fractional. offsetHeight rounds each row to a whole pixel: a screen of
+ * rows summed ~3 px over their drawn height, the list scrolled its end that much too far, and the
+ * newest line moved up 4 px as the list took over from the last screen (gate 89-b762). The computed
+ * height is layout too, so the grid FLIP's scale does not count (B509); offsetHeight is the border
+ * box, so a content-box height gets its padding and border back, and a value further than the
+ * rounding from offsetHeight (an `auto`, a row mid-change) is not used.
+ */
+export function rowLayoutHeight(el: HTMLElement): number {
+  const whole = el.offsetHeight;
+  const cs = getComputedStyle(el);
+  let h = parseFloat(cs.height);
+  if (cs.boxSizing !== "border-box") {
+    for (const v of [cs.paddingTop, cs.paddingBottom, cs.borderTopWidth, cs.borderBottomWidth]) h += parseFloat(v) || 0;
+  }
+  return Number.isFinite(h) && Math.abs(h - whole) < 1 ? h : whole;
+}
