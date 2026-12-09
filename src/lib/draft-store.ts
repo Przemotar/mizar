@@ -140,6 +140,9 @@ export interface ComposerCarry {
   queued?: { text: string; sessionId: string | null; attachmentPaths?: string[] };
   /** B810: the previous run's queue of this pane, oldest first. */
   queue?: SavedQueueItem[];
+  /** B822: the previous run's tab id the carry was read from; its keys are cleared only once the
+   *  carry is stored under the new pane's id, so a restore that cannot place the pane loses nothing. */
+  fromTabId?: string;
 }
 
 /** Read this pane's unsent text, stash and queued attachments (nothing is removed). */
@@ -177,19 +180,21 @@ export function pruneStaleDrafts(keep: Set<string>): void {
   }
 }
 
-/** A restored pane's composer from the previous run, taken off its old tab id (nothing when the
- *  pane had no draft or stash). The restore hands it to `openTab`, which puts it under the new id. */
+/** A restored pane's composer from the previous run, read off its old tab id (nothing when the
+ *  pane had no draft or stash). The restore hands it to `openTab`, which puts it under the new id;
+ *  B822: the old keys stay until then (`restoreComposer` clears them), so an `openTab` that throws
+ *  (the tab limit) leaves the queue and draft on disk. */
 export function carryFromPreviousRun(oldTabId: string | undefined): ComposerCarry | undefined {
   if (!oldTabId) return undefined;
   const draft = readDraft(oldTabId);
   const stash = readStash(oldTabId);
   const queue = readQueue(oldTabId);
   if (!draft && !stash.length && !queue.length) return undefined;
-  clearDrafts(oldTabId);
-  return { draft, stash, attachments: [], ...(queue.length ? { queue } : {}) };
+  return { draft, stash, attachments: [], ...(queue.length ? { queue } : {}), fromTabId: oldTabId };
 }
 
-/** Put a captured composer under a (new) pane's tab id. */
+/** Put a captured composer under a (new) pane's tab id; a carry from the previous run leaves its
+ *  old tab id then (B822). */
 export function restoreComposer(tabId: string, carry: ComposerCarry): void {
   if (carry.draft) writeDraft(tabId, carry.draft);
   if (carry.stash.length) writeStash(tabId, carry.stash);
@@ -199,4 +204,5 @@ export function restoreComposer(tabId: string, carry: ComposerCarry): void {
   for (const item of carry.queue ?? []) useQueueStore.getState().push(tabId, item.text, item.sessionId, undefined, item.attachmentPaths, true, true);
   const q = carry.queued;
   if (q) useQueueStore.getState().push(tabId, q.text, q.sessionId, undefined, q.attachmentPaths, true, true);
+  if (carry.fromTabId && carry.fromTabId !== tabId) clearDrafts(carry.fromTabId);
 }

@@ -5,7 +5,7 @@
 // were `tab-1`, `tab-2`... counted from zero at every start of Mizar, so after a restart a new pane
 // got the id - and the unsent text - of a pane from the previous run.
 import { beforeEach, describe, expect, it } from "vitest";
-import { carryFromPreviousRun, pruneStaleDrafts, readDraft, writeDraft } from "@/lib/draft-store";
+import { carryFromPreviousRun, pruneStaleDrafts, readDraft, restoreComposer, writeDraft } from "@/lib/draft-store";
 import { newTabId } from "@/stores/tabsStore";
 
 describe("B724: a draft never reaches another pane", () => {
@@ -39,6 +39,10 @@ describe("B724: a draft never reaches another pane", () => {
     writeDraft("tab-x7-4", "his unsent words");
     const carry = carryFromPreviousRun("tab-x7-4");
     expect(carry?.draft).toBe("his unsent words");
+    // B822: the old key leaves once the new pane holds the draft, not before
+    expect(readDraft("tab-x7-4")).toBe("his unsent words");
+    restoreComposer("tab-y8-1", carry!);
+    expect(readDraft("tab-y8-1")).toBe("his unsent words");
     expect(readDraft("tab-x7-4")).toBe("");
     expect(carryFromPreviousRun(undefined)).toBeUndefined();
     expect(carryFromPreviousRun("tab-never-written")).toBeUndefined();

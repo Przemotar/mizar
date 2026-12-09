@@ -35,8 +35,10 @@ describe("B810: a queued message survives closing the app", () => {
 
     const carry = carryFromPreviousRun("tab-old-4");
     expect(carry?.queue?.map((q) => q.text)).toEqual(["first", "second"]);
-    expect(window.localStorage.getItem("lc-queue:tab-old-4")).toBeNull();
+    // B822: the old key leaves only once the new pane holds the carry
+    expect(window.localStorage.getItem("lc-queue:tab-old-4")).not.toBeNull();
     restoreComposer("tab-new-1", carry!);
+    expect(window.localStorage.getItem("lc-queue:tab-old-4")).toBeNull();
     const queue = useQueueStore.getState().get("tab-new-1");
     expect(queue.map((q) => [q.text, q.sessionId, q.waitsForStart])).toEqual([
       ["first", "sess-1", true],
@@ -51,5 +53,17 @@ describe("B810: a queued message survives closing the app", () => {
     pruneStaleDrafts(new Set(["tab-kept"]));
     expect(window.localStorage.getItem("lc-queue:tab-gone")).toBeNull();
     expect(window.localStorage.getItem("lc-queue:tab-kept")).not.toBeNull();
+  });
+
+  // B822 (code review 7.12): carryFromPreviousRun cleared the old keys before openTab placed the
+  // pane, so a restore over the tab limit (openTab throws) lost that pane's queue and draft
+  it("a pane the restore cannot place keeps its queue and draft on disk", async () => {
+    const { useTabsStore } = await import("@/stores/tabsStore");
+    window.localStorage.setItem("lc-queue:tab-old-3", JSON.stringify([{ text: "keep me", sessionId: "s3", queuedAt: "" }]));
+    window.localStorage.setItem("lc-draft:tab-old-3", "half a sentence");
+    useTabsStore.setState({ tabs: [], tabsLimit: 0 });
+    await expect(useTabsStore.getState().openTab("agent-c", "c", undefined, carryFromPreviousRun("tab-old-3"))).rejects.toThrow(/Tabs limit/);
+    expect(JSON.parse(window.localStorage.getItem("lc-queue:tab-old-3") ?? "[]")).toHaveLength(1);
+    expect(window.localStorage.getItem("lc-draft:tab-old-3")).toBe("half a sentence");
   });
 });
