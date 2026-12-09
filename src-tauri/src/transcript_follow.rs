@@ -427,4 +427,50 @@ mod tests {
         assert!(!super::branched_from(&dir.join("missing.jsonl"), "old-id"));
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// B824: after a /clear (or a /branch) the pane follows another conversation; a Rewind driven
+    /// there is noted under THAT conversation's id and pinned in its transcript, never under the
+    /// pane's launcher id (whose older transcript may hold the same words)
+    #[test]
+    fn b824_a_rewind_mark_goes_under_the_followed_conversation() {
+        let root = std::env::temp_dir().join(format!("lc-b824-{}", uuid::Uuid::new_v4().simple()));
+        let state = root.join("state");
+        let projects = root.join("projects");
+        std::fs::create_dir_all(projects.join("p")).unwrap();
+        let pane = "aaaaaaaa-0000-4000-8000-000000000824";
+        let now = "bbbbbbbb-0000-4000-8000-000000000824";
+        let line = |uuid: &str, parent: &str, text: &str| {
+            serde_json::json!({"type": "user", "uuid": uuid, "parentUuid": parent, "message": {"role": "user", "content": text}}).to_string()
+        };
+        // both transcripts hold a message with the same words
+        std::fs::write(
+            projects.join("p").join(format!("{pane}.jsonl")),
+            line("old-1", "r0", "go")
+                + "
+",
+        )
+        .unwrap();
+        std::fs::write(
+            projects.join("p").join(format!("{now}.jsonl")),
+            line("new-1", "r1", "go")
+                + "
+",
+        )
+        .unwrap();
+        set(pane, now);
+        let written =
+            crate::resume::rewind_mark::note_rewind_in(&state, Some(&projects), pane, "go".into(), 0)
+                .unwrap();
+        forget(pane);
+        assert_eq!(written, state.join("rewinds").join(format!("{now}.json")));
+        assert!(!state.join("rewinds").join(format!("{pane}.json")).exists());
+        let mark: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&written).unwrap()).unwrap();
+        assert_eq!(mark["uuid"], "new-1");
+        // a pane that followed nothing keeps its own id
+        let own = crate::resume::rewind_mark::note_rewind_in(&state, Some(&projects), pane, "go".into(), 0)
+            .unwrap();
+        assert_eq!(own, state.join("rewinds").join(format!("{pane}.json")));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

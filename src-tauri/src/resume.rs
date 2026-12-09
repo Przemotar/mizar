@@ -13,7 +13,7 @@ pub(crate) use listing::*;
 mod last_line;
 pub(crate) use last_line::*;
 mod branches; // B633: the branch a /rewind left behind, dropped on read
-mod rewind_mark; // B710: a rewind the pane noted, until Claude Code's next message records it
+pub(crate) mod rewind_mark; // B710: a rewind the pane noted, until Claude Code's next message records it
 pub(crate) use rewind_mark::*;
 mod state;
 pub(crate) use state::*;

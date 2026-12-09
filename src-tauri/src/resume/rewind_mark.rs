@@ -44,29 +44,47 @@ pub(crate) async fn note_rewind(
     words: String,
     same_after: usize,
 ) -> Result<(), String> {
-    let path = mark_path(&session_uuid).ok_or("no state folder for the rewind mark")?;
+    let state = crate::app_identity::state_dir().ok_or("no state folder for the rewind mark")?;
+    let projects = crate::model::cc_user_dir().map(|d| d.join("projects"));
     tokio::task::spawn_blocking(move || {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        }
-        let mut mark = RewindMark {
-            words,
-            same_after,
-            uuid: None,
-        };
-        // B819: pin the message now, before Claude Code's next message can repeat its words
-        let transcript = crate::model::cc_user_dir()
-            .and_then(|d| crate::path::find_transcript(&d.join("projects"), &session_uuid));
-        if let Some(file) = transcript.and_then(|p| std::fs::File::open(p).ok()) {
-            use std::io::BufRead;
-            let lines: Vec<std::io::Result<String>> = std::io::BufReader::new(file).lines().collect();
-            mark.uuid = find_rewound(&lines, &mark).and_then(|(_, (_, own, _))| own);
-        }
-        let text = serde_json::to_string(&mark).map_err(|e| e.to_string())?;
-        std::fs::write(&path, text).map_err(|e| e.to_string())
+        note_rewind_in(&state, projects.as_deref(), &session_uuid, words, same_after).map(|_| ())
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// The IO of [`note_rewind`] over given folders; the mark's file. B824: the mark goes under the
+/// conversation the pane FOLLOWS (after a /clear or a /branch Claude Code's process holds a new
+/// id, and the rewind was driven there), not the pane's launcher id: the reader finds a mark by the
+/// transcript file's own id. B819: the rewound message is pinned from that transcript now, before
+/// Claude Code's next message can repeat its words.
+pub(crate) fn note_rewind_in(
+    state_dir: &std::path::Path,
+    projects_root: Option<&std::path::Path>,
+    pane_uuid: &str,
+    words: String,
+    same_after: usize,
+) -> Result<PathBuf, String> {
+    let conversation = crate::transcript_follow::current(pane_uuid);
+    crate::path::reject_unsafe_component(&conversation, "session uuid")?;
+    let path = state_dir.join("rewinds").join(format!("{conversation}.json"));
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let mut mark = RewindMark {
+        words,
+        same_after,
+        uuid: None,
+    };
+    let transcript = projects_root.and_then(|r| crate::path::find_transcript(r, &conversation));
+    if let Some(file) = transcript.and_then(|p| std::fs::File::open(p).ok()) {
+        use std::io::BufRead;
+        let lines: Vec<std::io::Result<String>> = std::io::BufReader::new(file).lines().collect();
+        mark.uuid = find_rewound(&lines, &mark).and_then(|(_, (_, own, _))| own);
+    }
+    let text = serde_json::to_string(&mark).map_err(|e| e.to_string())?;
+    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    Ok(path)
 }
 
 /// A user record that is a message he typed: its text (a string, or its text blocks), its uuid and
