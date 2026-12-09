@@ -101,4 +101,41 @@ mod tests {
             );
         }
     }
+
+    // B820: a platform file that names `app.windows` replaces the base array whole (Tauri's merge
+    // patch), so B762's hidden start on the dark background must be in it too, or that platform
+    // opens visible on a white webview and jumps into its saved frame
+    #[test]
+    fn b820_every_platform_window_list_starts_hidden_on_the_dark_background() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let main_of = |text: &str| -> Option<serde_json::Value> {
+            let v: serde_json::Value = serde_json::from_str(text).unwrap();
+            v.pointer("/app/windows")?
+                .as_array()?
+                .iter()
+                .find(|w| w.get("label").and_then(|l| l.as_str()) == Some("main"))
+                .cloned()
+        };
+        let base = main_of(&std::fs::read_to_string(dir.join("tauri.conf.json")).unwrap()).unwrap();
+        assert_eq!(base.get("visible"), Some(&serde_json::json!(false)));
+        let dark = base
+            .get("backgroundColor")
+            .cloned()
+            .expect("the base window has a background");
+        let mut checked = 0;
+        for os in ["macos", "windows", "linux"] {
+            let Some(text) = platform_file(os).and_then(|f| std::fs::read_to_string(dir.join(f)).ok()) else {
+                continue;
+            };
+            let Some(main) = main_of(&text) else { continue };
+            assert_eq!(
+                main.get("visible"),
+                Some(&serde_json::json!(false)),
+                "{os}: visible"
+            );
+            assert_eq!(main.get("backgroundColor"), Some(&dark), "{os}: backgroundColor");
+            checked += 1;
+        }
+        assert!(checked >= 1, "the macOS file redefines the window list");
+    }
 }
