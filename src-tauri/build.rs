@@ -82,11 +82,15 @@ fn copy_sidecar_conpty() {
     if !windows_x64 {
         return;
     }
-    // OUT_DIR = <target>/<profile>/build/<crate>-<hash>/out; the binaries live in <target>/<profile>.
-    let Some(profile_dir) = std::env::var_os("OUT_DIR")
-        .map(PathBuf::from)
-        .and_then(|out| out.ancestors().nth(3).map(Path::to_path_buf))
-    else {
+    // OUT_DIR = <target>/<profile>/build/<crate>-<hash>/out (Cargo before 1.100) or
+    // <target>/<profile>/build/<crate>/<hash>/out (its new build-dir layout); the binaries live in
+    // <target>/<profile>, the parent of the nearest `build` folder above OUT_DIR.
+    let Some(profile_dir) = std::env::var_os("OUT_DIR").map(PathBuf::from).and_then(|out| {
+        out.ancestors()
+            .find(|a| a.file_name().is_some_and(|n| n == "build"))
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
+    }) else {
         return;
     };
     for rel in ["conpty.dll", "x64/OpenConsole.exe"] {
