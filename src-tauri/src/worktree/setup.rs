@@ -180,22 +180,40 @@ pub(crate) fn collect_setup_output(
             exited_at = Some(std::time::Instant::now());
         }
         if exited_at.is_some_and(|t| t.elapsed() > EXIT_GRACE) {
+            // B823: the lines already read are the shell's own (the token line is its last); a slow
+            // `on_line` can leave many in the channel, so they are taken before the end - until
+            // the channel is quiet for 100 ms, at most DRAIN_MAX (a background process the setup
+            // started may keep writing for good)
+            let drain_until = std::time::Instant::now() + DRAIN_MAX;
+            while std::time::Instant::now() < drain_until {
+                match rx.recv_timeout(Duration::from_millis(100)) {
+                    Ok(line) => take_line(&line, &mut output, &mut on_line),
+                    Err(_) => break,
+                }
+            }
             break;
         }
         match rx.recv_timeout(Duration::from_millis(100)) {
-            Ok(line) => {
-                if !line.starts_with(TOKEN_PREFIX) {
-                    on_line(&line);
-                }
-                output.push_str(&line);
-                output.push('\n');
-            }
+            Ok(line) => take_line(&line, &mut output, &mut on_line),
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
         }
     }
     let _ = child.wait();
     output
+}
+
+/// B823: how long the lines left after EXIT_GRACE are taken at most (a slow `on_line` hands on
+/// thousands in a few seconds; a background process writing for good is cut here).
+const DRAIN_MAX: Duration = Duration::from_secs(10);
+
+/// One line of the setup's output: kept, and handed to `on_line` unless it is the token line.
+fn take_line(line: &str, output: &mut String, on_line: &mut impl FnMut(&str)) {
+    if !line.starts_with(TOKEN_PREFIX) {
+        on_line(line);
+    }
+    output.push_str(line);
+    output.push('\n');
 }
 
 fn run_setup_blocking(
@@ -468,6 +486,14 @@ mod tests {
 
     /// B757 / B758 through the real shell: the token reached and the setup over in seconds.
     fn run_collected(command: &str, limit: Duration) -> (SetupOutcome, Duration) {
+        run_collected_with(command, limit, |_| {})
+    }
+
+    fn run_collected_with(
+        command: &str,
+        limit: Duration,
+        on_line: impl FnMut(&str),
+    ) -> (SetupOutcome, Duration) {
         let dir = std::env::temp_dir().join(format!("b757-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&dir).unwrap();
         let token = uuid::Uuid::new_v4().simple().to_string();
@@ -482,7 +508,7 @@ mod tests {
             .spawn()
             .unwrap();
         let t0 = std::time::Instant::now();
-        let out = collect_setup_output(&mut child, limit, |_| {});
+        let out = collect_setup_output(&mut child, limit, on_line);
         let took = t0.elapsed();
         let _ = std::fs::remove_dir_all(&dir);
         (setup_outcome(&out, &token), took)
@@ -515,5 +541,25 @@ mod tests {
         }
         let (outcome, _) = run_collected(r"printf 'B\263\352d\n'", Duration::from_secs(60));
         assert_eq!(outcome, SetupOutcome::Done);
+    }
+
+    /// B823: heavy output and a slow `on_line` (each line goes to the pane): the shell has exited
+    /// long before its lines are handed on, and the token line, the last one, still counts
+    #[test]
+    fn b823_the_token_line_left_in_the_channel_after_the_exit_still_counts() {
+        if setup_shell().is_err() {
+            return;
+        }
+        let mut seen = 0usize;
+        let (outcome, took) = run_collected_with(
+            "i=0; while [ $i -lt 2500 ]; do echo line $i; i=$((i+1)); done",
+            Duration::from_secs(120),
+            |_| {
+                seen += 1;
+                std::thread::sleep(Duration::from_millis(1));
+            },
+        );
+        assert_eq!(outcome, SetupOutcome::Done, "took {took:?}");
+        assert!(seen >= 2500, "{seen} lines handed on");
     }
 }
