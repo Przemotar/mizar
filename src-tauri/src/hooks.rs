@@ -189,12 +189,21 @@ impl InFlight {
 
     pub(crate) fn try_acquire(&self) -> Option<InFlightSlot> {
         use std::sync::atomic::Ordering;
-        self.count
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
-                (n < self.max).then_some(n + 1)
-            })
-            .ok()
-            .map(|_| InFlightSlot(self.count.clone()))
+        // a compare-exchange loop: fetch_update is deprecated from Rust 1.100 and its successor
+        // try_update is not on older toolchains (the Mac's), so neither is used
+        let mut n = self.count.load(Ordering::Acquire);
+        loop {
+            if n >= self.max {
+                return None;
+            }
+            match self
+                .count
+                .compare_exchange_weak(n, n + 1, Ordering::AcqRel, Ordering::Acquire)
+            {
+                Ok(_) => return Some(InFlightSlot(self.count.clone())),
+                Err(now) => n = now,
+            }
+        }
     }
 
     #[cfg(test)]
