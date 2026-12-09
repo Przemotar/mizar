@@ -17,7 +17,7 @@ import { useTabsStore } from "@/stores/tabsStore";
 export const DETACHED_POLL_MS = 15_000;
 
 /** B807: how long a kept pane's own row stands in for the list's (the list names it within ~2 s). */
-export const KEPT_ROW_MS = 10_000;
+const KEPT_ROW_MS = 10_000;
 
 interface DetachedState {
   hosted: HostedSession[];

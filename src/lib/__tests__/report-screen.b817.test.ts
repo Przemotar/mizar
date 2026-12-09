@@ -3,7 +3,7 @@
 // spinner row's heights, so a row Claude Code drew can be told from one Mizar made.
 // FAILS BEFORE: the report had neither.
 import { describe, expect, it } from "vitest";
-import { buildReportMarkdown, publicIssueMarkdown, screenForReport, REPORT_SCREEN_ROWS, type ReportContext, type ReportPaneState } from "@/lib/report";
+import { buildReportMarkdown, publicIssueMarkdown, type ReportContext, type ReportPaneState } from "@/lib/report";
 
 const pane = (over: Partial<ReportPaneState> = {}): ReportPaneState => ({
   label: "alpha",
@@ -59,11 +59,13 @@ describe("B817 - Claude Code's screen and the spinner's heights in a report", ()
     expect(buildReportMarkdown(ctx(pane()))).not.toContain("Claude Code's screen");
   });
 
-  it("keeps the last rows only", () => {
-    const many = Array.from({ length: REPORT_SCREEN_ROWS + 10 }, (_, i) => `row ${i}`);
-    const kept = screenForReport(many);
-    expect(kept).toHaveLength(REPORT_SCREEN_ROWS);
-    expect(kept[kept.length - 1]).toBe(`row ${REPORT_SCREEN_ROWS + 9}`);
+  it("keeps the last 60 rows only", () => {
+    const many = Array.from({ length: 70 }, (_, i) => `row ${i}`);
+    const md = buildReportMarkdown(ctx(pane({ screen: many })));
+    expect(md).toContain("the last 60 rows");
+    expect(md).toContain("row 69");
+    expect(md).toContain("row 10\n");
+    expect(md).not.toContain("row 9\n");
   });
 
   it("the pane state names the spinner row's heights and how long it has held one", () => {

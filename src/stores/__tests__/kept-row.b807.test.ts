@@ -20,7 +20,7 @@ vi.mock("@/lib/tauri", () => ({
 const settle = () => new Promise((r) => setTimeout(r, 200));
 
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
-import { useDetachedSessionsStore, withKept, KEPT_ROW_MS } from "@/stores/detachedSessionsStore";
+import { useDetachedSessionsStore, withKept } from "@/stores/detachedSessionsStore";
 import { PANE_KEPT_EVENT } from "@/lib/background-sessions";
 import type { HostedSession } from "@/lib/tauri";
 
@@ -87,10 +87,10 @@ describe("B807 - a kept session has its background row from the close's own fram
     expect(s.kept).toEqual({});
   });
 
-  it("a kept row the list never names goes after KEPT_ROW_MS", () => {
+  it("a kept row the list never names goes after its time", () => {
     const row = listed("s-gone");
-    const kept = { "s-gone": { row, until: 1000 + KEPT_ROW_MS } };
+    const kept = { "s-gone": { row, until: 11_000 } };
     expect(withKept([], kept, 1000).hosted).toHaveLength(1);
-    expect(withKept([], kept, 1000 + KEPT_ROW_MS + 1).hosted).toHaveLength(0);
+    expect(withKept([], kept, 11_001).hosted).toHaveLength(0);
   });
 });

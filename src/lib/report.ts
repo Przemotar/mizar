@@ -38,11 +38,11 @@ export interface ReportPaneState {
 }
 
 /** B817: how many of the screen's last rows a report keeps. */
-export const REPORT_SCREEN_ROWS = 60;
+const REPORT_SCREEN_ROWS = 60;
 
 /** B817: the screen's rows for a report - trailing blank rows dropped, the last REPORT_SCREEN_ROWS,
  *  each row's right padding trimmed and secrets redacted. */
-export function screenForReport(lines: readonly string[]): string[] {
+function screenForReport(lines: readonly string[]): string[] {
   const rows = lines.map((l) => redactSecrets(l.replace(/\s+$/, "")));
   let end = rows.length;
   while (end > 0 && !rows[end - 1]) end--;
