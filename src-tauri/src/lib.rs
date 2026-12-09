@@ -118,8 +118,8 @@ mod view_history; // B624: the view's start / ready / crash / freeze history, ev
 mod wakeup; // T1889 (s852): a session's scheduled wakeup, from its transcript.
 mod webview_recovery; // B275: a dead webview reloads, or says so - never a black window.
 mod window_fill; // B350: macOS 'Open the window filling the screen' - the visible frame at launch, not full screen.
-mod window_icon;
-mod window_state; // B762: the window opens as he left it and shows on its first frame // B204: crisp window icons on Windows, loaded per DPI from the exe's ICO.
+mod window_icon; // B204: crisp window icons on Windows, loaded per DPI from the exe's ICO.
+mod window_state; // B762: the window opens as it was left and shows on its first frame.
 mod worktree; // s804: READ-ONLY view of Claude Code's own config (permissions/hooks/MCP/skills).
 
 mod types; // B412 (3): the shared types, re-exported

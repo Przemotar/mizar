@@ -74,7 +74,8 @@ pub(crate) fn staged_name(name: &str) -> String {
 }
 
 /// B772: write the copy as `<dir>/<yyyymmdd-HHMMSS>-<name>` (a second drop of the same name in the
-/// same second gets `-2`, `-3` ...) and return its absolute path; files a week old go first.
+/// same second is prefixed `2-`, `3-` ...: `2-<yyyymmdd-HHMMSS>-<name>`) and return its absolute
+/// path; files a week old go first.
 pub(crate) fn write_staged(
     dir: &std::path::Path,
     name: &str,
@@ -127,6 +128,16 @@ mod tests {
         let b = write_staged(&dir, "doc.pdf", b"two", now).unwrap();
         assert_ne!(a, b);
         assert!(a.ends_with(&format!("{}-doc.pdf", now.format("%Y%m%d-%H%M%S"))));
+        // B828: the second copy's name is the first one's with `2-` in front, as the doc says
+        let first = std::path::Path::new(&a)
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(
+            std::path::Path::new(&b).file_name().unwrap().to_string_lossy(),
+            format!("2-{first}")
+        );
         assert_eq!(std::fs::read(&a).unwrap(), b"one");
         assert_eq!(std::fs::read(&b).unwrap(), b"two");
         let _ = std::fs::remove_dir_all(&dir);
