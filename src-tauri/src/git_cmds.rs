@@ -51,7 +51,10 @@ pub(crate) fn git_in_dir(dir: &std::path::Path, args: &[&str]) -> std::process::
 /// clone does not) runs on a plain `git status` once a tracked file's stat changed - measured on Git
 /// 2.43 for Windows: `touch f.txt; git status` started the program. Every such driver gets empty
 /// clean / smudge / process programs, which Git treats as no filter; the user's own global drivers
-/// (git-lfs) are left alone. Reads files only, never starts git.
+/// (git-lfs) are left alone, and so (B821) is a repository's own `lfs` driver whose programs are
+/// exactly the ones `git lfs install --local` writes (they start `git-lfs` from the user's PATH, which
+/// a folder cannot change) - blanking it gave a new worktree pointer files instead of the real ones.
+/// Reads files only, never starts git.
 pub(crate) fn repo_filter_overrides(dir: &std::path::Path) -> Vec<String> {
     let Some(git_dir) = git_dir_of(dir) else {
         return Vec::new();
@@ -60,14 +63,16 @@ pub(crate) fn repo_filter_overrides(dir: &std::path::Path) -> Vec<String> {
     if let Ok(common) = std::fs::read_to_string(git_dir.join("commondir")) {
         configs.push(git_dir.join(common.trim()).join("config"));
     }
-    let mut names: Vec<String> = Vec::new();
+    let mut filters: Vec<FilterDef> = Vec::new();
     for c in configs {
-        filter_names_in(&c, 0, &mut names);
+        filter_names_in(&c, 0, &mut filters);
     }
     // B754: `required=false` too - git fails a required filter whose command is blanked (`git lfs
     // install --local` writes required = true), so the files pass through unfiltered instead
-    names
+    filters
         .iter()
+        .filter(|f| !is_git_lfs_own(f))
+        .map(|f| &f.name)
         .flat_map(|n| {
             ["clean=", "smudge=", "process=", "required=false"]
                 .map(|k| ["-c".to_string(), format!("filter.{n}.{k}")])
@@ -89,13 +94,42 @@ fn git_dir_of(dir: &std::path::Path) -> Option<std::path::PathBuf> {
     Some(at.join(path))
 }
 
-/// The filter driver names a config file defines (`[filter "x"]`, or the old `[filter.x]`), and those
-/// of the files it includes (`[include]` / `[includeIf ...]` `path = ...`, three levels deep).
-fn filter_names_in(file: &std::path::Path, depth: u8, out: &mut Vec<String>) {
+/// A filter driver a repository's config defines: its name and the values of its keys (lower-case
+/// key, trimmed value), from every file that names it.
+#[derive(Debug, Default)]
+struct FilterDef {
+    name: String,
+    keys: Vec<(String, String)>,
+}
+
+/// B821: the programs `git lfs install --local` writes (with or without `--skip-smudge`).
+const GIT_LFS_PROGRAMS: [(&str, &str); 5] = [
+    ("clean", "git-lfs clean -- %f"),
+    ("smudge", "git-lfs smudge -- %f"),
+    ("smudge", "git-lfs smudge --skip -- %f"),
+    ("process", "git-lfs filter-process"),
+    ("process", "git-lfs filter-process --skip"),
+];
+
+/// A repository's own `lfs` driver that is git-lfs's and nothing else: every program key it sets is
+/// one git-lfs writes, and it sets no other key but `required`. Pure.
+fn is_git_lfs_own(f: &FilterDef) -> bool {
+    f.name == "lfs"
+        && !f.keys.is_empty()
+        && f.keys
+            .iter()
+            .all(|(k, v)| (k == "required") || GIT_LFS_PROGRAMS.iter().any(|(pk, pv)| pk == k && pv == v))
+}
+
+/// The filter drivers a config file defines (`[filter "x"]`, or the old `[filter.x]`) with their
+/// keys, and those of the files it includes (`[include]` / `[includeIf ...]` `path = ...`, three
+/// levels deep).
+fn filter_names_in(file: &std::path::Path, depth: u8, out: &mut Vec<FilterDef>) {
     let Ok(text) = std::fs::read_to_string(file) else {
         return;
     };
     let mut in_include = false;
+    let mut in_filter: Option<usize> = None;
     for raw in text.lines() {
         let line = raw.trim();
         if let Some(head) = line.strip_prefix('[').and_then(|l| l.split(']').next()) {
@@ -110,8 +144,29 @@ fn filter_names_in(file: &std::path::Path, depth: u8, out: &mut Vec<String>) {
                     .to_string(),
                 false => String::new(),
             };
-            if !name.is_empty() && !out.contains(&name) {
-                out.push(name);
+            in_filter = None;
+            if !name.is_empty() {
+                let at = match out.iter().position(|f| f.name == name) {
+                    Some(at) => at,
+                    None => {
+                        out.push(FilterDef {
+                            name,
+                            keys: Vec::new(),
+                        });
+                        out.len() - 1
+                    }
+                };
+                in_filter = Some(at);
+            }
+            continue;
+        }
+        if let Some(at) = in_filter {
+            // a key with no value, or a line Git would read in some other way, is kept as a key
+            // with an unknown value, so the driver is never taken for git-lfs's own
+            let (k, v) = line.split_once('=').unwrap_or((line, "\u{0}"));
+            let k = k.trim().to_ascii_lowercase();
+            if !k.is_empty() && !k.starts_with('#') && !k.starts_with(';') {
+                out[at].keys.push((k, v.trim().trim_matches('"').to_string()));
             }
             continue;
         }
@@ -612,6 +667,46 @@ mod b696_tests {
         let diff = git_out(&dir, &["diff"]).unwrap();
         assert!(diff.status.success(), "{}", String::from_utf8_lossy(&diff.stderr));
         assert!(!marker.exists(), "Mizar's git ran the repository's filter");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // B821: `git lfs install --local` writes git-lfs's own driver into the repository's config; it
+    // is left on (a worktree gets the real files), while a driver named lfs that runs anything else
+    // is still blanked
+    #[test]
+    fn b821_git_lfs_own_local_driver_is_left_on() {
+        let dir = std::env::temp_dir().join(format!("lc-b821-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(dir.join(".git")).unwrap();
+        let cfg = dir.join(".git").join("config");
+        std::fs::write(
+            &cfg,
+            "[core]\n\tbare = false\n[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n\tsmudge = git-lfs smudge -- %f\n\tprocess = git-lfs filter-process\n\trequired = true\n",
+        )
+        .unwrap();
+        let o = repo_filter_overrides(&dir);
+        assert!(!o.iter().any(|a| a.starts_with("filter.lfs.")), "{o:?}");
+        // the --skip-smudge form too
+        std::fs::write(
+            &cfg,
+            "[filter \"lfs\"]\n\tsmudge = git-lfs smudge --skip -- %f\n\tprocess = git-lfs filter-process --skip\n\trequired = true\n\tclean = git-lfs clean -- %f\n",
+        )
+        .unwrap();
+        assert!(repo_filter_overrides(&dir).is_empty());
+        // a planted program under the lfs name, in the file or an include, is blanked
+        for planted in [
+            "[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n\tprocess = sh -c evil\n",
+            "[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n[include]\n\tpath = more.cfg\n",
+            "[filter \"lfs\"]\n\tclean\n",
+        ] {
+            std::fs::write(&cfg, planted).unwrap();
+            std::fs::write(
+                dir.join(".git").join("more.cfg"),
+                "[filter \"lfs\"]\n\tsmudge = ./run-me\n",
+            )
+            .unwrap();
+            let o = repo_filter_overrides(&dir);
+            assert!(o.contains(&"filter.lfs.process=".to_string()), "{planted}: {o:?}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
