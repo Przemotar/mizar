@@ -49,10 +49,15 @@ fn wanted() -> bool {
 
 fn set_wanted(on: bool) {
     let Some(path) = wanted_path() else { return };
+    set_wanted_at(&path, on);
+}
+
+/// [`set_wanted`] on a given marker file.
+fn set_wanted_at(path: &Path, on: bool) {
     let done = if on {
-        crate::statusline_shim::write_atomically(&path, "on\n").map_err(|e| e.to_string())
+        crate::statusline_shim::write_atomically(path, "on\n").map_err(|e| e.to_string())
     } else {
-        match std::fs::remove_file(&path) {
+        match std::fs::remove_file(path) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
             _ => Ok(()),
         }
@@ -118,10 +123,9 @@ fn restore_if_stripped(path: &Path, exe: &Path) {
         .unwrap_or(false);
     if !allowed {
         if !GAVE_UP.swap(true, std::sync::atomic::Ordering::Relaxed) {
-            log::warn!(
-                "[statusline-global] another program keeps taking Mizar's step out of the status line \
-                 ({RESTORES_PER_DAY} put-backs today); left as it is - Settings > Interface turns it on again"
-            );
+            if let Some(marker) = wanted_path() {
+                give_up_at(&marker);
+            }
         }
         return;
     }
@@ -136,6 +140,18 @@ fn restore_if_stripped(path: &Path, exe: &Path) {
         ),
         Err(e) => log::warn!("[statusline-global] could not put the step back: {e}"),
     }
+}
+
+/// B805 / B826: another program keeps taking the step out; Mizar leaves it as it is and forgets the
+/// switch on disk too (the marker file), so the next start does not put it back up to three more
+/// times. The switch in Settings (it reads settings.json: off now) turns it on again.
+fn give_up_at(marker: &Path) {
+    set_wanted_at(marker, false);
+    log::warn!(
+        "[statusline-global] another program keeps taking Mizar's step out of the status line \
+         ({RESTORES_PER_DAY} put-backs today); left as it is, and the switch is off - Settings > \
+         Interface turns it on again"
+    );
 }
 
 /// The statusLine command for this exe, in front of the user's `original` command (or alone). A
@@ -718,6 +734,25 @@ mod tests {
         assert!(!may_restore(&mut done, t0 + 60 * min));
         let next_day = t0 + std::time::Duration::from_secs(24 * 60 * 60) + 3 * min;
         assert!(may_restore(&mut done, next_day));
+    }
+
+    // B826: the give-up was kept in memory only; the marker stayed, and every new start rewrote
+    // settings.json up to three more times. Now the marker goes with the give-up.
+    #[test]
+    fn b826_a_give_up_survives_a_restart() {
+        let dir = std::env::temp_dir().join(format!("lc-b826-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let marker = dir.join("statusline-global.on");
+        set_wanted_at(&marker, true);
+        assert!(marker.exists());
+        give_up_at(&marker);
+        assert!(!marker.exists(), "the switch is forgotten on disk");
+        // the next start reads the marker: not wanted, so the stripped file is left as it is
+        assert!(restore_text(HIS, EXE_WIN, true, marker.exists()).is_none());
+        // and Settings' on writes it again
+        set_wanted_at(&marker, true);
+        assert!(restore_text(HIS, EXE_WIN, true, marker.exists()).is_some());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     // B767: a test build (the audit twin) never points the user's real Claude Code at itself
