@@ -25,6 +25,28 @@ export function resetStartupRestoreForTests(): void {
   startupRestoreTried = false;
 }
 
+/** B825: how long a restore waits for the agent list before it goes without it. */
+const AGENTS_WAIT_MS = 5000;
+
+/** B825: the agent list, once it has loaded (or failed to), or after `AGENTS_WAIT_MS`. The start's
+ *  restore runs on mount, before the shell has loaded the list; a pane saved without its own folder
+ *  finds its project's folder only in it. */
+function loadedAgents(): Promise<ReturnType<typeof useAgentsStore.getState>["agents"]> {
+  if (useAgentsStore.getState().loaded) return Promise.resolve(useAgentsStore.getState().agents);
+  return new Promise((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined = undefined;
+    const done = () => {
+      unsubscribe();
+      if (timer !== undefined) clearTimeout(timer);
+      resolve(useAgentsStore.getState().agents);
+    };
+    const unsubscribe = useAgentsStore.subscribe((s) => {
+      if (s.loaded) done();
+    });
+    timer = setTimeout(done, AGENTS_WAIT_MS);
+  });
+}
+
 export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] } = {}) {
   const openTab = useTabsStore((s) => s.openTab);
   const readRecoverySnapshot = useTabsStore((s) => s.readRecoverySnapshot);
@@ -59,10 +81,12 @@ export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] }
       .then((s) => s.detached)
       .catch(() => false);
     // B116: without a surviving host, a pane whose conversation is on disk resumes it. A snapshot
-    // from before the folder was saved falls back to the agent's folder.
+    // from before the folder was saved falls back to the agent's folder - B825: from the loaded
+    // list, which the start's restore (on mount) would otherwise read empty.
+    const known = snapshot.some((s) => !s.workingDir) ? await loadedAgents() : agents;
     const candidates = snapshot.map((s) => ({
       sessionUuid: s.sessionUuid,
-      workingDir: s.workingDir ?? agents.find((a) => a.id === s.agentId)?.working_dir ?? undefined,
+      workingDir: s.workingDir ?? known.find((a) => a.id === s.agentId)?.working_dir ?? undefined,
     }));
     // B809: a surviving session is looked for on disk too (one tail read each); only one found
     // absent loads no history (B793)
