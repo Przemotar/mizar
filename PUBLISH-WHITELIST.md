@@ -42,6 +42,7 @@ allow index.html
 allow package.json
 allow release.config.json
 allow pnpm-lock.yaml
+allow patches/**
 allow tsconfig.json
 allow tsconfig.node.json
 allow tsconfig.tests.json
