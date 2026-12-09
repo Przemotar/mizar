@@ -10,11 +10,16 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 /// The message rewound to: his words, and how many later messages of his carry the same words
-/// (the n-th match from the end, as the rewind walked Claude Code's list).
+/// (the n-th match from the end, as the rewind walked Claude Code's list). B819: `uuid` pins that
+/// message as it stood when the rewind was noted, so a later message with the same words (a
+/// re-send) is never taken for it; a mark without one (older, or no transcript at note time) is
+/// found by its words.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub(crate) struct RewindMark {
     pub words: String,
     pub same_after: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uuid: Option<String>,
 }
 
 fn mark_path(session_uuid: &str) -> Option<PathBuf> {
@@ -44,7 +49,20 @@ pub(crate) async fn note_rewind(
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
-        let text = serde_json::to_string(&RewindMark { words, same_after }).map_err(|e| e.to_string())?;
+        let mut mark = RewindMark {
+            words,
+            same_after,
+            uuid: None,
+        };
+        // B819: pin the message now, before Claude Code's next message can repeat its words
+        let transcript = crate::model::cc_user_dir()
+            .and_then(|d| crate::path::find_transcript(&d.join("projects"), &session_uuid));
+        if let Some(file) = transcript.and_then(|p| std::fs::File::open(p).ok()) {
+            use std::io::BufRead;
+            let lines: Vec<std::io::Result<String>> = std::io::BufReader::new(file).lines().collect();
+            mark.uuid = find_rewound(&lines, &mark).and_then(|(_, (_, own, _))| own);
+        }
+        let text = serde_json::to_string(&mark).map_err(|e| e.to_string())?;
         std::fs::write(&path, text).map_err(|e| e.to_string())
     })
     .await
@@ -90,26 +108,46 @@ fn norm(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
 }
 
-/// What the mark does to these lines: the lines to drop (the rewound message and all after it), or
-/// `None` when the mark is spent - Claude Code wrote a later record whose parent is the rewound
-/// message's parent (its next message: the branch is in the file now) - or the message is not there.
-/// Pure.
-pub(crate) fn rewound_lines(lines: &[std::io::Result<String>], mark: &RewindMark) -> Option<HashSet<usize>> {
+/// A record's parent: `Some(None)` for an explicit `"parentUuid": null` (the first message of a
+/// conversation, or of one rewound to its start), `None` when the record has no such field.
+fn parent_field(v: &serde_json::Value) -> Option<Option<&str>> {
+    match v.get("parentUuid")? {
+        serde_json::Value::Null => Some(None),
+        serde_json::Value::String(s) => Some(Some(s.as_str())),
+        _ => None,
+    }
+}
+
+/// The rewound message: by its pinned uuid when the mark has one, else the n-th message from the
+/// end with its words. Its line index and the prompt. Pure.
+fn find_rewound(lines: &[std::io::Result<String>], mark: &RewindMark) -> Option<(usize, Prompt)> {
     let want = norm(&mark.words);
     let mut seen = 0usize;
-    let mut found: Option<(usize, Prompt)> = None;
     for (i, l) in lines.iter().enumerate().rev() {
         let Ok(line) = l else { continue };
         let Some(p) = prompt_of(line) else { continue };
+        if let Some(pinned) = mark.uuid.as_deref() {
+            if p.1.as_deref() == Some(pinned) {
+                return Some((i, p));
+            }
+            continue;
+        }
         if norm(&p.0) == want {
             if seen == mark.same_after {
-                found = Some((i, p));
-                break;
+                return Some((i, p));
             }
             seen += 1;
         }
     }
-    let (at, (_, own, parent)) = found?;
+    None
+}
+
+/// What the mark does to these lines: the lines to drop (the rewound message and all after it), or
+/// `None` when the mark is spent - Claude Code wrote a later message whose parent is the rewound
+/// message's parent (its next message: the branch is in the file now; B819: a null parent, the
+/// rewind to the first message, counts too) - or the message is not there. Pure.
+pub(crate) fn rewound_lines(lines: &[std::io::Result<String>], mark: &RewindMark) -> Option<HashSet<usize>> {
+    let (at, (_, own, parent)) = find_rewound(lines, mark)?;
     for l in lines.iter().skip(at + 1) {
         let Ok(line) = l else { continue };
         if crate::transcript_records::is_api_request_line(line) {
@@ -118,8 +156,15 @@ pub(crate) fn rewound_lines(lines: &[std::io::Result<String>], mark: &RewindMark
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
             continue;
         };
-        let p = v.get("parentUuid").and_then(|u| u.as_str());
-        if p.is_some() && p == parent.as_deref() && v.get("uuid").and_then(|u| u.as_str()) != own.as_deref() {
+        let uuid = v.get("uuid").and_then(|u| u.as_str());
+        let same_parent = match parent_field(&v) {
+            Some(Some(p)) => parent.as_deref() == Some(p),
+            // a null parent spends the mark only as a message of his (a new first message), not
+            // as any other record that starts its own chain
+            Some(None) => parent.is_none() && uuid.is_some() && prompt_of(line).is_some(),
+            None => false,
+        };
+        if same_parent && uuid != own.as_deref() {
             return None;
         }
     }
@@ -155,6 +200,7 @@ mod tests {
         let mark = RewindMark {
             words: "second".into(),
             same_after: 0,
+            uuid: None,
         };
         assert_eq!(sorted(rewound_lines(&lines, &mark).unwrap()), vec![2, 3, 4, 5]);
     }
@@ -174,7 +220,8 @@ mod tests {
                 &lines,
                 &RewindMark {
                     words: "second".into(),
-                    same_after: 0
+                    same_after: 0,
+                    uuid: None
                 }
             ),
             None
@@ -195,7 +242,8 @@ mod tests {
                     &lines,
                     &RewindMark {
                         words: "Go".into(),
-                        same_after: 1
+                        same_after: 1,
+                        uuid: None
                     }
                 )
                 .unwrap()
@@ -207,7 +255,8 @@ mod tests {
                 &lines,
                 &RewindMark {
                     words: "not there".into(),
-                    same_after: 0
+                    same_after: 0,
+                    uuid: None
                 }
             ),
             None
@@ -223,8 +272,81 @@ mod tests {
         let mark = RewindMark {
             words: "go".into(),
             same_after: 0,
+            uuid: None,
         };
         assert_eq!(sorted(rewound_lines(&lines, &mark).unwrap()), vec![0, 1, 2]);
         assert!(prompt_of(r#"{"type":"api-request","id":"r1"}"#).is_none());
+    }
+
+    fn first_user(uuid: &str, text: &str) -> std::io::Result<String> {
+        Ok(serde_json::json!({"type": "user", "uuid": uuid, "parentUuid": null, "message": {"role": "user", "content": text}}).to_string())
+    }
+
+    // B819 (a): a rewind to the conversation's first message - its parent is null, and so is the
+    // parent of Claude Code's next message; that message spends the mark
+    #[test]
+    fn b819_a_rewind_to_the_first_message_is_spent_by_the_next() {
+        let mark = RewindMark {
+            words: "first".into(),
+            same_after: 0,
+            uuid: None,
+        };
+        let before = vec![
+            first_user("u1", "first"),
+            reply("a1", "u1"),
+            user("u2", "a1", "second"),
+            reply("a2", "u2"),
+        ];
+        assert_eq!(sorted(rewound_lines(&before, &mark).unwrap()), vec![0, 1, 2, 3]);
+        let mut after = before.clone_lines();
+        after.push(first_user("u9", "a new start"));
+        after.push(reply("a9", "u9"));
+        assert_eq!(rewound_lines(&after, &mark), None);
+        // a record with no parent field (a summary, a snapshot) does not spend it
+        let mut other = before.clone_lines();
+        other.push(Ok(
+            r#"{"type":"file-history-snapshot","messageId":"m1"}"#.to_string()
+        ));
+        assert!(rewound_lines(&other, &mark).is_some());
+    }
+
+    // B819 (b): re-sending the same words after the rewind - the pinned uuid keeps the mark on the
+    // rewound message, so the re-sent one (same parent) spends it instead of being hidden
+    #[test]
+    fn b819_b_a_resend_of_the_same_words_spends_the_mark() {
+        let at_note = vec![
+            user("u1", "r0", "first"),
+            reply("a1", "u1"),
+            user("u2", "a1", "go"),
+            reply("a2", "u2"),
+        ];
+        let unpinned = RewindMark {
+            words: "go".into(),
+            same_after: 0,
+            uuid: None,
+        };
+        let pinned = RewindMark {
+            uuid: find_rewound(&at_note, &unpinned).and_then(|(_, (_, own, _))| own),
+            ..unpinned
+        };
+        assert_eq!(pinned.uuid.as_deref(), Some("u2"));
+        let mut after = at_note.clone_lines();
+        after.push(user("u9", "a1", "go"));
+        after.push(reply("a9", "u9"));
+        assert_eq!(rewound_lines(&after, &pinned), None);
+        // the mark as written to disk reads back with its pin; an older mark without one still reads
+        let back: RewindMark = serde_json::from_str(&serde_json::to_string(&pinned).unwrap()).unwrap();
+        assert_eq!(back, pinned);
+        let old: RewindMark = serde_json::from_str(r#"{"words":"go","same_after":0}"#).unwrap();
+        assert_eq!(old.uuid, None);
+    }
+
+    trait CloneLines {
+        fn clone_lines(&self) -> Vec<std::io::Result<String>>;
+    }
+    impl CloneLines for Vec<std::io::Result<String>> {
+        fn clone_lines(&self) -> Vec<std::io::Result<String>> {
+            self.iter().map(|l| Ok(l.as_ref().unwrap().clone())).collect()
+        }
     }
 }
