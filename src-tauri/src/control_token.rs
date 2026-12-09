@@ -112,6 +112,8 @@ pub fn remove_written_files() {
 /// main thread skips `RunEvent::Exit`).
 pub fn restart_app<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> ! {
     remove_written_files();
+    // B827: a restart skips the window's close request, where its frame is saved
+    crate::window_state::save_main(app);
     app.restart()
 }
 

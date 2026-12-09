@@ -408,13 +408,7 @@ pub fn run() {
             if matches!(e, tauri::WindowEvent::Destroyed) {
                 status_api::forget_window(w.label());
             }
-            // B762: the main window's frame and maximise, for the next start
-            if w.label() == "main"
-                && matches!(e, tauri::WindowEvent::CloseRequested { .. })
-                && !background_window::enabled(std::env::var(background_window::ENV).ok().as_deref())
-            {
-                window_state::save(w);
-            }
+            window_state::on_window_event(w, e);
         })
         .setup(move |app| {
             identifier_migration::log_report();
