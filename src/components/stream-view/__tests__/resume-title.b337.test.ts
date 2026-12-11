@@ -57,7 +57,7 @@ function renderHistory(t: Tab, resumeUuid: string | undefined) {
       messages: [],
       setMessages: () => {},
       appendSystemMsg: () => {},
-      setResumeScrollKey: () => {},
+      setResumeScrollKey: () => {}, away: false,
     }),
   );
 }
