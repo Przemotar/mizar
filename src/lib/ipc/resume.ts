@@ -92,6 +92,8 @@ export interface TranscriptMessage {
   turn_ended_at?: string;
   /** B585 review (4): a sub-turn's record after this message - the agents Claude Code still waited for. */
   turn_waiting_agents?: number;
+  /** B833: a message taken into a running turn (Claude Code wrote no user row for it). */
+  mid_turn?: boolean;
   /** B493: `toolUseResult.answers` of an AskUserQuestion result line (question text -> answer). */
   tool_answers?: Record<string, unknown>;
   /** B493 review: `toolUseResult.annotations` (question text -> his note), shown by the card. */

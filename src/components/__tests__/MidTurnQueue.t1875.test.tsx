@@ -153,6 +153,20 @@ describe("T1875 - Claude Code's queue, mirrored in the tray", () => {
     expect(note.textContent).toContain("inserted during the turn");
   });
 
+  it("B833: a message queued before the pane opened lands where it entered, once", async () => {
+    await mount();
+    push(assistant("a1", "Edited days.ts."));
+    push({ type: "queue-operation", operation: "remove", content: MID, reason: "absorbed_mid_turn" });
+    push({ type: "queue-operation", operation: "remove", content: MID, reason: "absorbed_mid_turn" });
+    push({ type: "queue-operation", operation: "remove", content: "<task-notification><task-id>x1</task-id></task-notification>", reason: "absorbed_mid_turn" });
+    push(assistant("a2", "Kept."));
+    const text = transcriptText();
+    expect(text.split(MID)).toHaveLength(2);
+    expect(text.indexOf("Edited days.ts.")).toBeLessThan(text.indexOf(MID));
+    expect(text.indexOf(MID)).toBeLessThan(text.indexOf("Kept."));
+    expect(screen.getAllByTestId("inserted-mid-turn-note")).toHaveLength(1);
+  });
+
   it("dequeue = it became the next turn: in the conversation, no 'inserted' note", async () => {
     await mount();
     sendMidTurn();

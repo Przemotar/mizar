@@ -393,6 +393,9 @@ pub struct TranscriptMessage {
     /// live pane does.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub turn_waiting_agents: Option<u64>,
+    /// B833: a message taken into a running turn (Claude Code wrote no user row for it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mid_turn: Option<bool>,
     /// B493: `toolUseResult.answers` of an AskUserQuestion result line (question text -> answer),
     /// so a replayed question card shows the answer that was given.
     #[serde(skip_serializing_if = "Option::is_none")]

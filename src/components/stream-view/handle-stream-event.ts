@@ -13,6 +13,7 @@ import { MID_TURN_LABEL, parseQueuedMessage, findDuplicateQueuedMessage } from "
 import {
   dequeueQueued,
   findQueuedBubble,
+  insertAbsorbed,
   ledgerDequeue,
   ledgerEnqueue,
   ledgerRemove,
@@ -256,7 +257,7 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
         if (text !== null) {
           setMessages((prev) => {
             const idx = findQueuedBubble(prev, text);
-            if (idx < 0) return prev;
+            if (idx < 0) return op.op === "remove" ? insertAbsorbed(prev, text, recordTime((evt as { timestamp?: unknown }).timestamp) ?? Date.now()) : prev;
             // B573 (d): a dequeue is placed by its own user row, which Claude Code writes after the
             // finishing turn's last reply.
             return op.op === "remove" ? releaseQueued(prev, idx, true) : dequeueQueued(prev, idx);

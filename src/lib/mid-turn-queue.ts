@@ -19,6 +19,7 @@
 import type { RenderedMessage } from "@/lib/claude-session";
 import { normalizeUserEchoText } from "@/lib/message-reducers";
 import { composerHoldsBubble } from "@/lib/stranded-send";
+import { peerMessageKey } from "@/lib/cross-session-message";
 import { PRODUCT } from "@/lib/product";
 import { isTaskNotificationText } from "@/lib/task-notification";
 
@@ -233,6 +234,19 @@ export function releaseQueued(messages: RenderedMessage[], idx: number, inserted
   const rest = messages.filter((_, i) => i !== idx);
   const { midTurn: _gone, ...base } = m;
   return [...rest, inserted ? { ...base, midTurn: "inserted" as const } : base];
+}
+
+/**
+ * B833: Claude Code took `text` into the running turn and this pane holds no bubble for it - it was
+ * queued before the pane opened (a restart or a reopen during a long step), and an absorbed message
+ * gets no row of its own. His words go in where they entered; a report or another agent's message
+ * has its own row. Unchanged when the conversation already shows those words.
+ */
+export function insertAbsorbed(messages: RenderedMessage[], text: string, at: number): RenderedMessage[] {
+  const words = normalizeUserEchoText(text);
+  if (!words || isTaskNotificationText(text) || peerMessageKey(text) !== null) return messages;
+  if (messages.slice(-40).some((m) => m.role === "user" && normalizeUserEchoText(messageText(m), m.attachmentPaths) === normalizeUserEchoText(text, m.attachmentPaths))) return messages;
+  return [...messages, { id: `absorbed-${at}-${messages.length}`, role: "user", contentBlocks: [{ type: "text", text }], timestamp: at, finalized: true, midTurn: "inserted" }];
 }
 
 /**

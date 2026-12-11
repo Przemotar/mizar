@@ -215,6 +215,33 @@ where
     )
 }
 
+/// B833: a message sent while a turn ran, and taken into that turn, leaves no user row: only a
+/// `queued_command` attachment (MEASURED on 2.1.332, 45 days of transcripts: none of 1 521 such
+/// messages has a row of its own, and Claude Code removes it from its queue in the line before).
+/// The attachment is that message, so it becomes the row; any other record passes unchanged.
+fn absorbed_message_row(v: serde_json::Value) -> serde_json::Value {
+    let att = v.get("attachment").filter(|a| {
+        v.get("type").and_then(|t| t.as_str()) == Some("attachment")
+            && a.get("type").and_then(|t| t.as_str()) == Some("queued_command")
+            // a background command's or a subagent's notice is no message of his: what it reports is
+            // read from its own records (resume/state.rs), and its row would fold the turn it came in
+            && a.get("commandMode").and_then(|m| m.as_str()) != Some("task-notification")
+    });
+    let Some(prompt) = att.and_then(|a| a.get("prompt")) else {
+        return v;
+    };
+    let of = |k: &str| att.and_then(|a| a.get(k)).cloned().unwrap_or_default();
+    let timestamp = v.get("timestamp").cloned().unwrap_or_else(|| of("timestamp"));
+    serde_json::json!({
+        "type": "user",
+        "timestamp": timestamp,
+        "isMeta": of("isMeta"),
+        "origin": of("origin"),
+        "midTurn": true,
+        "message": { "role": "user", "content": prompt },
+    })
+}
+
 fn parse_kept_lines<I>(lines: I) -> Result<Vec<TranscriptMessage>, String>
 where
     I: Iterator<Item = std::io::Result<String>>,
@@ -239,6 +266,7 @@ where
             *skipped_roles.entry("parse_error".to_string()).or_insert(0) += 1;
             continue;
         };
+        let v = absorbed_message_row(v);
         let line_type = v.get("type").and_then(|t| t.as_str()).unwrap_or("");
         // Internal protocol lines - capture the queue text for the merge, ignore the rest.
         if line_type == "queue-operation" {
@@ -287,27 +315,6 @@ where
             continue;
         }
         if line_type == "attachment" {
-            // T350 fix #10: attachment.queued_command holds the prompt as a string OR an array (image +
-            // text); its text becomes pending_queue_text.
-            if let Some(att) = v.get("attachment") {
-                if att.get("type").and_then(|v| v.as_str()) == Some("queued_command") {
-                    if let Some(prompt) = att.get("prompt") {
-                        if let Some(s) = prompt.as_str() {
-                            pending_queue_text = Some(s.to_string());
-                        } else if let Some(arr) = prompt.as_array() {
-                            // Find first text block
-                            for blk in arr {
-                                if blk.get("type").and_then(|v| v.as_str()) == Some("text") {
-                                    if let Some(t) = blk.get("text").and_then(|v| v.as_str()) {
-                                        pending_queue_text = Some(t.to_string());
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
             continue;
         }
         // B208: 2.1.300's request records (a blob copies a message) are not part of the conversation.
@@ -510,8 +517,10 @@ where
             }
             _ => Vec::new(),
         };
-        // T350 fix #9: an image-only user message with a pending queue text gets it prepended.
-        if role == "user" && pending_queue_text.is_some() {
+        // T350 fix #9: an image-only user message with a pending queue text gets it prepended. B833: a
+        // tool's result is no message of his: the words it used to take come in their own row.
+        let tool_result_row = blocks.iter().any(|b| b.kind == "tool_result");
+        if role == "user" && !tool_result_row && pending_queue_text.is_some() {
             // s421: the image block is not user text (`is_real_text_block`), else the queued text
             // was dropped.
             let has_real_text = blocks.iter().any(is_real_text_block);
@@ -614,6 +623,7 @@ where
             turn_duration_ms: None,
             turn_ended_at: None,
             turn_waiting_agents: None,
+            mid_turn: v.get("midTurn").and_then(|b| b.as_bool()),
             // B493: only the answers map (slim), only on a line that carries one; its notes with it.
             tool_answers: if role == "user" {
                 v.get("toolUseResult")
@@ -1228,17 +1238,78 @@ mod transcript_tests {
     }
 
     #[test]
-    fn queue_text_is_prepended_to_a_user_message_without_a_text_block() {
-        // fix #9 mechanism: queue-op enqueue text, then a user message whose blocks contain no
-        // text-kind block (here a lone tool_result) → the queued text is prepended as a text block.
+    fn queue_text_is_never_put_on_a_tool_result() {
+        // fix #9 is for an image-only message of his; B833: a tool's result is not one.
         let msgs = parse(&[
             r#"{"type":"queue-operation","operation":"enqueue","content":"restored prompt"}"#,
             r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"r"}]}}"#,
         ]);
         assert_eq!(msgs.len(), 1);
-        assert_eq!(msgs[0].blocks[0].kind, "text");
-        assert_eq!(msgs[0].blocks[0].text.as_deref(), Some("restored prompt"));
-        assert_eq!(msgs[0].blocks[1].kind, "tool_result");
+        assert_eq!(msgs[0].blocks.len(), 1);
+        assert_eq!(msgs[0].blocks[0].kind, "tool_result");
+    }
+
+    /// B833: the 2.1.332 shape of a message sent while a tool ran (enqueue, remove, attachment; no
+    /// user row), then the reply. `attachment` is the record's own body.
+    fn absorbed(attachment: serde_json::Value) -> Vec<crate::TranscriptMessage> {
+        let att = serde_json::json!({"type": "attachment", "uuid": "m1", "parentUuid": "r1",
+            "timestamp": "2026-12-10T10:00:05Z", "attachment": attachment})
+        .to_string();
+        parse(&[
+            r#"{"type":"user","message":{"role":"user","content":"run the tests"}}"#,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t","name":"Bash","input":{}}]}}"#,
+            r#"{"type":"queue-operation","operation":"enqueue","content":"and the docs too"}"#,
+            r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"ok"}]}}"#,
+            r#"{"type":"queue-operation","operation":"remove","content":"and the docs too","reason":"absorbed_mid_turn"}"#,
+            &att,
+            r#"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Both done."}]}}"#,
+        ])
+    }
+
+    #[test]
+    fn b833_a_message_taken_into_a_running_turn_is_in_the_history_once() {
+        let msgs = absorbed(
+            serde_json::json!({"type": "queued_command", "prompt": "and the docs too",
+            "commandMode": "prompt", "origin": {"kind": "human"}, "humanTurn": true}),
+        );
+        let roles: Vec<&str> = msgs.iter().map(|m| m.role.as_str()).collect();
+        assert_eq!(roles, ["user", "assistant", "user", "user", "assistant"]);
+        assert_eq!(msgs[2].blocks[0].kind, "tool_result");
+        let m = &msgs[3];
+        assert_eq!(m.blocks.len(), 1);
+        assert_eq!(m.blocks[0].text.as_deref(), Some("and the docs too"));
+        assert_eq!(m.mid_turn, Some(true));
+        assert_eq!(m.timestamp.as_deref(), Some("2026-12-10T10:00:05Z"));
+        assert_eq!(m.origin_kind.as_deref(), Some("human"));
+        // it runs inside the turn: no new turn for the per-turn history
+        assert!(!crate::observability::starts_a_turn(m));
+        assert!(msgs
+            .iter()
+            .enumerate()
+            .all(|(i, m)| i == 3 || m.mid_turn.is_none()));
+    }
+
+    #[test]
+    fn b833_a_background_notice_taken_into_a_turn_stays_out() {
+        let msgs = absorbed(
+            serde_json::json!({"type": "queued_command", "commandMode": "task-notification",
+            "prompt": "<task-notification><task-id>b1</task-id></task-notification>", "origin": {"kind": "task-notification"}}),
+        );
+        assert!(msgs.iter().all(|m| m.mid_turn.is_none()), "{msgs:?}");
+        assert_eq!(msgs.len(), 4);
+    }
+
+    #[test]
+    fn b833_a_picture_sent_mid_turn_keeps_its_words_and_bytes() {
+        let msgs = absorbed(
+            serde_json::json!({"type": "queued_command", "commandMode": "prompt",
+            "prompt": [{"type": "text", "text": "and the docs too"},
+                       {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "x"}}]}),
+        );
+        let m = &msgs[3];
+        assert_eq!(m.blocks[0].text.as_deref(), Some("and the docs too"));
+        assert_eq!(m.blocks[1].kind, "image");
+        assert_eq!(m.blocks.len(), 2);
     }
 
     #[test]

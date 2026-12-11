@@ -113,7 +113,8 @@ export function showsMessage(shown: string, message: string): boolean {
 
 /** A message of his that Claude Code's rewind list holds: his own words, not machinery. */
 export function isRewindable(msg: RenderedMessage): boolean {
-  if (msg.role !== "user" || msg.originLabel || msg.midTurn === "queued") return false;
+  // B833: one taken into a running turn has no row of its own in Claude Code, so it is not in that list
+  if (msg.role !== "user" || msg.originLabel || msg.midTurn) return false;
   const words = messageText(msg).trim();
   return Boolean(words) && !words.startsWith("/") && !words.startsWith("!");
 }

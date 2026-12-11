@@ -34,7 +34,8 @@ pub fn starts_a_turn(msg: &crate::TranscriptMessage) -> bool {
     if msg.role != "user" {
         return false;
     }
-    if msg.is_meta == Some(true) {
+    // B833: a message taken into a running turn opens none.
+    if msg.is_meta == Some(true) || msg.mid_turn == Some(true) {
         return false;
     }
     // A tool_result-only record is a continuation of the agent's turn, never a prompt.

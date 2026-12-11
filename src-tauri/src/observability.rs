@@ -378,6 +378,7 @@ mod tests {
             turn_duration_ms: None,
             turn_ended_at: None,
             turn_waiting_agents: None,
+            mid_turn: None,
             tool_answers: None,
             tool_annotations: None,
         }

@@ -411,6 +411,7 @@ export function transcriptToRenderedMessages(transcript: TranscriptMessage[]): R
       timestamp: Number.isNaN(ts) ? Date.now() : ts,
       finalized: true,
       ...(originLabel ? { originLabel } : {}),
+      ...(msg.mid_turn ? { midTurn: "inserted" as const } : {}), // B833: as live, with its note
     });
   }
 

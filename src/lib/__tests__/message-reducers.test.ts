@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { upsertPartialMessage, mergeBlocks, finalizeAssistantMessage, attachToolResult, attachSkillBody, transcriptToRenderedMessages, mergeConsecutiveSameRole, splitLiveOverflow, normalizeUserEchoText } from "../message-reducers";
 import { isImageDimsNote } from "../image-record";
+import { isRewindable } from "../rewind";
 import type { RenderedMessage, RenderedBlock } from "../claude-session";
 import type { TranscriptBlock, TranscriptMessage } from "../tauri";
 import type { RawContentBlock } from "@/lib/claude-session";
@@ -466,5 +467,26 @@ describe("CC's image-dimension note is machinery, not conversation (T1751 item 6
       { role: "user", timestamp: "2026-09-13T10:00:00Z", blocks: [{ kind: "text", text: `look: ${NOTE}` }] },
     ] as never);
     expect(out).toHaveLength(1);
+  });
+});
+
+describe("transcriptToRenderedMessages: a message taken into a running turn (B833)", () => {
+  it("is his row with the mid-turn note, apart from the one before it, and not one to rewind to", () => {
+    const at = "2026-12-10T10:00:00Z";
+    const out = transcriptToRenderedMessages([
+      tm("user", [tb({ kind: "text", text: "run the tests" })], at),
+      tm("assistant", [tb({ kind: "tool_use", tool_use_id: "t1", tool_name: "Bash", tool_input: {} })], at),
+      { ...tm("user", [tb({ kind: "text", text: "and the docs too" })], at), origin_kind: "human", mid_turn: true },
+      { ...tm("user", [tb({ kind: "text", text: "and the changelog" })], at), origin_kind: "human", mid_turn: true },
+      tm("assistant", [tb({ kind: "text", text: "All done." })], at),
+    ]);
+    expect(out.map((m) => [m.role, m.midTurn])).toEqual([
+      ["user", undefined],
+      ["assistant", undefined],
+      ["user", "inserted"],
+      ["user", "inserted"],
+      ["assistant", undefined],
+    ]);
+    expect(out.map(isRewindable)).toEqual([true, false, false, false, false]);
   });
 });
