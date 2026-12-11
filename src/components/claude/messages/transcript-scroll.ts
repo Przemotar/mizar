@@ -86,6 +86,8 @@ export const UP_GESTURE_MS = 300;
 export const READER_HAND_MS = 800;
 /** B480: when the end is pinned again after the page moved a follower up (ms after the move). */
 export const PAGE_MOVE_REPIN_MS = [16, 50, 120, 250];
+/** B834: how long after the conversation's height changed a move up is the list's own correction. */
+export const LIST_MOVE_MS = 500;
 /** R39: consecutive 100 ms reads with no height change that end the post-resume height watch. */
 export const HEIGHT_WATCH_STABLE_TICKS = 30;
 
@@ -261,6 +263,11 @@ function useFollowEnd({
       pointerHeld = false;
       hand();
     };
+    // B834: while rows come in, the list moves the view itself (it lands on estimated heights and
+    // corrects them), in the panes he is not typing in too - a burst of records left such a pane
+    // above its end, following no more.
+    let lastGrowth = -Infinity;
+    const pageMoves = () => typingHere() || Date.now() - lastGrowth < LIST_MOVE_MS;
     // B373: the geometry is read once per frame, in the frame's own rAF; `movedUp` telescopes.
     let prevTop = scrollParent.scrollTop;
     let prevHeight = scrollParent.scrollHeight;
@@ -269,13 +276,14 @@ function useFollowEnd({
       readFrame = 0;
       const { scrollTop, scrollHeight } = scrollParent;
       const movedUp = prevTop - scrollTop - (prevHeight - scrollHeight);
+      if (scrollHeight !== prevHeight) lastGrowth = Date.now();
       prevTop = scrollTop;
       prevHeight = scrollHeight;
       const dist = distanceFromEnd(scrollParent);
       const was = atBottomRef.current;
       const handOn = readerHand();
       if (handOn && movedUp !== 0) hand(); // momentum under his hand stays his
-      atBottomRef.current = followAfterScroll(was, dist, Date.now() - lastUpScrollTs.current, movedUp, handOn || !typingHere());
+      atBottomRef.current = followAfterScroll(was, dist, Date.now() - lastUpScrollTs.current, movedUp, handOn || !pageMoves());
       // B480: the page moved a follower up with no hand on it - the end comes back over a few frames.
       if (was && atBottomRef.current && movedUp > 2 && dist > END_PX) repinAfterPageMove();
     };
@@ -283,7 +291,7 @@ function useFollowEnd({
     const repinAfterPageMove = () => {
       repinTimers.forEach((t) => window.clearTimeout(t));
       const pin = () => {
-        if (!atBottomRef.current || readerHand() || !typingHere()) return;
+        if (!atBottomRef.current || readerHand() || !pageMoves()) return;
         if (!isAtEnd(scrollParent)) owner.request({ kind: "end" }, "page moved a follower up");
       };
       pin();
@@ -302,6 +310,7 @@ function useFollowEnd({
     // follower at the end, pinned inside the observer's callback (after layout, before paint).
     const pinIfFollowing = () => {
       if (!atBottomRef.current) return;
+      if (scrollParent.scrollHeight !== prevHeight) lastGrowth = Date.now();
       settleRead();
       if (!atBottomRef.current || Date.now() - lastUpScrollTs.current < UP_GESTURE_MS) return;
       owner.request({ kind: "end" }, "follow: growth");

@@ -218,7 +218,7 @@ await step("b183-24-jump-dark", {
   width: 1440,
   drive: async (p) => {
     await spawnAndStream(LONG, sid)(p);
-    await p.evaluate(() => { const el = document.querySelector("[data-testid='transcript']"); if (el) el.scrollTop = 0; });
+    await p.evaluate(() => { const el = document.querySelector("[data-testid='transcript']"); if (!el) return; el.dispatchEvent(new WheelEvent("wheel", { deltaY: -400, bubbles: true })); el.scrollTop = 0; }); // his wheel (B834: a move up with no hand, as rows come in, is the list's own)
     await p.locator("[data-testid='jump-to-end']").waitFor({ timeout: 4000 });
     const risen = await p.evaluate(() => document.querySelector("[data-testid='jump-to-end']")?.classList.contains("lc-enter-rise") ?? null);
     // a DOM click: Playwright's own click scrolls the target into view first, and while the button
@@ -254,7 +254,7 @@ await step("b183-batch1-off-dark", {
     await p.keyboard.press("Control+1");
     await settle(p, 30);
     const g = { land: (await paneAttrs(p))[0].land, anims: (await animsIn(p, 0)).filter((n) => /b183/.test(n)) };
-    await p.evaluate(() => { const el = document.querySelector("[data-testid='transcript']"); if (el) el.scrollTop = 0; });
+    await p.evaluate(() => { const el = document.querySelector("[data-testid='transcript']"); if (!el) return; el.dispatchEvent(new WheelEvent("wheel", { deltaY: -400, bubbles: true })); el.scrollTop = 0; }); // his wheel (B834: a move up with no hand, as rows come in, is the list's own)
     await p.locator("[data-testid='jump-to-end']").first().waitFor({ timeout: 4000 });
     await p.locator("[data-testid='jump-to-end']").first().click();
     await settle(p, 30);
