@@ -56,6 +56,5 @@ export function useStatusApi(): void {
     if (!tabId) return;
     // B183 (1): lands with the landing light, as a toast click does
     store.landOn(tabId);
-    if (store.soloTabId && store.soloTabId !== tabId) store.toggleSolo(tabId);
   });
 }

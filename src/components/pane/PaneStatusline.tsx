@@ -223,6 +223,9 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
   const [rememberedModel, setRememberedModel] = useState<string | null>(() =>
     recallSessionModel(tab.session?.session_id),
   );
+  // B838: a resumed session that has not answered here yet: the model its transcript last ran on (what
+  // the card above the conversation names), unless he picked one for this resume.
+  const lastModel = rememberedModel ?? (modelIntent ? null : seededModel);
   // B276: the models the context window is read from. A resumed session's own model (live, picked,
   // remembered, or its transcript's) comes before Claude Code's settings default, which counts only
   // when the session names none - a resumed Haiku session is not measured against `opus[1m]`'s 1M.
@@ -372,7 +375,7 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
           // the operator's own statusline text, s835, and was dropped).
           cc: readingModel,
           transcript: streamModel,
-          remembered: rememberedModel,
+          remembered: lastModel,
           override: modelIntent,
           ccDefault: ccModelDefault,
         }).model;
@@ -417,7 +420,7 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
     };
     // `cc` is republished only when its parsed VALUES change, so its reference is stable and cannot
     // loop this effect, while the bar still updates at once.
-  }, [tab.session, modelIntent, tab.overrides.effort, ctxTokens, streamCredits, streamModel, streamEffort, rememberedModel, msgAt, cc, ccEffort, ccModelDefault, windowModels, reading, readingModel, readingEffort]);
+  }, [tab.session, modelIntent, tab.overrides.effort, ctxTokens, streamCredits, streamModel, streamEffort, lastModel, msgAt, cc, ccEffort, ccModelDefault, windowModels, reading, readingModel, readingEffort]);
 
   // T1769: publish the model / effort this bar derived, so the header card shows the same session,
   // effort provenance included (an override is not presented as confirmed).
@@ -425,9 +428,9 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
     const sessionId = tab.session?.session_id;
     if (!sessionId) return;
     const chip = resolveModelChip({
-      cc: null,
+      cc: readingModel,
       transcript: streamModel,
-      remembered: rememberedModel,
+      remembered: lastModel,
       override: modelIntent,
       ccDefault: ccModelDefault,
     });
@@ -450,7 +453,8 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
     streamModel,
     mainModel,
     streamEffort,
-    rememberedModel,
+    lastModel,
+    readingModel,
     ccModelDefault,
     ccEffort,
   ]);
@@ -538,9 +542,9 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
 
   // s829: the SAME verdict as the bar's value, so the chip's tilde and tooltip cannot contradict it.
   const modelChip = resolveModelChip({
-    cc: null,
+    cc: readingModel,
     transcript: streamModel,
-    remembered: rememberedModel,
+    remembered: lastModel,
     override: modelIntent,
     ccDefault: ccModelDefault,
   });

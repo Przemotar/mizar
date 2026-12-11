@@ -11,6 +11,7 @@ import { useCcStatusStore } from "@/stores/ccStatusStore";
 import { announceKept, endingDone, markEnding } from "@/lib/background-sessions";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
 import { restoreComposer, type ComposerCarry } from "@/lib/draft-store";
+import { lastVisible, soloFor } from "@/lib/active-pane";
 import { readFromStorage as readLaunchOptions } from "@/lib/launch-options";
 import { projectPick } from "@/lib/project-pick-memory";
 import { clearSnapshot, loadSnapshot, saveSnapshot, type TabSnapshot } from "@/stores/tabs-snapshot";
@@ -334,7 +335,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
       return {
         tabs,
         activeTabId:
-          state.activeTabId === tabId ? (tabs[0]?.tabId ?? null) : state.activeTabId,
+          state.activeTabId === tabId ? lastVisible(tabs) : state.activeTabId,
       };
     });
     // B220: this window no longer draws the tab - its seen / reply / warmth entries go.
@@ -369,7 +370,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     set((state) => {
       const remaining = state.tabs.filter((t) => t.tabId !== tabId);
       const newActive = state.activeTabId === tabId
-        ? remaining[remaining.length - 1]?.tabId ?? null
+        ? lastVisible(remaining)
         : state.activeTabId;
       return {
         tabs: remaining,
@@ -568,7 +569,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
         tabs: remaining,
         activeTabId:
           state.activeTabId && closedIds.has(state.activeTabId)
-            ? remaining[remaining.length - 1]?.tabId ?? null
+            ? lastVisible(remaining)
             : state.activeTabId,
         soloTabId: state.soloTabId && closedIds.has(state.soloTabId) ? null : state.soloTabId,
       };
@@ -659,6 +660,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
   readRecoverySnapshot: () => loadSnapshot(),
   clearRecoverySnapshot: () => clearSnapshot(),
 }));
+useTabsStore.subscribe((s, prev) => void (soloFor(s, prev) && useTabsStore.setState({ soloTabId: s.activeTabId }))); // B836
 bindSeenToTabs(() => useTabsStore.getState().tabs); // O0120: a pane's seen time is its session's
 
 // Persist the tabs metadata after every set().

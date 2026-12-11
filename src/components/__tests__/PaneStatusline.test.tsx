@@ -454,6 +454,22 @@ describe("PaneStatusline — B276: a resumed pane keeps its seeded ctx through C
   });
 });
 
+// B838: a resumed session that has not answered here yet said "default" in the bar
+// while the card above the conversation named the model its transcript ran on.
+describe("PaneStatusline — B838: a resumed session's model before its first reply", () => {
+  it("is its transcript's; a model he picked for this resume comes before it", async () => {
+    const { useResumeCtxStore } = await import("@/stores/resumeCtxStore");
+    useResumeCtxStore.setState({ byTab: {} });
+    useResumeCtxStore.getState().seed("tab-1", "u-1", 412_003, null, "claude-haiku-4-5");
+    const { findByText } = render(<PaneStatusline tab={{ ...TAB, overrides: { resume_uuid: "u-1" } }} />);
+    await findByText("haiku-4-5");
+    cleanup();
+    const picked = render(<PaneStatusline tab={{ ...TAB, overrides: { resume_uuid: "u-1", model: "claude-sonnet-5" } }} />);
+    await picked.findByText("~sonnet-5");
+    useResumeCtxStore.setState({ byTab: {} });
+  });
+});
+
 // B276 follow-ups (coordinator 2026-10-22): the synthetic row must not reset the `msg` age, and a
 // resumed session's window comes from its own model before Claude Code's settings default.
 describe("PaneStatusline — B276: a resumed pane's msg age and window", () => {

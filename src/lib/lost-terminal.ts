@@ -46,7 +46,7 @@ export function sendOrReattach(
 ): void {
   void writeSession(sessionId, item.text).catch(async (err) => {
     const tab = useTabsStore.getState().tabs.find((t) => t.tabId === tabId);
-    const send = { text: item.text, sessionId: null, attachmentPaths: item.attachmentPaths ?? [] };
+    const send = { text: item.text, sessionId: null, attachmentPaths: item.attachmentPaths ?? [], first: true };
     if (!(tab && (await reattachAndResend(err, tab, send)))) failed(err);
   });
 }

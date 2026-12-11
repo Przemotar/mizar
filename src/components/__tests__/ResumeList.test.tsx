@@ -22,6 +22,7 @@ vi.mock("@/lib/tauri", async (orig) => ({
 import { ResumeList, formatRelative } from "../session/ResumeList";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { useTabsStore } from "@/stores/tabsStore";
+import { useDetachedSessionsStore } from "@/stores/detachedSessionsStore";
 
 afterEach(cleanup);
 
@@ -120,6 +121,17 @@ describe("ResumeList — B227: Recent shows closed sessions only", () => {
     const { container } = render(<ResumeList compact maxItems={3} />);
     await vi.waitFor(() => expect(ids(container)).toEqual(["closed1", "closed2"]));
     expect(container.textContent).not.toContain("running");
+  });
+
+  it("B835: leaves out the running sessions the Inbox lists (kept in the background, another program's)", async () => {
+    listActiveSessions.mockImplementation((async () => [{ session_id: "open1" }]) as never); // the registry holds panes only
+    useDetachedSessionsStore.setState({
+      hosted: [{ session_uuid: "bg1", exited: false }, { session_uuid: "closed2", exited: true }],
+      machine: [{ session_uuid: "closed1" }],
+    } as never);
+    const { container } = render(<ResumeList compact maxItems={3} />);
+    await vi.waitFor(() => expect(ids(container)).toEqual(["closed2"])); // its process ended: closed
+    useDetachedSessionsStore.setState({ hosted: [], machine: [] });
   });
 
   it("the full list (All N) still shows every session", async () => {

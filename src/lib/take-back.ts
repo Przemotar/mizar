@@ -36,7 +36,8 @@ export function takeBack(tab: Tab, restart: () => void, send?: ComposerCarry["qu
     focus: (id) => useTabsStore.getState().setActive(id),
     resume: async () => {
       if (shared) await unfollowShared(uuid).catch(() => {});
-      await reopenTab(tab, overrides, { keep, carry: keep, send });
+      // B837: what is unsent in the box and the tray always comes along
+      await reopenTab(tab, overrides, { keep, send });
     },
   }).catch((e) => {
     console.error("[take-back] resume after an outside end failed", e);

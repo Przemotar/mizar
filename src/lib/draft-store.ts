@@ -111,8 +111,10 @@ function readQueue(tabId: string): SavedQueueItem[] {
 /** A full storage costs the copy on disk, never the queue in memory. */
 function writeQueue(tabId: string, items: readonly QueueItem[]): void {
   if (items.length === 0) removeLocal(QUEUE_PREFIX + tabId);
-  else writeLocalJson(QUEUE_PREFIX + tabId, items.map(({ text, sessionId, queuedAt, attachmentPaths }): SavedQueueItem => ({ text, sessionId, queuedAt, ...(attachmentPaths?.length ? { attachmentPaths } : {}) })));
+  else writeLocalJson(QUEUE_PREFIX + tabId, items.map(savedItem));
 }
+
+const savedItem = ({ text, sessionId, queuedAt, attachmentPaths }: QueueItem): SavedQueueItem => ({ text, sessionId, queuedAt, ...(attachmentPaths?.length ? { attachmentPaths } : {}) });
 
 /** Keeps every pane's queue on disk while it changes; returns the stop. Called once per window. */
 export function persistQueues(): () => void {
@@ -137,7 +139,7 @@ export interface ComposerCarry {
   attachments: { path: string; name: string; label?: string }[];
   /** B610 part 2: a message sent while another window held the session - it waits in the new pane's
    *  tray and goes by itself once the pane holds the session (the same drain as a start-up send). */
-  queued?: { text: string; sessionId: string | null; attachmentPaths?: string[] };
+  queued?: { text: string; sessionId: string | null; attachmentPaths?: string[]; /** B837: it was the head of the queue: before the rest of it */ first?: boolean };
   /** B810: the previous run's queue of this pane, oldest first. */
   queue?: SavedQueueItem[];
   /** B822: the previous run's tab id the carry was read from; its keys are cleared only once the
@@ -145,9 +147,11 @@ export interface ComposerCarry {
   fromTabId?: string;
 }
 
-/** Read this pane's unsent text, stash and queued attachments (nothing is removed). */
+/** Read this pane's unsent text, stash, queued attachments and (B837) held messages (nothing is removed). */
 export function captureComposer(tabId: string): ComposerCarry {
+  const queue = useQueueStore.getState().get(tabId).map(savedItem);
   return {
+    ...(queue.length ? { queue } : {}),
     draft: readDraft(tabId),
     stash: readStash(tabId),
     attachments: useAttachmentsStore
@@ -201,8 +205,8 @@ export function restoreComposer(tabId: string, carry: ComposerCarry): void {
   if (carry.attachments.length) useAttachmentsStore.getState().restore(tabId, carry.attachments);
   // B810: the previous run's queue first (it was there before), each waiting for the session to be ready
   // B811: both are carried into a pane that attaches to a running session: they go once it holds it
-  for (const item of carry.queue ?? []) useQueueStore.getState().push(tabId, item.text, item.sessionId, undefined, item.attachmentPaths, true, true);
   const q = carry.queued;
-  if (q) useQueueStore.getState().push(tabId, q.text, q.sessionId, undefined, q.attachmentPaths, true, true);
+  const items = [...(q?.first ? [q] : []), ...(carry.queue ?? []), ...(q && !q.first ? [q] : [])];
+  for (const item of items) useQueueStore.getState().push(tabId, item.text, item.sessionId, undefined, item.attachmentPaths, true, true);
   if (carry.fromTabId && carry.fromTabId !== tabId) clearDrafts(carry.fromTabId);
 }

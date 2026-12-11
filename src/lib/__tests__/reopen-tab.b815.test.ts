@@ -15,6 +15,7 @@ vi.mock("@/lib/agent-extras", () => ({ readAgentExtras: async () => [] }));
 
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import { reopenTab } from "@/lib/reopen-tab";
+import { useQueueStore } from "@/stores/queueStore";
 
 const session = (id: string) => ({ session_id: id, agent_id: id, working_dir: "/repo", spawned_at: "2026-12-03T15:00:00Z" });
 const tab = (id: string): Tab =>
@@ -51,6 +52,17 @@ describe("B815 - a reopened pane keeps its slot", () => {
     expect(ids()).toEqual(["a", "b", "c", "d"]);
     expect(after[1]!.session?.session_id).toBe("s-b");
     expect(useTabsStore.getState().activeTabId).toBe(after[1]!.tabId);
+  });
+
+  it("B837: the messages held in its tray come along, a held one sent by the take back first", async () => {
+    closeSession.mockResolvedValue(undefined);
+    spawnSession.mockResolvedValue(session("s-b"));
+    useQueueStore.getState().push("b", "second", "s-b");
+    useQueueStore.getState().push("b", "third", "s-b", undefined, ["/mock/a.png"]);
+    await reopenTab(useTabsStore.getState().tabs[1]!, { resume_uuid: "s-b" }, { keep: true, send: { text: "first", sessionId: null, first: true } });
+    const now = useTabsStore.getState().tabs[1]!.tabId;
+    expect(useQueueStore.getState().get(now).map((q) => [q.text, q.attachmentPaths?.[0]])).toEqual([["first", undefined], ["second", undefined], ["third", "/mock/a.png"]]);
+    expect(useQueueStore.getState().get("b")).toEqual([]);
   });
 
   it("a new session (no slot given) still takes the last slot (B133)", async () => {

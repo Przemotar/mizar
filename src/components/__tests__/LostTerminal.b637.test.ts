@@ -130,7 +130,7 @@ describe("E3: the tray's Send now and the queue's drain on a lost terminal", () 
     fireEvent.click(screen.getByRole("button", { name: "Send now" }));
     await vi.waitFor(() => expect(openTab).toHaveBeenCalledTimes(1));
     expect(closeTab).toHaveBeenCalledWith("alpha", { keep: true });
-    expect(openTab.mock.calls[0]![3].queued).toEqual({ text: "and the docs too", sessionId: null, attachmentPaths: [] });
+    expect(openTab.mock.calls[0]![3].queued).toEqual({ text: "and the docs too", sessionId: null, attachmentPaths: [], first: true });
     expect(useQueueStore.getState().byTab["alpha"] ?? []).toEqual([]); // not held twice
   });
 
@@ -139,7 +139,7 @@ describe("E3: the tray's Send now and the queue's drain on a lost terminal", () 
     writeSession.mockRejectedValueOnce(LOST);
     sendOrReattach("alpha", "s-alpha", { text: "queued note", attachmentPaths: ["/mock/a.png"] }, failed);
     await vi.waitFor(() => expect(openTab).toHaveBeenCalledTimes(1));
-    expect(openTab.mock.calls[0]![3].queued).toEqual({ text: "queued note", sessionId: null, attachmentPaths: ["/mock/a.png"] });
+    expect(openTab.mock.calls[0]![3].queued).toEqual({ text: "queued note", sessionId: null, attachmentPaths: ["/mock/a.png"], first: true });
     expect(failed).not.toHaveBeenCalled();
     // the new pane's drain meets a lost terminal again within the minute: no second re-attach, no loop
     writeSession.mockRejectedValueOnce(LOST);

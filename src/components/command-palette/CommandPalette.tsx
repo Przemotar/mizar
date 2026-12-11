@@ -27,6 +27,7 @@ import { openReportForCurrentPane } from "@/lib/report-events";
 import { listFiles, openAgentConfig } from "@/lib/tauri";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { useTabsStore } from "@/stores/tabsStore";
+import { reopenTab } from "@/lib/reopen-tab";
 import { useAttachmentsStore, NO_ATTACHMENTS } from "@/stores/attachmentsStore";
 import { aliasFor } from "@/lib/command-aliases";
 import { giveEveryProjectItsOwnColour } from "@/lib/project-colours";
@@ -129,7 +130,7 @@ export function CommandPalette({
   const listRef = useRef<HTMLDivElement | null>(null);
 
   const agents = useAgentsStore((s) => s.agents);
-  const { tabs, activeTabId, openTab, closeTab, landOn } = useTabsStore();
+  const { tabs, activeTabId, openTab, landOn } = useTabsStore();
   // s836 point 20: attachments are per-pane; the palette acts on the ACTIVE pane's composer.
   const attachmentsByTab = useAttachmentsStore((s) => s.byTab);
   const attachments = (activeTabId ? attachmentsByTab[activeTabId] : undefined) ?? NO_ATTACHMENTS;
@@ -461,9 +462,8 @@ export function CommandPalette({
         const tab = tabs.find((t) => t.tabId === item.tabId);
         if (!agent || !tab) break;
         try {
-          await closeTab(item.tabId);
-          // Respawn keeping the overrides (permission, effort, model, view).
-          await openTab(agent.id, agent.label, tab.overrides);
+          // Respawn keeping the overrides (permission, effort, model, view) and (B837) the unsent words.
+          await reopenTab({ ...tab, agentId: agent.id, label: agent.label }, tab.overrides, { title: false });
         } catch (err) {
           console.warn("restart session failed", err);
         }

@@ -39,14 +39,13 @@ export function useSessionBridges(): void {
   });
 
   // T1850: a click on a desktop toast (Windows) raised this window in Rust and names the pane the
-  // toast was about. Bring it up: un-minimize it, make it active, and move a solo view onto it.
+  // toast was about. Bring it up: un-minimize it and make it active (a solo view follows, B836).
   useTauriEvent<{ tabId?: string | null } | null>("lc-toast-activated", (payload) => {
     const store = useTabsStore.getState();
     const target = toastActivationTarget(store.tabs.map((t) => t.tabId), payload?.tabId);
     if (!target) return;
     // B183 (1): a notification jump lands with the landing light (a minimized pane is restored)
     store.landOn(target);
-    if (store.soloTabId && store.soloTabId !== target) store.toggleSolo(target);
   });
 
   // B455: the toast's "Quiet <project> for 1 h" button. The window stays where it is.

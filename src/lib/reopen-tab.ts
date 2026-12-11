@@ -11,11 +11,12 @@ import { useTabsStore, type Tab } from "@/stores/tabsStore";
 export async function reopenTab(
   tab: Tab,
   overrides: Tab["overrides"],
-  o: { keep?: boolean; carry?: boolean; title?: boolean; send?: ComposerCarry["queued"] } = {},
+  o: { keep?: boolean; title?: boolean; send?: ComposerCarry["queued"] } = {},
 ): Promise<void> {
   const store = useTabsStore.getState();
-  let carry = o.carry === false ? undefined : captureComposer(tab.tabId);
-  if (o.send) carry = { ...(carry ?? { stash: [], attachments: [] }), draft: "", queued: o.send };
+  let carry = captureComposer(tab.tabId);
+  // the message his send carried is the box's own words; a held one leaves what he is typing there
+  if (o.send) carry = { ...carry, ...(o.send.first ? {} : { draft: "" }), queued: o.send };
   // B815 (report 2026-12-03-1634: his send took back a pane in the top-right slot and it came back
   // bottom-right): the new pane takes the old one's slot, placed in the same step the old one goes
   // (closeTab removes it before its first await), so the grid never reflows to one pane fewer and

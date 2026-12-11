@@ -7,6 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTabsStore } from "@/stores/tabsStore";
+import { useDetachedSessionsStore } from "@/stores/detachedSessionsStore";
 import { useAgentsStore } from "@/stores/agentsStore";
 import {
   attachTmuxSession,
@@ -156,6 +157,9 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
   // session counts at once; the registry read lands a moment later.
   // (joined into one string: a stable selector value, so an unrelated store change re-renders nothing)
   const openSessionIds = useTabsStore((st) => st.tabs.map((t) => t.session?.session_id ?? "").join(" "));
+  // B835: and the running sessions no pane shows (kept in the background, another program's): they
+  // have their own Inbox row. The registry above holds only this window's panes.
+  const detachedIds = useDetachedSessionsStore((st) => [...st.hosted.filter((h) => !h.exited), ...st.machine].map((r) => r.session_uuid).join(" "));
   // B367: the projects that have saved sessions, with their counts, in the sidebar's order.
   // B660 (1): then the folders outside every project that the list also shows (B659), newest first -
   // counting only the projects hid the filter over a list of many folders with one project in it.
@@ -178,11 +182,10 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
   );
   const visible = useMemo(() => {
     if (!listed) return [];
-    const shown = compact
-      ? listed.filter((s) => !liveIds.has(s.uuid) && !openSessionIds.split(" ").includes(s.uuid))
-      : listed;
+    const running = new Set([...liveIds, ...openSessionIds.split(" "), ...detachedIds.split(" ")]);
+    const shown = compact ? listed.filter((s) => !running.has(s.uuid)) : listed;
     return shown.slice(0, maxItems);
-  }, [listed, maxItems, compact, liveIds, openSessionIds]);
+  }, [listed, maxItems, compact, liveIds, openSessionIds, detachedIds]);
 
   const moreCount = (listed?.length ?? 0) - visible.length;
 
