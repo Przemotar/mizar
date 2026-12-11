@@ -93,9 +93,10 @@ interface MessagesContext {
 // layout so it always sits below the last item (no overlap with the streaming message).
 function VirtuosoFooter({ context }: { context?: MessagesContext }) {
   // T604: bottom breathing room INSIDE Virtuoso's content (parent padding is absorbed by its
-  // absolute positioning), so scrollHeight includes it.
+  // absolute positioning), so scrollHeight includes it. B842: a block of its own, so the spinner's
+  // margin counts in the height the list measures (it stood 8 px short, and the last line jumped).
   return (
-    <div style={{ paddingBottom: 8 }}>{context?.footer ?? null}</div>
+    <div style={{ paddingBottom: 8, display: "flow-root" }}>{context?.footer ?? null}</div>
   );
 }
 

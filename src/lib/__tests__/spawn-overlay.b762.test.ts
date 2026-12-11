@@ -1,18 +1,14 @@
-// B762: a resumed pane whose history is already drawn keeps it in view while its session attaches:
-// the starting overlay is quiet there; a new session, a worktree step or an undrawn resume gets the card.
+// B762: a resumed pane keeps its own content in view while its session attaches: the starting overlay
+// is quiet there (B842: before its history is drawn too - it says 'Loading session history'); a new
+// session, a worktree step or a resume with no history gets the card.
 import { describe, expect, it } from "vitest";
-import { historyDrawn, markHistoryDrawn, spawnOverlayLook } from "@/lib/spawn-overlay";
+import { spawnOverlayLook } from "@/lib/spawn-overlay";
 
-describe("B762: the starting overlay over a drawn history", () => {
-  it("quiet only for a resume whose history is drawn, with no named step", () => {
-    expect(spawnOverlayLook({ resumeUuid: "u1" }, true)).toBe("quiet");
-    expect(spawnOverlayLook({ resumeUuid: "u1" }, false)).toBe("card");
-    expect(spawnOverlayLook({ resumeUuid: null }, true)).toBe("card");
-    expect(spawnOverlayLook({ resumeUuid: "u1", spawnPhase: "worktree" }, true)).toBe("card");
-  });
-  it("remembers which panes drew their history", () => {
-    expect(historyDrawn("tab-b762")).toBe(false);
-    markHistoryDrawn("tab-b762");
-    expect(historyDrawn("tab-b762")).toBe(true);
+describe("B762: the starting overlay of a resumed pane", () => {
+  it("quiet for a resume with no named step, the card for the rest", () => {
+    expect(spawnOverlayLook({ resumeUuid: "u1" })).toBe("quiet");
+    expect(spawnOverlayLook({ resumeUuid: "u1", noHistory: true })).toBe("card");
+    expect(spawnOverlayLook({ resumeUuid: null })).toBe("card");
+    expect(spawnOverlayLook({ resumeUuid: "u1", spawnPhase: "worktree" })).toBe("card");
   });
 });

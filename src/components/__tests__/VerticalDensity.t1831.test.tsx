@@ -59,7 +59,7 @@ describe("2. the bottom gap is small and fixed", () => {
   it("the stream's bottom padding and the list footer are 8 px each (were 28 + 28)", () => {
     // T1841: the side insets are the column tokens now; the bottom padding is still 8 px.
     expect(src("components/stream-view/StreamView.tsx")).toContain('padding: "12px var(--lc-col-pad-l) 8px var(--lc-col-pad-l)"');
-    expect(src("components/claude/Messages.tsx")).toMatch(/<div style=\{\{ paddingBottom: 8 \}\}>\{context\?\.footer/);
+    expect(src("components/claude/Messages.tsx")).toMatch(/<div style=\{\{ paddingBottom: 8, display: "flow-root" \}\}>\{context\?\.footer/);
   });
 });
 

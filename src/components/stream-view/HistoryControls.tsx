@@ -3,7 +3,6 @@
 
 export function HistoryControls({
   resumeLoading,
-  messageCount,
   olderCount,
   parseCapped,
   loadingFull,
@@ -11,7 +10,6 @@ export function HistoryControls({
   onLoadFull,
 }: {
   resumeLoading: boolean;
-  messageCount: number;
   olderCount: number;
   parseCapped: boolean;
   loadingFull: boolean;
@@ -21,8 +19,9 @@ export function HistoryControls({
   return (
     <>
       {/* s398: perceived-responsiveness — feedback while the resume tail fetch is in flight
-          (pane was blank before → felt "clunky"). Only shown before any history renders. */}
-      {resumeLoading && messageCount === 0 && (
+          (pane was blank before → felt "clunky"). B842: until the history is here, also when a
+          running session's new line came first (it stood alone, then everything above it). */}
+      {resumeLoading && (
         <div
           data-testid="resume-loading"
           style={{

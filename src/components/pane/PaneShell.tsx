@@ -26,6 +26,7 @@ import { usePresence } from "@/lib/use-presence";
 import { useCcStatusStore } from "@/stores/ccStatusStore";
 import { useLoginStore } from "@/stores/loginStore";
 import { takeBack } from "@/lib/take-back";
+import { reopenTab } from "@/lib/reopen-tab";
 
 import { SidePanelStack } from "./SidePanelStack";
 import { ChangesView } from "../changes/ChangesView";
@@ -55,7 +56,7 @@ import { open as openFolderDialog } from "@tauri-apps/plugin-dialog";
 import { confirmInApp } from "@/stores/confirmStore";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { useProjectColorResolver } from "@/lib/use-project-color";
-import { historyDrawn, spawnOverlayLook, spawnOverlayShown } from "@/lib/spawn-overlay";
+import { spawnOverlayLook, spawnOverlayShown } from "@/lib/spawn-overlay";
 
 // B220: seen is marked in subscriptions, installed once per window before any pane renders.
 installSeenTracking();
@@ -172,7 +173,7 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
     now,
   );
   const spawnOverlay = usePresence(spawnBlocking, MOTION_FAST_MS);
-  const overlayLook = spawnOverlayLook({ resumeUuid: tab.overrides?.resume_uuid, spawnPhase: tab.spawnPhase }, historyDrawn(tab.tabId));
+  const overlayLook = spawnOverlayLook({ resumeUuid: tab.overrides?.resume_uuid, spawnPhase: tab.spawnPhase, noHistory: tab.overrides?.no_history });
   // B430: this pane's Changes view is open (the chip, the end-of-turn link).
   const changesOpen = useChangesViewStore((s) => Boolean(s.byTab[tab.tabId]?.open));
   const paneState = derivePaneState(tab.status, activity, now);
@@ -218,10 +219,7 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
   const resultsOwed = owedResultsAt(activity, now).length;
   useHeldDrain({ tab, paneState, menuOpen, resultsOwed, setOrphanedQueue }); // T302b + B621: use-held-drain.ts
 
-  const onManualRestart = () => {
-    const overrides = { ...tab.overrides };
-    void closeTab(tab.tabId).then(() => openTab(tab.agentId, tab.label, overrides));
-  };
+  const onManualRestart = () => void reopenTab(tab, { ...tab.overrides }, { title: false });
 
   // B417: the session went on elsewhere (his phone took it over): Resume brings it back here, through
   // the same liveness gate as the resume list (lib/take-back.ts).

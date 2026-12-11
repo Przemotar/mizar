@@ -585,7 +585,6 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
       )}
       <HistoryControls
         resumeLoading={resumeLoading}
-        messageCount={messages.length}
         olderCount={olderCount}
         parseCapped={parseCapped}
         loadingFull={loadingFull}

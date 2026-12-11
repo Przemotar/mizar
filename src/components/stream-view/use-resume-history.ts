@@ -2,7 +2,6 @@
 // "older" buffer, the full re-fetch, and the state restored from the session's whole history.
 // Moved out of StreamView.tsx unchanged.
 
-import { markHistoryDrawn } from "@/lib/spawn-overlay";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { Tab } from "@/stores/tabsStore";
 import type { RenderedMessage } from "@/lib/claude-session";
@@ -117,7 +116,6 @@ export function useResumeHistory({
           // Prepend history. Race-safe: if PTY events arrived earlier,
           // we keep them after the historic ones (correct chronological order).
           setMessages((prev) => [...recent, ...prev]);
-          if (recent.length > 0) markHistoryDrawn(tab.tabId); // B762: the spawn overlay stays quiet over it
           // T569 #12: jump to the end of the restored conversation.
           setResumeScrollKey((k) => k + 1);
           setResumeLoading(false);

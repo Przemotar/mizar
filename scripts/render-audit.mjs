@@ -189,6 +189,8 @@ const STATE_AREAS = [
   // --states until B763 put them in the gate (their asserts were not part of the verdict)
   "89-b745-transition-frames",
   "89-b762-restore-frames",
+  "89-b829-end-stands-still",
+  "89-b842-restore-blinks",
   "89-b810-queue-restore",
   "89-b765-running-background-turn",
   "89-b763-answer-frames",

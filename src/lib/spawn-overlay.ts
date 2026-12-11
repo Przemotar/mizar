@@ -25,21 +25,12 @@ export function spawnOverlayShown(t: SpawnOverlayInput, now: number): boolean {
 
 // B762 (his restart, recorded 1.12): with several panes attaching at once the grace ran out after the
 // restored history was already on screen, and the big 'Starting the session' card covered it for a
-// moment - one more blink. A pane whose history is drawn keeps it in view: the overlay is quiet (it
+// moment - one more blink. A resumed pane keeps its own content in view: the overlay is quiet (it
 // still blocks a click or a keystroke aimed at a session not there yet, with one small line).
-const historyDrawnTabs = new Set<string>();
+// B842: from the start, not only over a drawn history - the pane says 'Loading session history' until
+// then, and the card came and went over it (and stayed up to a second over a history just drawn).
 
-/** The resume put this pane's history on screen. */
-export function markHistoryDrawn(tabId: string): void {
-  historyDrawnTabs.add(tabId);
-}
-
-/** Has this pane's restored history been drawn? */
-export function historyDrawn(tabId: string): boolean {
-  return historyDrawnTabs.has(tabId);
-}
-
-/** The overlay's look for a pane that shows it: the full card, or quiet over a drawn history. Pure. */
-export function spawnOverlayLook(t: { resumeUuid?: string | null; spawnPhase?: unknown }, drawn: boolean): "card" | "quiet" {
-  return t.resumeUuid && t.spawnPhase === undefined && drawn ? "quiet" : "card";
+/** The overlay's look for a pane that shows it: the full card, or quiet over a resume's own content. Pure. */
+export function spawnOverlayLook(t: { resumeUuid?: string | null; spawnPhase?: unknown; noHistory?: boolean }): "card" | "quiet" {
+  return t.resumeUuid && !t.noHistory && t.spawnPhase === undefined ? "quiet" : "card";
 }
