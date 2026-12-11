@@ -65,22 +65,15 @@ import { useWindowEvent } from "@/lib/app-shell/use-window-event";
 import { shouldReloadOnFocus } from "@/lib/app-shell/reload-on-focus";
 import { startIdleBackgroundExit } from "@/lib/idle-background";
 import { startPaneYield } from "@/lib/pane-yield";
+import { overlay } from "@/lib/overlay";
 
 // T1761: THE HEAVY OVERLAYS MOUNT WHEN THEY OPEN, each code-split: rendered with an `open` prop they
 // sat in the ENTRY chunk (80 kB of source) and their hooks kept running (CrossPaneSearch re-rendered
 // on every tab change). Their shortcuts live in the shell's handlers, so nothing is lost while closed.
-const ShortcutsHelp = lazy(() =>
-  import("@/components/command-palette/ShortcutsHelp").then((m) => ({ default: m.ShortcutsHelp })),
-);
-const SettingsDialog = lazy(() =>
-  import("@/components/settings/SettingsDialog").then((m) => ({ default: m.SettingsDialog })),
-);
-const RuntimeDiagnostics = lazy(() =>
-  import("@/components/diagnostics/RuntimeDiagnostics").then((m) => ({ default: m.RuntimeDiagnostics })),
-);
-const CrossPaneSearch = lazy(() =>
-  import("@/components/command-palette/CrossPaneSearch").then((m) => ({ default: m.CrossPaneSearch })),
-);
+const ShortcutsHelp = overlay(() => import("@/components/command-palette/ShortcutsHelp").then((m) => m.ShortcutsHelp));
+const SettingsDialog = overlay(() => import("@/components/settings/SettingsDialog").then((m) => m.SettingsDialog));
+const RuntimeDiagnostics = overlay(() => import("@/components/diagnostics/RuntimeDiagnostics").then((m) => m.RuntimeDiagnostics));
+const CrossPaneSearch = overlay(() => import("@/components/command-palette/CrossPaneSearch").then((m) => m.CrossPaneSearch));
 // FileDrawer pulls CodeMirror + 5 language packs (~620KB gzip). Lazy so the initial bundle stays
 // small until the user actually opens a file.
 const FileDrawer = lazy(() =>

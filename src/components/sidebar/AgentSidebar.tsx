@@ -388,7 +388,10 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
                   data-agent-id={agent.id}
                   disabled={disabled}
                   className={clsx("lc-agent-row lc-sb-prow", openForThis > 0 && "is-open", isActive && "is-active", isNew && "is-new", landing.includes(agent.id) && "is-landing")}
-                  onClick={() => {
+                  onClick={(e) => {
+                    // B845: the new session's row above moves this list down, so a double click's
+                    // second half landed on another project and started that one too
+                    if (e.detail > 1) return;
                     if (isNew) useNewProjectsStore.getState().clear(agent.id);
                     // T1367 D2: the worktree chip makes ⎇ the DEFAULT.
                     if (readLaunchOptions().startInWorktree) {

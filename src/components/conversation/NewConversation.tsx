@@ -157,9 +157,15 @@ export const NewActionRow = memo(function NewActionRow({ block, forceOpen = fals
       {open && (
         <Reveal>
           <div className="lc-nc-body">
-            <DeferredMount minHeight={80} heightKey={block.toolUseId}>
+            {/* B845: a row he opens draws its body at once (a placeholder's height swapped for the
+                body's mid-opening pulled the text below up again); Expand all still defers */}
+            {handNow?.open ? (
               <NewToolBody block={block} />
-            </DeferredMount>
+            ) : (
+              <DeferredMount minHeight={80} heightKey={block.toolUseId}>
+                <NewToolBody block={block} />
+              </DeferredMount>
+            )}
           </div>
         </Reveal>
       )}

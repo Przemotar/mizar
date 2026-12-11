@@ -541,9 +541,6 @@ export function CommandPalette({
           </div>
         </div>
         <div ref={listRef} className="lc-dialog-body lc-palette-list">
-          {loadingFiles && (
-            <div className="lc-palette-note">Loading files…</div>
-          )}
           {errorFiles && (
             <div className="lc-palette-note is-error">File error: {errorFiles}</div>
           )}
@@ -576,6 +573,8 @@ export function CommandPalette({
           <span><Kbd keys="↑↓" /> navigate</span>
           <span><Kbd keys="Enter" /> select</span>
           <span className="grow" />
+          {/* B845: said here - a line over the rows pushed them down and up again as it went */}
+          {loadingFiles && <span>Loading files…</span>}
           <span>{items.length} {items.length === 1 ? "result" : "results"}</span>
         </footer>
       </div>

@@ -9,12 +9,10 @@ import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import {
-  APPEAR_DELAY_MS,
-  CONTENT_HOLD,
   DRAWER_SHIFT_PX,
   captureLayout,
   flipDelta,
-  needsContentHold,
+  isResize,
   playLayout,
 } from "../animate-layout";
 import { MOTION_FAST_MS, MOTION_MOVE_MS, applyMotionPref } from "../motion";
@@ -108,30 +106,36 @@ describe("flipDelta: the invert", () => {
   it("a box that did not move (sub-pixel) is left alone", () => {
     expect(flipDelta(rect(10, 10, 400, 300), rect(10.4, 10.2, 401, 300))).toBeNull();
   });
-  it("a 2x scale holds the content; a 5 % reflow does not", () => {
-    expect(needsContentHold({ dx: 0, dy: 0, sx: 0.5, sy: 0.5 })).toBe(true);
-    expect(needsContentHold({ dx: 20, dy: 0, sx: 0.95, sy: 1 })).toBe(false);
+  it("a 2x scale is a resize; a 5 % reflow is not", () => {
+    expect(isResize({ dx: 0, dy: 0, sx: 0.5, sy: 0.5 })).toBe(true);
+    expect(isResize({ dx: 20, dy: 0, sx: 0.95, sy: 1 })).toBe(false);
   });
 });
 
 describe("captureLayout + playLayout", () => {
-  it("maximize: the solo pane FLIPs 180 ms from its tile, its content is held for the first 45 %, parked siblings do nothing", () => {
+  it("B844: a resized pane is simply in its new place - nothing scales it or hides its content", () => {
     const { panes } = grid(4);
     panes.forEach((p, i) => boxes.set(p, rect((i % 2) * 400, Math.floor(i / 2) * 300, 400, 300)));
     captureLayout();
-    boxes.set(panes[3], rect(0, 0, 800, 600));
+    boxes.set(panes[3], rect(0, 0, 800, 600)); // maximized
     [0, 1, 2].forEach((i) => boxes.set(panes[i], null)); // parked off-screen
     playLayout();
-    const move = anims.find((a) => a.el === panes[3] && String(a.keyframes[0].transform).includes("scale"));
-    expect(move?.keyframes[0].transform).toBe("translate(400px, 300px) scale(0.5, 0.5)");
-    expect(move?.opts.duration).toBe(MOTION_MOVE_MS);
-    const holds = anims.filter((a) => a.el.parentElement === panes[3]);
-    expect(holds).toHaveLength(2);
-    expect(holds[0].keyframes[1]).toEqual({ opacity: 0, offset: CONTENT_HOLD });
-    expect(anims.filter((a) => [0, 1, 2].some((i) => a.el === panes[i]))).toHaveLength(0);
+    expect(anims).toHaveLength(0);
   });
 
-  it("restore: siblings back from off-screen fade in 120 ms after 55 ms", () => {
+  it("two panes of one size swap: both move, 180 ms, their content never hidden", () => {
+    const { panes } = grid(2);
+    boxes.set(panes[0], rect(0, 0, 400, 600));
+    boxes.set(panes[1], rect(400, 0, 400, 600));
+    captureLayout();
+    boxes.set(panes[0], rect(400, 0, 400, 600));
+    boxes.set(panes[1], rect(0, 0, 400, 600));
+    playLayout();
+    expect(anims.map((a) => a.keyframes[0].transform)).toEqual(["translate(-400px, 0px) scale(1, 1)", "translate(400px, 0px) scale(1, 1)"]);
+    expect(anims.every((a) => a.opts.duration === MOTION_MOVE_MS)).toBe(true);
+  });
+
+  it("restore: siblings back from off-screen fade in at once, 120 ms", () => {
     const { panes } = grid(2);
     boxes.set(panes[0], null);
     boxes.set(panes[1], rect(0, 0, 800, 600));
@@ -139,21 +143,10 @@ describe("captureLayout + playLayout", () => {
     boxes.set(panes[0], rect(0, 0, 400, 600));
     boxes.set(panes[1], rect(400, 0, 400, 600));
     playLayout();
-    const fade = anims.find((a) => a.el === panes[0])!;
-    expect(fade.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
-    expect(fade.opts).toMatchObject({ duration: MOTION_FAST_MS, delay: APPEAR_DELAY_MS });
-  });
-
-  it("close: the closed pane just goes, the survivor moves", () => {
-    const { g, panes } = grid(2);
-    boxes.set(panes[0], rect(0, 0, 400, 600));
-    boxes.set(panes[1], rect(400, 0, 400, 600));
-    captureLayout();
-    g.removeChild(panes[0]);
-    boxes.set(panes[1], rect(0, 0, 800, 600));
-    playLayout();
-    expect(anims.map((a) => a.el)).not.toContain(panes[0]);
-    expect(anims.find((a) => a.el === panes[1])?.keyframes[0].transform).toBe("translate(400px, 0px) scale(0.5, 1)");
+    expect(anims.map((a) => a.el)).toEqual([panes[0]]);
+    expect(anims[0].keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    expect(anims[0].opts.duration).toBe(MOTION_FAST_MS);
+    expect(anims[0].opts.delay).toBeUndefined();
   });
 
   it("the right pane slides in 16 px from its edge", () => {
@@ -172,7 +165,7 @@ describe("captureLayout + playLayout", () => {
     const { panes } = grid(1);
     boxes.set(panes[0], rect(0, 0, 400, 300));
     captureLayout();
-    boxes.set(panes[0], rect(0, 0, 800, 600));
+    boxes.set(panes[0], rect(400, 0, 400, 300));
     playLayout();
     expect(anims.length).toBeGreaterThan(0);
     log = [];
@@ -188,7 +181,7 @@ describe("captureLayout + playLayout", () => {
     applyMotionPref("off", false);
     boxes.set(panes[0], rect(0, 0, 400, 300));
     captureLayout();
-    boxes.set(panes[0], rect(0, 0, 800, 600));
+    boxes.set(panes[0], rect(400, 0, 400, 300));
     expect(playLayout()).toEqual([]);
     expect(anims).toHaveLength(0);
     expect(log).toHaveLength(0);
@@ -199,13 +192,13 @@ describe("captureLayout + playLayout", () => {
     setReducedMotion(true);
     boxes.set(panes[0], rect(0, 0, 400, 300));
     captureLayout();
-    boxes.set(panes[0], rect(0, 0, 800, 600));
+    boxes.set(panes[0], rect(400, 0, 400, 300));
     expect(playLayout()).toEqual([]);
     expect(anims).toHaveLength(0);
   });
 });
 
-describe("GridLayout: maximize animates without remounting a pane (T254)", () => {
+describe("GridLayout: maximize never remounts a pane (T254)", () => {
   const tabs = (n: number): Tab[] =>
     Array.from({ length: n }, (_, i) => ({
       tabId: `t${i}`,
@@ -234,7 +227,7 @@ describe("GridLayout: maximize animates without remounting a pane (T254)", () =>
     act(() => useTabsStore.setState({ soloTabId: "t3" }));
     rerender(<GridLayout tabs={list} agents={[]} cliOptions={null} />);
     expect(container.querySelector(".lc-grid-solo")).toBeTruthy();
-    expect(anims.some((a) => a.el === before[3] && String(a.keyframes[0].transform).startsWith("translate(400px, 300px)"))).toBe(true);
+    expect(anims).toHaveLength(0); // B844
 
     act(() => useTabsStore.setState({ soloTabId: null }));
     rerender(<GridLayout tabs={list} agents={[]} cliOptions={null} />);

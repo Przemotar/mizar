@@ -66,7 +66,7 @@ describe("sidebar toggle (T1878)", () => {
     expect(slide.opts.duration).toBe(MOTION_MOVE_MS);
   });
 
-  it("maximize / restore (the grid's own FLIP) still moves the pane and holds its content", () => {
+  it("maximize / restore does not blink either (B844): the pane is there, whole", () => {
     function Grid({ solo }: { solo: boolean }) {
       useLayoutFlip(String(solo));
       return (
@@ -75,8 +75,7 @@ describe("sidebar toggle (T1878)", () => {
         </div>
       );
     }
-    const { container, rerender } = render(<Grid solo={false} />);
-    const pane = container.querySelector(".lc-pane")!;
+    const { rerender } = render(<Grid solo={false} />);
     // First is captured during the render that changes the signature (quarter cell), Last after
     // commit (the whole grid): a scale far above the hold threshold.
     let calls = 0;
@@ -86,8 +85,7 @@ describe("sidebar toggle (T1878)", () => {
       return calls === 1 ? rect(700, 0, 700, 400) : rect(0, 0, 1400, 800);
     });
     rerender(<Grid solo={true} />);
-    expect(anims.some((a) => a.el === pane)).toBe(true);
-    expect(anims.some((a) => a.el.parentElement === pane && a.keyframes.some((k) => k.opacity === 0))).toBe(true);
+    expect(anims).toHaveLength(0);
   });
 
   it("closing the sidebar animates nothing (exits are instant, panes jump)", () => {

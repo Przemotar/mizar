@@ -3365,3 +3365,6 @@ html[data-motion="off"] .lc-recap-away { animation: none; }
   font-size: 12px;
   white-space: nowrap;
 }
+
+/* B845: a click was taken and what it opens is not here yet (a report's picture, a pane's own window) */
+:root.is-waiting, :root.is-waiting * { cursor: progress !important; }

@@ -6,6 +6,12 @@ back to: install that release's installer from the repository's Releases page. R
 
 ## [Unreleased] - fold into the next release's notes at `pnpm release:cut` (this section is not a release)
 
+- **The panes stay on screen when the layout changes.** Opening, closing, minimizing or enlarging a session no longer turns every pane black for a moment: each takes its new place at once, text and all.
+
+- **Clicks answer at once.** Settings, the shortcuts and the history search open without a pause the first time too; a row clicked in Recent shows it right away; a double click on a project no longer starts a second session on the row that moved under the pointer; a resumed conversation and the command palette's rows stand still while the rest loads.
+
+- **No status line processes left behind.** Mizar's step in Claude Code's status line ends within 10 seconds even when Claude Code lets go of it half-way (Windows).
+
 - **Usage from background sessions, offered where it is missing.** When the 7-day gauge has no figure or an old one and Usage from every session is off, a small chip under the gauges says background sessions are not counted; Turn on sets it (it edits Claude Code's settings.json, a copy kept first), No thanks hides the chip for good. It is never turned on without your click.
 
 - **The usage gauges no longer show 0 % from a session that has not answered yet.** A session's status line written before its first reply carries no real figures; it no longer counts. With two accounts in use, the gauges follow the figure Claude Code reported last, no longer the window that resets later.

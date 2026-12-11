@@ -168,6 +168,7 @@ export function ReportDialogHost() {
         const shots: ReportShot[] = [];
         let captureError: string | null = null;
         let capture: ArrayBuffer | null = null;
+        const reading = reportDir().catch(() => null);
         nextShotId.current = 1;
         try {
           capture = await reportCapture();
@@ -175,7 +176,7 @@ export function ReportDialogHost() {
         } catch (err) {
           captureError = err instanceof Error ? err.message : String(err);
         }
-        const where = await reportDir().catch(() => null);
+        const where = await reading;
         const dir = where?.dir ?? null;
         // B742: the slow calls of the freeze, from the flight recorder (dev and build:exe copies)
         const freeze: FreezeFacts | null = stall
@@ -209,6 +210,15 @@ export function ReportDialogHost() {
     window.addEventListener(REPORT_OPEN_EVENT, onOpen);
     return () => window.removeEventListener(REPORT_OPEN_EVENT, onOpen);
   }, []);
+
+  // B845: the dialog waits for the window's picture (it would be in it); until then the pointer, which
+  // the picture does not hold, says the click was taken.
+  const capturing = state.phase === "capturing";
+  useEffect(() => {
+    if (!capturing) return;
+    document.documentElement.classList.add("is-waiting");
+    return () => document.documentElement.classList.remove("is-waiting");
+  }, [capturing]);
 
   // B183 (23): the dialog turns into its result while he watches - the result's icon pops (240 ms).
   // The body swap stays instant; an error stays on the form (no result, no pop); Motion Off: still.

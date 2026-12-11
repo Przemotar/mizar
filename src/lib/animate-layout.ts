@@ -11,8 +11,8 @@
 //  2. React commits exactly as it always did: the grid's class changes, the flat keyed child list is
 //     untouched, so no pane remounts (the T254 invariant) and each terminal fits once.
 //  3. Last + Invert + Play: in a layout effect, `playLayout()` reads the new rects and animates each
-//     moved element from its old box back to none. A pane that was not visible before fades in; a
-//     pane that is gone just goes (exits are instant).
+//     moved element from its old box back to none; one that changed size is simply there (B844). A
+//     pane that was not visible before fades in; a pane that is gone just goes (exits are instant).
 //
 // Motion Off and OS reduced motion: nothing is measured and nothing plays (`motionEnabled()`).
 
@@ -33,14 +33,10 @@ export interface FlipDelta {
   sy: number;
 }
 
-/** A restored sibling or a new pane waits this long, so it lands after the move has started. */
-export const APPEAR_DELAY_MS = 55;
 /** How far the right pane slides in from its edge. */
 export const DRAWER_SHIFT_PX = 16;
-/** Share of a big move during which the pane's content is held invisible (no stretched text). */
-export const CONTENT_HOLD = 0.45;
 /** A scale change above this (10 %) is big enough to stretch text visibly. */
-const HOLD_SCALE = 0.1;
+const RESIZE_SCALE = 0.1;
 /** A snapshot older than this belongs to a render React threw away; it is never played. */
 const SNAPSHOT_TTL_MS = 500;
 
@@ -61,9 +57,9 @@ export function flipDelta(first: Box, last: Box): FlipDelta | null {
   return still ? null : d;
 }
 
-/** A big resize: the content is held for the first part of the move. */
-export function needsContentHold(d: FlipDelta): boolean {
-  return Math.abs(d.sx - 1) > HOLD_SCALE || Math.abs(d.sy - 1) > HOLD_SCALE;
+/** A resize: animating it would stretch the pane's text. */
+export function isResize(d: FlipDelta): boolean {
+  return Math.abs(d.sx - 1) > RESIZE_SCALE || Math.abs(d.sy - 1) > RESIZE_SCALE;
 }
 
 function boxOf(el: Element): Box | null {
@@ -149,15 +145,16 @@ export function playLayout(root: ParentNode = document, targets: string = TARGET
       } else {
         track(el, el.animate([{ opacity: 0 }, { opacity: 1 }], {
           duration: MOTION_FAST_MS,
-          delay: APPEAR_DELAY_MS,
           easing: EASE_OUT,
-          fill: "backwards",
         }), out);
       }
       continue;
     }
     const d = flipDelta(first, last);
-    if (!d) continue;
+    // B844: a pane whose size changes takes its new place at once, its content on screen in every
+    // frame. Scaling it meant hiding the stretched text: each new, closed, minimized or full-window
+    // session showed every pane black for ~0.2 s (the reason T1878 gave for the chrome).
+    if (!d || isResize(d)) continue;
     const move = el.animate(
       [
         { transformOrigin: "0 0", transform: `translate(${d.dx}px, ${d.dy}px) scale(${d.sx}, ${d.sy})` },
@@ -172,25 +169,6 @@ export function playLayout(root: ParentNode = document, targets: string = TARGET
     // asks each list in the pane to read its place again, on boxes no transform distorts.
     // (a move cancelled by the next one does not finish: that one's end asks instead)
     if (move && (d.sx !== 1 || d.sy !== 1)) move.onfinish = () => remeasureLists(el);
-    if (needsContentHold(d)) {
-      for (const child of Array.from(el.children)) {
-        if (typeof (child as HTMLElement).animate !== "function") continue;
-        track(child, (child as HTMLElement).animate(
-          [{ opacity: 0 }, { opacity: 0, offset: CONTENT_HOLD }, { opacity: 1 }],
-          { duration: MOTION_MOVE_MS, easing: "linear" },
-        ), out);
-      }
-      // B509: the conversation's rows are placed from boxes the scale distorts until the move ends;
-      // shown earlier, the view faded in empty. It waits for the move and comes in after it.
-      for (const list of Array.from(el.querySelectorAll<HTMLElement>(REMEASURE_TARGETS))) {
-        if (typeof list.animate !== "function") continue;
-        const total = MOTION_MOVE_MS + MOTION_FAST_MS;
-        track(list, list.animate(
-          [{ opacity: 0 }, { opacity: 0, offset: MOTION_MOVE_MS / total }, { opacity: 1 }],
-          { duration: total, easing: "linear" },
-        ), out);
-      }
-    }
   }
   return out;
 }
@@ -212,9 +190,7 @@ export function useLayoutFlip(signature: string, targets: string = TARGETS): voi
 
 /**
  * T1878 (s851): the sidebar and the right pane opening or closing. Only the drawer itself slides in;
- * the panes jump to their new width. A pane FLIP here scaled a solo pane by ~20 % and held its content
- * invisible for 45 % of the move - every pane blinked (the Context panel in column mode is instant for
- * the same reason: the conversation re-wraps).
+ * the panes jump to their new width.
  */
 export function useChromeFlip(signature: string): void {
   useLayoutFlip(signature, CHROME_TARGETS);

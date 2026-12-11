@@ -368,6 +368,7 @@ pub fn run_from_args(args: &[String]) -> bool {
 /// unchanged (with `--echo`) for the user's command, then store the reading for the session Claude
 /// Code names. No child process, no other output; a failure loses one reading, never the line.
 pub(crate) fn run_global(echo: bool) {
+    crate::statusline_shim::end_after(crate::statusline_shim::STEP_MAX);
     let mut stdin_text = String::new();
     let _ = std::io::stdin().read_to_string(&mut stdin_text);
     if echo {

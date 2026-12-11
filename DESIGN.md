@@ -80,7 +80,8 @@ attention chip, which is deliberately the one round thing).
 
 T1851 spec (`results/2026-09-23-launcher-motion-audit-s850.md` § 3). Two durations: `--motion-fast` 120 ms
 (fades, dialog / card enter, chevrons, hover, scrim) and `--motion-move` 180 ms (anything that changes place
-or size: grid FLIP, slides, collapse, lightbox); `--ease-out` for every enter and move. `transform` and
+or size: grid FLIP of equal-sized panes - a resized pane is in its new place at once, never hidden or
+stretched (B844) -, slides, collapse, lightbox); `--ease-out` for every enter and move. `transform` and
 `opacity` only (one exception: the tool-group collapse, `grid-template-rows`); enters animate, exits are
 instant. Settings > Interface "Motion: Subtle / Off" (default Subtle) sets `data-motion` on `<html>`; Off and
 `prefers-reduced-motion` share one blanket CSS rule, and JS motion asks `motionEnabled()`

@@ -102,6 +102,7 @@ export function ResumeModal({ agentId, triggerTabId, onClose }: Props) {
   const handleResume = async (s: ResumeSession) => {
     // T1823: this path never asked whether the session was running elsewhere. Same gate as the
     // sidebar list: an own tab is focused, a live or UNKNOWN verdict asks before a second process.
+    setResuming(s.uuid); // B845: the row answers the click at once; the look takes a moment
     let verdict: SessionLiveness;
     try {
       verdict = await probeSessionLiveness(s.uuid);
@@ -117,6 +118,7 @@ export function ResumeModal({ agentId, triggerTabId, onClose }: Props) {
       return;
     }
     if (gate.action === "ask") {
+      setResuming(null);
       const choice = await chooseInApp(
         resumeRiskMessage(gate.verdict),
         [{ value: "resume", label: "Resume anyway" }],

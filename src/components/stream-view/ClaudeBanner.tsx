@@ -232,7 +232,9 @@ export function ClaudeBanner({ info, fallbackCwd, agentId, effort, claudeMdSize,
             }}
             title={info?.cwd ?? fallbackCwd}
           >
-            {info?.cwd ?? fallbackCwd}
+            {/* B845: unknown until the session is ready; its line is there from the start, so the
+                conversation below does not move down when it comes */}
+            {(info?.cwd ?? fallbackCwd) || " "}
           </div>
           {info && (info.toolsCount > 0 || info.mcpServersCount > 0 || info.pluginsCount > 0) && (
             <div style={{ marginTop: 4, fontSize: 11, color: "var(--fg-muted)", display: "flex", gap: 10, flexWrap: "wrap" }}>

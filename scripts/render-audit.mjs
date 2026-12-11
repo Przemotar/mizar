@@ -191,6 +191,7 @@ const STATE_AREAS = [
   "89-b762-restore-frames",
   "89-b829-end-stands-still",
   "89-b842-restore-blinks",
+  "89-b844-no-blank-frames",
   "89-b810-queue-restore",
   "89-b765-running-background-turn",
   "89-b763-answer-frames",

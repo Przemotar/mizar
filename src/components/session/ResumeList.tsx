@@ -208,6 +208,7 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
     // holder opens the popup below (attach / take over / cancel), never a silent takeover and never
     // an unexplained block.
     setAttachError(null);
+    setResuming(s.uuid); // B845: the row answers the click at once; the look takes a moment
     // T1823: a probe that could not look (Windows had no `ps`) or failed outright is UNKNOWN, and
     // unknown asks — it used to resume, which is how a live session got a second `claude` (s849).
     let verdict: SessionLiveness;
@@ -221,6 +222,7 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
       useTabsStore.getState().tabs.find((t) => t.session?.session_id === s.uuid)
         ?.tabId ?? null;
     const gate = resumeGate(verdict, ownTabId);
+    if (gate.action !== "resume") setResuming(null);
     if (gate.action === "focus") {
       useTabsStore.getState().setActive(gate.tabId);
       return;

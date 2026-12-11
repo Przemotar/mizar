@@ -221,6 +221,7 @@ pub(crate) fn prune_old_readings() {
 /// configured statusLine makes Claude Code draw an empty row, which no launcher surface shows). A
 /// failure leaves the previous reading at worst, never a crashed session.
 pub(crate) fn run_shim(session_uuid: &str) {
+    end_after(STEP_MAX);
     let mut stdin_text = String::new();
     let _ = std::io::stdin().read_to_string(&mut stdin_text);
     let at = chrono::Utc::now().to_rfc3339();
@@ -255,6 +256,19 @@ pub(crate) fn payload_session_id(stdin_text: &str) -> Option<String> {
         .filter(|s| {
             !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
         })
+}
+
+/// The longest a status line step may live.
+pub(crate) const STEP_MAX: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// B846: end this process after `max`, whatever it waits for. Claude Code ends a status line call by
+/// ending its shell, and on Windows another child can hold the pipe's end open: the step then waited
+/// on stdin for good (14 of them in three days on the maintainer's machine).
+pub(crate) fn end_after(max: std::time::Duration) {
+    std::thread::spawn(move || {
+        std::thread::sleep(max);
+        std::process::exit(0);
+    });
 }
 
 #[cfg(test)]

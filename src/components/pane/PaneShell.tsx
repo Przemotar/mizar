@@ -282,11 +282,14 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
     // s668 M7: the Rust command takes (session_id, label). s691 detach = MOVE: on success RELEASE the
     // grid tab; the detached window owns the session.
     if (!tab.session) return;
+    const root = document.documentElement.classList;
+    root.add("is-waiting"); // B845: a new window takes a moment
     void detachTabToWindow(tab.session.session_id, tab.sessionTitle ?? tab.label)
       .then(() => useTabsStore.getState().releaseTab(tab.tabId))
       .catch((err) => {
         console.error("detach failed", err);
-      });
+      })
+      .finally(() => root.remove("is-waiting"));
   };
 
   const onClose = () => {
