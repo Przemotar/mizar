@@ -195,7 +195,7 @@ pub async fn check_feed<R: Runtime>(
     let updater = app
         .updater_builder()
         .on_before_exit(move || {
-            crate::control_token::remove_written_files();
+            crate::control_token::before_exit(&handle);
             handle.cleanup_before_exit();
         })
         .endpoints(endpoints)

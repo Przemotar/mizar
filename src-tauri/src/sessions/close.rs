@@ -14,6 +14,13 @@ pub struct CloseOutcome {
     pub kill_error: Option<String>,
 }
 
+/// The background job of the conversation this pane shows. B841: after a `/clear` Claude Code's registry
+/// names the process by its new id only, and a close that asked for the pane's own ended nothing.
+fn pane_background_job(session_id: &str) -> Option<String> {
+    crate::occupancy::cc_background_job(session_id)
+        .or_else(|| crate::occupancy::cc_background_job(&crate::transcript_follow::current(session_id)))
+}
+
 #[tauri::command]
 pub async fn close_session(
     app: tauri::AppHandle,
@@ -29,7 +36,7 @@ pub async fn close_session(
         // B645: a session in Claude Code's background needs no `claude attach` of ours once the pane
         // lets go: its host ends (with the attach), the session runs on in Claude Code's background,
         // and Claude Code's own idle stop applies to it again. Read before the pane lets go.
-        let background = crate::occupancy::cc_background_job(&session_id).is_some();
+        let background = pane_background_job(&session_id).is_some();
         let outcome = keep_running(&registry, &observability, &session_id);
         if background {
             end_attach(&app, &session_id).await;
@@ -38,7 +45,7 @@ pub async fn close_session(
     }
     // B518: a session in Claude Code's background is ended there too (`claude stop` + `rm`); the
     // job is read before the host goes (it runs the `claude attach` that names it).
-    let background_job = crate::occupancy::cc_background_job(&session_id);
+    let background_job = pane_background_job(&session_id);
     // T320 P2.5: drop the SessionHandle Arc — its Drop aborts the transcript tail task and
     // `SessionChild::drop` kills the PTY child. Drop sequence (declaration order in the struct):
     //   writer Arc → reader_handle (tokio task) → child

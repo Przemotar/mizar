@@ -111,10 +111,15 @@ pub fn remove_written_files() {
 /// Restart the app with this launch's control files removed first (B418 review: `restart()` on the
 /// main thread skips `RunEvent::Exit`).
 pub fn restart_app<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> ! {
-    remove_written_files();
-    // B827: a restart skips the window's close request, where its frame is saved
-    crate::window_state::save_main(app);
+    before_exit(app);
     app.restart()
+}
+
+/// What an exit that skips the window's close request does first: the control files go, and (B827,
+/// B840: the two Windows updates too) the window's frame is saved for the next start.
+pub fn before_exit<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    remove_written_files();
+    crate::window_state::save_main(app);
 }
 
 /// One owner-only file, created fresh. On Windows it is created under its own descriptor, in one step

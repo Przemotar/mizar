@@ -81,6 +81,7 @@ pub(crate) async fn install_rebuilt(app: tauri::AppHandle) -> Result<String, Str
         let handle = app.clone();
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+            crate::control_token::before_exit(&handle);
             handle.exit(0);
         });
         return Ok(slot);

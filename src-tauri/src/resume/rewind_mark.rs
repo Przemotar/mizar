@@ -79,7 +79,11 @@ pub(crate) fn note_rewind_in(
     let transcript = projects_root.and_then(|r| crate::path::find_transcript(r, &conversation));
     if let Some(file) = transcript.and_then(|p| std::fs::File::open(p).ok()) {
         use std::io::BufRead;
-        let lines: Vec<std::io::Result<String>> = std::io::BufReader::new(file).lines().collect();
+        let mut lines: Vec<std::io::Result<String>> = std::io::BufReader::new(file).lines().collect();
+        // B839: `same_after` counts what the pane shows: an earlier rewind's branch is not in it
+        for i in super::branches::abandoned_branch_lines(&lines) {
+            lines[i] = Ok(String::new());
+        }
         mark.uuid = find_rewound(&lines, &mark).and_then(|(_, (_, own, _))| own);
     }
     let text = serde_json::to_string(&mark).map_err(|e| e.to_string())?;

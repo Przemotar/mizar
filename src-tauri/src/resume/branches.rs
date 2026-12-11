@@ -14,12 +14,18 @@ use std::collections::{HashMap, HashSet};
 #[derive(Deserialize)]
 struct Link {
     uuid: Option<String>,
-    #[serde(rename = "parentUuid")]
-    parent: Option<String>,
+    /// `Some(None)` = an explicit null; `None` = the record has no such field.
+    #[serde(rename = "parentUuid", default, deserialize_with = "present")]
+    parent: Option<Option<String>>,
     #[serde(rename = "isSidechain", default)]
     sidechain: bool,
     #[serde(rename = "type")]
     kind: Option<String>,
+}
+
+/// A field that is there, its null kept apart from its absence.
+fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<String>>, D::Error> {
+    Option::<String>::deserialize(d).map(Some)
 }
 
 /// A user record that is a message he sent: not Claude Code's meta, not a tool result.
@@ -46,6 +52,9 @@ pub(crate) fn abandoned_branch_lines(lines: &[std::io::Result<String>]) -> HashS
     let mut out = HashSet::new();
     // the main chain's records in file order: (line index, uuid, parent, user?)
     let mut chain: Vec<(usize, String, Option<String>, bool)> = Vec::new();
+    // the first message he sent, and (B839) the newest later one with a null parent
+    let mut first_prompt: Option<usize> = None;
+    let mut restarted: Option<usize> = None;
     for (i, l) in lines.iter().enumerate() {
         let Ok(text) = l else { continue };
         // cheap gate: a record with no parent link cannot fork; a copy of a request (2.1.300+) is
@@ -60,7 +69,14 @@ pub(crate) fn abandoned_branch_lines(lines: &[std::io::Result<String>]) -> HashS
             continue;
         }
         let Some(uuid) = link.uuid else { continue };
-        chain.push((i, uuid, link.parent, link.kind.as_deref() == Some("user")));
+        let user = link.kind.as_deref() == Some("user");
+        if user && (first_prompt.is_none() || link.parent == Some(None)) && is_real_prompt(text) {
+            match first_prompt {
+                None => first_prompt = Some(i),
+                Some(_) => restarted = Some(i),
+            }
+        }
+        chain.push((i, uuid, link.parent.flatten(), user));
     }
     let at: HashMap<&str, usize> = chain.iter().enumerate().map(|(k, c)| (c.1.as_str(), k)).collect();
     for (k, (line, _, parent, _)) in chain.iter().enumerate() {
@@ -78,6 +94,12 @@ pub(crate) fn abandoned_branch_lines(lines: &[std::io::Result<String>]) -> HashS
             let from = chain[pk].0 + 1;
             out.extend(from..*line);
         }
+    }
+    // B839: a rewind to the conversation's FIRST message: the next one starts over, its parent null
+    // (MEASURED, 10.12: of 6 856 transcripts here 5 have such a message, each a first message sent
+    // again a few records in). Everything from the first message on to it is the abandoned branch.
+    if let (Some(from), Some(to)) = (first_prompt, restarted) {
+        out.extend(from..to);
     }
     out
 }
@@ -134,6 +156,28 @@ mod tests {
             "{words:?}"
         );
         assert!(words.iter().any(|w| w == "Create a.txt"), "{words:?}");
+    }
+
+    /// B839 (with B819): a rewind to the first message: the conversation starts over at a null parent.
+    #[test]
+    fn b839_a_rewind_to_the_first_message_leaves_only_the_new_start() {
+        let l = lines(vec![
+            rec("user", "u1", None, r#""First try""#),                                  // 0
+            rec("assistant", "a1", Some("u1"), r#"[{"type":"text","text":"one"}]"#),    // 1
+            rec("user", "u2", Some("a1"), r#""More""#),                                 // 2
+            r#"{"type":"system","subtype":"compact_boundary","uuid":"c1","parentUuid":null,"isSidechain":false}"#.to_string(), // 3
+            rec("user", "u3", None, r#""First again""#),                                // 4
+            rec("assistant", "a3", Some("u3"), r#"[{"type":"text","text":"new"}]"#),    // 5
+        ]);
+        let mut got: Vec<usize> = abandoned_branch_lines(&l).into_iter().collect();
+        got.sort();
+        assert_eq!(got, vec![0, 1, 2, 3]);
+        // a record with no parent field at all (an older shape) is no such start
+        let old = lines(vec![
+            rec("user", "u1", None, r#""First""#),
+            r#"{"type":"user","uuid":"u2","message":{"role":"user","content":"Second"}}"#.to_string(),
+        ]);
+        assert!(abandoned_branch_lines(&old).is_empty());
     }
 
     /// No real message skipped (only meta or tool results): never a rewind.

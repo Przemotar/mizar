@@ -263,13 +263,18 @@ pub(crate) fn cc_background_rows(
     hosted: &std::collections::HashSet<String>,
     alive: &dyn Fn(i32) -> bool,
 ) -> Vec<crate::host_client::HostedSession> {
+    // B841: a pane that followed its process through a `/clear` still stands for that session
+    let shown_as = |p: &crate::occupancy::CcProcess| {
+        let pane = crate::transcript_follow::panes_following(&p.session_id);
+        pane.into_iter().next().unwrap_or_else(|| p.session_id.clone())
+    };
     procs
         .iter()
-        .filter(|p| {
-            crate::occupancy::is_background_kind(&p.kind) && !hosted.contains(&p.session_id) && alive(p.pid)
-        })
-        .map(|p| crate::host_client::HostedSession {
-            session_uuid: p.session_id.clone(),
+        .filter(|p| crate::occupancy::is_background_kind(&p.kind) && alive(p.pid))
+        .map(|p| (p, shown_as(p)))
+        .filter(|(_, id)| !hosted.contains(id))
+        .map(|(p, id)| crate::host_client::HostedSession {
+            session_uuid: id,
             cwd: (!p.cwd.is_empty()).then(|| p.cwd.clone()),
             started_at: p.started_at.saturating_mul(1000),
             claude_pid: u32::try_from(p.pid).ok(),
@@ -448,5 +453,19 @@ mod tests {
         );
         assert!(rows[0].in_cc_background && rows[0].host_pid == 0);
         assert!(cc_background_rows(&procs, &Default::default(), &|_| false).is_empty());
+        // B841: the pane of c4cdb915 followed a `/clear` into 0e000000: one session, the pane's
+        let cleared = [proc(
+            "0e000000-0000-4000-8000-000000000003",
+            "bg",
+            Some("f4cdb915"),
+        )];
+        let pane = "f4cdb915-619e-4514-bfe4-73782492b20c";
+        crate::transcript_follow::set(pane, "0e000000-0000-4000-8000-000000000003");
+        assert_eq!(
+            cc_background_rows(&cleared, &Default::default(), &|_| true)[0].session_uuid,
+            pane
+        );
+        assert!(cc_background_rows(&cleared, &[pane.to_string()].into(), &|_| true).is_empty());
+        crate::transcript_follow::forget(pane);
     }
 }
