@@ -712,7 +712,9 @@ for (const c of cases) {
         if (!hit && s.must) res.error ??= `wait_for /${s.wait_for}/ not seen`;
         // B318: the moment a wait is met is the card the next step answers - the shots after a send
         // or an answer never caught it (C01, C04's whole-file Write card).
-        if (hit) await record(c, dir, `${tag}-seen`);
+        // B714: not for a quick moment - the shots and the screen take ~2 s, and S5's Stop came after
+        // the reply it had to beat; the step after it is what must be on time.
+        if (hit && s.poll_ms === undefined) await record(c, dir, `${tag}-seen`);
       } else if (s.answer) {
         // "Type something: <text>" = pick the own-text row, type the text, Enter
         const own = /^Type something:\s*(.*)$/s.exec(s.answer);
