@@ -418,6 +418,9 @@ for (const [at, theme] of [[3000, "dark"], [3000, "light"], [30_000, "dark"]]) {
       const op = await p.evaluate(() => getComputedStyle(document.querySelectorAll(".lc-grid > .lc-pane")[1].querySelector(".lc-pane-split"), "::after").opacity);
       console.log(`    b217-arrive ${at}: glow opacity ${op}`);
       must(Number(op) > 0.99, "b217-arrive", "B241: the glow at full strength (no fade)", op);
+      // B830: nothing in the body's bottom bar cuts a band out of the glow
+      const strip = await p.evaluate(() => [...document.querySelectorAll(".lc-grid > .lc-pane")[1].querySelectorAll(".lc-pane-input, .lc-pane-status")].map((e) => [e.className, getComputedStyle(e).backgroundColor]));
+      must(strip.length >= 2 && strip.every(([, c]) => /rgba\(0, 0, 0, 0\)|transparent/.test(c)), "b830", "the composer's strip hides the glow", strip);
       await pixelChecks(p, `b217-arrive-${at}-${theme}`, be, al, { contrast: true });
     },
   });

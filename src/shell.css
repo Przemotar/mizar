@@ -1931,6 +1931,8 @@ html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: non
 .lc-pane[data-attn="working"] .lc-pane-split { overflow: clip; }
 .lc-pane[data-attn="working"] .lc-pane-status,
 .lc-pane[data-warm] .lc-pane-status { background: transparent; }
+/* B830: the composer's strip too - its ground was a black band cut out of the glow around the box */
+.lc-pane[data-warm] .lc-pane-input { background: transparent; }
 /* the conversation paints the pane's own ground inline (StreamView); on a working or warm pane it
    lets the layers below show through - the same colour, as the pane's ground is --bg-base too */
 .lc-pane[data-attn="working"] .lc-stream-view,
