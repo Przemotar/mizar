@@ -38,6 +38,6 @@ describe("B64 - the subagents panel steps aside for a question", () => {
     // only that panel: the task list and the tray around it are not touched
     // B525 (S1): the task list sits in the same row, in a block of its own with no hidden flag
     expect(src).toContain('<div data-testid="tasks-width-block" className="lc-bstack-tasks">');
-    expect(src).toMatch(/<TaskChecklist messages=\{messages\} drawerKey=\{sessionId \?\? tab\.tabId\} \/>/);
+    expect(src).toMatch(/<TaskChecklist messages=\{messages\} older=\{olderHistoricRef\.current\} drawerKey=\{sessionId \?\? tab\.tabId\} \/>/);
   });
 });

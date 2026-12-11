@@ -14,7 +14,6 @@
 // NEAR_END_PX is how close a resize still keeps the end (the footer row and padding sit there), and
 // FOLLOW_REENGAGE_PX is the hysteresis of following (a browser clamp moved the view up 8-88 px).
 
-import { trayJustToggled } from "@/lib/tray-jitter-trace";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { VirtuosoHandle } from "react-virtuoso";
 import { usePaneExpandStore } from "@/stores/paneExpandStore";
@@ -504,15 +503,16 @@ export function readAnchor(el: HTMLElement): Anchor {
 }
 
 /**
- * B214: inside a pane that keeps its size (the composer grows or shrinks) the bottom of what he reads
- * stays put; when the pane itself changes size (B27) the top row is kept. B543 (his report 2026-11-19,
- * the live trace 30.11: the subagents panel opened 140 px under a reader 511 px above the end and the
- * text moved 140 px up, then down on close): a tray toggled above the composer keeps the top too -
- * what he reads stays where it is and the tray covers the bottom. A follower keeps the end (useLayoutAnchor).
+ * B214: inside a pane that keeps its size the composer grows or shrinks (`composerGrew` px) and the
+ * bottom of what he reads stays put; when the pane itself changes size (B27) the top row is kept. B543
+ * (his report 2026-11-19, the live trace 30.11: the subagents panel opened 140 px under a reader 511 px
+ * above the end and the text moved 140 px up, then down on close): anything else above the composer - a
+ * tray he opens, B843: one that comes, goes or folds by itself - keeps the top too: what he reads stays
+ * where it is. A follower keeps the end (useLayoutAnchor).
  */
-export function anchorForResize(anchor: Anchor, prev: { w: number; h: number }, next: { w: number; h: number }, paneResized: boolean, trayToggled = false): Anchor {
-  if (!anchor || anchor.kind !== "row" || paneResized || trayToggled || prev.w !== next.w) return anchor;
-  return { ...anchor, offset: anchor.offset - (prev.h - next.h) };
+export function anchorForResize(anchor: Anchor, composerGrew: number, paneResized: boolean): Anchor {
+  if (!anchor || anchor.kind !== "row" || paneResized || composerGrew === 0) return anchor;
+  return { ...anchor, offset: anchor.offset - composerGrew };
 }
 
 /** B183 (13): the line he reads - the first row that starts inside the viewport, else the B27 anchor. */
@@ -618,6 +618,8 @@ function useLayoutAnchor(scrollParent: HTMLElement | null, virtuosoRef: RefObjec
     const pane = el.closest<HTMLElement>(".lc-pane");
     const paneSize = () => (pane ? `${pane.clientWidth}x${pane.clientHeight}` : "");
     let lastPane = paneSize();
+    const composerH = () => [...(pane?.querySelectorAll<HTMLElement>(".lc-pane-input") ?? [])].reduce((h, c) => h + c.offsetHeight, 0);
+    let composer = composerH();
     let anchor: Anchor = readAnchor(el);
     let timers: number[] = [];
     let frames: number[] = [];
@@ -681,13 +683,15 @@ function useLayoutAnchor(scrollParent: HTMLElement | null, virtuosoRef: RefObjec
       const w = el.clientWidth;
       const h = el.clientHeight;
       if (w === size.w && h === size.h) return;
-      const prev = size;
+      const widthChanged = w !== size.w;
       size = { w, h };
       const nowPane = paneSize();
-      const paneResized = nowPane !== lastPane;
+      const paneResized = widthChanged || nowPane !== lastPane;
       lastPane = nowPane;
+      const composerWas = composer;
+      composer = composerH();
       // B363: the next resize builds on this one (typing grows the composer a line at a time)
-      const a: Anchor = followRef?.current ? { kind: "end" } : anchorForResize(anchor, prev, size, paneResized, trayJustToggled(el));
+      const a: Anchor = followRef?.current ? { kind: "end" } : anchorForResize(anchor, composer - composerWas, paneResized);
       anchor = a;
       stop();
       // B467: read at each step - a follower keeps the end

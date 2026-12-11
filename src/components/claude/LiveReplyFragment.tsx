@@ -30,6 +30,9 @@ import { SentFileCard } from "@/components/conversation/SentFileCard";
 import { screenReplyToMarkdown, splitSentFiles } from "@/lib/pty-reply";
 import { SEND_USER_FILE } from "@/lib/sent-files";
 
+// B843: the list's gap under a row (Messages `outerGap`), so the text does not jump as the row lands.
+const ROW_GAP = { paddingBottom: 8 };
+
 export function LiveReplyFragment({ text }: { text: string }) {
   // B365: a file being sent streams as its caption and `› [image] <path> (<size>)` rows; it is drawn
   // as the card the landed SendUserFile row draws (the caption, then the picture), so the swap
@@ -39,13 +42,13 @@ export function LiveReplyFragment({ text }: { text: string }) {
   if (files.length) {
     const block = { type: "tool_use" as const, toolUseId: "live-sent-files", toolName: SEND_USER_FILE, input: { files, caption: markdown } };
     return (
-      <div className="lc-msg-enter" data-testid="live-reply-fragment">
+      <div className="lc-msg-enter" data-testid="live-reply-fragment" style={ROW_GAP}>
         <SentFileCard block={block} />
       </div>
     );
   }
   return (
-    <div className="lc-nc-msg lc-msg-enter" data-testid="live-reply-fragment">
+    <div className="lc-nc-msg lc-msg-enter" data-testid="live-reply-fragment" style={ROW_GAP}>
       <AssistantTextMessage text={markdown} addMargin={false} shouldShowDot={false} verbose={false} live />
     </div>
   );

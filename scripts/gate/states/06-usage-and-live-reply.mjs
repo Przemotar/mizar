@@ -197,7 +197,11 @@ await step("51b-b108-live-reply-same-look-light", {
     const measure = (sel) => p.evaluate((s) => {
       const box = [...document.querySelectorAll(s)].pop();
       const para = box?.querySelector("p") ?? box;
-      return box ? { x: Math.round(para.getBoundingClientRect().left), rule: getComputedStyle(box).borderLeftWidth, cls: box.className } : null;
+      // B843: the room between the reply's last line and the spinner's words under it
+      const last = [...(box?.querySelectorAll("p, li") ?? [])].at(-1) ?? box;
+      const spin = document.querySelector("[data-testid='spinner-row-content']");
+      const gap = box && spin ? Math.round(spin.getBoundingClientRect().top - last.getBoundingClientRect().bottom) : null;
+      return box ? { x: Math.round(para.getBoundingClientRect().left), rule: getComputedStyle(box).borderLeftWidth, cls: box.className, gap } : null;
     }, sel);
     const live = await measure("[data-testid='live-reply-fragment']");
     await p.evaluate(([sessId, text]) => window.dispatchEvent(new CustomEvent("lc-probe-stream-line", { detail: { sessionId: sessId, line: JSON.stringify({ type: "assistant", message: { id: "b108_row", role: "assistant", model: "claude-opus-5-5", content: [{ type: "text", text }] } }) } })), [sid, LIVE_FULL]);
@@ -206,6 +210,7 @@ await step("51b-b108-live-reply-same-look-light", {
     console.log(`    b108: ${JSON.stringify({ live, landed })}`);
     if (!live || !landed) throw new Error("b108: the fragment or the landed row is missing");
     if (Math.abs(live.x - landed.x) > 1 || live.rule !== landed.rule) throw new Error(`b108: the reply moves or changes its look when it lands: ${JSON.stringify({ live, landed })}`);
+    if (live.gap === null || Math.abs(live.gap - landed.gap) > 1) throw new Error(`b843: the reply jumps as it lands (the room under it): ${JSON.stringify({ live, landed })}`);
     // B205 (owner 2026-10-14): no vertical rule left of the agent's prose.
     if (landed.rule !== "0px") throw new Error(`b205: the prose has a left rule again: ${JSON.stringify(landed)}`);
   },

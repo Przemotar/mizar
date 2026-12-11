@@ -32,7 +32,14 @@ function scroller() {
     row.getBoundingClientRect = () => ({ top: i * 100 - st.top, bottom: (i + 1) * 100 - st.top }) as DOMRect;
     el.appendChild(row);
   }
-  document.body.appendChild(el);
+  // the pane around it: what the view loses, its composer took (B843 reads the composer's own height)
+  const pane = document.createElement("div");
+  pane.className = "lc-pane";
+  const composer = document.createElement("div");
+  composer.className = "lc-pane-input";
+  Object.defineProperty(composer, "offsetHeight", { get: () => 820 - st.h, configurable: true });
+  pane.append(el, composer);
+  document.body.appendChild(pane);
   return { el, st };
 }
 

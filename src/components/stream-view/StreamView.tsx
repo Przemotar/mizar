@@ -96,6 +96,8 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
   const transcriptDir = tab.overrides.working_dir_override ?? agent?.working_dir;
   // T569: bumped after the resume-transcript load, so the pane opens at its latest message.
   const [resumeScrollKey, setResumeScrollKey] = useState(0);
+  // T1769 point 8: "away from the end" and the End button come from the transcript scroll's owner
+  const [{ away: awayFromEnd, live: awayLive, newWhileAway }, setAway] = useState<AwayState>({ away: false, live: false, newWhileAway: 0 });
   const {
     olderHistoricRef,
     resumeHistoryLoadedRef,
@@ -120,6 +122,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
     setMessages,
     appendSystemMsg,
     setResumeScrollKey,
+    away: awayFromEnd,
   });
   // T320: the synthetic TUI banner's data, from the system.init event.
   const [initInfo, setInitInfo] = useState<SessionInitInfo | null>(null);
@@ -277,8 +280,6 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
   }, [sessionId, setFeedbackTui, setDialogTui]);
   // s792: CC's own statusline already knows the running model; the banner reads the same.
 
-  // T1769 point 8: "away from the end" and the End button come from the transcript scroll's owner
-  const [{ away: awayFromEnd, live: awayLive, newWhileAway }, setAway] = useState<AwayState>({ away: false, live: false, newWhileAway: 0 });
   const scrollToEnd = useCallback(() => scrollContainerEl && transcriptScroll(scrollContainerEl).jumpToEnd(), [scrollContainerEl]);
 
   usePaneDiagnostics({ tab, turnState, messages, sessionId, setTranscriptBlind, setCaptureToast, setClaudeMdSize });
@@ -722,7 +723,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
           </div>
           {/* B525 (the maintainer's pick S1): the task list joins the row, in the conversation's width */}
           <div data-testid="tasks-width-block" className="lc-bstack-tasks">
-            <TaskChecklist messages={messages} drawerKey={sessionId ?? tab.tabId} />
+            <TaskChecklist messages={messages} older={olderHistoricRef.current} drawerKey={sessionId ?? tab.tabId} />
           </div>
         </div>
       </ContentWidthBlock>

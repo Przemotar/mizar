@@ -10,21 +10,6 @@ import { writeInfoToAppLog } from "@/lib/crash-log";
 
 const TRACE_MS = 900;
 
-/** B543: how long after a tray toggle the view's resize counts as that tray's. */
-const TRAY_RESIZE_MS = 600;
-const trayToggledAt = new WeakMap<Element, number>();
-
-/** B543: a tray (the task list, the subagents panel) above the composer opens or closes in this view. */
-export function markTrayToggle(view: Element, now: number = performance.now()): void {
-  trayToggledAt.set(view, now);
-}
-
-/** B543: did a tray toggle in this view just now (its resize is the tray's)? */
-export function trayJustToggled(view: Element, now: number = performance.now()): boolean {
-  const at = trayToggledAt.get(view);
-  return at !== undefined && now - at >= 0 && now - at <= TRAY_RESIZE_MS;
-}
-
 /** The frames where a value changed, as `frame:value` (the first frame always). */
 export function changes(values: number[]): string[] {
   return values.flatMap((v, i) => (i === 0 || v !== values[i - 1] ? [`${i}:${v}`] : []));
@@ -36,8 +21,6 @@ export function traceTrayToggle(
   write: (message: string) => void = writeInfoToAppLog,
 ): void {
   const view = from?.closest("[data-pane-tab]")?.querySelector<HTMLElement>("[data-testid='transcript']");
-  // B543: the view's coming resize is a tray's, not the composer's - it keeps the top (transcript-scroll)
-  if (view) markTrayToggle(view);
   if (!view || typeof MessageChannel === "undefined" || typeof requestAnimationFrame === "undefined") return;
   const offsets: number[] = [];
   const tops: number[] = [];

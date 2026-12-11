@@ -43,6 +43,7 @@ export function useResumeHistory({
   setMessages,
   appendSystemMsg,
   setResumeScrollKey,
+  away,
 }: {
   tab: Tab;
   resumeUuid: string | undefined;
@@ -51,6 +52,8 @@ export function useResumeHistory({
   setMessages: Dispatch<SetStateAction<RenderedMessage[]>>;
   appendSystemMsg: (text: string, title?: string) => void;
   setResumeScrollKey: Dispatch<SetStateAction<number>>;
+  /** B843: he is away from the end (reading): no row above him is taken away until he is back. */
+  away: boolean;
 }) {
   // s387 perf triage: a long session replays THOUSANDS of messages — rendering them all
   // at once froze the pane for seconds (no virtualization). Render only the newest
@@ -167,6 +170,7 @@ export function useResumeHistory({
   // with the same array (StrictMode double-invoke) a no-op instead of a duplicate append.
   const lastEvictTailIdRef = useRef<string | null>(null);
   useEffect(() => {
+    if (away) return;
     const split = splitLiveOverflow(messages, LIVE_RENDER_CAP, LIVE_EVICT_SLACK);
     if (!split) return;
     const tailId = split.overflow[split.overflow.length - 1]?.id ?? null;
@@ -177,7 +181,7 @@ export function useResumeHistory({
     setMessages(split.recent);
     // T1825: setMessages is a state setter (stable); the deps are the ones the inline effect had.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages]);
+  }, [messages, away]);
   // s398: the session was longer than the tail we fetched — re-fetch the FULL transcript
   // and replace the historic prefix (live messages, keyed without a "history-" id, are kept).
   const loadFullHistory = () => {

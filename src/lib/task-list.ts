@@ -31,6 +31,9 @@ function resultText(content: string | unknown[] | undefined): string {
   return "";
 }
 
+/** Does this message make or change a task? */
+export const hasTaskCall = (m: RenderedMessage): boolean => m.contentBlocks.some((b) => b.type === "tool_use" && (b.toolName === "TaskCreate" || b.toolName === "TaskUpdate"));
+
 /** Walk the conversation and reconstruct the native task list's current state. */
 export function deriveTaskList(messages: RenderedMessage[]): DerivedTask[] {
   const tasks: DerivedTask[] = [];

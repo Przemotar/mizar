@@ -14,14 +14,17 @@ import { Check, CircleDashed, Square } from "lucide-react";
 import { FoldCaret } from "@/components/ui/icons";
 import { Chip } from "@/components/ui/Chip";
 import type { RenderedMessage } from "@/lib/claude-session";
-import { deriveTaskList } from "@/lib/task-list";
+import { deriveTaskList, hasTaskCall } from "@/lib/task-list";
 import { useLiveChange } from "@/lib/use-live-change";
 import { useLiveTicks } from "@/lib/use-live-ticks";
 import { useSubagentPanelStore } from "@/stores/subagentPanelStore";
 import { traceTrayToggle } from "@/lib/tray-jitter-trace";
 
-export function TaskChecklist({ messages, drawerKey }: { messages: RenderedMessage[]; drawerKey: string }) {
-  const tasks = useMemo(() => deriveTaskList(messages), [messages]);
+/** B843: `older` = the messages loaded but not drawn (a long conversation's start): a task made there
+ *  is still on the list - its later updates were dropped with it, and "3/8" fell or went away. */
+export function TaskChecklist({ messages, older, drawerKey }: { messages: RenderedMessage[]; older?: readonly RenderedMessage[]; drawerKey: string }) {
+  const before = useMemo(() => (older ?? []).filter(hasTaskCall), [older]);
+  const tasks = useMemo(() => deriveTaskList([...before, ...messages]), [before, messages]);
   const open = useSubagentPanelStore((st) => st.tasksOpenBySession[drawerKey] === true);
   const toggle = () => useSubagentPanelStore.getState().setTasksOpen(drawerKey, !open);
   const done = tasks.filter((t) => t.status === "completed").length;
