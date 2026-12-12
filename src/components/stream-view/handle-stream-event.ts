@@ -24,7 +24,7 @@ import {
 import { onPopAll } from "./use-stop-draft";
 import { useMessageDeliveryStore } from "@/stores/messageDeliveryStore";
 import { resultOwedNow } from "@/lib/session-machine";
-import { owedResult, paneTurnState, turnSignal } from "./pane-machine";
+import { menuOnScreen, owedResult, paneTurnState, rearmed, turnSignal } from "./pane-machine";
 import { noteReply, usePaneSignalStore } from "@/stores/paneSignalStore";
 import { cacheTtlFromUsage } from "@/lib/pane-signal";
 import { factsFromAssistantRecord, useSessionFactsStore } from "@/stores/sessionFactsStore";
@@ -440,7 +440,8 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
     }
     // the turn owner ends the turn, or (B317 M1) takes down the result a screen-ended turn owed
     const turnStart = turnStartedAtRef.current;
-    const owed = owedResult(turnSignal(tab.tabId, { kind: "transcriptRecord", record: "result", now: Date.now() }));
+    const resultStep = turnSignal(tab.tabId, { kind: "transcriptRecord", record: "result", now: Date.now(), menuOpen: menuOnScreen(tab.tabId) });
+    const owed = owedResult(resultStep);
     const startedAt = owed ? null : turnStart;
     const usageText = usage && (usage.inputTokens || usage.outputTokens)
       ? ` · ↑${formatTokensCompact(usage.inputTokens)} ↓${formatTokensCompact(usage.outputTokens)}`
@@ -507,7 +508,8 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
     // Sweep this turn's partial-delta accumulators: an interrupted message would leak its text in
     // the ref for good. `result` is terminal for the turn.
     partialBuffer.current.clear();
-    setPtyActivity(null);
+    // B854: a turn Claude Code took from its own queue runs under its spinner row: the row stays
+    if (!rearmed(resultStep)) setPtyActivity(null);
     // s792: do NOT clear a PENDING question here. On PTY the `result` is synthesised from CC's
     // `turn_duration`, which CC emits when the turn PAUSES on an AskUserQuestion. A question clears
     // when ANSWERED (its tool_result) or a new turn starts.

@@ -96,6 +96,16 @@ export function shownStatus(step: Step): PtyStatus | null {
   return null;
 }
 
+/** B854: a question or permission menu is on screen (the turn-end records pass it to the machine). */
+export function menuOnScreen(tabId: string): boolean {
+  return Boolean(usePaneActivityStore.getState().menuOpenByTab[tabId]);
+}
+
+/** B854: the turn end re-armed the turn its spinner, still on screen, runs (keep the spinner row). */
+export function rearmed(step: Step): boolean {
+  return step.effects.some((e) => e.kind === "turnStarted");
+}
+
 /** B317 M1: the `result` belonged to a turn the screen already ended (write its done line only). */
 export function owedResult(step: Step): boolean {
   return step.effects.some((e) => e.kind === "owedResult");

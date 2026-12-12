@@ -30,6 +30,8 @@
 //                                   ago (B317 hold)
 // transcriptRecord user          -> nothing (watchdog heartbeat only)
 // transcriptRecord localCommand  -> turn ends, an announced end (handle-system-event, s698 #16)
+//                                   B854 (result too): a live status still on screen, no menu,
+//                                   re-arms the turn as the screen's at once
 // transcriptRecord compactBoundary -> post-compact card opens, turn ends; a quiet end for an
 //                                   idle / auto trigger (B181), else an announced end
 // transcriptRecord promptRefused -> (hook-blocked prompt B24, unknown command B48) turn ends,
@@ -76,7 +78,7 @@
 
 import type { PtyStatus } from "@/lib/pty-activity";
 import { statusElapsedMs } from "@/lib/pty-activity";
-import { isStaleStatus, NO_SPINNER_CLOCK, stepSpinnerClock, type SpinnerClock } from "@/lib/stale-status";
+import { isStaleStatus, NO_SPINNER_CLOCK, SPINNER_TICK_GRACE_MS, stepSpinnerClock, type SpinnerClock } from "@/lib/stale-status";
 import { screenEndsTurn } from "@/lib/screen-turn-done";
 
 /** B317: how long a screen-seen turn end holds against the transcript's late records (O0010: the
@@ -143,6 +145,9 @@ export interface SessionState {
   /** B618: how the last turn ended, as Claude Code's own turn.complete said (Mizar's mod); null =
    *  not said (a turn running, or a session without the mod: the screen and transcript ended it). */
   endReason: TurnEndReason | null;
+  /** B854: the filtered status on screen now and when it was read, when it may arm a turn (null =
+   *  none, a full-screen view opening, or a done row read since). */
+  statusOnScreen: { status: PtyStatus; at: number } | null;
 }
 
 /** B618: turn.complete's reason (the mod API's TurnCompleteReason). */
@@ -151,7 +156,9 @@ export type TurnEndReason = "answer" | "aborted" | "refusal" | "error";
 export type RecordKind = "result" | "assistant" | "user" | "localCommand" | "compactBoundary" | "promptRefused";
 
 export type Signal =
-  | { kind: "transcriptRecord"; record: RecordKind; now: number; trigger?: string | null }
+  /** `menuOpen` (B854): a question or permission menu is on screen - the status reader stops there,
+   *  so the last status it published may be gone. */
+  | { kind: "transcriptRecord"; record: RecordKind; now: number; trigger?: string | null; menuOpen?: boolean }
   | { kind: "streamActivity"; now: number }
   | { kind: "heartbeat"; now: number; stream?: boolean }
   /** `midTurn`: only the store's turn clock reads it (B250 B11). */
@@ -235,6 +242,7 @@ export function initialSessionState(): SessionState {
     turnOpenedAt: 0,
     clock: NO_SPINNER_CLOCK,
     endReason: null,
+    statusOnScreen: null,
   };
 }
 
@@ -332,6 +340,40 @@ function ended(s: SessionState): SessionState {
   return { ...s, inProgress: false, startedAt: null };
 }
 
+// ---------------------------------------------------------------------------------------------
+// B854 (QA on Claude Code 2.1.332): a message Claude Code takes from its own queue at a turn end
+// starts the next turn on screen before the last one's `result` lands. That spinner was published
+// while the old turn was open, so it armed nothing (a status arms only with no turn running), and
+// it is published only on change - on 2.1.332 the row has no clock, so it never changes or beats.
+// The `result` (or a local command's record) then ended the turn under a live spinner and the pane
+// read idle until the next assistant record. A turn end with a status still on screen, not a stale
+// one (B252; a ticking clock is never stale, B394), re-arms the turn as the screen's: its spinner
+// leaving closes it (spinnerGone) and its done row ends it (B317), as for any screen-opened turn.
+// The store gets activity after the end, so the header reads working too.
+// ---------------------------------------------------------------------------------------------
+function rearmOnStatus(s: SessionState, now: number, effects: Effect[], menuOpen: boolean): SessionState {
+  if (!s.statusOnScreen || s.inProgress || menuOpen) return s;
+  // its clock as read then (it is published only on change)
+  const { status, at } = s.statusOnScreen;
+  const ticking = now - s.clock.movedAt <= SPINNER_TICK_GRACE_MS;
+  if (!ticking && isStaleStatus(status, at, s.lastEndAt)) return s;
+  const startedAt = at - (statusElapsedMs(status.detail) ?? 0);
+  const after = Math.max(now, s.lastEndAt + 1);
+  effects.push({ kind: "turnStarted", at: startedAt, how: "screen" });
+  return {
+    ...s,
+    inProgress: true,
+    startedAt,
+    parserArmed: true,
+    parserClosedTurn: null,
+    spinnerTurn: startedAt,
+    armDoneRow: s.lastDoneRow,
+    compactSeen: Boolean(status.compact),
+    activityAt: after,
+    turnOpenedAt: after,
+  };
+}
+
 export function reduce(prev: SessionState, signal: Signal): Step {
   const effects: Effect[] = [];
   let s = prev;
@@ -398,6 +440,7 @@ export function reduce(prev: SessionState, signal: Signal): Step {
           endEffect("result");
           s = announced({ ...ended(s), interruptPending: false }, now);
           effects.push({ kind: "announceEnd", quiet: false });
+          s = rearmOnStatus(s, now, effects, Boolean(signal.menuOpen)); // B854
           break;
         }
         case "assistant": {
@@ -414,6 +457,7 @@ export function reduce(prev: SessionState, signal: Signal): Step {
           endEffect("localCommand");
           s = announced(ended(s), now);
           effects.push({ kind: "announceEnd", quiet: false });
+          s = rearmOnStatus(s, now, effects, Boolean(signal.menuOpen)); // B854
           break;
         case "compactBoundary": {
           endEffect("compaction");
@@ -443,6 +487,7 @@ export function reduce(prev: SessionState, signal: Signal): Step {
       s = { ...s, clock: fed.clock };
       const status = !fed.ticking && isStaleStatus(raw, now, s.lastEndAt) ? null : raw;
       effects.push({ kind: "status", status });
+      s = { ...s, statusOnScreen: status && signal.armsTurn !== false ? { status, at: now } : null }; // B854
       if (status && !s.inProgress && signal.armsTurn !== false) {
         const startedAt = now - (statusElapsedMs(status.detail) ?? 0);
         s = { ...s, inProgress: true, startedAt, parserArmed: true, parserClosedTurn: null };
@@ -473,7 +518,8 @@ export function reduce(prev: SessionState, signal: Signal): Step {
         armDoneRow: s.armDoneRow,
         compacting: s.compactSeen || s.compactCard || Boolean(signal.compacting),
       });
-      if (doneRow) s = { ...s, lastDoneRow: doneRow };
+      // B854: a done row is read only with no status on screen
+      if (doneRow) s = { ...s, lastDoneRow: doneRow, statusOnScreen: null };
       if (!ends) break;
       s = { ...s, spinnerTurn: null, parserClosedTurn: null };
       if (s.inProgress) {
