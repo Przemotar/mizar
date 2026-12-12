@@ -1,0 +1,31 @@
+# surface: mcp-elicitation-form-2-1-332
+# parser: parseMcpElicitation (src/lib/pty-mcp-elicitation.ts)
+# cc-version: 2.1.332
+# captured: 2026-12-12, a live claude 2.1.332 in a 120x30 ConPTY (winpty) with a probe stdio MCP server whose tool sends elicitation/create; the screen rendered by @xterm/headless; the banner trimmed and the session name on the rule above the dialog replaced by rule characters
+# anchors: requests your input | Backspace to unset
+# expect: an MCP server's form question (elicitation, form mode) is an open question: the pane shows its rows as drawn with Show terminal and refuses sends
+---
+❯ 1Call the ask_user tool of the probe server now. Do nothing else.
+
+● Calling probe · 27s…
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  MCP server “probe” requests your input
+
+  Which colour do you like?
+
+  ❯ * Colour: ▸ not set
+
+      Note: not set
+
+    Accept    Decline
+
+  Esc to cancel · ↑/↓ to navigate · Backspace to unset · → to expand

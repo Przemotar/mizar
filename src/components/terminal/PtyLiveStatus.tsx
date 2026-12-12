@@ -30,6 +30,7 @@ import {
 import { parsePluginTui, type PluginTuiScreen } from "@/lib/pty-plugin-tui";
 import { parseFeedbackTui, withoutFeedbackRows, type FeedbackTuiScreen } from "@/lib/pty-feedback-tui";
 import { parseDialogTui, visibleDialog, type DialogTuiScreen } from "@/lib/pty-dialog-tui";
+import { parseMcpElicitation } from "@/lib/pty-mcp-elicitation";
 import { isDriving } from "@/lib/subagent-direct";
 import { parseUsageTui, usageReportLines, USAGE_SCROLLBACK_ROWS, type UsageTuiScreen } from "@/lib/pty-usage-tui";
 import { readPermissionMode, findModStatus, EMPTY_CC_STATUS } from "@/lib/cc-statusline";
@@ -646,6 +647,8 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
             parseTrustDialog(lines) ??
             // B250 B2: a new project MCP server, asked at start-up (no numbered rows).
             parseMcpServerDialog(lines) ??
+            // B850: an MCP server's own question (a form, a URL to open), asked mid-tool-call.
+            parseMcpElicitation(lines) ??
             // E1: /clear, /compact or /rewind typed in a subagent's view asks (unnumbered rows).
             parseSubagentScopeConfirm(lines) ??
             parseResumeDialog(lines) ??

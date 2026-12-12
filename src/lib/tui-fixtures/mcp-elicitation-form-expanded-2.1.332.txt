@@ -1,0 +1,36 @@
+# surface: mcp-elicitation-form-expanded-2-1-332
+# parser: parseMcpElicitation (src/lib/pty-mcp-elicitation.ts)
+# cc-version: 2.1.332
+# captured: 2026-12-12, a live claude 2.1.332 in a 120x30 ConPTY (winpty) with a probe stdio MCP server whose tool sends elicitation/create; the screen rendered by @xterm/headless; the banner trimmed and the session name on the rule above the dialog replaced by rule characters
+# anchors: requests your input | Space to select
+# expect: the same form with its choice list expanded is still the open question
+---
+❯ Call the open_page tool of the probe server now. Do nothing else.
+
+  Called probe
+
+● The probe server's open_page tool ran, but the request came back as a cancel, so no sign-in page was opened. I didn't
+  call anything else.
+
+✻ Worked for 4s · done 15:58
+
+❯ Call the ask_user tool of the probe server now. Do nothing else.
+
+● Thinking for 1s, calling probe · 24s…
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  MCP server “probe” requests your input
+
+  Which colour do you like?
+
+  ❯ * Colour: ▾
+        ❯ ◯ red
+          ◯ green
+          ◯ blue
+
+      Note: not set
+
+    Accept    Decline
+
+  Esc to cancel · ↑/↓ to navigate · Backspace to unset · Space to select

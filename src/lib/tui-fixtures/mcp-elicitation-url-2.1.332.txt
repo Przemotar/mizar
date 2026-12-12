@@ -1,0 +1,31 @@
+# surface: mcp-elicitation-url-2-1-332
+# parser: parseMcpElicitation (src/lib/pty-mcp-elicitation.ts)
+# cc-version: 2.1.332
+# captured: 2026-12-12, a live claude 2.1.332 in a 120x30 ConPTY (winpty) with a probe stdio MCP server whose tool sends elicitation/create; the screen rendered by @xterm/headless; the banner trimmed and the session name on the rule above the dialog replaced by rule characters
+# anchors: wants to open a URL | Esc to cancel · ←/→ to switch
+# expect: an MCP server asking to open a URL (elicitation, url mode) is an open question with its address in the rows
+---
+❯ Call the open_page tool of the probe server now. Do nothing else.
+
+  Calling probe · 20s…
+
+
+
+
+
+
+
+
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  MCP server “probe” wants to open a URL
+
+  Sign in to the probe service to continue.
+
+  https://example.com/sign-in
+
+  ❯ Accept    Decline
+
+  Esc to cancel · ←/→ to switch

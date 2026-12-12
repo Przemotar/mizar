@@ -53,6 +53,7 @@ import { parseUsageLimitBanner } from "./cc-usage-limit";
 import { parsePluginTui } from "./pty-plugin-tui";
 import { parseUsageTui } from "./pty-usage-tui";
 import { parseDialogTui } from "./pty-dialog-tui";
+import { parseMcpElicitation } from "./pty-mcp-elicitation";
 import { parseSessionSurvey } from "./pty-survey";
 
 // T1770 F18 (worker s846): `new URL(import.meta.url).pathname` carries a leading slash on Windows
@@ -765,6 +766,43 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
     expect(d?.title).toBe("Authenticate with example-server");
     expect(d?.options).toEqual([]);
     expect(d?.footer).toBe("Esc to go back");
+  },
+  // B850: an MCP server's own question (elicitation) is an open question: the rows as drawn, Show
+  // terminal, sends held. The generic dialog reader leaves it alone, so the menu chain reaches it.
+  "mcp-elicitation-form-2-1-332": (f) => {
+    const m = parseMcpElicitation(f.lines);
+    expect(m, "the 2.1.332 MCP form question is no longer recognised").not.toBeNull();
+    expect(m!.source).toBe("unreadable");
+    expect(m!.header.split("\n")).toEqual([
+      "MCP server “probe” requests your input",
+      "Which colour do you like?",
+      "❯ * Colour: ▸ not set",
+      "    Note: not set",
+      "  Accept    Decline",
+      "Esc to cancel · ↑/↓ to navigate · Backspace to unset · → to expand",
+    ]);
+    expect(parseDialogTui(f.lines)).toBeNull();
+    expect(parseAuqMenu(f.lines.map((l) => l.trimEnd()))).toBeNull();
+  },
+  "mcp-elicitation-form-expanded-2-1-332": (f) => {
+    const m = parseMcpElicitation(f.lines);
+    expect(m, "the expanded MCP form is no longer recognised").not.toBeNull();
+    expect(m!.header).toMatch(/◯ green/);
+    expect(parseDialogTui(f.lines)).toBeNull();
+    expect(parseAuqMenu(f.lines.map((l) => l.trimEnd()))).toBeNull();
+  },
+  "mcp-elicitation-url-2-1-332": (f) => {
+    const m = parseMcpElicitation(f.lines);
+    expect(m, "the 2.1.332 MCP open-a-URL question is no longer recognised").not.toBeNull();
+    expect(m!.header.split("\n")).toEqual([
+      "MCP server “probe” wants to open a URL",
+      "Sign in to the probe service to continue.",
+      "https://example.com/sign-in",
+      "❯ Accept    Decline",
+      "Esc to cancel · ←/→ to switch",
+    ]);
+    expect(parseDialogTui(f.lines)).toBeNull();
+    expect(parseAuqMenu(f.lines.map((l) => l.trimEnd()))).toBeNull();
   },
   "confirm-switch-model-2-1-332": (f) => {
     const m = parseAuqMenu(f.lines.map((l) => l.trimEnd()));
