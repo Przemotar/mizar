@@ -9,12 +9,15 @@
 import { STARTUP_DIALOG_SOURCES, type AuqMenu } from "@/lib/pty-auq";
 import type { RenderedMessage } from "@/lib/claude-session";
 
-const NOT_READY_HEAD = "⚠ Claude Code has not started this session after 30 s.";
+// B847: Claude Code's first-run setup (theme, sign-in, security notes) is said 3 s
+// after spawn, not 30 s, so the head names no time; a message sent meanwhile waits in the tray.
+const NOT_READY_HEAD = "⚠ Claude Code has not started this session yet.";
 
 export const NOT_READY_NOTICE =
-  `${NOT_READY_HEAD} It is most likely waiting on a start-up screen (sign-in, theme, folder trust ` +
-  "or a new MCP server in this project). If a question card shows below, answer it there; otherwise " +
-  "open Raw terminal from this pane's ⋯ menu and answer it there. If it asks you to sign in, run " +
+  `${NOT_READY_HEAD} It is waiting on a start-up screen (its first-run setup: theme, sign-in, security ` +
+  "notes; folder trust; or a new MCP server in this project). If a question card shows below, answer it " +
+  "there; otherwise open Terminal from this pane's ⋯ menu and answer it there. A message you send " +
+  "meanwhile waits and goes once the session has started. If it asks you to sign in, run " +
   "`claude auth login` in a terminal first.";
 
 /** Is this card one of Claude Code's start-up dialogs (trust, new MCP server, resume)? */

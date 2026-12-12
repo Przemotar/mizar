@@ -10,10 +10,14 @@ use crate::pty::WriteDisposition;
 /// of 17 accept runs). HOLD it - never refuse it - until the prompt is up, at most
 /// `CC_READY_WAIT_MS`, then send anyway and say so. The flag is sticky, so this only ever waits on
 /// a session's first send(s); the composer shows the wait via `cc-starting:<id>`.
+///
+/// B847: the wait ends at once when Claude Code shows its first-run setup instead (nothing answers
+/// it by itself); the refusal after it (`trust_dialog_refusal_in`) keeps the message in the tray.
 pub(super) async fn hold_until_cc_ready(
     app: &tauri::AppHandle,
     session_id: &str,
     cc_ready: &std::sync::atomic::AtomicBool,
+    backlog: &parking_lot::Mutex<Vec<u8>>,
 ) {
     use std::sync::atomic::Ordering::Relaxed;
     if cc_ready.load(Relaxed) {
@@ -23,8 +27,15 @@ pub(super) async fn hold_until_cc_ready(
     let _ = app.emit(&event, serde_json::json!({ "held": true }));
     let t0 = std::time::Instant::now();
     let limit = std::time::Duration::from_millis(crate::pty::CC_READY_WAIT_MS);
+    let mut looked = std::time::Instant::now();
     while !cc_ready.load(Relaxed) && t0.elapsed() < limit {
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        if looked.elapsed() >= std::time::Duration::from_millis(500) {
+            looked = std::time::Instant::now();
+            if first_run_in(&backlog.lock()) {
+                break;
+            }
+        }
     }
     let _ = app.emit(&event, serde_json::json!({ "held": false }));
     if cc_ready.load(Relaxed) {
@@ -36,6 +47,11 @@ pub(super) async fn hold_until_cc_ready(
         // drawn stayed in Claude Code's input box unsent while later ones went through; its input
         // takes a moment more than its first frame. Only a held send pays this.
         tokio::time::sleep(std::time::Duration::from_millis(AFTER_PROMPT_SETTLE_MS)).await;
+    } else if first_run_in(&backlog.lock()) {
+        log::warn!(
+            "write_session (session={session_id}): Claude Code shows its first-run setup after {} ms - not sent",
+            t0.elapsed().as_millis()
+        );
     } else {
         log::warn!(
             "write_session (session={session_id}): no Claude Code prompt within {} ms - sending anyway",
@@ -66,8 +82,19 @@ pub(super) async fn send_turn(session_id: &str) -> tokio::sync::OwnedMutexGuard<
 
 /// The one screen a blind CR must never land on (see `pty::trust_dialog_refusal`): a start-up
 /// confirm dialog, whose defaulted answer is "No, exit". Read off the last 8 KB of the backlog.
+/// B847: and Claude Code's first-run setup (theme, sign-in, security notes), where the text would go
+/// into the picker and its Enter choose for him.
 pub(super) fn trust_dialog_refusal_in(backlog: &[u8]) -> Option<String> {
-    crate::pty::trust_dialog_refusal(&pty_transcript::screen_text(backlog, pty_transcript::SCREEN_TAIL))
+    let screen = pty_transcript::screen_text(backlog, pty_transcript::SCREEN_TAIL);
+    crate::pty::trust_dialog_refusal(&screen).or_else(|| crate::first_run::first_run_refusal(&screen))
+}
+
+/// B847: is Claude Code's first-run setup current in this backlog?
+fn first_run_in(backlog: &[u8]) -> bool {
+    crate::first_run::first_run_screen_is_current(&pty_transcript::screen_text(
+        backlog,
+        pty_transcript::SCREEN_TAIL,
+    ))
 }
 
 /// The two pauses of a PTY submit.

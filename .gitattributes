@@ -27,6 +27,8 @@ src-tauri/tests/fixtures/pty-raw/cc-boot-fullscreen-2.1.281.bin          -text
 src/lib/tui-fixtures/auq-back-to-back.bytes                              -text
 src/lib/tui-fixtures/auq-review-screen.bytes                             -text
 src/lib/tui-fixtures/trust-dialog-short-2.1.332.bytes                  -text
+src/lib/tui-fixtures/first-run-theme-2.1.332.bytes                    -text
+src/lib/tui-fixtures/first-run-login-2.1.332.bytes                    -text
 src/lib/tui-fixtures/plugin-tui.txt                                      -text
 tests/fixtures/pty-screens/composer-ghost-2.1.272-61x17-haiku-s841-direct.raw -text
 tests/fixtures/pty-screens/composer-ghost-2.1.272-61x17-haiku-s841-tmux.raw   -text

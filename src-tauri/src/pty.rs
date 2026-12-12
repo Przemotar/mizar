@@ -433,7 +433,7 @@ pub(crate) fn trust_dialog_refusal(screen: &str) -> Option<String> {
 /// B250 B1: 2.1.303 can draw its footer as `⏸ manual mode on · ← 3 agents` with no shortcuts hint
 /// (MEASURED, QA run C28 / C29): every send was refused for good after an answered trust dialog. The
 /// mode word and the effort switch above the input row are prompt-only rows too.
-const COMPOSER_FOOTER_MARKERS: [&str; 10] = [
+pub(crate) const COMPOSER_FOOTER_MARKERS: [&str; 10] = [
     "bypasspermissions",
     "forshortcuts",
     "shift+tabtocycle",

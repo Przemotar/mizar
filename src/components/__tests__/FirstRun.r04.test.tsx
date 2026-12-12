@@ -10,7 +10,7 @@ import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/re
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...a: unknown[]) => invoke(...a) }));
 
-import { AuthOnboardingModal, LOGIN_COMMAND } from "@/components/onboarding/AuthOnboardingModal";
+import { AuthOnboardingModal, AUTH_RECHECK_MS, LOGIN_COMMAND } from "@/components/onboarding/AuthOnboardingModal";
 import { handleSystemEvent } from "@/components/stream-view/handle-system-event";
 import type { StreamEventContext } from "@/components/stream-view/event-context";
 
@@ -49,13 +49,76 @@ describe("R04 - the sign-in gate", () => {
 });
 
 describe("R04 - the 30 s not-ready warning is said in the pane", () => {
-  it("renders a notice that names the Raw terminal and the sign-in command", () => {
+  it("renders a notice that names the pane's Terminal, the first-run setup and the sign-in command (B847)", () => {
     const appendSystemMsg = vi.fn();
     const ctx = { tab: { tabId: "t", session: { session_id: "s" } }, sessionId: "s", appendSystemMsg } as unknown as StreamEventContext;
     handleSystemEvent(ctx, { type: "system", subtype: "not_ready_warning" } as never);
     expect(appendSystemMsg).toHaveBeenCalledTimes(1);
     const text = String(appendSystemMsg.mock.calls[0]![0]);
-    expect(text).toContain("Raw terminal");
+    expect(text).toContain("open Terminal from this pane's ⋯ menu");
+    expect(text).toContain("first-run setup");
+    expect(text).toContain("waits and goes once the session has started");
     expect(text).toContain("claude auth login");
+  });
+});
+
+// B848: Sign in first - Mizar runs Claude Code's own sign-in (`account_sign_in`);
+// the terminal command stays as the fallback, and the window asks again by itself.
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
+
+describe("B848 - Sign in in the first-launch window", () => {
+  it("Sign in runs Claude Code's sign-in and lets the user in when it succeeds", async () => {
+    let finish: (v: unknown) => void = () => {};
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === "auth_check") return Promise.resolve({ authenticated: false, error: "Claude Code is installed but not signed in." });
+      if (cmd === "account_sign_in") return new Promise((r) => (finish = r));
+      return Promise.resolve(true);
+    });
+    const done = vi.fn();
+    render(<AuthOnboardingModal onAuthenticated={done} />);
+    fireEvent.click(await screen.findByTestId("auth-sign-in"));
+    expect(await screen.findByTestId("auth-signing")).toBeTruthy();
+    expect(screen.getByTestId("auth-sign-in-cancel")).toBeTruthy();
+    // the fallback stays on screen
+    expect(screen.getByTestId("auth-login-command").textContent).toBe(LOGIN_COMMAND);
+    invoke.mockImplementation((cmd: string) =>
+      cmd === "auth_check" ? Promise.resolve({ authenticated: true }) : Promise.resolve(true),
+    );
+    finish({ plan: "max" });
+    await waitFor(() => expect(done).toHaveBeenCalled());
+  });
+
+  it("a failed sign-in says why and offers Sign in again; Cancel says nothing red", async () => {
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === "auth_check") return Promise.resolve({ authenticated: false });
+      if (cmd === "account_sign_in") return Promise.reject("Claude Code's sign-in did not succeed (exit 1).");
+      return Promise.resolve(true);
+    });
+    render(<AuthOnboardingModal onAuthenticated={vi.fn()} />);
+    fireEvent.click(await screen.findByTestId("auth-sign-in"));
+    expect((await screen.findByTestId("auth-sign-in-error")).textContent).toMatch(/did not succeed/);
+    expect(screen.getByTestId("auth-sign-in")).toBeTruthy();
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === "auth_check") return Promise.resolve({ authenticated: false });
+      if (cmd === "account_sign_in") return Promise.reject("Sign-in cancelled; the account is unchanged.");
+      return Promise.resolve(true);
+    });
+    fireEvent.click(screen.getByTestId("auth-sign-in"));
+    await waitFor(() => expect(screen.queryByTestId("auth-sign-in-error")).toBeNull());
+  });
+
+  it("asks Claude Code again every few seconds: a sign-in done in a terminal lets the user in", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      invoke.mockResolvedValue({ authenticated: false });
+      const done = vi.fn();
+      render(<AuthOnboardingModal onAuthenticated={done} />);
+      await screen.findByTestId("auth-sign-in");
+      invoke.mockResolvedValue({ authenticated: true });
+      await vi.advanceTimersByTimeAsync(AUTH_RECHECK_MS + 50);
+      await waitFor(() => expect(done).toHaveBeenCalled());
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

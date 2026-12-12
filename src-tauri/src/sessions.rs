@@ -833,7 +833,8 @@ pub async fn write_session(
             };
             if !protocol {
                 write::lost_before_write(&app, &handle, &session_id)?;
-                hold_until_cc_ready(&app, &session_id, &cc_ready).await;
+                let backlog = handle.lock().out_backlog.clone();
+                hold_until_cc_ready(&app, &session_id, &cc_ready, &backlog).await;
             }
             let (bracketed, markers_reach_child, spawned_at, query_ledger) = {
                 let h = handle.lock();

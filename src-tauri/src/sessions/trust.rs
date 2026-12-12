@@ -126,6 +126,11 @@ pub(super) fn spawn_trust_watchdog(
 /// the last 8 KB of a quiet session's raw output, so a pane idle at its prompt for 30 s got the
 /// warning; once Claude Code has drawn its prompt (`prompt_drawn`, the reader's CcReadyScan) the
 /// dialog is behind it, whatever the backlog still holds.
+///
+/// B847: a Claude Code that never finished its first-run setup (theme, sign-in,
+/// security notes) sat on it with no word in the pane, and the first message went into the theme
+/// picker. Those screens are due too, and sooner ([`FIRST_RUN_NOTICE_SECS`]): nothing answers them
+/// by itself (the trust dialog has its auto-answer and gets its 30 s).
 pub(crate) fn not_ready_warning_due(
     elapsed_secs: u64,
     resuming: bool,
@@ -133,12 +138,16 @@ pub(crate) fn not_ready_warning_due(
     prompt_drawn: bool,
     screen_tail: &[u8],
 ) -> bool {
-    if resuming || transcript_exists || prompt_drawn || elapsed_secs < 30 {
+    if resuming || transcript_exists || prompt_drawn || elapsed_secs < FIRST_RUN_NOTICE_SECS {
         return false;
     }
     let text = pty_transcript::screen_text(screen_tail, pty_transcript::SCREEN_TAIL);
-    pty_transcript::looks_like_trust_prompt(&text)
+    crate::first_run::first_run_screen_is_current(&text)
+        || (elapsed_secs >= 30 && pty_transcript::looks_like_trust_prompt(&text))
 }
+
+/// B847: how soon after spawn a first-run setup screen on the pane's terminal is said in the pane.
+pub(crate) const FIRST_RUN_NOTICE_SECS: u64 = 3;
 
 /// T1822 B2 row 4 (s849): the "parked on a first-run dialog" warning fired 14 times in one audit
 /// run for panes that sat at an empty composer - Claude Code writes the transcript only on the
@@ -176,6 +185,25 @@ mod not_ready_warning_tests {
         assert!(!not_ready_warning_due(45, false, true, false, TRUST.as_bytes()));
         // B360: an answered dialog still in the backlog of a session at its prompt
         assert!(!not_ready_warning_due(45, false, false, true, TRUST.as_bytes()));
+    }
+
+    /// B847: Claude Code 2.1.332's first-run theme picker and login method, captured from a fresh
+    /// config folder (120x30 ConPTY), are due at once (3 s), not after 30 s; never once the prompt
+    /// was drawn.
+    #[test]
+    fn b847_the_first_run_screens_are_due_after_3_s() {
+        for raw in [
+            &include_bytes!("../../../src/lib/tui-fixtures/first-run-theme-2.1.332.bytes")[..],
+            &include_bytes!("../../../src/lib/tui-fixtures/first-run-login-2.1.332.bytes")[..],
+        ] {
+            assert!(!not_ready_warning_due(2, false, false, false, raw));
+            assert!(not_ready_warning_due(3, false, false, false, raw));
+            assert!(not_ready_warning_due(45, false, false, false, raw));
+            assert!(!not_ready_warning_due(45, false, false, true, raw));
+            assert!(!not_ready_warning_due(45, true, false, false, raw));
+        }
+        // the trust dialog keeps its 30 s
+        assert!(!not_ready_warning_due(10, false, false, false, TRUST.as_bytes()));
     }
 }
 

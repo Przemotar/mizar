@@ -622,10 +622,11 @@ pub(super) fn spawn_transcript_tail(t: TranscriptTail) -> tokio::task::JoinHandl
             }
             // s703: no transcript 30s after spawn AND the screen shows the first-run dialog -> say so
             // ONCE, in the log and to the frontend. T1822: no transcript alone is normal (written on
-            // the first message); the screen is read at most once a second.
+            // the first message); the screen is read at most once a second. B847: a first-run setup
+            // screen (theme, sign-in, security notes) is said after 3 s.
             if !warned_not_ready
                 && last_not_ready_check.elapsed().as_secs() >= 1
-                && spawned_at_probe.elapsed().as_secs() >= 30
+                && spawned_at_probe.elapsed().as_secs() >= FIRST_RUN_NOTICE_SECS
                 && {
                     last_not_ready_check = std::time::Instant::now();
                     let screen = backlog_tail.lock();
@@ -640,9 +641,9 @@ pub(super) fn spawn_transcript_tail(t: TranscriptTail) -> tokio::task::JoinHandl
             {
                 warned_not_ready = true;
                 log::warn!(
-                    "session {emit_uuid}: no transcript 30s after spawn — the TUI is most likely \
-                     parked on a first-run dialog (folder trust / onboarding) in its own window; \
-                     it is NOT processing anything yet (readiness = the .jsonl appears)"
+                    "session {emit_uuid}: Claude Code is parked on a start-up screen (first-run \
+                     setup / folder trust) {} s after spawn; it is NOT processing anything yet",
+                    spawned_at_probe.elapsed().as_secs()
                 );
                 let _ = app_emit.emit(
                     &event_name,
@@ -652,7 +653,7 @@ pub(super) fn spawn_transcript_tail(t: TranscriptTail) -> tokio::task::JoinHandl
                             "type": "system",
                             "subtype": "not_ready_warning",
                             "session_id": emit_uuid,
-                            "message": "No transcript 30s after spawn — the session window is likely waiting on a first-run dialog (folder trust). Click it there; nothing is running yet.",
+                            "message": "Claude Code has not started this session: it is waiting on a start-up screen (first-run setup or folder trust). Answer it in the session's terminal; nothing is running yet.",
                         }).to_string(),
                     }),
                 );

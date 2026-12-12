@@ -7,9 +7,17 @@
 // signed in gets the one step that works: run `claude auth login` in a terminal, then check again.
 // "Continue anyway" stays for setups the status cannot see (an API key in the environment, a cloud
 // provider), so the gate never locks anyone out.
+//
+// B848 (before 0.2): a stranger was sent to a terminal command first, though Mizar
+// can run Claude Code's own sign-in itself (`account_sign_in`, B206: `claude auth login --claudeai`,
+// the browser opens). Sign in is the first step now; the command stays as the fallback (a Console
+// account, a machine where the browser cannot open), and the window asks Claude Code again every few
+// seconds, so a sign-in finished anywhere lets the user in without a click.
 
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listenEvent } from "@/lib/tauri";
+import { pollWhileVisible } from "@/lib/visible-poll";
 import { useClaudeInstallStore, useClaudeMissing } from "@/stores/claudeInstallStore";
 import { Z } from "@/lib/z-layers";
 import { useCopied } from "@/lib/use-copied";
@@ -26,6 +34,9 @@ interface Props {
 }
 
 type AuthStage = "checking" | "needs-login" | "authenticated" | "error";
+
+/** B848: how often the window asks Claude Code again while it waits for a sign-in. */
+export const AUTH_RECHECK_MS = 4000;
 
 export const LOGIN_COMMAND = "claude auth login";
 /** What the backend says when `claude auth status` reports no sign-in (auth.rs). */
@@ -64,6 +75,49 @@ export function AuthOnboardingModal({ onAuthenticated }: Props) {
     if (probing || missing) return;
     void check();
   }, [check, probing, missing]);
+
+  // B848: the sign-in Mizar runs itself; `url` is the page's address for when the browser did not open.
+  const [signing, setSigning] = useState<{ url: string | null } | null>(null);
+  const [signInError, setSignInError] = useState<string | null>(null);
+  const linkCopied = useCopied();
+
+  // B848: a sign-in finished anywhere (the browser, a terminal) lets the user in without a click.
+  useEffect(() => {
+    if (stage !== "needs-login") return;
+    let first = true;
+    return pollWhileVisible(() => {
+      if (first) first = false; // the check that showed this window just ran
+      else void check();
+    }, AUTH_RECHECK_MS);
+  }, [stage, check]);
+
+  useEffect(() => {
+    if (!signing) return;
+    return listenEvent<string>("account-sign-in-url", (url) => setSigning((p) => (p ? { url } : p)));
+  }, [signing != null]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const signIn = async () => {
+    setSignInError(null);
+    setSigning({ url: null });
+    try {
+      await invoke("account_sign_in");
+      setSigning(null);
+      await check();
+    } catch (e) {
+      setSigning(null);
+      // his own Cancel needs no red line
+      if (!/^Sign-in cancelled/.test(String(e))) setSignInError(String(e));
+    }
+  };
+  const cancelSignIn = () => void invoke("account_sign_in_cancel").catch(() => {});
+  const copyLink = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      linkCopied.flash();
+    } catch {
+      /* nothing to fall back to: the terminal command is on screen */
+    }
+  };
 
   const recheck = async () => {
     setRechecking(true);
@@ -105,7 +159,34 @@ export function AuthOnboardingModal({ onAuthenticated }: Props) {
               </h2>
             </div>
             <p className="lc-dialog-text">
-              {PRODUCT} runs your installed Claude Code, and it is not signed in yet. Sign in once in a terminal:
+              {PRODUCT} runs your installed Claude Code, and it is not signed in yet. Sign in once with your Claude
+              account; the page opens in your browser.
+            </p>
+            {signing ? (
+              <div className="lc-dialog-row" data-testid="auth-signing" role="status">
+                <span className="lc-dialog-hint" style={{ margin: 0 }}>
+                  Finish signing in in your browser…
+                </span>
+                {signing.url && (
+                  <button type="button" className="btn-ghost" data-testid="auth-sign-in-copy" onClick={() => void copyLink(signing.url!)}>
+                    <CopySwap copied={linkCopied.copied} swapClass={linkCopied.swapClass} idle="Browser did not open? Copy the link" />
+                  </button>
+                )}
+              </div>
+            ) : null}
+            {signInError && (
+              <p data-testid="auth-sign-in-error" className="lc-dialog-error" role="alert" style={{ fontSize: 13 }}>
+                {signInError}
+              </p>
+            )}
+            {/* the body already says "not signed in"; only another reason is worth a line */}
+            {error && error !== NOT_SIGNED_IN && (
+              <p data-testid="auth-gate-reason" className="lc-dialog-hint">
+                {error}
+              </p>
+            )}
+            <p className="lc-dialog-hint" style={{ marginBottom: 4 }}>
+              Or in a terminal (a Console account, or no browser here):
             </p>
             <div className="lc-dialog-row is-nowrap">
               <code data-testid="auth-login-command" className="lc-dialog-well is-line">
@@ -115,13 +196,7 @@ export function AuthOnboardingModal({ onAuthenticated }: Props) {
                 <CopySwap copied={copied.copied} swapClass={copied.swapClass} />
               </button>
             </div>
-            <p className="lc-dialog-hint">Follow its steps in the browser, then come back here.</p>
-            {/* the body already says "not signed in"; only another reason is worth a line */}
-            {error && error !== NOT_SIGNED_IN && (
-              <p data-testid="auth-gate-reason" className="lc-dialog-hint">
-                {error}
-              </p>
-            )}
+            <p className="lc-dialog-hint">This window closes by itself once Claude Code is signed in.</p>
             <div className="lc-dialog-actions">
               <button
                 type="button"
@@ -129,6 +204,7 @@ export function AuthOnboardingModal({ onAuthenticated }: Props) {
                 data-testid="auth-continue"
                 title="For an API key or a cloud provider Claude Code is already set up for"
                 onClick={() => {
+                  if (signing) cancelSignIn();
                   setStage("authenticated");
                   onAuthenticated();
                 }}
@@ -137,13 +213,22 @@ export function AuthOnboardingModal({ onAuthenticated }: Props) {
               </button>
               <button
                 type="button"
-                className="btn-primary"
+                className="btn-ghost"
                 data-testid="auth-recheck"
                 disabled={rechecking}
                 onClick={() => void recheck()}
               >
-                {rechecking ? "Checking…" : "I signed in - check again"}
+                {rechecking ? "Checking…" : "Check again"}
               </button>
+              {signing ? (
+                <button type="button" className="btn-ghost" data-testid="auth-sign-in-cancel" onClick={cancelSignIn}>
+                  Cancel sign-in
+                </button>
+              ) : (
+                <button type="button" className="btn-primary" data-testid="auth-sign-in" onClick={() => void signIn()}>
+                  Sign in
+                </button>
+              )}
             </div>
           </>
         )}

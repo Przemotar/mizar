@@ -68,6 +68,7 @@ mod diagnostics;
 mod drop_paths; // R19: paths of files dropped from Explorer, through WebView2 (Windows)
 mod file_prune; // B696: pasted images and mod logs a week old are dropped.
 mod files;
+mod first_run;
 mod flight_recorder; // B642: a capped rolling file of what the app did (dev + his build:exe copy).
 mod hooks;
 mod identifier_migration; // B279: the old identifier's folders are copied to the new one at start-up.

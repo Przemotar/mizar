@@ -464,6 +464,20 @@ await step("61-r04-sign-in-gate-dark", {
     const cmd = (await p.locator("[data-testid='auth-login-command']").first().innerText()).trim();
     if (cmd !== "claude auth login") throw new Error(`the gate shows "${cmd}", not the sign-in command`);
     await mustSee(p, "[data-testid='auth-recheck']", "the re-check button");
+    // B848: Mizar's own Sign in is the first step, the command the fallback
+    await mustSee(p, "[data-testid='auth-sign-in']", "the Sign in button");
+  },
+});
+
+// B848: after Sign in - the browser wait, its Cancel, the command still there.
+await step("61b-b848-sign-in-waiting-dark", {
+  extraInit: `window.__mockAuth = { authenticated: false, error: "Claude Code is installed but not signed in." };`,
+  drive: async (p) => {
+    await mustSee(p, "[data-testid='auth-sign-in']", "the Sign in button");
+    await p.locator("[data-testid='auth-sign-in']").click();
+    await mustSee(p, "[data-testid='auth-signing']", "the browser wait");
+    await mustSee(p, "[data-testid='auth-sign-in-cancel']", "the sign-in's Cancel");
+    await mustSee(p, "[data-testid='auth-login-command']", "the terminal command");
   },
 });
 
