@@ -18,6 +18,16 @@ names the parser / component it exercises and the backlog items or fixtures wher
   `within_s`). Three step kinds were added because some surfaces are Coorbit's own: `type` (type without
   Enter), `attach` (paste a file into Coorbit's composer before the next send), `ui` (an action in
   Coorbit itself, e.g. open the resume list or remove a queued message).
+- B855: a `wait_for` matches only what comes after the case's latest message (a slash command
+  anchors on the message before it), with every message the case sent taken out - neither its own
+  words nor an earlier turn's done line meet it. In `eval` / `expect_eval` scripts and in `click`,
+  `fill` and `sample` selectors, `$PANE` is the case's own pane (beside `$SID` and `$DIR`); read it,
+  never `document`'s first match, which may be another pane's. `fresh_folder: true` runs the case in
+  a folder under `--fresh-root` (else the OS temp dir) and fails it up front when a folder Claude
+  Code trusts covers it (a trusted drive root covers the temp dir: pass `--fresh-root` on another
+  drive); `leave_trust: true` leaves the trust question to the launcher, and such a case fails
+  unless the question was seen (in the pane or on Claude Code's screen). A case fails, too, when no
+  pane of its own came or the grid could not be read: it never borrows an older pane.
 - Judge Coorbit, not Claude Code: the pane header / state signal, the card, the transcript rows,
   the sidebar row, the composer. Keep the raw terminal open beside it to compare.
 

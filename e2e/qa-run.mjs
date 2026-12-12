@@ -8,7 +8,13 @@
 // through CDP into the audit instance's webview, whose window opens off screen.
 //
 //   node e2e/qa-run.mjs --catalog docs/qa/b250/CATALOG.json --out <dir> [--only C01,C02]
-//                       [--port 1446] [--cdp 9333] [--keep] [--budget-usd 5]
+//                       [--port 1446] [--cdp 9333] [--keep] [--budget-usd 5] [--fresh-root <dir>]
+//
+// B855: a case drives and reads only its OWN pane (found by its tab id; `$PANE` in a catalogue
+// script or selector), clicks its sidebar row again only when no pane of it came, and closes every
+// pane it opened. A `wait_for` matches only what follows the case's latest message, the messages it
+// sent taken out. A `fresh_folder` case runs in a folder under --fresh-root (else the OS temp dir)
+// that no trusted parent covers; `leave_trust` keeps the runner's hand off the trust question.
 //
 // For each case: a throwaway project folder (its `setup` files), one agent per case in the audit
 // instance's own agents-config.yaml (model haiku), a session opened from its sidebar row, the steps
@@ -39,11 +45,30 @@
 // the audit instance's agent registry is put back as it was.
 
 import { asideFor, isJsonEncodedRegistry, previousRegistry } from "./qa-registry.mjs";
+import {
+  LAST_PANE_SELECTOR,
+  fillCaseScript,
+  fillPaneSelector,
+  freshLeaf,
+  freshRemovable,
+  newPaneIds,
+  nextPaneToClose,
+  paneIdsFromQuery,
+  paneSelector,
+  queryInPage,
+  sampleVerdict,
+  screenBody,
+  shouldClickRow,
+  TRUST_QUESTION_RE,
+  trustedAncestor,
+  trustVerdict,
+  waitHit,
+} from "./qa-case-pane.mjs";
 import { chromium } from "playwright-core";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, appendFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync, appendFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import path, { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   AUDIT_IDENTIFIER,
@@ -176,8 +201,52 @@ function warmup(c) {
   const n = /three/.test(s) ? 3 : /two or three|two/.test(s) ? 2 : 1;
   return Array.from({ length: n }, (_, i) => ({ send: `Warm-up ${i + 1}: reply with the single word ok${i + 1}.` }));
 }
+// B855: a `fresh_folder` case (the trust question) gets a folder outside any tree Claude Code trusts:
+// under --fresh-root, else the OS temp dir; a folder a trusted parent covers fails the case up front
+// (no session spent) - on a machine with a trusted drive root pass --fresh-root on another drive.
+// The folder is created first and then named by its REAL path (macOS: /var/folders is
+// /private/var/folders to Claude Code; Windows: an 8.3 short TEMP like USERNA~1 is expanded), so the trust
+// check, the registry, the transcript folder and the clean-up all use the path Claude Code records.
+const CLAUDE_JSON = join(process.env.CLAUDE_CONFIG_DIR ?? homedir(), ".claude.json");
+const FRESH = new Map(); // case id -> its folder
+const FRESH_REFUSED = new Map(); // case id -> why it cannot run
+const FRESH_CREATED = new Set(); // the folders this run made itself: the only ones it removes
+let FRESH_ROOT = null; // the real path of the root they sit in
+for (const c of cases.filter((x) => x.fresh_folder)) {
+  try {
+    const leaf = freshLeaf(process.pid, c.id);
+    const root = resolve(ARGS.freshRoot ?? tmpdir());
+    mkdirSync(root, { recursive: true });
+    FRESH_ROOT ??= realpathSync.native(root);
+    mkdirSync(join(FRESH_ROOT, leaf)); // not recursive: a folder already there is not this run's
+    const dir = realpathSync.native(join(FRESH_ROOT, leaf));
+    FRESH_CREATED.add(dir);
+    FRESH.set(c.id, dir);
+    let cfg = null;
+    try {
+      cfg = JSON.parse(readFileSync(CLAUDE_JSON, "utf8"));
+    } catch {
+      /* no config yet: nothing is trusted */
+    }
+    const covered = trustedAncestor(dir, cfg);
+    if (covered) FRESH_REFUSED.set(c.id, `fresh_folder: ${dir} is inside ${covered}, which Claude Code already trusts (${CLAUDE_JSON}) - no trust question would come; pass --fresh-root <a folder outside it>`);
+  } catch (e) {
+    FRESH_REFUSED.set(c.id, `fresh_folder: could not make the case's folder: ${e?.message ?? e}`);
+  }
+}
+/** Removes the fresh folders - only ones this run created, directly under the root, named as its own. */
+function removeFreshFolders() {
+  for (const dir of FRESH_CREATED) {
+    if (freshRemovable(dir, { root: FRESH_ROOT, pid: process.pid, created: FRESH_CREATED, path })) {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 1000 });
+    } else console.log(`qa-run: left ${dir} in place (not provably this run's fresh folder)`);
+  }
+}
+/** The case's project folder: its own fresh one, else under this run's scratch. */
+const caseDir = (c) => FRESH.get(c.id) ?? join(SCRATCH, c.id);
 for (const c of cases) {
-  const dir = join(SCRATCH, c.id);
+  if (FRESH_REFUSED.has(c.id)) continue;
+  const dir = caseDir(c);
   mkdirSync(dir, { recursive: true });
   for (const f of setupFiles(c)) {
     mkdirSync(dirname(join(dir, f.path)), { recursive: true });
@@ -225,7 +294,10 @@ process.on("exit", () => {
   if (REGISTRY_WAS === false) rmSync(join(CONFIG_DIR, "agents-config.yaml"), { force: true });
   else if (REGISTRY_WAS !== null) writeFileSync(REGISTRY, REGISTRY_WAS);
   // --dry opens no session, so its throwaway folders hold nothing: gone on an early exit too
-  if (DRY && !flag("keep")) rmSync(SCRATCH, { recursive: true, force: true });
+  if (DRY && !flag("keep")) {
+    rmSync(SCRATCH, { recursive: true, force: true });
+    removeFreshFolders();
+  }
 });
 writeFileSync(
   join(CONFIG_DIR, "agents-config.yaml"),
@@ -234,7 +306,7 @@ writeFileSync(
     ...cases.flatMap((c) => [
       `  - id: ${agentId(c)}`,
       `    label: ${c.id}`,
-      `    working_dir: ${join(SCRATCH, c.id)}`,
+      `    working_dir: ${caseDir(c)}`,
       "    locked: false",
       "    default_model: haiku",
       `    default_permission: "${c.permission ?? "on"}"`,
@@ -439,10 +511,51 @@ const newestCapture = () => {
 
 /** The session of the case running now (its capture is asked for by id). */
 let caseSid = null;
+/** B855: the case's own pane - by its tab id where the driver reads attributes (CDP); null = the
+ *  grid's last pane (the macOS UI channel, which answers no attributes). Every read and click of a
+ *  case goes through it: with a leftover pane in the grid, "the last pane" or `document`'s first
+ *  composer was another case's (12.12: C49 read a leftover pane's composer). */
+let casePaneSel = null;
+const casePane = () => (casePaneSel ? page.locator(casePaneSel).first() : page.locator(".lc-grid > .lc-pane").last());
+const paneCss = () => casePaneSel ?? LAST_PANE_SELECTOR;
+/** The grid's panes in order: tab ids (CDP), or `#1..#n` by count where only a count is readable;
+ *  null when the grid could not be read (unknown - never "no panes"). */
+async function gridPaneIds() {
+  if (typeof page.evaluate === "function") {
+    return page.evaluate(() => [...document.querySelectorAll(".lc-grid > .lc-pane")].map((e) => e.getAttribute("data-pane-tab") ?? "")).catch(() => null);
+  }
+  return paneIdsFromQuery(await page.drv?.query(".lc-grid > .lc-pane").catch(() => null));
+}
+/** Closes every pane that was not in the grid before the case (its sessions END); returns how many
+ *  could not be closed, -1 when the grid could not be read. A pane whose close did nothing is not
+ *  tried again; the others still are. */
+async function closeCasePanes(before) {
+  const tried = new Set();
+  for (let round = 0; round < 8; round++) {
+    const mine = newPaneIds(before, await gridPaneIds());
+    if (mine === null) return -1;
+    const id = nextPaneToClose(mine, tried);
+    if (id === null) return mine.length;
+    tried.add(id);
+    const pane = id.startsWith("#") ? page.locator(".lc-grid > .lc-pane").last() : page.locator(paneSelector(id)).first();
+    await pane.locator("button[aria-label='Close session']").click({ timeout: 2000 }).catch(() => {});
+    await sleep(800);
+    // B518: closing a pane asks End / Keep running in background; a case's session ENDS (a kept one
+    // would block the next spawn behind the dialog and outlive the run in Claude Code's background).
+    await page
+      .locator("[data-testid=confirm-choice-end], [data-testid=confirm-confirm]")
+      .first()
+      .click({ timeout: 2000 })
+      .catch(() => {});
+    await sleep(1200);
+  }
+  const left = newPaneIds(before, await gridPaneIds());
+  return left === null ? -1 : left.length;
+}
 
 /** Claude Code's own screen through the app's capture (Ctrl+Shift+B aimed at the case's pane). */
 async function ccScreen() {
-  const pane = page.locator(".lc-grid > .lc-pane").last();
+  const pane = casePane();
   const before = newestCapture();
   if (caseSid && typeof page.evaluate === "function") {
     // B493 review: the capture is asked for directly, for the case's session, with no `fromKey` -
@@ -471,7 +584,7 @@ async function ccScreen() {
 }
 
 async function record(c, dir, tag) {
-  const pane = page.locator(".lc-grid > .lc-pane").last();
+  const pane = casePane();
   await pane.screenshot({ path: join(dir, `${tag}.png`) }).catch((e) => log(`  shot ${tag}: ${e.message}`));
   await page.screenshot({ path: join(dir, `${tag}-window.png`) }).catch(() => {});
   const text = await pane.innerText().catch(() => "");
@@ -534,35 +647,84 @@ for (const c of cases) {
     log(`  twin: ${wantIsolated ? "isolated" : "with the owner's settings"} for ${c.id}: ${await restartTwin(wantIsolated).catch((e) => `FAILED ${e.message}`)}`);
     await sleep(4000);
   }
+  if (FRESH_REFUSED.has(c.id)) {
+    res.error = FRESH_REFUSED.get(c.id);
+    log(`  ${c.id}: ${res.error}`);
+    results.push(res);
+    writeFileSync(join(OUT, "results.json"), JSON.stringify(results, null, 2));
+    continue;
+  }
+  casePaneSel = null;
+  caseSid = null;
+  // B855 review: an unread grid is unknown, not empty (else every leftover pane counts as the case's)
+  let panesBefore = null;
+  for (let i = 0; i < 5 && panesBefore === null; i++) {
+    panesBefore = await gridPaneIds();
+    if (panesBefore === null) await sleep(1000);
+  }
+  if (panesBefore?.length) log(`  ${c.id}: ${panesBefore.length} pane(s) already in the grid before the case`);
+  /** The texts this case sent, in order (B855: a wait_for never matches them). */
+  const sent = [];
+  /** A `type` step's text, sent when an Enter key step submits it. */
+  let typed = null;
+  /** The trust question seen in the pane or on Claude Code's screen (a `leave_trust` case needs it). */
+  let trustSeen = false;
   try {
+    if (panesBefore === null) throw new Error("the grid could not be read before the case - its own pane could not be told apart");
     const sel = `[data-agent-id="${agentId(c)}"]`;
     const list = async () => { const r = await orch("sessions"); return Array.isArray(r) ? r : []; };
     const before = new Set((await list()).map((s) => s.session_id));
     let sid = null;
-    for (let i = 0; i < 45 && !sid; i++) {
-      // a background start takes 4-7 s on 2.1.332: a click every 5 s opened a second pane (and the case
-      // drove one pane while it followed the other); one click, and another only after 20 s
-      if (i % 20 === 0) await page.locator(sel).first().click({ timeout: 2000 }).catch(() => {});
+    let mine = [];
+    let lastClick = null;
+    let clicks = 0;
+    // a background start takes 4-7 s on 2.1.332, and the orchestrator lists the session later still:
+    // B855 (12.12, C30 / C35: a second click 20 s on opened a second session, the case typed into the
+    // one still starting) - the row is clicked again only when no pane of the case has come at all
+    // (an unread grid, null, is no reason to click); the session gets 45 s, its pane 60 s
+    for (const t0 = Date.now(); Date.now() - t0 < (sid ? 60000 : 45000) && !(sid && mine?.length); ) {
+      mine = newPaneIds(panesBefore, await gridPaneIds());
+      if (!sid && shouldClickRow({ sinceClickMs: lastClick === null ? null : Date.now() - lastClick, newPanes: mine === null ? null : mine.length })) {
+        await page.locator(sel).first().click({ timeout: 2000 }).catch(() => {});
+        lastClick = Date.now();
+        clicks++;
+      }
       await sleep(1000);
-      const now = await list();
-      sid = now.map((s) => s.session_id).find((s) => !before.has(s)) ?? null;
+      if (!sid) sid = (await list()).map((s) => s.session_id).find((s) => !before.has(s)) ?? null;
     }
-    if (!sid) throw new Error("no session spawned in 45 s");
+    mine = newPaneIds(panesBefore, await gridPaneIds());
+    if (clicks > 1) res.steps.push(`spawn: the row clicked ${clicks} times (no pane came after the first)`);
+    if (mine?.length > 1) res.steps.push(`spawn: ${mine.length} panes opened for this case - driving the first`);
+    if (!sid) throw new Error(`no session spawned in 45 s (${mine === null ? "grid unread" : `${mine.length} new pane(s)`})`);
     res.sid = sid;
     caseSid = sid;
+    // B855 review: no pane of its own = no case; the grid's last pane would be an older case's (C49)
+    if (mine === null) throw new Error("the grid could not be read after the spawn - the case's pane is unknown");
+    if (!mine.length) throw new Error(`session ${sid.slice(0, 8)} spawned but no pane of its own came (${panesBefore.length} pane(s) before the case)`);
+    if (!mine[0].startsWith("#")) casePaneSel = paneSelector(mine[0]);
     // past Claude Code's start-up: a trust question is answered by the case or by the first option
-    let composer = page.locator(".lc-grid > .lc-pane").last().locator("[data-testid=composer]").first();
+    let composer = casePane().locator("[data-testid=composer]").first();
     // Claude Code draws its trust question a few seconds AFTER the composer shows (measured in the
     // pilot): ready = the composer visible and no trust card for 6 quiet seconds
     let trusted = false;
     let quiet = 0;
     for (let i = 0; i < 90 && quiet < 6; i++) {
-      const card = page.locator("[data-testid=pty-auq-card]").last();
+      const card = page.locator(`${paneCss()} [data-testid=pty-auq-card]`).last();
       const cardText = (await card.isVisible().catch(() => false)) ? await card.innerText().catch(() => "") : "";
-      if (/trust this folder/i.test(cardText)) {
+      // a `leave_trust` case looks at Claude Code's own screen too: the launcher may answer before a card draws
+      if (c.leave_trust && !trustSeen && !TRUST_QUESTION_RE.test(cardText) && TRUST_QUESTION_RE.test(await ccScreen())) {
+        trustSeen = true;
+        res.steps.push("trust question seen on Claude Code's screen; left to the launcher (leave_trust)");
+      }
+      if (TRUST_QUESTION_RE.test(cardText)) {
         quiet = 0;
-        if (c.area === "session" && /trust/i.test(c.title)) break; // the trust case answers it itself
+        trustSeen = true;
         if (!trusted) await record(c, dir, "trust");
+        // B855: a `leave_trust` case (C41) leaves the question to the launcher's own responder
+        if (c.leave_trust) {
+          res.steps.push("trust question seen; left to the launcher (leave_trust)");
+          break;
+        }
         trusted = true;
         await card.getByText(/I trust this folder/).first().click().catch(() => {});
       } else if (await composer.isVisible().catch(() => false)) {
@@ -571,6 +733,12 @@ for (const c of cases) {
         quiet = 0;
       }
       await sleep(1000);
+    }
+    // B855 review: a fresh_folder + leave_trust case that never saw the question tested nothing
+    const trustBad = trustVerdict(c, trustSeen);
+    if (trustBad) {
+      res.steps.push(trustBad);
+      res.error ??= trustBad;
     }
     await record(c, dir, "00-ready");
     let n = 0;
@@ -581,24 +749,27 @@ for (const c of cases) {
         await composer.click({ timeout: 5000 }).catch(() => {});
         await composer.fill(s.send);
         await page.keyboard.press("Enter");
+        sent.push(s.send);
+        typed = null;
         turns++;
         res.steps.push(`send: ${s.send.slice(0, 80)}`);
       } else if (s.type !== undefined) {
         await composer.click({ timeout: 5000 }).catch(() => {});
         await composer.fill(s.type);
+        typed = s.type;
         res.steps.push(`type: ${s.type.slice(0, 80)}`);
       } else if (s.shell !== undefined) {
         // B634: a shell command in the case folder (a git fixture, a check of what a step left);
         // Git Bash on Windows, the one Claude Code itself uses
         const sh = process.platform === "win32" ? (process.env.CLAUDE_CODE_GIT_BASH_PATH || "C:/Program Files/Git/bin/bash.exe") : "/bin/sh";
-        const r = spawnSync(sh, ["-c", s.shell], { cwd: join(SCRATCH, c.id), encoding: "utf8", timeout: 60000, windowsHide: true });
+        const r = spawnSync(sh, ["-c", s.shell], { cwd: caseDir(c), encoding: "utf8", timeout: 60000, windowsHide: true });
         const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
         const ok = r.status === 0 && (!s.expect_out || new RegExp(s.expect_out).test(out));
         res.steps.push(`shell ${s.shell.slice(0, 60)}: ${ok ? "ok" : `FAILED (${r.status})`} ${out.slice(0, 160)}`);
         if (!ok) res.error ??= `shell ${s.shell.slice(0, 60)}: ${out.slice(0, 160)}`;
       } else if (s.expect_files) {
         // B633: files in the case folder after a step (what a rewind restored): present / absent
-        const dirOf = join(SCRATCH, c.id);
+        const dirOf = caseDir(c);
         const bad = [
           ...(s.expect_files.present ?? []).filter((f) => !existsSync(join(dirOf, f))).map((f) => `${f} missing`),
           ...(s.expect_files.absent ?? []).filter((f) => existsSync(join(dirOf, f))).map((f) => `${f} still there`),
@@ -607,14 +778,14 @@ for (const c of cases) {
         if (bad.length) res.error ??= `expect_files: ${bad.join(", ")}`;
       } else if (s.fill) {
         // B632: a form field in a dialog (the MCP add form), filled the way Playwright types
-        const ok = await page.locator(s.fill).last().fill(s.value ?? "", { timeout: 8000 }).then(() => true, () => false);
+        const ok = await page.locator(fillPaneSelector(s.fill, paneCss())).last().fill(s.value ?? "", { timeout: 8000 }).then(() => true, () => false);
         res.steps.push(`fill ${s.fill}: ${ok ? "ok" : "NOT FOUND"}`);
         if (!ok && s.must) res.error ??= `fill ${s.fill}: not found`;
       } else if (s.attach) {
         const r = await fetch(`http://127.0.0.1:${PORT}/ui/paste`, {
           method: "POST",
           headers: { "X-Launcher-Token": token ?? "", "Content-Type": "application/json" },
-          body: JSON.stringify({ selector: "[data-testid=composer]", paths: [join(SCRATCH, c.id, s.attach)] }),
+          body: JSON.stringify({ selector: `${paneCss()} [data-testid=composer]`, paths: [join(caseDir(c), s.attach)] }),
         }).then((x) => x.json()).catch((e) => ({ error: String(e) }));
         res.steps.push(`attach ${s.attach}: ${JSON.stringify(r).slice(0, 80)}`);
       } else if (s.ui) {
@@ -623,6 +794,8 @@ for (const c of cases) {
       } else if (s.key) {
         const k = qaKey(s.key);
         await page.keyboard.press(k);
+        // B855 review: an Enter submits what a `type` step typed - a wait after it anchors on that text (C51)
+        if (/^enter$/i.test(s.key) && typed !== null && sent[sent.length - 1] !== typed) sent.push(typed);
         res.steps.push(`key: ${k}`);
       } else if (s.expect_box !== undefined) {
         let v = "";
@@ -638,7 +811,7 @@ for (const c of cases) {
         // B622: a record Claude Code cannot be made to write on demand (an API error it gave up on),
         // appended to the case session's own transcript between turns, in its measured shape; the
         // app reads it through its real transcript reader. `$SID` / `$NOW` are filled in.
-        const dirOf = join(homedir(), ".claude", "projects", ccProjectSlug(join(SCRATCH, c.id)));
+        const dirOf = join(homedir(), ".claude", "projects", ccProjectSlug(caseDir(c)));
         const file = join(dirOf, `${caseSid}.jsonl`);
         const line = JSON.stringify(s.append_transcript).split("$SID").join(caseSid ?? "").split("$NOW").join(new Date().toISOString());
         const ok = existsSync(file);
@@ -659,27 +832,37 @@ for (const c of cases) {
           res.error ??= "restart: not on this platform";
         } else {
           res.steps.push(`restart: ${await restartTwin()}`);
-          composer = page.locator(".lc-grid > .lc-pane").last().locator("[data-testid=composer]").first();
+          composer = casePane().locator("[data-testid=composer]").first();
           await sleep(s.settle_ms ?? 8000);
         }
       } else if (s.sample) {
         // his "the chat jumps up and down" (2.12): the transcript's scroll geometry and its tail read
         // through the driver's query verb every `every_ms` while the turn runs, a row per change, until
         // `until` (a regex on the tail) or `ms`; the record goes whole into the case's folder
+        // B855 (12.12, C54: "0 changes in 25 s", passed): on Windows there is no UI driver, so the
+        // element is read in the page (the same answer's shape); `$PANE` = the case's pane; a
+        // sampler that read nothing fails the case
+        const query = (sel) =>
+          page.drv?.query ? page.drv.query(sel) : typeof page.evaluate === "function" ? page.evaluate(queryInPage, sel) : Promise.resolve(null);
+        const target = fillPaneSelector(s.sample, paneCss());
         const t0 = Date.now();
         const until = s.until ? new RegExp(s.until, "i") : null;
         const rows = [];
         let last = "";
+        let reads = 0;
+        let misses = 0;
         while (Date.now() - t0 < (s.ms ?? 60000)) {
-          const q = await (page.drv?.query ? page.drv.query(s.sample) : Promise.resolve(null)).catch(() => null);
-          if (q?.ok !== false && q) {
+          const q = await query(target).catch(() => null);
+          if (q?.ok) reads++;
+          else misses++;
+          if (q?.ok) {
             const text = String(q.text ?? "");
             const tail = text.replace(/\s+/g, " ").slice(-90);
             const k = `${q.scrollHeight}|${Math.round(q.scrollTop ?? 0)}|${text.length}|${tail}`;
             // `more`: other elements' heights (and a little of their text) beside it - which one comes and goes
             const extra = [];
             for (const [name, sel] of Object.entries(s.more ?? {})) {
-              const m = await page.drv.query(sel).catch(() => null);
+              const m = await query(fillPaneSelector(sel, paneCss())).catch(() => null);
               extra.push(m && m.ok !== false && m.rect ? `${name}:${Math.round(m.rect.height ?? m.rect.h ?? 0)}:${String(m.text ?? "").replace(/\s+/g, " ").slice(0, 50)}` : `${name}:-`);
             }
             const kk = `${k}|${extra.join("|")}`;
@@ -692,19 +875,27 @@ for (const c of cases) {
           await sleep(s.every_ms ?? 80);
         }
         writeFileSync(join(dir, s.save_as ?? "sample.json"), JSON.stringify(rows));
-        res.steps.push(`sample: ${rows.length} changes in ${Math.round((Date.now() - t0) / 1000)} s`);
+        res.steps.push(`sample: ${rows.length} changes in ${Math.round((Date.now() - t0) / 1000)} s (${reads} reads, ${misses} misses)`);
+        const empty = sampleVerdict(rows, { reads, misses, sel: target });
+        if (empty) {
+          log(`  ${c.id}: ${empty}`);
+          res.error ??= empty;
+        }
       } else if (s.wait_ms) {
         await sleep(s.wait_ms);
       } else if (s.wait_for) {
+        // B855 (12.12: C33 "sleep 30", C32 "Agent", C15 "plan mode" matched the runner's own words;
+        // C34's "· done \d" an earlier turn's line): only what comes after the case's latest message,
+        // its own messages taken out, counts - on the pane and on Claude Code's screen alike
         const re = new RegExp(s.wait_for, "i");
-        const pane = page.locator(".lc-grid > .lc-pane").last();
+        const pane = casePane();
         let hit = false;
         // B621: `poll_ms` for a moment that passes quickly (a message absorbed before the model reads it)
         const pollMs = s.poll_ms ?? 1000;
         const tries = Math.ceil(((s.timeout_s ?? 90) * 1000) / pollMs);
         for (let i = 0; i < tries && !hit; i++) {
-          hit = re.test(await pane.innerText().catch(() => ""));
-          if (!hit && pollMs >= 1000 && i % 4 === 3) hit = re.test(await ccScreen());
+          hit = waitHit(re, await pane.innerText().catch(() => ""), sent);
+          if (!hit && pollMs >= 1000 && i % 4 === 3) hit = waitHit(re, screenBody(await ccScreen()), sent);
           if (!hit) await sleep(pollMs);
         }
         res.steps.push(`wait_for ${s.wait_for}: ${hit ? "seen" : "NOT SEEN"}`);
@@ -722,11 +913,11 @@ for (const c of cases) {
         // Audit 2026-11-20: `:text()` is a substring match and `.last()` took the LAST hit, so
         // "Yes" clicked "Yes, and switch to auto mode" and the cases after it ran in auto mode.
         // An option whose text IS the answer wins; the substring match only when none is.
-        const scopes = ["[data-testid=pty-auq-card]", "[data-testid=auq-modal]", "[role=dialog]"];
+        const scopes = [`${paneCss()} [data-testid=pty-auq-card]`, "[data-testid=auq-modal]", "[role=dialog]"];
         const exact = page.locator(scopes.map((sc) => `${sc} :text-is("${s.answer}")`).join(", ")).first();
         const loose = page.locator(scopes.map((sc) => `${sc} :text("${s.answer}")`).join(", ")).last();
         const opt = own
-          ? page.locator("[data-testid=pty-auq-card] input[placeholder^='Your own answer'], [data-testid=pty-auq-card] textarea[placeholder^='Your own answer']").last()
+          ? page.locator(`${paneCss()} [data-testid=pty-auq-card] input[placeholder^='Your own answer'], ${paneCss()} [data-testid=pty-auq-card] textarea[placeholder^='Your own answer']`).last()
           : (await exact.count().catch(() => 0)) > 0
             ? exact
             : loose;
@@ -745,8 +936,8 @@ for (const c of cases) {
         // command). Answered when it comes within `within_s`, recorded as absent otherwise.
         // B585 (25, readers audit): the same substring trap as `answer` above - C02's "Yes" clicked
         // "Yes, and switch to auto mode"; an option whose text IS the answer wins.
-        const exactIf = page.locator(`[data-testid=pty-auq-card] :text-is("${s.answer_if_card}")`).first();
-        const looseIf = page.locator(`[data-testid=pty-auq-card] :text("${s.answer_if_card}")`).last();
+        const exactIf = page.locator(`${paneCss()} [data-testid=pty-auq-card] :text-is("${s.answer_if_card}")`).first();
+        const looseIf = page.locator(`${paneCss()} [data-testid=pty-auq-card] :text("${s.answer_if_card}")`).last();
         let ok = false;
         for (let i = 0; i < (s.within_s ?? 20) && !ok; i++) {
           const opt = (await exactIf.count().catch(() => 0)) > 0 ? exactIf : looseIf;
@@ -762,7 +953,8 @@ for (const c of cases) {
         // reach within `timeout_s` (`expect_eval`, else the case fails) - what a state the pane's
         // text does not show (an inbox group, an attention event) is checked by.
         // B633: `$SID` / `$DIR` = the case session and its folder (a check through the app's own IPC)
-        const src = String(s.eval ?? s.expect_eval).split("$SID").join(caseSid ?? "").split("$DIR").join(JSON.stringify(join(SCRATCH, c.id)).slice(1, -1));
+        // B855: `$PANE` = the case's pane element (a script reads it, never `document`'s first match)
+        const src = fillCaseScript(s.eval ?? s.expect_eval, { sid: caseSid ?? "", dir: caseDir(c), paneSel: paneCss() });
         const run = () => (typeof page.evaluate === "function" ? page.evaluate((code) => (0, eval)(code), src) : Promise.reject(new Error("no evaluate on this driver")));
         if (s.eval !== undefined) {
           const v = await run().catch((e) => `ERROR ${e.message}`);
@@ -779,7 +971,8 @@ for (const c of cases) {
           if (!v) res.error ??= `expect_eval not reached: ${s.what ?? src.slice(0, 80)}`;
         }
       } else if (s.click) {
-        const ok = await page.locator(s.click).last().click({ timeout: 8000 }).then(() => true, () => false);
+        // B855: `$PANE` = the case's pane, so a click lands in it and not in another pane's copy
+        const ok = await page.locator(fillPaneSelector(s.click, paneCss())).last().click({ timeout: 8000 }).then(() => true, () => false);
         res.steps.push(`click ${s.click}: ${ok ? "ok" : "NOT FOUND"}`);
       } else if (s.resume_copy) {
         // B482 part 2 (owner 2026-11-08: "load old sessions and compare how Claude Code rendered them
@@ -789,13 +982,13 @@ for (const c of cases) {
         const src = resolve(s.resume_copy);
         const oldId = src.replace(/^.*[\\/]/, "").replace(/\.jsonl$/, "");
         const newId = crypto.randomUUID();
-        const caseDir = join(SCRATCH, c.id);
-        const slugDir = join(homedir(), ".claude", "projects", ccProjectSlug(caseDir));
+        const folder = caseDir(c);
+        const slugDir = join(homedir(), ".claude", "projects", ccProjectSlug(folder));
         mkdirSync(slugDir, { recursive: true });
         const text = readFileSync(src, "utf8");
         const cwdOf = /"cwd":"((?:[^"\\]|\\.)*)"/.exec(text)?.[1];
         let copy = text.split(oldId).join(newId);
-        if (cwdOf) copy = copy.split(`"cwd":"${cwdOf}"`).join(`"cwd":${JSON.stringify(caseDir)}`);
+        if (cwdOf) copy = copy.split(`"cwd":"${cwdOf}"`).join(`"cwd":${JSON.stringify(folder)}`);
         writeFileSync(join(slugDir, `${newId}.jsonl`), copy);
         // resumed the way he does it - the /resume picker, its row - so the pane is a real one (an
         // orchestrator spawn starts the session without a pane in this window)
@@ -817,6 +1010,14 @@ for (const c of cases) {
       .catch(() => {});
         res.steps.push(`resume_copy ${oldId.slice(0, 8)} as ${newId.slice(0, 8)} (${Math.round(text.length / 1024)} KB): ${ok ? "resumed from the picker" : "ROW NOT FOUND"}`);
         await sleep(s.settle_ms ?? 8000);
+        // B855: a resume that opened its own pane - the case follows it (and closes both at its end)
+        const opened = newPaneIds(panesBefore, await gridPaneIds());
+        const newest = opened[opened.length - 1];
+        if (newest && !newest.startsWith("#") && paneSelector(newest) !== casePaneSel) {
+          casePaneSel = paneSelector(newest);
+          composer = casePane().locator("[data-testid=composer]").first();
+          res.steps.push("resume_copy: the case follows the resumed pane");
+        }
       } else if (s.frames) {
         // B482 (owner 2026-11-08: "compare frame by frame what Mizar shows with what Claude Code
         // shows"): a run of records - the pane, its text, Claude Code's own screen - every `every_ms`,
@@ -844,27 +1045,23 @@ for (const c of cases) {
     }
     // the end state: wait for the turn to settle (no working word in the pane), then record
     for (let i = 0; i < (c.end_timeout_s ?? 60); i++) {
-      const t = await page.locator(".lc-grid > .lc-pane").last().innerText().catch(() => "");
+      const t = await casePane().innerText().catch(() => "");
       if (!/working \d|esc to interrupt/i.test(t)) break;
       await sleep(1000);
     }
     await sleep(1500);
     await record(c, dir, "99-end");
-    // close the pane so the next case starts on its own
-    await page.locator(".lc-grid > .lc-pane").last().locator("button[aria-label='Close session']").click().catch(() => {});
-    await sleep(800);
-    // B518: closing a pane asks End / Keep running in background; a case's session ENDS (a kept one
-    // would block the next spawn behind the dialog and outlive the run in Claude Code's background).
-    await page
-      .locator("[data-testid=confirm-choice-end], [data-testid=confirm-confirm]")
-      .first()
-      .click({ timeout: 2000 })
-      .catch(() => {});
-    await sleep(1200);
   } catch (e) {
     res.error = String(e?.message ?? e);
     log(`  ${c.id}: ERROR ${res.error}`);
     await record(c, dir, "error").catch(() => {});
+  }
+  // B855: every pane the case opened closes (a failed case's too), so the next case starts alone;
+  // 12.12 left C30's and C35's second panes open through C49
+  const leftOpen = await closeCasePanes(panesBefore).catch(() => -1);
+  if (leftOpen) {
+    res.steps.push(`close: ${leftOpen < 0 ? "the grid could not be read" : `${leftOpen} pane(s) of this case LEFT OPEN`}`);
+    log(`  ${c.id}: panes of this case left open (${leftOpen})`);
   }
   if (keepUserSettings(`after ${c.id}`)) res.userSettingsRestored = true;
   drainNotes(res);
@@ -880,7 +1077,7 @@ if (process.argv.includes("--count-sends")) {
     const sendSteps = (c.steps ?? []).filter((s) => typeof s.send === "string");
     const sent = sendSteps.map((s) => s.send);
     if (!sent.length) continue;
-    const rows = userRowsIn(join(homedir(), ".claude", "projects", ccProjectSlug(join(SCRATCH, c.id))));
+    const rows = userRowsIn(join(homedir(), ".claude", "projects", ccProjectSlug(caseDir(c))));
     const paneFile = join(OUT, c.id, "99-end-pane.txt");
     const pane = existsSync(paneFile) ? readFileSync(paneFile, "utf8") : "";
     countCase(sent, rows, pane).forEach((r, i) => counted.push({ id: c.id, ...r, ...(sendSteps[i].expect ? { expect: sendSteps[i].expect } : {}) }));
@@ -906,7 +1103,8 @@ if (!flag("keep")) {
   for (const id of existsSync(jobs) ? readdirSync(jobs) : []) {
     try {
       const st = JSON.parse(readFileSync(join(jobs, id, "state.json"), "utf8"));
-      if (String(st.cwd ?? "").toLowerCase().startsWith(SCRATCH.toLowerCase())) spawnSync("claude", ["stop", id], { stdio: "ignore", timeout: 20000 });
+      const cwd = String(st.cwd ?? "").toLowerCase();
+      if ([SCRATCH, ...FRESH.values()].some((d) => cwd.startsWith(d.toLowerCase()))) spawnSync("claude", ["stop", id], { stdio: "ignore", timeout: 20000 });
     } catch {
       /* not a job of this run, or already gone */
     }
@@ -915,9 +1113,11 @@ if (!flag("keep")) {
 // the throwaway projects and their Claude Code transcript folders
 if (!flag("keep")) {
   for (const c of cases) {
-    const slug = ccProjectSlug(join(SCRATCH, c.id));
+    const slug = ccProjectSlug(caseDir(c));
     rmSync(join(homedir(), ".claude", "projects", slug), { recursive: true, force: true });
   }
+  // B855: the fresh folders live outside the scratch (each named qa-fresh-<pid>-<case> by this run)
+  removeFreshFolders();
   // a stopped session lets go of its folder a moment later (EPERM on the first try)
   rmSync(SCRATCH, { recursive: true, force: true, maxRetries: 10, retryDelay: 1000 });
 }

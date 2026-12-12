@@ -645,10 +645,11 @@
     "id": "C41",
     "area": "other",
     "title": "Trust dialog on a folder never opened before",
-    "why": "CC asks 'Is this a project you created or one you trust?' with the caret on 'No, exit'; the launcher's responder answers it on a clock (src-tauri/src/sessions/trust.rs, looks_like_trust_prompt / trust_prompt_drive in src-tauri/src/pty_transcript.rs; src/lib/pty-auq/dialogs.ts). A blind Enter once killed the session. Fixture: trust-dialog.txt. On a machine where the parent folder is already trusted the dialog does not show (B9): use a folder outside the home tree.",
-    "setup": "a brand-new empty folder outside any trusted tree, e.g. /mock/qa-trust-<stamp>, added as a project",
+    "fresh_folder": true,
+    "leave_trust": true,
+    "why": "CC asks 'Is this a project you created or one you trust?' with the caret on 'No, exit'; the launcher's responder answers it on a clock (src-tauri/src/sessions/trust.rs, looks_like_trust_prompt / trust_prompt_drive in src-tauri/src/pty_transcript.rs; src/lib/pty-auq/dialogs.ts). A blind Enter once killed the session. Fixture: trust-dialog.txt. On a machine where the parent folder is already trusted the dialog does not show (B9): use a folder outside the home tree. B855: `fresh_folder` makes the case's folder under --fresh-root (else the OS temp dir) and the case fails up front when a trusted parent covers it; `leave_trust` keeps the runner's own hand off the question.",
+    "setup": "base, in a brand-new folder outside any trusted tree (fresh_folder), opened from its sidebar row",
     "steps": [
-      {"ui": "start a new session in the new folder"},
       {"wait_ms": 8000},
       {"send": "Say hi in one word."},
       {"wait_for": "· done \\d"}
@@ -911,26 +912,26 @@
         }
       },
       {
-        "click": "[data-testid=rewind-row]:has-text(\"create b.txt\")"
+        "click": "$PANE [data-testid=rewind-row]:has-text(\"create b.txt\")"
       },
       {
-        "click": "[data-testid=rewind-row]:has-text(\"create b.txt\") [data-testid=rewind-chip]"
+        "click": "$PANE [data-testid=rewind-row]:has-text(\"create b.txt\") [data-testid=rewind-chip]"
       },
       {
-        "expect_eval": "(document.querySelector('[data-testid=rewind-card]')?.textContent ?? '').match(/2 turns leave the conversation.*1 file change/)?.[0]",
+        "expect_eval": "($PANE.querySelector('[data-testid=rewind-card]')?.textContent ?? '').match(/2 turns leave the conversation.*1 file change/)?.[0]",
         "what": "the card under his message names what goes",
         "timeout_s": 10
       },
       {
-        "click": "[data-testid=rewind-go]"
+        "click": "$PANE [data-testid=rewind-go]"
       },
       {
-        "expect_eval": "(document.querySelector('[data-testid=composer]')?.value ?? '').startsWith('Use the Write tool to create b.txt') && [...document.querySelectorAll('.lc-pane *')].some((e) => /^Rewound to .* code restored$/.test(e.textContent ?? '')) && 'rewound'",
+        "expect_eval": "($PANE.querySelector('[data-testid=composer]')?.value ?? '').startsWith('Use the Write tool to create b.txt') && [...$PANE.querySelectorAll('*')].some((e) => /^Rewound to .* code restored$/.test(e.textContent ?? '')) && 'rewound'",
         "what": "his words back in the box and the line saying what was rewound",
         "timeout_s": 30
       },
       {
-        "expect_eval": "![...document.querySelectorAll('.lc-user-msg')].some((e) => /create b\\.txt|word three/.test(e.textContent ?? '')) && 'cut'",
+        "expect_eval": "![...$PANE.querySelectorAll('.lc-user-msg')].some((e) => /create b\\.txt|word three/.test(e.textContent ?? '')) && 'cut'",
         "what": "the rows from his message are gone",
         "timeout_s": 5
       },
@@ -945,7 +946,7 @@
         }
       },
       {
-        "eval": "document.querySelector('[data-testid=composer]')?.value"
+        "eval": "$PANE.querySelector('[data-testid=composer]')?.value"
       },
       {
         "send": "Reply with the single word four."
@@ -1059,12 +1060,12 @@
         "key": "Enter"
       },
       {
-        "expect_eval": "(document.querySelectorAll('.lc-grid > .lc-pane')[document.querySelectorAll('.lc-grid > .lc-pane').length - 1].querySelector('[data-testid=cold-send-line]')?.textContent ?? '').match(/^Cold for .*this send re-reads 412k tokens.*/)?.[0]",
+        "expect_eval": "($PANE.querySelector('[data-testid=cold-send-line]')?.textContent ?? '').match(/^Cold for .*this send re-reads 412k tokens.*/)?.[0]",
         "what": "the first Enter shows the cold-cache line with the 412k re-read",
         "timeout_s": 10
       },
       {
-        "expect_eval": "![...document.querySelectorAll('.lc-grid > .lc-pane')[document.querySelectorAll('.lc-grid > .lc-pane').length - 1].querySelectorAll('.lc-user-msg')].some((b) => /word cold/.test(b.textContent)) && 'not sent'",
+        "expect_eval": "![...$PANE.querySelectorAll('.lc-user-msg')].some((b) => /word cold/.test(b.textContent)) && 'not sent'",
         "what": "the first Enter sent nothing",
         "timeout_s": 3
       },
@@ -1076,7 +1077,7 @@
         "timeout_s": 5
       },
       {
-        "expect_eval": "!document.querySelectorAll('.lc-grid > .lc-pane')[document.querySelectorAll('.lc-grid > .lc-pane').length - 1].querySelector('[data-testid=cold-send-line]') && 'line gone'",
+        "expect_eval": "!$PANE.querySelector('[data-testid=cold-send-line]') && 'line gone'",
         "what": "Esc took the line down",
         "timeout_s": 3
       },
@@ -1084,7 +1085,7 @@
         "key": "Enter"
       },
       {
-        "expect_eval": "document.querySelectorAll('.lc-grid > .lc-pane')[document.querySelectorAll('.lc-grid > .lc-pane').length - 1].querySelector('[data-testid=cold-send-line]') && 'asked again'",
+        "expect_eval": "$PANE.querySelector('[data-testid=cold-send-line]') && 'asked again'",
         "what": "Enter asks again after Esc",
         "timeout_s": 5
       },
@@ -1098,7 +1099,7 @@
         "wait_ms": 3000
       },
       {
-        "expect_eval": "[...document.querySelectorAll('.lc-grid > .lc-pane')[document.querySelectorAll('.lc-grid > .lc-pane').length - 1].querySelectorAll('.lc-user-msg')].filter((b) => /word cold/.test(b.textContent)).length === 1 && 'sent once'",
+        "expect_eval": "[...$PANE.querySelectorAll('.lc-user-msg')].filter((b) => /word cold/.test(b.textContent)).length === 1 && 'sent once'",
         "what": "the second Enter sent it once",
         "timeout_s": 10
       }
@@ -1205,17 +1206,17 @@
         "send": "Work in this folder in four steps, each step as its own separate Bash call, and before each call write one short sentence saying what you will do: 1) ls -la 2) du -sh /usr/share 3) find /usr/share -maxdepth 2 -name '*.txt' | head -20 4) echo all-done. After the last step, reply with a three-sentence summary that ends with the word FINISHED."
       },
       {
-        "sample": ".lc-grid > :nth-last-child(1 of .lc-pane) [data-testid=transcript]",
+        "sample": "$PANE [data-testid=transcript]",
         "every_ms": 60,
         "ms": 25000,
         "until": "FINISHED\\.?\\s*\\S*\\s*$|done \\d",
         "save_as": "jump.json",
         "more": {
-          "spinner": ".lc-grid > :nth-last-child(1 of .lc-pane) [data-testid=spinner-row]",
-          "action": ".lc-grid > :nth-last-child(1 of .lc-pane) [data-testid=spinner-action]",
-          "work": ".lc-grid > :nth-last-child(1 of .lc-pane) [data-testid=live-work]",
-          "retry": ".lc-grid > :nth-last-child(1 of .lc-pane) [data-testid=spinner-api-retry]",
-          "live": ".lc-grid > :nth-last-child(1 of .lc-pane) [data-testid=live-reply-fragment]"
+          "spinner": "$PANE [data-testid=spinner-row]",
+          "action": "$PANE [data-testid=spinner-action]",
+          "work": "$PANE [data-testid=live-work]",
+          "retry": "$PANE [data-testid=spinner-api-retry]",
+          "live": "$PANE [data-testid=live-reply-fragment]"
         }
       },
       {

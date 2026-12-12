@@ -43,6 +43,10 @@ describe("parseQaArgs", () => {
     const a = parseQaArgs(["--port", "1447", "--only", "C01, C02", "--dry", "--keep", "--app", "/opt/A.app", "--budget-usd", "1"], { env: {}, platform: "darwin" });
     expect(a).toMatchObject({ port: 1447, only: ["C01", "C02"], dry: true, keep: true, app: "/opt/A.app", budgetUsd: 1, driver: "ui" });
   });
+  it("B855: --fresh-root names where a fresh_folder case makes its folder (none by default)", () => {
+    expect(parseQaArgs([], { env: {}, platform: "win32" }).freshRoot).toBe(null);
+    expect(parseQaArgs(["--fresh-root", "D:/qa"], { env: {}, platform: "win32" }).freshRoot).toBe("D:/qa");
+  });
 });
 
 describe("chooseDriver", () => {
