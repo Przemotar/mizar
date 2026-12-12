@@ -641,13 +641,13 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
           ? null
           : // B517: Claude Code's /login screens first: its method rows would read as a bare menu.
             ((parseLoginScreen(lines) ??
-              // B847: Claude Code's first-run setup, before the question reader (its login method has
-              // numbered rows too) and after the /login card's (that screen has a Login title).
-              parseFirstRunScreen(lines) ??
               parseAuqMenu(lines, { mutedRows }) ??
               // T1832: a question taller than the pane: its header, option 1 and the caret are in
               // the scrollback, read only when the viewport alone could not complete the menu.
               parseAuqMenuWithScrollback(lines, rowsAbove(buf, AUQ_SCROLLBACK_ROWS))) ??
+            // B847: Claude Code's first-run setup, after the question readers (a real permission or
+            // question prompt under a reply quoting these rows wins) and the /login card's.
+            parseFirstRunScreen(lines) ??
             parseTrustDialog(lines) ??
             // B250 B2: a new project MCP server, asked at start-up (no numbered rows).
             parseMcpServerDialog(lines) ??

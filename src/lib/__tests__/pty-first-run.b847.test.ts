@@ -59,4 +59,27 @@ describe("B847 - the first-run reader", () => {
     ];
     expect(parseFirstRunScreen(screen)).toBeNull();
   });
+
+  // The second review: wrapped rows in a narrow pane; 2.1.332's numbered security notes; the
+  // terminal-setup wording outside Apple Terminal.
+  it("reads the theme picker wrapped in a 44-column pane", () => {
+    const screen = [
+      " Let's get started.",
+      "",
+      " Choose the text style that looks best",
+      " with your terminal",
+      " To change this later, run /theme",
+      "",
+      " ❯ ✔ Auto (match terminal)",
+      "     Dark mode",
+    ];
+    expect(parseFirstRunScreen(screen)?.header).toMatch(/^Let's get started\./);
+  });
+
+  it("reads the numbered security notes and the terminal-setup question", () => {
+    const notes = [" Security notes:", "", " 1. Claude can make mistakes.", "    You're responsible for Claude's actions", " Press Enter to continue…"];
+    expect(parseFirstRunScreen(notes)).not.toBeNull();
+    const setup = [" Use Claude Code's terminal setup?", "", " This changes your terminal's settings, outside Claude Code too:", " ❯ 1. Yes, use recommended settings", "   2. No, maybe later with /terminal-setup"];
+    expect(parseFirstRunScreen(setup)).not.toBeNull();
+  });
 });

@@ -37,6 +37,8 @@ type AuthStage = "checking" | "needs-login" | "authenticated" | "error";
 
 /** B848: how often the window asks Claude Code again while it waits for a sign-in. */
 export const AUTH_RECHECK_MS = 4000;
+/** The grace a login of Mizar's own gets to end after the sign-in was seen, before it is cancelled. */
+export const SIGN_IN_FINISH_MS = 15_000;
 
 export const LOGIN_COMMAND = "claude auth login";
 /** What the backend says when `claude auth status` reports no sign-in (auth.rs). */
@@ -108,15 +110,23 @@ export function AuthOnboardingModal({ onAuthenticated }: Props) {
     }, AUTH_RECHECK_MS);
   }, [stage, onAuthenticated]);
 
-  // The review of 12.12: Mizar's own `claude auth login` is cancelled when the window goes (a sign-in
-  // finished in a terminal, Continue anyway): left running it held the one sign-in slot for 15 min.
+  // The reviews of 12.12: Mizar's own `claude auth login` must not outlive the window (left running
+  // it held the one sign-in slot for 15 min). Continue anyway (the window goes unsigned) cancels it
+  // at once; a sign-in seen by the background check cancels it only after SIGN_IN_FINISH_MS - it may
+  // be Mizar's own login, signed in and still finishing (the token stored, the process not ended).
   const signingNow = useRef(false);
+  const authed = useRef(false);
   useEffect(() => {
-    if (stage === "authenticated" && signingNow.current) void invoke("account_sign_in_cancel").catch(() => {});
+    if (stage !== "authenticated") return;
+    authed.current = true;
+    if (signingNow.current)
+      window.setTimeout(() => {
+        if (signingNow.current) void invoke("account_sign_in_cancel").catch(() => {});
+      }, SIGN_IN_FINISH_MS);
   }, [stage]);
   useEffect(
     () => () => {
-      if (signingNow.current) void invoke("account_sign_in_cancel").catch(() => {});
+      if (signingNow.current && !authed.current) void invoke("account_sign_in_cancel").catch(() => {});
     },
     [],
   );
