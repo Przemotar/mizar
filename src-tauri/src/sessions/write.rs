@@ -298,15 +298,28 @@ pub(super) struct EchoTiming {
     /// B656: no trace of the text this long after the paste = Claude Code dropped it (measured
     /// 2026-11-26 on 2.1.332: a kept paste showed 1.1 s late in a probe and ~3.4 s late on his
     /// machine; a dropped one never showed in 15 s), so it is pasted once more, never sooner.
+    /// 12.12 (qa-run on the audit instance, 2.1.332, the machine loaded by a Windows Sandbox and
+    /// builds): kept first pastes showed 6-9 s late, so the second paste at 6 s doubled 6 of 16
+    /// first messages ("B541 echo seen after 2 paste(s) ... text showed at 6036-8794 ms"); 12 s.
     pub repaste_after: std::time::Duration,
+}
+
+#[cfg(test)]
+mod echo_timing_tests {
+    /// 12.12: a kept first paste drawn up to ~9 s late (a loaded machine) is never pasted again.
+    #[test]
+    fn a_paste_drawn_9_s_late_is_not_pasted_again() {
+        assert!(super::ECHO_TIMING.repaste_after > std::time::Duration::from_secs(9));
+        assert!(super::ECHO_TIMING.deadline > super::ECHO_TIMING.repaste_after);
+    }
 }
 
 pub(super) const ECHO_TIMING: EchoTiming = EchoTiming {
     attempt: std::time::Duration::from_millis(2000),
-    deadline: std::time::Duration::from_secs(15),
+    deadline: std::time::Duration::from_secs(20),
     poll: std::time::Duration::from_millis(25),
     max_enters: 3,
-    repaste_after: std::time::Duration::from_secs(6),
+    repaste_after: std::time::Duration::from_secs(12),
 };
 
 /// B656: the most of the output since the paste that is read for "already busy" (a frame is a few KB).
@@ -363,7 +376,7 @@ pub(crate) fn echo_seen(drawn_since: &str, needle: &str) -> bool {
 /// so every re-paste after 1.2 s was a copy on its input line (3 copies, and an Enter that did not
 /// take); but it still DROPS one sometimes (QA C33 the same night: nothing in 15 s, the message
 /// lost). The text is pasted once, and once more only when no trace of it showed for
-/// `repaste_after` (6 s, past the latest late draw measured); the Enter waits for it to show (or
+/// `repaste_after` (12 s, past the latest late draw measured); the Enter waits for it to show (or
 /// the deadline); then the Enter itself is confirmed - a turn starts or the message is queued -
 /// and only the Enter is sent again (`retry_enter`: never for a slash command, where a second
 /// Enter picks a menu row). Returns the Enters sent and whether the text showed.
