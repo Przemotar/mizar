@@ -568,7 +568,10 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
           onUsageTui={setUsageTui}
           onComposer={handleComposer}
           onReply={onScreenReply}
-          onCcQueue={setCcQueueScreen}
+          onCcQueue={(q) => {
+            setCcQueueScreen(q);
+            screenTurn.onCcQueue(q !== null);
+          }}
           onSurvey={setSurvey}
         />
       )}

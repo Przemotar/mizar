@@ -30,6 +30,10 @@
 //                                   ago (B317 hold)
 // transcriptRecord user          -> nothing (watchdog heartbeat only)
 // transcriptRecord localCommand  -> turn ends, an announced end (handle-system-event, s698 #16)
+//                                   B854 (result too): right after Claude Code's own queue, a
+//                                   status still on screen (read fresh), no menu, re-arms the turn
+//                                   as the screen's at once
+// ccQueue {queued}               -> B854: Claude Code's own queue on screen or not (StreamView)
 // transcriptRecord compactBoundary -> post-compact card opens, turn ends; a quiet end for an
 //                                   idle / auto trigger (B181), else an announced end
 // transcriptRecord promptRefused -> (hook-blocked prompt B24, unknown command B48) turn ends,
@@ -58,7 +62,8 @@
 // resumed {lastTurnClosed}       -> the resume: unless he already typed, a closed history is a turn
 //                                   end now (the B252 reference) with a 4 s settle; an open one is
 //                                   activity now (use-resume-history)
-// sessionEnd                     -> turn ends, interrupt pending cleared (no announce)
+// sessionEnd                     -> turn ends, interrupt pending cleared (no announce); B854: the
+//                                   kept status is forgotten (a frozen screen publishes no more)
 // externalEnd rewound            -> B215: an Esc before any reply rewound the turn; turn ends,
 //                                   an announced end (use-interrupt-restore decides the rewind)
 // externalEnd stranded           -> T1855: a send that never left the input line; ends a turn the
@@ -78,7 +83,7 @@
 
 import type { PtyStatus } from "@/lib/pty-activity";
 import { statusElapsedMs } from "@/lib/pty-activity";
-import { isStaleStatus, NO_SPINNER_CLOCK, stepSpinnerClock, type SpinnerClock } from "@/lib/stale-status";
+import { isStaleStatus, NO_SPINNER_CLOCK, SPINNER_TICK_GRACE_MS, stepSpinnerClock, type SpinnerClock } from "@/lib/stale-status";
 import { screenEndsTurn } from "@/lib/screen-turn-done";
 
 /** B317: how long a screen-seen turn end holds against the transcript's late records (O0010: the
@@ -147,6 +152,12 @@ export interface SessionState {
   endReason: TurnEndReason | null;
   /** B853: the turn his send opened has no sign from Claude Code yet (see the B853 block). */
   sendUnconfirmed: boolean;
+  /** B854: the filtered status on screen now and when it was read, when it may arm a turn (null =
+   *  none, a full-screen view opening, or a done row read since). */
+  statusOnScreen: { status: PtyStatus; at: number } | null;
+  /** B854: Claude Code's own queue is on screen now, and when it was last seen there (0 = never). */
+  ccQueueOn: boolean;
+  ccQueueSeenAt: number;
 }
 
 /** B618: turn.complete's reason (the mod API's TurnCompleteReason). */
@@ -155,7 +166,10 @@ export type TurnEndReason = "answer" | "aborted" | "refusal" | "error";
 export type RecordKind = "result" | "assistant" | "user" | "localCommand" | "compactBoundary" | "promptRefused";
 
 export type Signal =
-  | { kind: "transcriptRecord"; record: RecordKind; now: number; trigger?: string | null }
+  /** `screen` (B854): the pane's screen read when the record landed (null / absent = none read). */
+  | { kind: "transcriptRecord"; record: RecordKind; now: number; trigger?: string | null; screen?: TurnEndScreen | null }
+  /** B854: Claude Code's own queue (T1875) appeared on or left the screen. */
+  | { kind: "ccQueue"; queued: boolean; now: number }
   | { kind: "streamActivity"; now: number }
   | { kind: "heartbeat"; now: number; stream?: boolean }
   /** `midTurn`: only the store's turn clock reads it (B250 B11). */
@@ -178,6 +192,13 @@ export type Signal =
   | { kind: "modTurnEnd"; reason: TurnEndReason; now: number }
   /** B853: Claude Code's own record of his message (the bubble's delivery confirmation). */
   | { kind: "sendConfirmed"; now: number };
+
+/** B854: what the screen shows as a turn-end record lands: a spinner row, a question or permission
+ *  menu (the status reader stops at a menu, so the last status it published may be gone). */
+export interface TurnEndScreen {
+  status: boolean;
+  menu: boolean;
+}
 
 export type EndHow =
   | "result"
@@ -242,6 +263,9 @@ export function initialSessionState(): SessionState {
     clock: NO_SPINNER_CLOCK,
     endReason: null,
     sendUnconfirmed: false,
+    statusOnScreen: null,
+    ccQueueOn: false,
+    ccQueueSeenAt: 0,
   };
 }
 
@@ -341,6 +365,50 @@ function ended(s: SessionState): SessionState {
   return { ...s, inProgress: false, startedAt: null };
 }
 
+// ---------------------------------------------------------------------------------------------
+// B854 (QA on Claude Code 2.1.332): a message Claude Code takes from its own queue at a turn end
+// starts the next turn on screen before the last one's `result` lands. That spinner was published
+// while the old turn was open, so it armed nothing (a status arms only with no turn running), and
+// it is published only on change - on 2.1.332 the row has no clock, so it never changes or beats.
+// The `result` (or a local command's record) then ended the turn under a live spinner and the pane
+// read idle until the next assistant record. A turn end with a status still on screen, not a stale
+// one (B252; a ticking clock is never stale, B394), re-arms the turn as the screen's: its spinner
+// leaving closes it (spinnerGone) and its done row ends it (B317), as for any screen-opened turn.
+// The store gets activity after the end, so the header reads working too.
+// Bounded to that case: a clockless row has no end but its leaving (no done row is read under it,
+// it never beats), so a leftover row (B252) re-armed would read "working" for good and hold his
+// next message as mid-turn. Only right after Claude Code's own queue was on screen (the message it
+// takes at the turn end), with a spinner row and no menu on the screen read as the record lands
+// (a turn paused on a question writes its turn_duration too), and never after the session ended.
+// ---------------------------------------------------------------------------------------------
+/** B854: how long after Claude Code's own queue left the screen a turn end may re-arm (the
+ *  transcript's turn end lands seconds after the screen's, B317). */
+export const CC_QUEUE_REARM_MS = 15_000;
+
+function rearmOnStatus(s: SessionState, now: number, effects: Effect[], screen: TurnEndScreen | null | undefined): SessionState {
+  if (!s.statusOnScreen || s.inProgress || !screen?.status || screen.menu) return s;
+  if (!s.ccQueueOn && !(s.ccQueueSeenAt > 0 && now - s.ccQueueSeenAt <= CC_QUEUE_REARM_MS)) return s;
+  // its clock as read then (it is published only on change)
+  const { status, at } = s.statusOnScreen;
+  const ticking = now - s.clock.movedAt <= SPINNER_TICK_GRACE_MS;
+  if (!ticking && isStaleStatus(status, at, s.lastEndAt)) return s;
+  const startedAt = at - (statusElapsedMs(status.detail) ?? 0);
+  const after = Math.max(now, s.lastEndAt + 1);
+  effects.push({ kind: "turnStarted", at: startedAt, how: "screen" });
+  return {
+    ...s,
+    inProgress: true,
+    startedAt,
+    parserArmed: true,
+    parserClosedTurn: null,
+    spinnerTurn: startedAt,
+    armDoneRow: s.lastDoneRow,
+    compactSeen: Boolean(status.compact),
+    activityAt: after,
+    turnOpenedAt: after,
+  };
+}
+
 export function reduce(prev: SessionState, signal: Signal): Step {
   const effects: Effect[] = [];
   let s = prev;
@@ -371,6 +439,8 @@ export function reduce(prev: SessionState, signal: Signal): Step {
       const now = signal.now;
       // a late restore after his send does not re-arm the resume reading (B337 review N1)
       if (s.userInputAt > 0) break;
+      // B854: a restored screen's status is not one this session drew
+      s = { ...s, statusOnScreen: null };
       // B337: either way the busy reading needs a live heartbeat until the resume is confirmed
       s = { ...s, activityAt: now, resumeUnconfirmed: true, resumeConfirmAfter: now + RESUME_SETTLE_MS, resumeBeatAt: 0 };
       s = signal.lastTurnClosed
@@ -407,6 +477,7 @@ export function reduce(prev: SessionState, signal: Signal): Step {
           endEffect("result");
           s = announced({ ...ended(s), interruptPending: false }, now);
           effects.push({ kind: "announceEnd", quiet: false });
+          s = rearmOnStatus(s, now, effects, signal.screen); // B854
           break;
         }
         case "assistant": {
@@ -423,6 +494,7 @@ export function reduce(prev: SessionState, signal: Signal): Step {
           endEffect("localCommand");
           s = announced(ended(s), now);
           effects.push({ kind: "announceEnd", quiet: false });
+          s = rearmOnStatus(s, now, effects, signal.screen); // B854
           break;
         case "compactBoundary": {
           endEffect("compaction");
@@ -452,6 +524,7 @@ export function reduce(prev: SessionState, signal: Signal): Step {
       s = { ...s, clock: fed.clock };
       const status = !fed.ticking && isStaleStatus(raw, now, s.lastEndAt) ? null : raw;
       effects.push({ kind: "status", status });
+      s = { ...s, statusOnScreen: status && signal.armsTurn !== false ? { status, at: now } : null }; // B854
       if (status && !s.inProgress && signal.armsTurn !== false) {
         const startedAt = now - (statusElapsedMs(status.detail) ?? 0);
         s = { ...s, inProgress: true, startedAt, parserArmed: true, parserClosedTurn: null };
@@ -482,7 +555,8 @@ export function reduce(prev: SessionState, signal: Signal): Step {
         armDoneRow: s.armDoneRow,
         compacting: s.compactSeen || s.compactCard || Boolean(signal.compacting),
       });
-      if (doneRow) s = { ...s, lastDoneRow: doneRow };
+      // B854: a done row is read only with no status on screen
+      if (doneRow) s = { ...s, lastDoneRow: doneRow, statusOnScreen: null };
       if (!ends) break;
       s = { ...s, spinnerTurn: null, parserClosedTurn: null };
       if (s.inProgress) {
@@ -523,7 +597,11 @@ export function reduce(prev: SessionState, signal: Signal): Step {
     }
     case "sessionEnd":
       endEffect("sessionEnd");
-      s = { ...ended(s), interruptPending: false };
+      s = { ...ended(s), interruptPending: false, statusOnScreen: null }; // B854: statusOnScreen
+      break;
+    case "ccQueue":
+      // B854: the last moment Claude Code's own queue was on screen
+      if (signal.queued || s.ccQueueOn) s = { ...s, ccQueueOn: signal.queued, ccQueueSeenAt: signal.now };
       break;
     case "externalEnd": {
       if (signal.how === "stranded") {

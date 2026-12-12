@@ -14,7 +14,9 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { AuqEvent } from "@/lib/auq-lifecycle";
 import type { PtyStatus } from "@/lib/pty-activity";
-import { initialSessionState, reduce, sameMarks, turnMarks, withMarks, type EndHow, type SessionState, type Signal, type Step } from "@/lib/session-machine";
+import { initialSessionState, reduce, sameMarks, turnMarks, withMarks, type EndHow, type SessionState, type Signal, type Step, type TurnEndScreen } from "@/lib/session-machine";
+import { extractStatusFromLines } from "@/lib/pty-activity";
+import { parseAuqMenu } from "@/lib/pty-auq";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { noteSeen } from "@/stores/paneSignalStore";
 import { noteTurnEnd } from "@/stores/lastRequestStore";
@@ -94,6 +96,18 @@ export function endedBy(step: Step): EndHow | null {
 export function shownStatus(step: Step): PtyStatus | null {
   for (const e of step.effects) if (e.kind === "status") return e.status;
   return null;
+}
+
+/** B854: what the session's screen shows as a turn-end record lands, read fresh (the status
+ *  reader's last word can be old: it stops at a menu, and the store's menu flag follows a render). */
+export function turnEndScreen(lines: string[] | null | undefined): TurnEndScreen | null {
+  if (!lines) return null;
+  return { status: extractStatusFromLines(lines) !== null, menu: parseAuqMenu(lines) !== null };
+}
+
+/** B854: the turn end re-armed the turn its spinner, still on screen, runs (keep the spinner row). */
+export function rearmed(step: Step): boolean {
+  return step.effects.some((e) => e.kind === "turnStarted");
 }
 
 /** B317 M1: the `result` belonged to a turn the screen already ended (write its done line only). */
