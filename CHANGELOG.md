@@ -16,6 +16,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **A message is no longer sent twice when Claude Code is slow to show it.** On a busy computer Claude Code can take several seconds to show a message Mizar typed into it (6 to 9 s for a new session's first message). Mizar took that for a lost message and typed it again, so both copies went as one prompt. It now waits 12 s without any sign of the message before typing it again (B656).
 
+- **Entering plan mode shows once.** After Claude entered plan mode, Claude Code's own note "Claude is exploring and planning an approach" also showed as Claude's reply under the "Entered plan mode" row, and stayed below the approved plan and the steps after it until the turn ended. It no longer does (B857).
+
 - **The panes stay on screen when the layout changes.** Opening, closing, minimizing or enlarging a session no longer turns every pane black for a moment: each takes its new place at once, text and all.
 
 - **Clicks answer at once.** Settings, the shortcuts and the history search open without a pause the first time too; a row clicked in Recent shows it right away; a double click on a project no longer starts a second session on the row that moved under the pointer; a resumed conversation and the command palette's rows stand still while the rest loads.

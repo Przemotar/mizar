@@ -1,0 +1,57 @@
+# surface: plan-mode-approved
+# parser: extractLiveReply (src/lib/pty-reply.ts)
+# cc-version: 2.1.332
+# captured: 2026-12-12, audit QA run (e2e/qa-run.mjs, case C15): a live Haiku session at 200x50 asked to enter plan mode and exit it with a one-step plan, Claude Code's screen from the app's hidden emulator (frame 09-after); the folder path anonymised
+# anchors: Entered plan mode
+# expect: the plan-mode status block, the plan update, the approval and the Write call under the prompt; no reply text on this screen, so the live reply is null (B857)
+---
+
+ ▐▛███▛█   Claude Code v2.1.332
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   ~\work\C15
+
+▎ Using Haiku 5.5 (from .claude\settings.json) · /model
+
+❯ Call the EnterPlanMode tool. Then, without reading any file, call ExitPlanMode with this plan: '1. Create plan-out.txt containing the word done.'Call the EnterPlanMode tool. Then, without reading
+  any file, call ExitPlanMode with this plan: '1. Create plan-out.txt containing the word done.'
+
+● Entered plan mode
+  Claude is exploring and planning an approach.
+
+● Updated plan
+  ⎿  /plan to preview
+
+● Approved Claude's plan
+  ⎿  Plan saved to: ~\.claude\plans\eventual-pondering-crystal-of-49b5d40f-4114-4850-84fe-beabbe292a21.md · /plan to edit
+     1. Create plan-out.txt containing the word done.
+
+● Write(plan-out.txt)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+· Zesting… (23s · ↓ 489 tokens)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── plan-mode-file-creation ─
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  ⏸ manual mode on

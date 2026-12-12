@@ -1015,6 +1015,13 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
   "stream-reply-web-search-permission": (f) => {
     expect(extractLiveReply(f.lines), "the web search's tool row was mirrored as reply text").toBeNull();
   },
+  // B857 — Claude Code's `● Entered plan mode` status block is never the reply, then or later.
+  "plan-mode-entered": (f) => {
+    expect(extractLiveReply(f.lines), "Claude Code's plan-mode status was mirrored as reply text").toBeNull();
+  },
+  "plan-mode-approved": (f) => {
+    expect(extractLiveReply(f.lines), "Claude Code's plan-mode status was mirrored under the approval").toBeNull();
+  },
   // B162 — a task notification under the bullet opens a turn; it is never the reply.
   "stream-reply-notice": (f) => {
     expect(extractLiveReply(f.lines), "the task notification was mirrored as the reply").toBeNull();

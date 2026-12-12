@@ -2,7 +2,7 @@
 // B83: split out of `lib/pty-auq.ts`; import from `@/lib/pty-auq`.
 
 import { QUOTE_BAR_RE, isFileExcerpt, stripQuoteBar, DIVIDER_RE } from "./screen-text";
-import { isToolSummaryText } from "@/lib/pty-reply";
+import { isCcStatusText, isToolSummaryText } from "@/lib/pty-reply";
 import type { AuqOption, AuqMenu, AuqReviewAnswer } from "./types";
 import { isChatExitOption } from "./driving";
 import {
@@ -195,12 +195,6 @@ const USER_PROMPT_RE = /^[❯>]\s+(?!\d+[.)]\s)\S/;
 /** B86: a tool call's row - `Bash(…)`, `Read(notes/a.md)`, `alpha - search (MCP)(…)`. */
 const TOOL_CALL_RE = /^[\w.:-]+(?: - [\w .:-]+?)?(?: \(MCP\))?\(/;
 
-/** B250 A5 (QA run C15, CC 2.1.303): Claude Code's own status blocks that wear the message marker
- *  without a `⎿` row - `● Entered plan mode` / `  Claude is now exploring and designing ...` - and
- *  the other tool statuses next to them. Screen chrome, never Claude's words. */
-const CC_STATUS_MARKER_RE =
-  /^(?:Entered plan mode|Exited plan mode|Updated plan|User (?:approved|rejected|declined)\b|\d+ background agents? launched)/i;
-
 /** B250 A5: the thinking summary row (`Thought for 3s`, `✻ Thinking for 2s`): chrome, not text. */
 const THOUGHT_ROW_RE = /^\s*(?:[●✻]\s*)?(?:Thought|Thinking) for \d/;
 
@@ -208,7 +202,9 @@ const THOUGHT_ROW_RE = /^\s*(?:[●✻]\s*)?(?:Thought|Thinking) for \d/;
  *  (up to the next marker) carry a `⎿` result - a message never does. */
 function isToolCallBlock(lines: string[], markerIdx: number, end: number): boolean {
   const text = ASSISTANT_MARKER_RE.exec(lines[markerIdx] ?? "")?.[1] ?? "";
-  if (TOOL_CALL_RE.test(text) || CC_STATUS_MARKER_RE.test(text)) return true;
+  // B250 A5 (QA run C15, 2.1.303): Claude Code's own status blocks (`● Entered plan mode`) wear the
+  // message marker without a `⎿` row. B857: their list is one, in `pty-reply`.
+  if (TOOL_CALL_RE.test(text) || isCcStatusText(text.trim())) return true;
   for (let i = markerIdx + 1; i < end && i < lines.length; i++) {
     const raw = lines[i] ?? "";
     if (ASSISTANT_MARKER_RE.test(raw)) return false;
