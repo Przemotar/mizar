@@ -2,7 +2,7 @@
 //   B312 (C28) a PreToolUse hook blocks a Bash command (exit 2): Claude Code's is_error result
 //       "PreToolUse:Bash hook error: [<hook command>]: <reason>". The row reads "Hook blocked echo
 //       forbidden" with the reason as its stat (it read "Ran echo forbidden · error · PreToolUse:Bash
-//       hook error: [node …"), the header "Hook blocked a command". Beside it: a blocked Write with
+//       hook error: [node …"); B858a: a one-step card, so no header repeats it. Beside it: a blocked Write with
 //       a long reason (cut at its end, the start kept) next to a command that ran, and a command the
 //       operator declined (the refusal style the hook row shares).
 //   B320 the declined command reads "Declined rm -rf …" (it read "Ran rm -rf … declined"), its
@@ -82,7 +82,9 @@ for (const [theme, width] of [["dark", 1440], ["light", 760]]) {
       // B312
       has(new RegExp(`^Hook blocked echo forbidden ${REASON}`), "says the hook blocked the command, with its reason whole");
       if (rows.some((r) => /^Ran echo forbidden|hook error: \[/.test(r))) throw new Error(`b312: a row still says "Ran" or shows the hook's command line: ${JSON.stringify(rows)}`);
-      head(/^Hook blocked a command/, "says a hook blocked the command");
+      // B858a: the one-step blocked card is its row alone - "Hook blocked a command · 1 error" only
+      // repeated the row above (its verb and its reason, the error stat)
+      if (summaries.some((x) => /^Hook blocked a command/.test(x))) throw new Error(`b858a: the one-step blocked card repeats itself in a header: ${JSON.stringify(summaries)}`);
       has(/^Hook blocked notes\.txt BLOCKED by the project guard/, "says the hook blocked the write, the reason's start kept");
       head(/^Ran a command · hook blocked a call/, "names the command that ran and the blocked write");
       const tip = await p.locator("[data-testid='nc-action-row'] > button", { hasText: "notes.txt" }).getAttribute("title");

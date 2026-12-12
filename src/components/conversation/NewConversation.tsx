@@ -32,6 +32,7 @@ import {
   awaitsApproval,
   baseName,
   buildGroupHeader,
+  headerRepeatsRow,
   planPathOf,
   formatDuration,
   groupDurationMs,
@@ -368,10 +369,12 @@ export function NewActionGroup({ items, groupId, settled = false }: { items: Gro
   // B484 (owner 2026-11-08: 'Loaded skill' twice is needless; the maintainer's pick: as recommended): a run of ONE
   // step draws only its row - the card's header said the same words above it (T1759 made a run of
   // one a card). The card stays when its header says MORE than the row: two or more steps, a thinking
-  // or note item, pictures, a second phrase (declined, a hook blocked it), an error count, or the
-  // (+ -) control that opens the diffs (B247).
-  const headerAddsNothing = header.phrases.length === 1 && !header.phrases[0]!.diff && header.errors === 0;
-  const single = items.length === 1 && items[0]!.kind === "tool" && pictures.length === 0 && headerAddsNothing ? items[0] : null;
+  // or note item, pictures, a second phrase (declined, a hook blocked it), or an error count or
+  // (+ -) the row does not show itself. B858a: one edit's (+1 -1) and one failed command's "1 error"
+  // are the row's own stat - the header repeated them, then folded the row away when the turn ended
+  // (B415); a one-step group has no header, so nothing folds by itself.
+  const only = items.length === 1 && items[0]!.kind === "tool" && pictures.length === 0 ? items[0] : null;
+  const single = only && only.kind === "tool" && headerRepeatsRow(header, only.block) ? only : null;
   if (single && single.kind === "tool") {
     return (
       <div className="lc-nc-grp is-single" ref={ref} data-testid="nc-group" data-single="true">
