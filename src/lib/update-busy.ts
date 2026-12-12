@@ -12,7 +12,7 @@
 // T1818 (owner s849): the same count now guards the window close button too, names the sessions,
 // and backs the "wait until they finish" choice (`idleWaitStore`).
 
-import { derivePaneState, usePaneActivityStore, type PaneActivity } from "@/stores/paneActivityStore";
+import { busyOrSending, usePaneActivityStore, type PaneActivity } from "@/stores/paneActivityStore";
 import type { PtyAgentsStrip } from "@/lib/pty-agents";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import { usePtyAgentsStore } from "@/stores/ptyAgentsStore";
@@ -41,7 +41,7 @@ export function workingPanes(
   for (const tab of tabs) {
     // A pane whose process is gone has nothing left to interrupt (a stale agents strip included).
     if (tab.status === "ended" || tab.status === "error") continue;
-    const turn = derivePaneState(tab.status, activity[tab.tabId], now) === "busy";
+    const turn = busyOrSending(tab.status, activity[tab.tabId], now); // B853: a send in flight too
     const sid = tab.session?.session_id;
     const strip = sid ? agents[sid] : undefined;
     // `doneOnly` is the TUI saying "agents ran, none is live" - it must not be counted as running.

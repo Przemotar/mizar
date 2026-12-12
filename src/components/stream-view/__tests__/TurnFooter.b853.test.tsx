@@ -65,4 +65,9 @@ describe("B853 the spinner row before Claude Code's first sign", () => {
     expect(container.querySelector(".lc-spinner-verb")?.textContent).toContain("Crunching");
     expect(container.textContent).toContain("esc to interrupt");
   });
+
+  it("review: a held stop shows on the row", () => {
+    const { container } = render(<>{renderTurnFooter(args({ sendUnconfirmed: true, sendStopRequested: true }))}</>);
+    expect(container.querySelector("[data-testid=spinner-sending]")?.textContent).toBe("Sending… · stop requested");
+  });
 });
