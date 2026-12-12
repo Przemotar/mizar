@@ -107,7 +107,7 @@ const ADVISOR_ROW_RE = /^Advis(?:ing|ed) using (?:Opus|Sonnet|Haiku|Fable|Mythos
  *  next tools) until the turn ended. Its neighbours (B250 A5, 2.1.303) with it. Whole rows only: a
  *  reply that begins with the same words goes on past them. */
 const PLAN_STATUS_ROW_RE =
-  /^(?:(?:Entered|Exited) plan mode|Updated plan|User (?:approved|rejected|declined)\b.*|(?:Approved|Rejected) Claude's plan\b.*)$/;
+  /^(?:(?:Entered|Exited) plan mode|Updated plan|(?:User (?:approved|rejected) |Approved |Rejected )Claude's plan:?|User declined to answer questions)$/;
 /** B857: a bullet row's text (bullet off) is Claude Code's own status, never Claude's words. One
  *  list for the live reply and the question reader (`pty-auq/menu-screen`). */
 export function isCcStatusText(head: string): boolean {

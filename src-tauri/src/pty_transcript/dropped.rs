@@ -28,6 +28,9 @@ pub(crate) fn is_known_dropped_attachment(kind: &str) -> bool {
         "command_permissions",
         "model",
         "session_context",
+        // T1746: `instructions` (agent-definition text injected before a turn) and
+        // `silent_turn_reminder` (an instruction to the model) are prompt plumbing CC's TUI does
+        // not render either: dropped on purpose.
         "instructions",
         "silent_turn_reminder",
         // B795 (census 2.12, 2.1.334): MCP servers' instructions put into the context (since 2.1.260;
@@ -44,9 +47,6 @@ pub(crate) fn is_known_dropped_attachment(kind: &str) -> bool {
         "plan_mode",
         "plan_mode_exit",
     ];
-    // T1746: `instructions` (agent-definition text injected before a turn) and
-    // `silent_turn_reminder` (an instruction to the model) are prompt plumbing CC's TUI does not
-    // render either: dropped on purpose.
     KNOWN_DROPPED.contains(&kind)
 }
 

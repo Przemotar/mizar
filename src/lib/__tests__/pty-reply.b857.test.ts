@@ -41,4 +41,16 @@ describe("B857 - Claude Code's plan-mode status is never the live reply", () => 
     expect(isCcStatusText("User rejected Claude's plan:")).toBe(true);
     expect(isCcStatusText("Updated plan to cover the tests")).toBe(false);
   });
+
+  it("only the drawn forms of the approval rows are status; a reply that starts like them is not", () => {
+    for (const row of ["User approved Claude's plan:", "User rejected Claude's plan:", "Approved Claude's plan", "Rejected Claude's plan", "User declined to answer questions"]) {
+      expect(isCcStatusText(row), row).toBe(true);
+    }
+    expect(isCcStatusText("User rejected the prompt, so I stopped there.")).toBe(false);
+    expect(isCcStatusText("User approved the migration, so I ran it.")).toBe(false);
+    expect(isCcStatusText("User declined the upgrade.")).toBe(false);
+    expect(isCcStatusText("Approved Claude's plan, then edited it.")).toBe(false);
+    const reply = "● User approved the migration, so I ran it against the staging database.";
+    expect(extractLiveReply(["❯ q", "", "● Earlier words.", "", reply, "", "✻ Working… (3s)"])).toBe(reply.slice(2));
+  });
 });
