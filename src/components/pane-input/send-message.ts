@@ -225,7 +225,11 @@ ${attachmentPaths.join(" ")}` : trimmed;
     // T1875: a send-now mid-turn goes into CC's own queue; its bubble waits in the tray until the
     // transcript says it went in.
     let midTurn = false;
-    if (paneState === "busy") {
+    // B853 (QA re-run C42): a send made while the one before is still unconfirmed goes the mid-turn
+    // way too - Claude Code takes the first as a turn and queues this one, so its bubble waits in
+    // the tray and lands where Claude Code takes it, never above the first reply. Only the pane's
+    // word and Esc treat an unconfirmed send differently (session-machine B853).
+    if (paneState === "busy" || activity?.sendUnconfirmed) {
       // T1776: a hold as an explicit CHOICE - CC surfaces a mid-turn message to the model alongside
       // the next tool result (MEASURED), inside the running turn. While a turn runs Enter follows the
       // agent default (send-now since s850; queue = first message of the next turn), Alt+Enter the
