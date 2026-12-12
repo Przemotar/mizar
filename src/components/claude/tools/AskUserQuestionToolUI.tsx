@@ -23,16 +23,19 @@
 // older turn's fold (`lib/inline-tools.ts`), which is what printed a bare "Used" row instead.
 
 import { Check, Circle } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { ExpandCaret } from "@/components/ui/icons";
 import { ToolHeader } from "./ToolHeader";
 import { MessageResponse } from "../MessageResponse";
 import { FallbackToolUseErrorMessage } from "./FallbackToolUseErrorMessage";
 import type { RawContentBlock } from "@/lib/claude-session";
+import { QuestionWaitContext } from "@/components/conversation/pending-approval";
 
 interface Props {
   input: Record<string, unknown>;
   result?: { content: string | unknown[]; isError: boolean; meta?: Record<string, unknown> };
+  /** B856a: matched against the pane's QuestionWait (the question the screen answered). */
+  toolUseId?: string;
 }
 
 export interface QuestionOption {
@@ -158,15 +161,20 @@ export function answeredQuestions(
     .filter((q) => q.question || q.header);
 }
 
-export function AskUserQuestionToolUI({ input, result }: Props) {
+export function AskUserQuestionToolUI({ input, result, toolUseId }: Props) {
   const rows = answeredQuestions(input, result?.meta);
-  const status = !result ? "running" : result.isError ? "error" : "success";
+  const wait = useContext(QuestionWaitContext);
+  // B856a: answered on the screen, its tool_result not in the transcript yet (it lands at the turn's end).
+  const answeredOnScreen = !result && !!wait && !!toolUseId && wait.answeredId === toolUseId;
+  const status = !result ? (answeredOnScreen ? "success" : "running") : result.isError ? "error" : "success";
+  // B856a: the waiting line points at the card below; with no card up it would point at nothing.
+  const waiting = !result && !answeredOnScreen && (!wait || wait.cardUp);
 
   // T1759 / card L17 point 4 (owner's pick s845 10:08, design nr 1 of `auq-variants.html`):
   // ANSWERED, the call is not plumbing - it is his own words, and it renders as the Q&A card with
   // no tool header above it. Running or failed it still needs the header, because then the row is
   // about the CALL and its state.
-  if (status === "success" && rows.length > 0) {
+  if (status === "success" && result && rows.length > 0) {
     return (
       <div data-testid="auq-answers" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {rows.map((r, i) => (
@@ -208,14 +216,23 @@ export function AskUserQuestionToolUI({ input, result }: Props) {
       {/* V1-b (s849, audit F8): while the question is OPEN it is answered in ONE place - the card
           where the composer was. Here it is one muted line, never a second copy of the question and
           never a check mark next to "no answer" before anything was answered. */}
-      {status === "running" && rows.length > 0 && (
+      {waiting && rows.length > 0 && (
         <MessageResponse>
           <div data-testid="auq-waiting" style={{ color: "var(--fg-muted)", fontSize: 12 }}>
             Waiting for your answer - the question is in the card below the conversation.
           </div>
         </MessageResponse>
       )}
-      {status !== "running" && rows.length > 0 && (
+      {/* B856a: Claude Code says "Answered Claude's questions" as the card goes; the answers
+          themselves come with the tool_result, which turns this into the Q&A card above. */}
+      {answeredOnScreen && rows.length > 0 && (
+        <MessageResponse>
+          <div data-testid="auq-answered-pending" style={{ color: "var(--fg-muted)", fontSize: 12 }}>
+            Answered
+          </div>
+        </MessageResponse>
+      )}
+      {!!result && rows.length > 0 && (
         <MessageResponse>
           <div data-testid="auq-answers" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {rows.map((r, i) => (

@@ -36,7 +36,7 @@ export function ToolWidget({ block }: Props) {
     case "ToolSearch":
     case "ListAgents":        return <InlineToolChip toolName={toolName} {...props} />;
     // s836 pt.1: the question and the answer the operator gave, not a bare "Used AskUserQuestion".
-    case "AskUserQuestion":   return <AskUserQuestionToolUI {...props} />;
+    case "AskUserQuestion":   return <AskUserQuestionToolUI {...props} toolUseId={block.toolUseId} />;
     // B786: the plan, whether he approved it, and where it was saved - as Claude Code shows it.
     case "ExitPlanMode":      return <PlanToolUI {...props} />;
     // Default: any other name still renders gracefully. Nothing routes one here today (B264).

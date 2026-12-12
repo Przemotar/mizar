@@ -70,7 +70,7 @@ import { useStopDraft, useTrayStranded } from "./use-stop-draft";
 import { useChangesSummary } from "../changes/ChangesChip";
 import { useLoginStore } from "@/stores/loginStore";
 import type { StopHookOutput, TurnHooks } from "@/lib/turn-hooks";
-import { modWriteFile, PendingApprovalCallContext, PendingApprovalContext, pendingWriteFile, permissionCardText } from "../conversation/pending-approval";
+import { modWriteFile, PendingApprovalCallContext, PendingApprovalContext, pendingWriteFile, permissionCardText, questionWait, QuestionWaitContext } from "../conversation/pending-approval";
 import { useModEvents } from "./use-mod-events";
 import { BackgroundOutcomesContext, useBackgroundOutcomes } from "../conversation/background-outcomes";
 
@@ -178,6 +178,9 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
     setTuiComposer,
     handleComposer,
   } = useTuiScreenState({ tab });
+  // B856a: a question row stops saying "waiting for your answer" once the screen took its card away.
+  const { cardUp: qCardUp, answeredId: qAnsweredId } = questionWait(auq);
+  const questionWaitNow = useMemo(() => ({ cardUp: qCardUp, answeredId: qAnsweredId }), [qCardUp, qAnsweredId]);
   // B117: the `/feedback` card takes the plugin card's place in every slot (one CC-owned screen at a time).
   const pluginTui = rawPluginTui ?? feedbackTui ?? dialogTui; // B726: and any CC dialog
 
@@ -596,6 +599,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
       <PendingApprovalContext.Provider value={permissionCardText(ptyMenu)}>
       <PendingApprovalCallContext.Provider value={ptyMenu?.source === "permission" ? (modPermission?.useId ?? null) : null}>
       <BackgroundOutcomesContext.Provider value={backgroundOutcomes}>
+      <QuestionWaitContext.Provider value={questionWaitNow}>
       <Messages
         messages={conversation}
         verbose={false}
@@ -647,6 +651,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
           )
         }
       />
+      </QuestionWaitContext.Provider>
       </BackgroundOutcomesContext.Provider>
       </PendingApprovalCallContext.Provider>
       </PendingApprovalContext.Provider>

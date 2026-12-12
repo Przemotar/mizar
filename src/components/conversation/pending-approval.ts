@@ -14,6 +14,31 @@ export const PendingApprovalContext = createContext<string | null>(null);
  *  (Mizar's mod); null = only the card's text identifies it. */
 export const PendingApprovalCallContext = createContext<string | null>(null);
 
+/**
+ * B856a (QA run on 2.1.332, C07 / C09): where the question an AskUserQuestion row asks stands. Its
+ * tool_result reaches the transcript only when the turn ends, while Claude Code already shows
+ * "Answered Claude's questions" the moment the card goes; the row must not keep saying "waiting
+ * for your answer - the question is in the card below" with no card below. Null = the pane does
+ * not know (a replayed session, a test): the row keeps its waiting line.
+ */
+export interface QuestionWait {
+  /** a question card is on screen now */
+  cardUp: boolean;
+  /** the tool_use id of the question the screen took its card away from (answered there) while
+   *  its tool_result has not landed yet */
+  answeredId: string | null;
+}
+
+export const QuestionWaitContext = createContext<QuestionWait | null>(null);
+
+export function questionWait(s: { menu: AuqMenu | null; held: AuqMenu | null; pendingId: string | null }): QuestionWait {
+  const cardUp = Boolean(s.menu && !s.menu.source);
+  // The lifecycle keeps the id armed until the tool_result answers it; with no card on screen or
+  // held for it, the screen already took the question away (auq-lifecycle, buffer-menu null / B763).
+  const answeredId = !s.menu && !s.held && s.pendingId && s.pendingId !== "pending" ? s.pendingId : null;
+  return { cardUp, answeredId };
+}
+
 export function permissionCardText(menu: AuqMenu | null | undefined): string | null {
   if (!menu || menu.source !== "permission") return null;
   const p = menu.permission;
