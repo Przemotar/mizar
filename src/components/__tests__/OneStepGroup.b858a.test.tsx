@@ -8,11 +8,12 @@
 // or more steps keep their header and still fold when their turn ends (B415, the owner's pick).
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, cleanup, act } from "@testing-library/react";
+import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
 import { Messages } from "@/components/claude/Messages";
 import { PaneSessionContext } from "@/components/claude/pane-session-context";
 import { __resetConversationStyleStoreForTests } from "@/stores/conversationStyleStore";
-import { __clearHandMemoryForTests, usePaneExpandStore } from "@/stores/paneExpandStore";
+import { __clearHandMemoryForTests, groupDefaultOpen, usePaneExpandStore } from "@/stores/paneExpandStore";
+import { NewActionGroup } from "@/components/conversation/NewConversation";
 import { TURN_END_GRACE_MS } from "@/lib/live-groups";
 import { buildGroupHeader, headerRepeatsRow } from "@/lib/conversation-new";
 import type { GroupItem } from "@/lib/action-grouping";
@@ -98,6 +99,49 @@ describe("B858a - a one-step group is its row, and nothing folds it away", () =>
   it("two steps keep the header and still fold when the turn ends (B415)", () => {
     runThenEnd([echo("t1"), echo("t2")]);
     expect(screen.getByTestId("nc-group-header").getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+// Review: a one-step group whose header does say more than its row (a failed Read: its row has no
+// error stat, so "Read 1 file · 1 error" stays) folded 1.5 s after the turn, hiding the file name.
+const failedRead = {
+  type: "tool_use" as const,
+  toolUseId: "r1",
+  toolName: "Read",
+  input: { file_path: "C:/scratch/C03/missing.txt" },
+  result: { content: "<tool_use_error>File does not exist.</tool_use_error>", isError: true },
+};
+const sedEdit = { type: "tool_use" as const, toolUseId: "s1", toolName: "Bash", input: { command: "sed -i 's/old/new/' notes.txt" }, result: { content: "", isError: false } };
+
+describe("B858a review - a group of one step never folds by itself", () => {
+  it("the rule: one step stays open after its turn; two steps fold (B415)", () => {
+    expect(groupDefaultOpen("done", true, false, true)).toBe(true);
+    expect(groupDefaultOpen("done", true, false, false)).toBe(false);
+  });
+
+  it("a failed Read keeps its header ('1 error' says more than its row) and stays open, its file name in view", () => {
+    runThenEnd([failedRead]);
+    const header = screen.getByTestId("nc-group-header");
+    expect(header.textContent).toMatch(/1 error/);
+    expect(header.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("nc-action-row").textContent).toContain("missing.txt");
+  });
+
+  it("a single sed -i command stays open after its turn", () => {
+    runThenEnd([sedEdit]);
+    const header = screen.queryByTestId("nc-group-header");
+    if (header) expect(header.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("nc-action-row").textContent).toContain("sed -i");
+  });
+
+  it("a one-step row he opened is still open when it scrolls away and back (remembered under the group's id)", () => {
+    const item: GroupItem = { kind: "tool", msgId: "a1", block: editNotes } as GroupItem;
+    const first = render(inPane(<NewActionGroup items={[item]} groupId="g-edit" settled />));
+    fireEvent.click(screen.getByTestId("nc-action-row").querySelector("button")!);
+    expect(screen.getByTestId("nc-action-row").querySelector("button")!.getAttribute("aria-expanded")).toBe("true");
+    first.unmount();
+    render(inPane(<NewActionGroup items={[item]} groupId="g-edit" settled />));
+    expect(screen.getByTestId("nc-action-row").querySelector("button")!.getAttribute("aria-expanded")).toBe("true");
   });
 });
 

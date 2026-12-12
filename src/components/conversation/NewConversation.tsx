@@ -84,12 +84,28 @@ function Chevron({ open }: { open: boolean }) {
 
 /** B289: memoised - a streaming group re-renders with every row that joins it, and its earlier
  *  rows' props (`block` keeps its identity in the reducers) have not changed. */
-export const NewActionRow = memo(function NewActionRow({ block, forceOpen = false, live = false }: { block: ToolBlock; forceOpen?: boolean; live?: boolean }) {
+export const NewActionRow = memo(function NewActionRow({
+  block,
+  forceOpen = false,
+  live = false,
+  memoryId,
+}: {
+  block: ToolBlock;
+  forceOpen?: boolean;
+  live?: boolean;
+  /** B858a review: a one-step group's row keeps his toggle across a scroll away and back (the list
+   *  is virtualized), as a group's header does (B415 `rememberHand`), under the group's id. */
+  memoryId?: string;
+}) {
   const sessionId = usePaneSessionId();
   // T1876 item 4: the pane header's "Expand all / Collapse all" opens the row bodies too (mock v8's
   // "expanded" state); a row toggled by hand afterwards keeps its own state.
   const all = usePaneExpandStore((s) => (sessionId ? s.bySession[sessionId] : undefined));
-  const [hand, setHand] = useState<HandToggle | null>(null);
+  const [hand, setHandState] = useState<HandToggle | null>(() => rememberedHand(sessionId, memoryId));
+  const setHand = (toggle: HandToggle) => {
+    rememberHand(sessionId, memoryId, toggle);
+    setHandState(toggle);
+  };
   const handNow = hand && hand.gen === (all?.gen ?? 0) ? hand : null;
   // B168: an edit's diff starts collapsed like every other row (the Display "File diffs" switch is gone).
   const open = handNow ? handNow.open : forceOpen || (all?.open ?? false);
@@ -324,7 +340,8 @@ export function NewActionGroup({ items, groupId, settled = false }: { items: Gro
   // preview?"): the header's picture opens the preview (it used to fold / unfold the group)
   const [lightbox, setLightbox] = useState<{ images: LightboxImage[]; index: number; origin: DOMRect | null; tabId?: string } | null>(null);
   const hookBlocked = useMemo(() => items.some((i) => i.kind === "tool" && hookBlockOf(i.block) !== null), [items]);
-  const open = blockOpen(hand, all, groupDefaultOpen(mode, settled, hookBlocked));
+  const oneStep = items.length === 1 && items[0]!.kind === "tool";
+  const open = blockOpen(hand, all, groupDefaultOpen(mode, settled, hookBlocked, oneStep));
   const ref = useRef<HTMLDivElement>(null);
   const header = useMemo(() => buildGroupHeader(items), [items]);
   // B183 (6): when the group finishes, its gloss fades out over 120 ms instead of being cut
@@ -378,7 +395,7 @@ export function NewActionGroup({ items, groupId, settled = false }: { items: Gro
   if (single && single.kind === "tool") {
     return (
       <div className="lc-nc-grp is-single" ref={ref} data-testid="nc-group" data-single="true">
-        <NewActionRow block={single.block} live={header.running} />
+        <NewActionRow block={single.block} live={header.running} memoryId={groupId} />
       </div>
     );
   }
