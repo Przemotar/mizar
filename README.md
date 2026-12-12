@@ -49,7 +49,10 @@ Mizar keeps them in one window and tells you:
      "Run anyway"; until the installers are signed, Mizar cannot run there unless Smart App Control
      is turned off (Windows Security > App & browser control), which cannot be turned back on
      without resetting Windows - so weigh that first.
-   - **macOS**: right-click the app, **Open**, then **Open** again. Or:
+   - **macOS**: open the app once (macOS says it cannot check it and offers only **Done**), then
+     go to **System Settings > Privacy & Security**, find "Mizar was blocked" near the bottom and
+     click **Open Anyway** (macOS 15 and newer no longer offer **Open** on a right-click; on macOS
+     14 and older, right-click the app, **Open**, then **Open** again). Or, in Terminal:
      `xattr -dr com.apple.quarantine "/Applications/Mizar.app"`.
 
 Updates arrive by themselves: the app checks for a new release, shows what changed, and installs it
