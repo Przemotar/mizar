@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 //
-// B853: a second send made before Claude Code showed any sign of the first is no mid-turn send
-// (it read "Claude Code queue · goes in at the next pause" while Claude Code was idle); once
-// Claude Code works, a send joins its turn as before.
+// B853: the sends around one Claude Code has not shown yet. QA re-run C42: a second send made
+// before Claude Code showed the first goes the mid-turn way (the tray), as before B853 - sent as a
+// plain bubble it was drawn above the first reply for good. Once Claude Code works, a send joins
+// its turn as before.
 
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
@@ -56,13 +57,18 @@ afterEach(() => {
 });
 
 describe("B853 a send before Claude Code's first sign", () => {
-  it("THE CASE: the second send gets midTurn:false while Claude Code shows nothing", () => {
+  it("QA re-run C42: a second send while the first is unconfirmed goes the mid-turn way (the tray)", () => {
     render(<PaneInput tab={TAB} />);
     send("first");
     expect(usePaneActivityStore.getState().byTab[TAB.tabId]?.sendUnconfirmed).toBe(true);
     send("second");
-    expect(midTurns).toEqual([false, false]);
+    // written as Claude Code's own mid-turn queue takes it; its bubble waits in the tray
+    expect(midTurns).toEqual([false, true]);
     expect(writeSession).toHaveBeenCalledTimes(2);
+    // it joins the first send's turn: the pane still reads the send as unconfirmed, not working
+    const a = usePaneActivityStore.getState().byTab[TAB.tabId];
+    expect(a?.sendUnconfirmed).toBe(true);
+    expect(derivePaneState("ready", a, Date.now())).toBe("ready");
   });
 
   it("once Claude Code's spinner is on screen, the next send joins the running turn", () => {
