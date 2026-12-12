@@ -2,13 +2,16 @@
 //! An Install button that opens a terminal, per platform, and installs it by itself").
 //!
 //! The "Claude Code not found" screen's Install button. It opens a VISIBLE terminal window that runs
-//! Anthropic's official installer - the same line the screen offers to copy - and then
-//! `claude auth login`, so the person signs in in the same window. One click, never on its own:
+//! Anthropic's official installer - the same line the screen offers to copy. One click, never on its own:
 //! it runs a script from the internet, so the person sees every line of it. Nothing is hidden and
 //! nothing is elevated. The screen re-checks on its own and closes once the binary answers
 //! (`path.rs` finds the native installer's `~/.local/bin` without a PATH change).
 //!
 //! A Linux with no terminal this knows gets an error; the screen keeps its Copy button.
+//!
+//! B848 (the Windows Sandbox walk 12.12): the window used to go on into `claude auth login`. Mizar's
+//! own sign-in window (its Sign in button) opens the moment Claude Code answers, so two sign-ins ran
+//! at once and the terminal covered Mizar's. The window now only installs; the sign-in is Mizar's.
 
 use std::path::PathBuf;
 
@@ -18,13 +21,13 @@ pub(crate) const WINDOWS_INSTALL: &str = "irm https://claude.ai/install.ps1 | ie
 #[cfg_attr(windows, allow(dead_code))] // used on macOS and Linux; its test runs everywhere
 pub(crate) const UNIX_INSTALL: &str = "curl -fsSL https://claude.ai/install.sh | bash";
 
-/// The PowerShell the terminal runs: install, then sign in with the binary the installer just put
-/// in `~/.local/bin` (this window's PATH predates it).
+/// The PowerShell the terminal runs: install, then say whether the binary is in `~/.local/bin`
+/// (this window's PATH predates it).
 #[cfg_attr(not(windows), allow(dead_code))] // used on Windows only
 pub(crate) fn windows_script() -> String {
     format!(
         "{WINDOWS_INSTALL}; $c = Join-Path $env:USERPROFILE '.local\\bin\\claude.exe'; \
-         if (Test-Path $c) {{ & $c auth login; Write-Host ''; Write-Host 'Done. You can close this window and go back to Mizar.' }} \
+         if (Test-Path $c) {{ Write-Host ''; Write-Host 'Done. You can close this window; Mizar asks you to sign in next.' }} \
          else {{ Write-Host ''; Write-Host 'Claude Code was not installed - see the messages above.' }}"
     )
 }
@@ -33,8 +36,8 @@ pub(crate) fn windows_script() -> String {
 #[cfg_attr(windows, allow(dead_code))] // used on macOS and Linux; its test runs everywhere
 pub(crate) fn unix_script() -> String {
     format!(
-        "{UNIX_INSTALL} && \"$HOME/.local/bin/claude\" auth login; echo; \
-         echo 'Done. You can close this window and go back to Mizar.'; read -r -p 'Press Enter to close. ' _"
+        "{UNIX_INSTALL} && echo && \
+         echo 'Done. You can close this window; Mizar asks you to sign in next.'; read -r -p 'Press Enter to close. ' _"
     )
 }
 
@@ -142,15 +145,17 @@ pub(crate) async fn install_claude_code() -> Result<(), String> {
 mod tests {
     use super::*;
 
-    // B599: the window runs exactly the installer line the screen shows, then the sign-in.
+    // B599: the window runs exactly the installer line the screen shows. B848: and no sign-in of its
+    // own - Mizar's sign-in window takes over once Claude Code answers.
     #[test]
-    fn b599_each_platform_runs_the_official_installer_then_the_sign_in() {
+    fn b599_each_platform_runs_the_official_installer_and_leaves_the_sign_in_to_mizar() {
         let w = windows_script();
         assert!(w.starts_with("irm https://claude.ai/install.ps1 | iex;"));
-        assert!(w.contains("auth login"));
+        assert!(!w.contains("auth login"));
+        assert!(w.contains("Mizar asks you to sign in next"));
         let u = unix_script();
         assert!(u.starts_with("curl -fsSL https://claude.ai/install.sh | bash &&"));
-        assert!(u.contains("/.local/bin/claude\" auth login"));
+        assert!(!u.contains("auth login"));
         // Linux: the first terminal found, the script after its run flag; none found -> None.
         let only_konsole = |n: &str| (n == "konsole").then(|| PathBuf::from("/usr/bin/konsole"));
         let (p, args) = linux_argv(&only_konsole, "x").expect("konsole");

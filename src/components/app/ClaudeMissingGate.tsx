@@ -9,8 +9,9 @@
 //
 // WHAT IT DOES NOT DO. It never installs anything on its own or behind a modal. B599 (owner
 // 2026-11-23: "an Install button that opens a terminal and installs it by itself"): one click opens a
-// VISIBLE terminal running Anthropic's own installer (the line shown here) and then the sign-in, so
-// every line it runs is on screen; the screen re-checks quietly and closes once Claude Code answers.
+// VISIBLE terminal running Anthropic's own installer (the line shown here), so every line it runs is
+// on screen; the screen re-checks quietly and closes once Claude Code answers. B848: the sign-in is
+// then Mizar's own window (the terminal no longer runs one; two at once hid Mizar's).
 // The commands stay to copy (npm, a Linux with no known terminal).
 
 import { useEffect, useState } from "react";
@@ -76,8 +77,8 @@ export function ClaudeMissingGate() {
         <h2 className="lc-dialog-card-title">Claude Code not found</h2>
         <p className="lc-dialog-text">
           This launcher runs Claude Code — without it, no session can start. Install opens {TERMINAL} with
-          Anthropic's installer (the command below) and then the sign-in; this screen closes by itself once
-          Claude Code is there.
+          Anthropic's installer (the command below); this screen closes by itself once Claude Code is there,
+          and Mizar then asks you to sign in.
         </p>
 
         {/* The verbatim reason, not a paraphrase: "found but won't run" needs a different fix from

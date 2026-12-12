@@ -874,7 +874,7 @@ pub async fn write_session(
                 let refusal = {
                     let h = handle.lock();
                     let b = h.out_backlog.lock();
-                    trust_dialog_refusal_in(&b)
+                    trust_dialog_refusal_in(&b, cc_ready.load(std::sync::atomic::Ordering::Relaxed))
                 };
                 if let Some(reason) = refusal {
                     log::warn!("write_session refused (session={session_id}): {reason}");

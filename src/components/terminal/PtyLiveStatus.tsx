@@ -640,9 +640,10 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
         const parsedMenu = !frameSettled
           ? null
           : // B517: Claude Code's /login screens first: its method rows would read as a bare menu.
-            // B847: Claude Code's first-run setup first: its login method has numbered rows too.
-            ((parseFirstRunScreen(lines) ??
-              parseLoginScreen(lines) ??
+            ((parseLoginScreen(lines) ??
+              // B847: Claude Code's first-run setup, before the question reader (its login method has
+              // numbered rows too) and after the /login card's (that screen has a Login title).
+              parseFirstRunScreen(lines) ??
               parseAuqMenu(lines, { mutedRows }) ??
               // T1832: a question taller than the pane: its header, option 1 and the caret are in
               // the scrollback, read only when the viewport alone could not complete the menu.

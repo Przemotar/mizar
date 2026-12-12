@@ -14,7 +14,7 @@
 // account, a machine where the browser cannot open), and the window asks Claude Code again every few
 // seconds, so a sign-in finished anywhere lets the user in without a click.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listenEvent } from "@/lib/tauri";
 import { pollWhileVisible } from "@/lib/visible-poll";
@@ -82,14 +82,44 @@ export function AuthOnboardingModal({ onAuthenticated }: Props) {
   const linkCopied = useCopied();
 
   // B848: a sign-in finished anywhere (the browser, a terminal) lets the user in without a click.
+  // The review of 12.12: one check at a time (each runs `claude auth status`, up to 20 s on a slow
+  // first start), and a failed background check changes nothing on screen - only a sign-in seen
+  // lets the user in (a failure would have hidden the Cancel of a sign-in still running).
+  const polling = useRef(false);
   useEffect(() => {
     if (stage !== "needs-login") return;
     let first = true;
     return pollWhileVisible(() => {
-      if (first) first = false; // the check that showed this window just ran
-      else void check();
+      if (first) {
+        first = false; // the check that showed this window just ran
+        return;
+      }
+      if (polling.current) return;
+      polling.current = true;
+      void invoke<AuthStatus>("auth_check")
+        .then((status) => {
+          if (status?.authenticated) {
+            setStage("authenticated");
+            onAuthenticated();
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => (polling.current = false));
     }, AUTH_RECHECK_MS);
-  }, [stage, check]);
+  }, [stage, onAuthenticated]);
+
+  // The review of 12.12: Mizar's own `claude auth login` is cancelled when the window goes (a sign-in
+  // finished in a terminal, Continue anyway): left running it held the one sign-in slot for 15 min.
+  const signingNow = useRef(false);
+  useEffect(() => {
+    if (stage === "authenticated" && signingNow.current) void invoke("account_sign_in_cancel").catch(() => {});
+  }, [stage]);
+  useEffect(
+    () => () => {
+      if (signingNow.current) void invoke("account_sign_in_cancel").catch(() => {});
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!signing) return;
@@ -99,11 +129,14 @@ export function AuthOnboardingModal({ onAuthenticated }: Props) {
   const signIn = async () => {
     setSignInError(null);
     setSigning({ url: null });
+    signingNow.current = true;
     try {
       await invoke("account_sign_in");
+      signingNow.current = false;
       setSigning(null);
       await check();
     } catch (e) {
+      signingNow.current = false;
       setSigning(null);
       // his own Cancel needs no red line
       if (!/^Sign-in cancelled/.test(String(e))) setSignInError(String(e));

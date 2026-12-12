@@ -83,10 +83,19 @@ pub(super) async fn send_turn(session_id: &str) -> tokio::sync::OwnedMutexGuard<
 /// The one screen a blind CR must never land on (see `pty::trust_dialog_refusal`): a start-up
 /// confirm dialog, whose defaulted answer is "No, exit". Read off the last 8 KB of the backlog.
 /// B847: and Claude Code's first-run setup (theme, sign-in, security notes), where the text would go
-/// into the picker and its Enter choose for him.
-pub(super) fn trust_dialog_refusal_in(backlog: &[u8]) -> Option<String> {
+/// into the picker and its Enter choose for him - only while Claude Code has not drawn its first
+/// prompt (`prompt_drawn`, the sticky `cc_ready`): the setup comes before it and never after, while
+/// its words ("Let's get started.") can sit in a reply's tail long after (the review of 12.12: every
+/// send was refused after such a reply, the footer not being redrawn).
+pub(super) fn trust_dialog_refusal_in(backlog: &[u8], prompt_drawn: bool) -> Option<String> {
     let screen = pty_transcript::screen_text(backlog, pty_transcript::SCREEN_TAIL);
-    crate::pty::trust_dialog_refusal(&screen).or_else(|| crate::first_run::first_run_refusal(&screen))
+    crate::pty::trust_dialog_refusal(&screen).or_else(|| {
+        if prompt_drawn {
+            None
+        } else {
+            crate::first_run::first_run_refusal(&screen)
+        }
+    })
 }
 
 /// B847: is Claude Code's first-run setup current in this backlog?
@@ -809,12 +818,26 @@ mod submit_bytes_tests {
 
     #[test]
     fn a_trust_dialog_on_the_last_screen_is_refused_and_ordinary_output_is_not() {
-        assert_eq!(trust_dialog_refusal_in(b"plain output, a prompt\n> "), None);
+        assert_eq!(
+            trust_dialog_refusal_in(b"plain output, a prompt\n> ", false),
+            None
+        );
         let tail = b"lots of earlier output\n".repeat(10);
         assert_eq!(
-            trust_dialog_refusal_in(&tail),
+            trust_dialog_refusal_in(&tail, false),
             crate::pty::trust_dialog_refusal(&String::from_utf8_lossy(&tail))
         );
+    }
+
+    /// B847 review: the first-run words in a reply after the prompt was drawn refuse nothing; the
+    /// real setup before the first prompt does.
+    #[test]
+    fn b847_first_run_words_refuse_only_before_the_first_prompt() {
+        let reply = "\u{276f} hi\r\n  ? for shortcuts\r\n\u{25cf} Great, let's get started.\r\n  Security notes: none\r\n";
+        assert_eq!(trust_dialog_refusal_in(reply.as_bytes(), true), None);
+        let theme = include_bytes!("../../../src/lib/tui-fixtures/first-run-theme-2.1.332.bytes");
+        assert!(trust_dialog_refusal_in(theme, false).is_some());
+        assert!(trust_dialog_refusal_in(theme, true).is_none());
     }
 }
 

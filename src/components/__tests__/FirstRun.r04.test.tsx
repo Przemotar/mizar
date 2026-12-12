@@ -57,7 +57,6 @@ describe("R04 - the 30 s not-ready warning is said in the pane", () => {
     const text = String(appendSystemMsg.mock.calls[0]![0]);
     expect(text).toContain("open Terminal from this pane's ⋯ menu");
     expect(text).toContain("first-run setup");
-    expect(text).toContain("waits and goes once the session has started");
     expect(text).toContain("claude auth login");
   });
 });
@@ -117,6 +116,30 @@ describe("B848 - Sign in in the first-launch window", () => {
       invoke.mockResolvedValue({ authenticated: true });
       await vi.advanceTimersByTimeAsync(AUTH_RECHECK_MS + 50);
       await waitFor(() => expect(done).toHaveBeenCalled());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("B848 review - Mizar's own sign-in does not outlive the window", () => {
+  it("a sign-in seen by the background check cancels the one still waiting for the browser", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let signedIn = false;
+      invoke.mockImplementation((cmd: string) => {
+        if (cmd === "auth_check") return Promise.resolve({ authenticated: signedIn });
+        if (cmd === "account_sign_in") return new Promise(() => {});
+        return Promise.resolve(true);
+      });
+      const done = vi.fn();
+      render(<AuthOnboardingModal onAuthenticated={done} />);
+      fireEvent.click(await screen.findByTestId("auth-sign-in"));
+      await screen.findByTestId("auth-signing");
+      signedIn = true; // signed in with the terminal command meanwhile
+      await vi.advanceTimersByTimeAsync(AUTH_RECHECK_MS + 50);
+      await waitFor(() => expect(done).toHaveBeenCalled());
+      await waitFor(() => expect(invoke).toHaveBeenCalledWith("account_sign_in_cancel"));
     } finally {
       vi.useRealTimers();
     }

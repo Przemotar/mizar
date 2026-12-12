@@ -3,7 +3,7 @@
 // NEWER signed release from a feed by itself (download, signature check, Restart, the new version
 // running). Usage:
 //
-//   node scripts/stranger-test/sandbox-update.mjs <old-setup.exe> <new release dir> <work dir>
+//   node scripts/stranger-test/sandbox-update.mjs <old-setup.exe> <new release dir> <work dir> [--vcredist]
 //
 // <new release dir> is a `release/<version>/` folder built with
 //   node scripts/release-bundle.mjs --base-url http://127.0.0.1:8765
@@ -28,6 +28,8 @@ mkdirSync(outDir, { recursive: true });
 copyFileSync(resolve(oldSetup), join(inDir, "old-setup.exe"));
 for (const f of readdirSync(resolve(newDir))) copyFileSync(join(resolve(newDir), f), join(inDir, f));
 copyFileSync(join(here, "update.ps1"), join(inDir, "update.ps1"));
+// `--vcredist`: the old release needs the VC++ runtime (0.1.97 / 0.1.98, B595); update.ps1 installs it first.
+if (process.argv.includes("--vcredist")) writeFileSync(join(inDir, "vcredist.flag"), "");
 // Mapped into the sandbox user's Desktop (B557: a root mapping can hang Sandbox at a blank window).
 const DESK = "C:\\Users\\WDAGUtilityAccount\\Desktop";
 const wsb = `<Configuration>
