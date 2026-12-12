@@ -13,13 +13,37 @@
 export const CLICK_AGAIN_MS = 20000;
 export function shouldClickRow({ sinceClickMs, newPanes, againMs = CLICK_AGAIN_MS }) {
   if (sinceClickMs === null || sinceClickMs === undefined) return true;
+  // an unread grid (null) is not an empty one: no second click on a guess
   return newPanes === 0 && sinceClickMs >= againMs;
 }
 
-/** The panes in the grid now that were not there when the case began (in grid order). */
+/** The panes in the grid now that were not there when the case began (in grid order); null when
+ *  either read failed - unknown, never "all of them" or "none". */
 export function newPaneIds(before, now) {
+  if (!Array.isArray(before) || !Array.isArray(now)) return null;
   const was = new Set(before);
   return now.filter((id) => id && !was.has(id));
+}
+
+/** The macOS channel's answer for `.lc-grid > .lc-pane` as `#1..#n`: NOT_FOUND is an empty grid,
+ *  any other refusal is unknown (null). */
+export function paneIdsFromQuery(q) {
+  if (q?.ok) return Array.from({ length: q.matches ?? 1 }, (_, i) => `#${i + 1}`);
+  if (String(q?.error ?? "").startsWith("NOT_FOUND")) return [];
+  return null;
+}
+
+/**
+ * Which pane `closeCasePanes` closes next: the newest of the case's panes not tried yet (a pane whose
+ * close did nothing is not tried again; the others still are). Positional ids (`#n`, macOS) shift
+ * as panes close, so the last one is always the one to try. Null = nothing left to try.
+ */
+export function nextPaneToClose(mine, tried) {
+  if (!mine?.length) return null;
+  const last = mine[mine.length - 1];
+  if (last.startsWith("#")) return last;
+  for (let i = mine.length - 1; i >= 0; i--) if (!tried.has(mine[i])) return mine[i];
+  return null;
 }
 
 /** The CSS of one pane by its tab id (`data-pane-tab`, PaneShell's root). */
@@ -68,9 +92,12 @@ export const screenBody = (screen) => String(screen ?? "").replace(/^\d{4}\|/gm,
 /** The message a wait is anchored on: the last sent one that is not a slash command (a command
  *  draws a dialog, often no bubble; its wait reads from the message before it). */
 export function anchorOf(sent) {
-  for (let i = sent.length - 1; i >= 0; i--) if (!String(sent[i]).trim().startsWith("/")) return sent[i];
+  for (let i = sent.length - 1; i >= 0; i--) if (!isCommand(sent[i])) return sent[i];
   return null;
 }
+
+/** A slash command (it draws a dialog, often no bubble). */
+export const isCommand = (msg) => String(msg ?? "").trim().startsWith("/");
 
 /** The text after the LAST place `msg` is drawn (whole, else its first eight words - a long bubble
  *  may be folded); null when it is not drawn at all (not sent yet, or the old turn still shows). */
@@ -104,8 +131,13 @@ export function withoutSent(text, sent) {
  * read yet (the latest message is not drawn).
  */
 export function waitScope(text, sent = []) {
-  const after = afterLastSent(String(text ?? ""), anchorOf(sent));
-  return after === null ? null : withoutSent(after, sent);
+  const t = String(text ?? "");
+  const after = afterLastSent(t, anchorOf(sent));
+  if (after !== null) return withoutSent(after, sent);
+  // after a command whose screen no longer draws the message before it (C40's /compact clears the
+  // conversation): the whole text, the case's messages taken out
+  if (isCommand(sent[sent.length - 1])) return withoutSent(t, sent);
+  return null;
 }
 
 export function waitHit(re, text, sent = []) {
@@ -116,10 +148,13 @@ export function waitHit(re, text, sent = []) {
 // ---------------------------------------------------------------- the trust case's folder
 
 const normPath = (p, win) => {
-  let s = String(p ?? "").split("\\").join("/").replace(/\/+$/, "");
+  const raw = String(p ?? "").split("\\").join("/");
+  let s = raw.replace(/\/+$/, "");
+  if (!s && raw.startsWith("/")) s = "/"; // a trusted "/" covers everything
   if (win) s = s.toLowerCase();
   return s;
 };
+const covers = (t, d) => d === t || d.startsWith(t.endsWith("/") ? t : `${t}/`);
 
 /**
  * The project in Claude Code's own config (`~/.claude.json` `projects`) whose accepted trust covers
@@ -133,9 +168,37 @@ export function trustedAncestor(dir, claudeJson, { win = process.platform === "w
     if (!p?.hasTrustDialogAccepted) continue;
     const t = normPath(path, win);
     if (!t) continue;
-    if (d === t || d.startsWith(`${t}/`)) if (!best || t.length > normPath(best, win).length) best = path;
+    if (covers(t, d) && (!best || t.length > normPath(best, win).length)) best = path;
   }
   return best;
+}
+
+/** Claude Code's trust question, as its screen or the launcher's card words it. */
+export const TRUST_QUESTION_RE = /trust this folder|Is this a project you created or one you trust/i;
+
+/** A `fresh_folder` + `leave_trust` case tests the trust question: without it seen, it tested nothing. */
+export function trustVerdict(c, seen) {
+  if (!c?.fresh_folder || !c?.leave_trust || seen) return null;
+  return "fresh_folder: the trust question was never seen (neither in the pane nor on Claude Code's screen) - the case tested nothing";
+}
+
+/** A case id goes into a folder name: letters, digits, `_` and `-` only. */
+export const SAFE_CASE_ID = /^[A-Za-z0-9_-]+$/;
+
+/** The leaf a run gives a case's fresh folder. */
+export function freshLeaf(pid, id) {
+  if (!SAFE_CASE_ID.test(String(id))) throw new Error(`fresh_folder: case id ${JSON.stringify(id)} is not a safe folder name`);
+  return `qa-fresh-${pid}-${id}`;
+}
+
+/**
+ * Whether the run may remove `dir`: a folder it created itself (in `created`), directly under the
+ * fresh root, its leaf this run's own. `path` is node:path (win32 / posix in a test).
+ */
+export function freshRemovable(dir, { root, pid, created, path }) {
+  if (!created.has(dir)) return false;
+  if (path.dirname(dir) !== root) return false;
+  return path.basename(dir).startsWith(`qa-fresh-${pid}-`) && path.basename(dir).length > `qa-fresh-${pid}-`.length;
 }
 
 // ---------------------------------------------------------------- the transcript sampler

@@ -3,6 +3,7 @@
 // 12.12 run's own (C30, C32-C35, C49, C54, C41).
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { posix, win32 } from "node:path";
 import {
   CLICK_AGAIN_MS,
   LAST_PANE_SELECTOR,
@@ -10,7 +11,14 @@ import {
   anchorOf,
   fillCaseScript,
   fillPaneSelector,
+  freshLeaf,
+  freshRemovable,
+  isCommand,
   newPaneIds,
+  nextPaneToClose,
+  paneIdsFromQuery,
+  TRUST_QUESTION_RE,
+  trustVerdict,
   paneSelector,
   queryInPage,
   sampleVerdict,
@@ -38,6 +46,28 @@ describe("B855 (1): one pane per case", () => {
     expect(newPaneIds(["t1"], ["t1", ""])).toEqual([]);
     // the macOS channel counts: #1..#n
     expect(newPaneIds(["#1"], ["#1", "#2", "#3"])).toEqual(["#2", "#3"]);
+  });
+  it("review: an unread grid is unknown, never every pane nor none", () => {
+    expect(newPaneIds(null, ["t1", "t2"])).toBe(null);
+    expect(newPaneIds(["t1"], null)).toBe(null);
+    // and an unknown count is no reason for a second click
+    expect(shouldClickRow({ sinceClickMs: 60000, newPanes: null })).toBe(false);
+    expect(paneIdsFromQuery({ ok: true, matches: 2 })).toEqual(["#1", "#2"]);
+    expect(paneIdsFromQuery({ ok: false, error: "NOT_FOUND: .lc-grid > .lc-pane" })).toEqual([]);
+    expect(paneIdsFromQuery({ ok: false, error: "TIMEOUT" })).toBe(null);
+    expect(paneIdsFromQuery(null)).toBe(null);
+  });
+  it("review: closing tries each pane once, newest first, and moves on past one that stays", () => {
+    const tried = new Set();
+    expect(nextPaneToClose(["a", "b"], tried)).toBe("b");
+    tried.add("b");
+    expect(nextPaneToClose(["a", "b"], tried)).toBe("a"); // b did not close: a is still tried
+    tried.add("a");
+    expect(nextPaneToClose(["a", "b"], tried)).toBe(null);
+    expect(nextPaneToClose([], tried)).toBe(null);
+    expect(nextPaneToClose(null, tried)).toBe(null);
+    // positional ids shift as panes close: always the last
+    expect(nextPaneToClose(["#2", "#3"], new Set(["#3"]))).toBe("#3");
   });
   it("addresses a pane by its tab id, quoted", () => {
     expect(paneSelector("tab-3")).toBe('.lc-grid > .lc-pane[data-pane-tab="tab-3"]');
@@ -121,6 +151,14 @@ describe("B855 (2, 3): a wait_for reads only Claude Code's answer to the latest 
     expect(waitScope("anything", [])).toBe("anything");
     expect(waitScope("not drawn yet", ["Say hi in one word."])).toBe(null);
   });
+  it("review: after a command that cleared the conversation, the whole text minus what was sent (C40)", () => {
+    const sent = ["Say hi in one word.", "/compact"];
+    expect(isCommand("/compact")).toBe(true);
+    expect(waitHit(/Compacted/i, "Compacted the conversation\n· done 16:01", sent)).toBe(true);
+    expect(waitHit(/compact/i, "/compact", sent)).toBe(false);
+    // a plain latest message that is not drawn still waits
+    expect(waitScope("Compacted", ["/compact", "Say hi in one word."])).toBe(null);
+  });
   it("keeps the line anchors of a catalogue regex working after the cut", () => {
     const msg = "Reply with exactly FIRST-OK and nothing else.";
     expect(waitHit(/(^|\n)FIRST-OK\s*(\n|$)/i, `${msg}\n16:00\n`, [msg])).toBe(false);
@@ -170,6 +208,41 @@ describe("B855 (5): the trust case's folder", () => {
     expect(trustedAncestor("/mock/project-b", cfg, { win: false })).toBe(null);
     expect(trustedAncestor("/mock/proj/sub", cfg, { win: false })).toBe("/mock/proj");
     expect(trustedAncestor("/x", null)).toBe(null);
+  });
+  it("review: a trusted / covers every folder", () => {
+    const root = { projects: { "/": { hasTrustDialogAccepted: true } } };
+    expect(trustedAncestor("/private/var/folders/x/qa-fresh-1-C41", root, { win: false })).toBe("/");
+    expect(trustedAncestor("D:\\qa\\qa-fresh-1-C41", { projects: { "D:\\": { hasTrustDialogAccepted: true } } }, { win: true })).toBe("D:\\");
+  });
+  it("review: a fresh_folder + leave_trust case fails unless the question was seen", () => {
+    const c41 = { fresh_folder: true, leave_trust: true };
+    expect(trustVerdict(c41, false)).toMatch(/never seen/);
+    expect(trustVerdict(c41, true)).toBe(null);
+    expect(trustVerdict({ leave_trust: true }, false)).toBe(null);
+    expect(trustVerdict({ fresh_folder: true }, false)).toBe(null);
+    expect(TRUST_QUESTION_RE.test("Is this a project you created or one you trust?")).toBe(true);
+    expect(TRUST_QUESTION_RE.test("Yes, I trust this folder")).toBe(true);
+  });
+  it("review: a fresh folder is removed only when this run made it, under the root, named as its own", () => {
+    expect(freshLeaf(42, "C41")).toBe("qa-fresh-42-C41");
+    expect(() => freshLeaf(42, "../C41")).toThrow(/not a safe folder name/);
+    expect(() => freshLeaf(42, "")).toThrow();
+    const root = "/r";
+    const dir = posix.join(root, "qa-fresh-42-C41");
+    const created = new Set([dir]);
+    expect(freshRemovable(dir, { root, pid: 42, created, path: posix })).toBe(true);
+    expect(freshRemovable(dir, { root, pid: 43, created, path: posix })).toBe(false);
+    expect(freshRemovable(dir, { root: "/other", pid: 42, created, path: posix })).toBe(false);
+    expect(freshRemovable(posix.join(root, "keep"), { root, pid: 42, created: new Set([posix.join(root, "keep")]), path: posix })).toBe(false);
+    expect(freshRemovable(posix.join(root, "qa-fresh-42-C42"), { root, pid: 42, created, path: posix })).toBe(false);
+    expect(freshRemovable(posix.join(root, "qa-fresh-42-"), { root, pid: 42, created: new Set([posix.join(root, "qa-fresh-42-")]), path: posix })).toBe(false);
+    const wdir = win32.join("D:\\qa", "qa-fresh-42-C41");
+    expect(freshRemovable(wdir, { root: "D:\\qa", pid: 42, created: new Set([wdir]), path: win32 })).toBe(true);
+    expect(freshRemovable(null, { root, pid: 42, created, path: posix })).toBe(false);
+  });
+  it("every catalogue case id is safe as a folder name", () => {
+    const cat = JSON.parse(readFileSync(new URL("../docs/qa/b250/CATALOG.json", import.meta.url), "utf8"));
+    for (const c of cat) expect(() => freshLeaf(1, c.id)).not.toThrow();
   });
   it("C41 asks for a fresh folder and leaves the question to the launcher", () => {
     const cat = JSON.parse(readFileSync(new URL("../docs/qa/b250/CATALOG.json", import.meta.url), "utf8"));

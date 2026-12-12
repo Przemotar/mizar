@@ -49,20 +49,26 @@ import {
   LAST_PANE_SELECTOR,
   fillCaseScript,
   fillPaneSelector,
+  freshLeaf,
+  freshRemovable,
   newPaneIds,
+  nextPaneToClose,
+  paneIdsFromQuery,
   paneSelector,
   queryInPage,
   sampleVerdict,
   screenBody,
   shouldClickRow,
+  TRUST_QUESTION_RE,
   trustedAncestor,
+  trustVerdict,
   waitHit,
 } from "./qa-case-pane.mjs";
 import { chromium } from "playwright-core";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, appendFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync, appendFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import path, { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   AUDIT_IDENTIFIER,
@@ -198,20 +204,43 @@ function warmup(c) {
 // B855: a `fresh_folder` case (the trust question) gets a folder outside any tree Claude Code trusts:
 // under --fresh-root, else the OS temp dir; a folder a trusted parent covers fails the case up front
 // (no session spent) - on a machine with a trusted drive root pass --fresh-root on another drive.
+// The folder is created first and then named by its REAL path (macOS: /var/folders is
+// /private/var/folders to Claude Code; Windows: an 8.3 short TEMP like USERNA~1 is expanded), so the trust
+// check, the registry, the transcript folder and the clean-up all use the path Claude Code records.
 const CLAUDE_JSON = join(process.env.CLAUDE_CONFIG_DIR ?? homedir(), ".claude.json");
 const FRESH = new Map(); // case id -> its folder
 const FRESH_REFUSED = new Map(); // case id -> why it cannot run
+const FRESH_CREATED = new Set(); // the folders this run made itself: the only ones it removes
+let FRESH_ROOT = null; // the real path of the root they sit in
 for (const c of cases.filter((x) => x.fresh_folder)) {
-  const dir = join(resolve(ARGS.freshRoot ?? tmpdir()), `qa-fresh-${process.pid}-${c.id}`);
-  FRESH.set(c.id, dir);
-  let cfg = null;
   try {
-    cfg = JSON.parse(readFileSync(CLAUDE_JSON, "utf8"));
-  } catch {
-    /* no config yet: nothing is trusted */
+    const leaf = freshLeaf(process.pid, c.id);
+    const root = resolve(ARGS.freshRoot ?? tmpdir());
+    mkdirSync(root, { recursive: true });
+    FRESH_ROOT ??= realpathSync.native(root);
+    mkdirSync(join(FRESH_ROOT, leaf)); // not recursive: a folder already there is not this run's
+    const dir = realpathSync.native(join(FRESH_ROOT, leaf));
+    FRESH_CREATED.add(dir);
+    FRESH.set(c.id, dir);
+    let cfg = null;
+    try {
+      cfg = JSON.parse(readFileSync(CLAUDE_JSON, "utf8"));
+    } catch {
+      /* no config yet: nothing is trusted */
+    }
+    const covered = trustedAncestor(dir, cfg);
+    if (covered) FRESH_REFUSED.set(c.id, `fresh_folder: ${dir} is inside ${covered}, which Claude Code already trusts (${CLAUDE_JSON}) - no trust question would come; pass --fresh-root <a folder outside it>`);
+  } catch (e) {
+    FRESH_REFUSED.set(c.id, `fresh_folder: could not make the case's folder: ${e?.message ?? e}`);
   }
-  const covered = trustedAncestor(dir, cfg);
-  if (covered) FRESH_REFUSED.set(c.id, `fresh_folder: ${dir} is inside ${covered}, which Claude Code already trusts (${CLAUDE_JSON}) - no trust question would come; pass --fresh-root <a folder outside it>`);
+}
+/** Removes the fresh folders - only ones this run created, directly under the root, named as its own. */
+function removeFreshFolders() {
+  for (const dir of FRESH_CREATED) {
+    if (freshRemovable(dir, { root: FRESH_ROOT, pid: process.pid, created: FRESH_CREATED, path })) {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 1000 });
+    } else console.log(`qa-run: left ${dir} in place (not provably this run's fresh folder)`);
+  }
 }
 /** The case's project folder: its own fresh one, else under this run's scratch. */
 const caseDir = (c) => FRESH.get(c.id) ?? join(SCRATCH, c.id);
@@ -265,7 +294,10 @@ process.on("exit", () => {
   if (REGISTRY_WAS === false) rmSync(join(CONFIG_DIR, "agents-config.yaml"), { force: true });
   else if (REGISTRY_WAS !== null) writeFileSync(REGISTRY, REGISTRY_WAS);
   // --dry opens no session, so its throwaway folders hold nothing: gone on an early exit too
-  if (DRY && !flag("keep")) rmSync(SCRATCH, { recursive: true, force: true });
+  if (DRY && !flag("keep")) {
+    rmSync(SCRATCH, { recursive: true, force: true });
+    removeFreshFolders();
+  }
 });
 writeFileSync(
   join(CONFIG_DIR, "agents-config.yaml"),
@@ -486,24 +518,27 @@ let caseSid = null;
 let casePaneSel = null;
 const casePane = () => (casePaneSel ? page.locator(casePaneSel).first() : page.locator(".lc-grid > .lc-pane").last());
 const paneCss = () => casePaneSel ?? LAST_PANE_SELECTOR;
-/** The grid's panes in order: tab ids (CDP), or `#1..#n` by count where only a count is readable. */
+/** The grid's panes in order: tab ids (CDP), or `#1..#n` by count where only a count is readable;
+ *  null when the grid could not be read (unknown - never "no panes"). */
 async function gridPaneIds() {
   if (typeof page.evaluate === "function") {
-    return page.evaluate(() => [...document.querySelectorAll(".lc-grid > .lc-pane")].map((e) => e.getAttribute("data-pane-tab") ?? "")).catch(() => []);
+    return page.evaluate(() => [...document.querySelectorAll(".lc-grid > .lc-pane")].map((e) => e.getAttribute("data-pane-tab") ?? "")).catch(() => null);
   }
-  const q = await page.drv?.query(".lc-grid > .lc-pane").catch(() => null);
-  const n = q?.ok ? (q.matches ?? 1) : 0;
-  return Array.from({ length: n }, (_, i) => `#${i + 1}`);
+  return paneIdsFromQuery(await page.drv?.query(".lc-grid > .lc-pane").catch(() => null));
 }
 /** Closes every pane that was not in the grid before the case (its sessions END); returns how many
- *  could not be closed. */
+ *  could not be closed, -1 when the grid could not be read. A pane whose close did nothing is not
+ *  tried again; the others still are. */
 async function closeCasePanes(before) {
-  for (let round = 0; round < 6; round++) {
+  const tried = new Set();
+  for (let round = 0; round < 8; round++) {
     const mine = newPaneIds(before, await gridPaneIds());
-    if (!mine.length) return 0;
-    const id = mine[mine.length - 1];
+    if (mine === null) return -1;
+    const id = nextPaneToClose(mine, tried);
+    if (id === null) return mine.length;
+    tried.add(id);
     const pane = id.startsWith("#") ? page.locator(".lc-grid > .lc-pane").last() : page.locator(paneSelector(id)).first();
-    await pane.locator("button[aria-label='Close session']").click().catch(() => {});
+    await pane.locator("button[aria-label='Close session']").click({ timeout: 2000 }).catch(() => {});
     await sleep(800);
     // B518: closing a pane asks End / Keep running in background; a case's session ENDS (a kept one
     // would block the next spawn behind the dialog and outlive the run in Claude Code's background).
@@ -514,7 +549,8 @@ async function closeCasePanes(before) {
       .catch(() => {});
     await sleep(1200);
   }
-  return newPaneIds(before, await gridPaneIds()).length;
+  const left = newPaneIds(before, await gridPaneIds());
+  return left === null ? -1 : left.length;
 }
 
 /** Claude Code's own screen through the app's capture (Ctrl+Shift+B aimed at the case's pane). */
@@ -620,11 +656,21 @@ for (const c of cases) {
   }
   casePaneSel = null;
   caseSid = null;
-  const panesBefore = await gridPaneIds();
-  if (panesBefore.length) log(`  ${c.id}: ${panesBefore.length} pane(s) already in the grid before the case`);
+  // B855 review: an unread grid is unknown, not empty (else every leftover pane counts as the case's)
+  let panesBefore = null;
+  for (let i = 0; i < 5 && panesBefore === null; i++) {
+    panesBefore = await gridPaneIds();
+    if (panesBefore === null) await sleep(1000);
+  }
+  if (panesBefore?.length) log(`  ${c.id}: ${panesBefore.length} pane(s) already in the grid before the case`);
   /** The texts this case sent, in order (B855: a wait_for never matches them). */
   const sent = [];
+  /** A `type` step's text, sent when an Enter key step submits it. */
+  let typed = null;
+  /** The trust question seen in the pane or on Claude Code's screen (a `leave_trust` case needs it). */
+  let trustSeen = false;
   try {
+    if (panesBefore === null) throw new Error("the grid could not be read before the case - its own pane could not be told apart");
     const sel = `[data-agent-id="${agentId(c)}"]`;
     const list = async () => { const r = await orch("sessions"); return Array.isArray(r) ? r : []; };
     const before = new Set((await list()).map((s) => s.session_id));
@@ -635,9 +681,10 @@ for (const c of cases) {
     // a background start takes 4-7 s on 2.1.332, and the orchestrator lists the session later still:
     // B855 (12.12, C30 / C35: a second click 20 s on opened a second session, the case typed into the
     // one still starting) - the row is clicked again only when no pane of the case has come at all
-    for (const t0 = Date.now(); Date.now() - t0 < 45000 && !(sid && mine.length); ) {
+    // (an unread grid, null, is no reason to click); the session gets 45 s, its pane 60 s
+    for (const t0 = Date.now(); Date.now() - t0 < (sid ? 60000 : 45000) && !(sid && mine?.length); ) {
       mine = newPaneIds(panesBefore, await gridPaneIds());
-      if (!sid && shouldClickRow({ sinceClickMs: lastClick === null ? null : Date.now() - lastClick, newPanes: mine.length })) {
+      if (!sid && shouldClickRow({ sinceClickMs: lastClick === null ? null : Date.now() - lastClick, newPanes: mine === null ? null : mine.length })) {
         await page.locator(sel).first().click({ timeout: 2000 }).catch(() => {});
         lastClick = Date.now();
         clicks++;
@@ -647,18 +694,14 @@ for (const c of cases) {
     }
     mine = newPaneIds(panesBefore, await gridPaneIds());
     if (clicks > 1) res.steps.push(`spawn: the row clicked ${clicks} times (no pane came after the first)`);
-    if (mine.length > 1) res.steps.push(`spawn: ${mine.length} panes opened for this case - driving the first`);
-    if (!sid) throw new Error(`no session spawned in 45 s (${mine.length} new pane(s))`);
+    if (mine?.length > 1) res.steps.push(`spawn: ${mine.length} panes opened for this case - driving the first`);
+    if (!sid) throw new Error(`no session spawned in 45 s (${mine === null ? "grid unread" : `${mine.length} new pane(s)`})`);
     res.sid = sid;
     caseSid = sid;
-    if (mine.length && !mine[0].startsWith("#")) casePaneSel = paneSelector(mine[0]);
-    else if (!mine.length) {
-      // pinned by its id where it can be (CDP): the last pane now, not whichever is last later
-      const all = await gridPaneIds();
-      const lastId = all[all.length - 1];
-      if (lastId && !lastId.startsWith("#")) casePaneSel = paneSelector(lastId);
-      res.steps.push("spawn: no new pane seen - driving the grid's last pane");
-    }
+    // B855 review: no pane of its own = no case; the grid's last pane would be an older case's (C49)
+    if (mine === null) throw new Error("the grid could not be read after the spawn - the case's pane is unknown");
+    if (!mine.length) throw new Error(`session ${sid.slice(0, 8)} spawned but no pane of its own came (${panesBefore.length} pane(s) before the case)`);
+    if (!mine[0].startsWith("#")) casePaneSel = paneSelector(mine[0]);
     // past Claude Code's start-up: a trust question is answered by the case or by the first option
     let composer = casePane().locator("[data-testid=composer]").first();
     // Claude Code draws its trust question a few seconds AFTER the composer shows (measured in the
@@ -668,8 +711,14 @@ for (const c of cases) {
     for (let i = 0; i < 90 && quiet < 6; i++) {
       const card = page.locator(`${paneCss()} [data-testid=pty-auq-card]`).last();
       const cardText = (await card.isVisible().catch(() => false)) ? await card.innerText().catch(() => "") : "";
-      if (/trust this folder/i.test(cardText)) {
+      // a `leave_trust` case looks at Claude Code's own screen too: the launcher may answer before a card draws
+      if (c.leave_trust && !trustSeen && !TRUST_QUESTION_RE.test(cardText) && TRUST_QUESTION_RE.test(await ccScreen())) {
+        trustSeen = true;
+        res.steps.push("trust question seen on Claude Code's screen; left to the launcher (leave_trust)");
+      }
+      if (TRUST_QUESTION_RE.test(cardText)) {
         quiet = 0;
+        trustSeen = true;
         if (!trusted) await record(c, dir, "trust");
         // B855: a `leave_trust` case (C41) leaves the question to the launcher's own responder
         if (c.leave_trust) {
@@ -685,8 +734,11 @@ for (const c of cases) {
       }
       await sleep(1000);
     }
-    if (c.leave_trust && !trusted && !res.steps.some((x) => x.startsWith("trust question seen"))) {
-      res.steps.push("trust question not seen by the runner (answered before it looked, or never asked)");
+    // B855 review: a fresh_folder + leave_trust case that never saw the question tested nothing
+    const trustBad = trustVerdict(c, trustSeen);
+    if (trustBad) {
+      res.steps.push(trustBad);
+      res.error ??= trustBad;
     }
     await record(c, dir, "00-ready");
     let n = 0;
@@ -698,11 +750,13 @@ for (const c of cases) {
         await composer.fill(s.send);
         await page.keyboard.press("Enter");
         sent.push(s.send);
+        typed = null;
         turns++;
         res.steps.push(`send: ${s.send.slice(0, 80)}`);
       } else if (s.type !== undefined) {
         await composer.click({ timeout: 5000 }).catch(() => {});
         await composer.fill(s.type);
+        typed = s.type;
         res.steps.push(`type: ${s.type.slice(0, 80)}`);
       } else if (s.shell !== undefined) {
         // B634: a shell command in the case folder (a git fixture, a check of what a step left);
@@ -740,6 +794,8 @@ for (const c of cases) {
       } else if (s.key) {
         const k = qaKey(s.key);
         await page.keyboard.press(k);
+        // B855 review: an Enter submits what a `type` step typed - a wait after it anchors on that text (C51)
+        if (/^enter$/i.test(s.key) && typed !== null && sent[sent.length - 1] !== typed) sent.push(typed);
         res.steps.push(`key: ${k}`);
       } else if (s.expect_box !== undefined) {
         let v = "";
@@ -1061,7 +1117,7 @@ if (!flag("keep")) {
     rmSync(join(homedir(), ".claude", "projects", slug), { recursive: true, force: true });
   }
   // B855: the fresh folders live outside the scratch (each named qa-fresh-<pid>-<case> by this run)
-  for (const dir of FRESH.values()) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 1000 });
+  removeFreshFolders();
   // a stopped session lets go of its folder a moment later (EPERM on the first try)
   rmSync(SCRATCH, { recursive: true, force: true, maxRetries: 10, retryDelay: 1000 });
 }

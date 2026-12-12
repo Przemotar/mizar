@@ -25,7 +25,9 @@ names the parser / component it exercises and the backlog items or fixtures wher
   never `document`'s first match, which may be another pane's. `fresh_folder: true` runs the case in
   a folder under `--fresh-root` (else the OS temp dir) and fails it up front when a folder Claude
   Code trusts covers it (a trusted drive root covers the temp dir: pass `--fresh-root` on another
-  drive); `leave_trust: true` leaves the trust question to the launcher.
+  drive); `leave_trust: true` leaves the trust question to the launcher, and such a case fails
+  unless the question was seen (in the pane or on Claude Code's screen). A case fails, too, when no
+  pane of its own came or the grid could not be read: it never borrows an older pane.
 - Judge Coorbit, not Claude Code: the pane header / state signal, the card, the transcript rows,
   the sidebar row, the composer. Keep the raw terminal open beside it to compare.
 
