@@ -130,7 +130,8 @@ function localUserMsg(text: string) {
 /** The spinner row is the observable form of "a turn is open". */
 function turnIsOpen() {
   // B183 (6): a closed turn's spinner row may still be fading out for 120 ms - inert, `data-leaving`.
-  const row = screen.queryByText(/esc to interrupt/i);
+  // B853: before Claude Code's first sign the open turn's row is the quiet "Sending…"
+  const row = screen.queryByText(/esc to interrupt/i) ?? screen.queryByTestId("spinner-sending");
   return row !== null && row.closest("[data-leaving]") === null;
 }
 
@@ -200,6 +201,14 @@ describe("StreamView — the turn state machine", () => {
     localUserMsg("czesc");
     expect(screen.getByText("czesc")).toBeTruthy();
     expect(turnIsOpen()).toBe(true);
+    // B853: nothing of Claude Code's yet - no verb, no clock, no "esc to interrupt"
+    expect(screen.getByTestId("spinner-sending").textContent).toBe("Sending…");
+    expect(screen.queryByText(/esc to interrupt/i)).toBeNull();
+    act(() => {
+      turnSignal(TAB.tabId, { kind: "screenLive", now: Date.now() });
+    });
+    expect(screen.queryByTestId("spinner-sending")).toBeNull();
+    expect(screen.queryByText(/esc to interrupt/i)).not.toBeNull();
   });
 
   it("ignores a local user message addressed to another session", async () => {

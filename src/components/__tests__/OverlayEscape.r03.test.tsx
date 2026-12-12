@@ -48,6 +48,7 @@ vi.mock("@/lib/subagent-view", async (orig) => ({
 
 import { invoke } from "@tauri-apps/api/core";
 import { StreamView } from "@/components/stream-view/StreamView";
+import { turnSignal } from "@/components/stream-view/pane-machine";
 import { SubagentViewerOverlay, type SubagentTarget } from "@/components/claude/SubagentViewer";
 import { ImageLightbox } from "@/components/claude/messages/ImageLightbox";
 import { Dialog } from "@/components/ui/Dialog";
@@ -92,6 +93,7 @@ async function startTurns(...tabs: Tab[]) {
   for (const t of tabs) {
     act(() => {
       window.dispatchEvent(new CustomEvent("lc-local-user-msg", { detail: { sessionId: t.session!.session_id, text: "go" } }));
+      turnSignal(t.tabId, { kind: "screenLive", now: Date.now() }); // B853: Claude Code works on it
     });
   }
   vi.mocked(invoke).mockClear();

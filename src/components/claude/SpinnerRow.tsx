@@ -53,6 +53,9 @@ interface Props {
   /** B56: Claude Code's retry row after a failed API call ("API error · Retrying in 0s · attempt
       2/7"), on its own line under the verb - the turn is alive, the API is not answering. */
   liveRetry?: string;
+  /** B853: his message is written and Claude Code has shown nothing of it yet - a quiet "Sending…"
+      with no verb, no clock and no "esc to interrupt" (nothing runs yet that Esc could stop). */
+  sending?: boolean;
 }
 
 /**
@@ -111,7 +114,7 @@ const MARK_COL_PX = 18;
 /** the random verb's turn, in seconds of the pane's elapsed time (Claude Code rotates its own every ~4 s) */
 const VERB_SECS = 4;
 
-export function SpinnerRow({ startedAt, inputTokens, outputTokens, effort, phase = "working", liveActivity, liveVerb, liveWork, liveWorkDetail, liveWorkDetailRest, liveWorkSentence, compact, liveAction, liveTags, liveRetry }: Props) {
+export function SpinnerRow({ startedAt, inputTokens, outputTokens, effort, phase = "working", liveActivity, liveVerb, liveWork, liveWorkDetail, liveWorkDetailRest, liveWorkSentence, compact, liveAction, liveTags, liveRetry, sending }: Props) {
   // B443: the clock and the verb rest while nobody can see them; back, the clock reads the time at once.
   // B449: the seconds come from the shared clock (lib/shared-clock) that the pane header and the
   // sidebar rows read, so every working pane's time texts change in ONE React commit, one main frame -
@@ -139,6 +142,21 @@ export function SpinnerRow({ startedAt, inputTokens, outputTokens, effort, phase
   // B801: before the early return below - a hook runs on every render
   const { innerRef, minHeight, heldAt } = useHeldHeight();
   if (compact) return <CompactProgressRow progress={compact} />;
+  // B853: nothing of Claude Code's yet - no invented verb or clock; its first sign brings the row.
+  if (sending && !liveVerb && !liveActivity && !liveWork) {
+    return (
+      <div data-testid="spinner-row" data-sending="true" style={{ margin: "8px 0", fontSize: 13, fontFamily: "var(--font-body)", minHeight }}>
+        <div ref={innerRef} data-testid="spinner-row-content">
+          <div data-testid="spinner-line" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, whiteSpace: "nowrap" }}>
+            <span aria-hidden style={{ width: MARK_COL_PX, flex: "none" }} />
+            <span data-testid="spinner-sending" role="status" style={{ color: "var(--fg-muted)" }}>
+              Sending…
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
   // Theme-aware: working = --accent (amber-600 in default dark), thinking =
   // --accent-hover (amber-500 gold). Both adapt to light / dark.
   const spinColor = isThinking ? "var(--fg-muted)" : "var(--fg-secondary)";

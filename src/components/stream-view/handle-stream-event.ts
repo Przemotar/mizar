@@ -24,7 +24,7 @@ import {
 import { onPopAll } from "./use-stop-draft";
 import { useMessageDeliveryStore } from "@/stores/messageDeliveryStore";
 import { resultOwedNow } from "@/lib/session-machine";
-import { owedResult, paneTurnState, turnSignal } from "./pane-machine";
+import { noteSendConfirmed, owedResult, paneTurnState, turnSignal } from "./pane-machine";
 import { noteReply, usePaneSignalStore } from "@/stores/paneSignalStore";
 import { cacheTtlFromUsage } from "@/lib/pane-signal";
 import { factsFromAssistantRecord, useSessionFactsStore } from "@/stores/sessionFactsStore";
@@ -122,6 +122,9 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
     useSessionFactsStore.getState().note(tab.tabId, factsFromAssistantRecord(evt));
     // B102: Claude replied - a wait that follows is new until he looks at this pane.
     noteReply(tab.tabId);
+    // B853: a reply record is Claude Code's sign that it has his message (a finalized record
+    // returns below before its `assistant` turn signal)
+    noteSendConfirmed(tab.tabId);
   }
 
   // DEV-only event log (s382: in production it serialised JSON per token chunk).
@@ -225,6 +228,7 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
       if (op.op === "enqueue") {
         ledgerEnqueue(sessionId, op.text);
         useMessageDeliveryStore.getState().confirm(sessionId, op.text);
+        noteSendConfirmed(tab.tabId); // B853: Claude Code has it
       } else if (op.op === "popAll") {
         onPopAll(sessionId, tab.tabId, op.text, setMessages); // B147 / B621: use-stop-draft.ts
         return;
