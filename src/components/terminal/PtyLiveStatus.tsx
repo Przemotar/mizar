@@ -31,6 +31,7 @@ import { parsePluginTui, type PluginTuiScreen } from "@/lib/pty-plugin-tui";
 import { parseFeedbackTui, withoutFeedbackRows, type FeedbackTuiScreen } from "@/lib/pty-feedback-tui";
 import { parseDialogTui, visibleDialog, type DialogTuiScreen } from "@/lib/pty-dialog-tui";
 import { parseMcpElicitation } from "@/lib/pty-mcp-elicitation";
+import { parseFirstRunScreen } from "@/lib/pty-first-run";
 import { isDriving } from "@/lib/subagent-direct";
 import { parseUsageTui, usageReportLines, USAGE_SCROLLBACK_ROWS, type UsageTuiScreen } from "@/lib/pty-usage-tui";
 import { readPermissionMode, findModStatus, EMPTY_CC_STATUS } from "@/lib/cc-statusline";
@@ -639,7 +640,9 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
         const parsedMenu = !frameSettled
           ? null
           : // B517: Claude Code's /login screens first: its method rows would read as a bare menu.
-            ((parseLoginScreen(lines) ??
+            // B847: Claude Code's first-run setup first: its login method has numbered rows too.
+            ((parseFirstRunScreen(lines) ??
+              parseLoginScreen(lines) ??
               parseAuqMenu(lines, { mutedRows }) ??
               // T1832: a question taller than the pane: its header, option 1 and the caret are in
               // the scrollback, read only when the viewport alone could not complete the menu.

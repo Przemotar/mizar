@@ -1,0 +1,37 @@
+# surface: first-run-login-2-1-332
+# parser: parseFirstRunScreen (src/lib/pty-first-run.ts)
+# cc-version: 2.1.332
+# captured: 2026-12-12, claude 2.1.332 started with a fresh CLAUDE_CONFIG_DIR in a 120x30 ConPTY (winpty), rendered by @xterm/headless (the raw bytes: first-run-login-2.1.332.bytes)
+# anchors: Select login method: | Claude account with subscription
+# expect: Claude Code's first-run setup (login) is an open question: the rows as drawn with Show terminal, sends and the queue held until it goes
+---
+Welcome to Claude Code v2.1.332
+..........................................................
+
+     *                                       █████▓▓░
+                                 *         ███▓░     ░░
+            ░░░░░░                        ███▓░
+    ░░░   ░░░░░░░░░░                      ███▓░
+   ░░░░░░░░░░░░░░░░░░░    *                ██▓░░      ▓
+                                             ░▓▓███▓▓░
+ *                                 ░░░░
+                                 ░░░░░░░░
+                               ░░░░░░░░░░░░░░░░
+       █████████                                        *
+      ██▄█████▄██                        *
+       █████████      *
+.......█ █   █ █..........................................
+
+ Claude Code can be used with your Claude subscription or billed based on API usage through your Console account.
+
+ Select login method:
+
+ ❯ 1. Claude account with subscription · Individual, Team, or Enterprise
+   2. Anthropic Console account · API usage billing
+   3. 3rd-party platform · Bedrock, Microsoft Foundry, Google Vertex AI
+
+
+
+
+
+

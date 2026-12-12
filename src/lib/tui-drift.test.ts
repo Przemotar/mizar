@@ -54,6 +54,7 @@ import { parsePluginTui } from "./pty-plugin-tui";
 import { parseUsageTui } from "./pty-usage-tui";
 import { parseDialogTui } from "./pty-dialog-tui";
 import { parseMcpElicitation } from "./pty-mcp-elicitation";
+import { parseFirstRunScreen } from "./pty-first-run";
 import { parseSessionSurvey } from "./pty-survey";
 
 // T1770 F18 (worker s846): `new URL(import.meta.url).pathname` carries a leading slash on Windows
@@ -769,6 +770,29 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
   },
   // B850: an MCP server's own question (elicitation) is an open question: the rows as drawn, Show
   // terminal, sends held. The generic dialog reader leaves it alone, so the menu chain reaches it.
+  // B847: Claude Code's first-run setup is an open question in the pane (rows as drawn, Show
+  // terminal); the login method is not the /login card's (no Login title, no key row).
+  "first-run-theme-2-1-332": (f) => {
+    const m = parseFirstRunScreen(f.lines);
+    expect(m, "the 2.1.332 theme picker is no longer recognised").not.toBeNull();
+    expect(m!.source).toBe("unreadable");
+    expect(m!.header.split(String.fromCharCode(10)).slice(0, 3)).toEqual([
+      "Let's get started.",
+      "Choose the text style that looks best with your terminal",
+      "To change this later, run /theme",
+    ]);
+    expect(m!.header).toMatch(/Dark mode \(colorblind-friendly\)/);
+    expect(parseLoginScreen(f.lines)).toBeNull();
+    expect(parseDialogTui(f.lines)).toBeNull();
+  },
+  "first-run-login-2-1-332": (f) => {
+    const m = parseFirstRunScreen(f.lines);
+    expect(m, "the 2.1.332 first-run login method is no longer recognised").not.toBeNull();
+    expect(m!.header.split(String.fromCharCode(10))[1]).toBe("Select login method:");
+    expect(m!.header).toMatch(/3rd-party platform/);
+    expect(parseLoginScreen(f.lines)).toBeNull();
+    expect(parseDialogTui(f.lines)).toBeNull();
+  },
   "mcp-elicitation-form-2-1-332": (f) => {
     const m = parseMcpElicitation(f.lines);
     expect(m, "the 2.1.332 MCP form question is no longer recognised").not.toBeNull();
