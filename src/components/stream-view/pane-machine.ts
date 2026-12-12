@@ -140,9 +140,13 @@ function applyStore(tabId: string, signal: Signal, prev: SessionState, step: Ste
 }
 
 /** B853: Claude Code's sign that it has his message (its record of it, a reply, its queue's
- *  enqueue) - a signal only while a send waits for one, so nothing else moves. */
-export function noteSendConfirmed(tabId: string): void {
-  if (paneOf(tabId).state.sendUnconfirmed) turnSignal(tabId, { kind: "sendConfirmed", now: Date.now() });
+ *  enqueue) - a signal only while a send waits for one, so nothing else moves. `at`: the record's
+ *  own time; one written before the send (a late record of the turn before) is no sign of it. */
+export function noteSendConfirmed(tabId: string, at: number | null = null): void {
+  const s = paneOf(tabId).state;
+  if (!s.sendUnconfirmed) return;
+  if (at !== null && s.startedAt !== null && at < s.startedAt) return;
+  turnSignal(tabId, { kind: "sendConfirmed", now: Date.now() });
 }
 
 /** One turn signal through the pane's machine: decide, then apply to the pane and the store. */

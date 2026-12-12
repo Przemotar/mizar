@@ -123,8 +123,8 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
     // B102: Claude replied - a wait that follows is new until he looks at this pane.
     noteReply(tab.tabId);
     // B853: a reply record is Claude Code's sign that it has his message (a finalized record
-    // returns below before its `assistant` turn signal)
-    noteSendConfirmed(tab.tabId);
+    // returns below before its `assistant` turn signal) - not a late one of the turn before
+    noteSendConfirmed(tab.tabId, recordTime((evt as { timestamp?: unknown }).timestamp));
   }
 
   // DEV-only event log (s382: in production it serialised JSON per token chunk).

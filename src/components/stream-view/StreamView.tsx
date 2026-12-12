@@ -447,6 +447,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
   const compacting = turnState.inProgress && compactPending(messages);
   // B853: the send's turn has no sign from Claude Code yet - the spinner row waits quietly.
   const sendUnconfirmed = usePaneActivityStore((s) => Boolean(s.byTab[tab.tabId]?.sendUnconfirmed));
+  const sendStopRequested = usePaneActivityStore((s) => Boolean(s.byTab[tab.tabId]?.sendStopAt));
   useEffect(() => {
     usePaneActivityStore.getState().setCompacting(tab.tabId, compacting);
   }, [tab.tabId, compacting]);
@@ -646,6 +647,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
               appendSystemMsg,
               compacting,
               sendUnconfirmed,
+              sendStopRequested,
             })
           )
         }

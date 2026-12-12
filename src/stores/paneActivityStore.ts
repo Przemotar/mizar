@@ -101,6 +101,8 @@ export interface PaneActivity {
   /** B853: his send opened the turn and Claude Code has shown no sign of it yet (session-machine's
    *  B853 block): not "busy" - the next send is no mid-turn one, the header says "sending". */
   sendUnconfirmed?: boolean;
+  /** B853: when he asked to stop that send (held until Claude Code's first sign; 0 = not). */
+  sendStopAt?: number;
 }
 
 /** B491 review (6): how recent a spinner beat must be for a sub-turn to count as running. */
@@ -294,4 +296,18 @@ export function derivePaneState(
 
   // ready: claude has finished (or never started) and is waiting
   return "ready";
+}
+
+/**
+ * B853: busy, or a send Claude Code has not taken yet. For the guards that must not act on a
+ * message in flight (a held slash command, the broadcast, the close and update guards, the status
+ * API); the pane's own state word stays `derivePaneState`'s.
+ */
+export function busyOrSending(
+  tabStatus: "spawning" | "ready" | "ended" | "error",
+  activity: PaneActivity | undefined,
+  now: number,
+): boolean {
+  if (derivePaneState(tabStatus, activity, now) === "busy") return true;
+  return tabStatus === "ready" && Boolean(activity?.sendUnconfirmed);
 }

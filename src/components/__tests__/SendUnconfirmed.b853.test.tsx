@@ -16,7 +16,7 @@ vi.mock("@/lib/tauri", async (orig) => ({
 
 import { PaneInput } from "../pane-input/PaneInput";
 import { useQueueStore } from "@/stores/queueStore";
-import { usePaneActivityStore } from "@/stores/paneActivityStore";
+import { derivePaneState, usePaneActivityStore } from "@/stores/paneActivityStore";
 import type { Tab } from "@/stores/tabsStore";
 import { turnSignal } from "@/components/stream-view/pane-machine";
 
@@ -76,5 +76,28 @@ describe("B853 a send before Claude Code's first sign", () => {
     expect(usePaneActivityStore.getState().byTab[TAB.tabId]?.sendUnconfirmed).toBe(false);
     send("second");
     expect(midTurns).toEqual([false, true]);
+  });
+
+  it("review: a slash command typed while the send is unconfirmed is held for the turn's end", () => {
+    render(<PaneInput tab={TAB} />);
+    send("first");
+    send("/clear");
+    expect(writeSession).toHaveBeenCalledTimes(1);
+    expect(useQueueStore.getState().get(TAB.tabId).map((q) => q.text)).toEqual(["/clear"]);
+  });
+
+  it("review: a send into a turn Claude Code is running (drain, external message) keeps it busy", () => {
+    render(<PaneInput tab={TAB} />);
+    send("first");
+    turnSignal(TAB.tabId, {
+      kind: "screenStatus",
+      status: { verb: "Crunching", detail: "1s · esc to interrupt", activity: null, activityDetail: null, tip: null },
+      now: Date.now(),
+    });
+    // the held-queue drain's B811 delivery and claude:external-user-msg send no midTurn flag
+    window.dispatchEvent(new CustomEvent("lc-local-user-msg", { detail: { sessionId: "s853", text: "from the tray", msgId: "q1" } }));
+    const a = usePaneActivityStore.getState().byTab[TAB.tabId];
+    expect(a?.sendUnconfirmed).toBe(false);
+    expect(derivePaneState("ready", a, Date.now())).toBe("busy");
   });
 });

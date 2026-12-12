@@ -14,7 +14,7 @@ import type { ParkedAttachment } from "@/lib/waiting-room";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import { usePtyWitnessStore } from "@/stores/ptyWitnessStore";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
-import { usePaneActivityStore, derivePaneState, waitingForAgents } from "@/stores/paneActivityStore";
+import { usePaneActivityStore, derivePaneState, busyOrSending, waitingForAgents } from "@/stores/paneActivityStore";
 import { turnSignal } from "@/components/stream-view/pane-machine";
 import { flushStreamRecordsFor } from "@/components/stream-view/stream-record-batch";
 import { useQueueStore, type QueueItem } from "@/stores/queueStore";
@@ -127,7 +127,8 @@ export function makeSend({
     // B621: a slash command typed while a turn runs waits for the turn's end (Enter or Alt+Enter alike):
     // held here, it goes from the tray through this same path then, so Mizar's own handling runs too.
     // Its attachments stay in the box.
-    const busy = derivePaneState(tab.status, usePaneActivityStore.getState().byTab[tab.tabId], Date.now()) === "busy";
+    // B853: a send Claude Code has not taken yet counts - a /clear right after it must not overtake it
+    const busy = busyOrSending(tab.status, usePaneActivityStore.getState().byTab[tab.tabId], Date.now());
     const known = allCommands.length ? (n: string) => allCommands.some((c) => c.name.toLowerCase() === n || c.aliasOf?.toLowerCase() === n) : undefined;
     if (!relayTo && busy && slashWaitsForTurnEnd(trimmed, known)) {
       enqueue(undefined, trimmed, []);
@@ -340,7 +341,7 @@ export function makeBroadcastSend({ tab, text, setText, setHistoryOffset }: Broa
     const now = Date.now();
     const readyTabs = live.filter(
       (t) =>
-        !activity.menuOpenByTab[t.tabId] && derivePaneState(t.status, activity.byTab[t.tabId], now) !== "busy",
+        !activity.menuOpenByTab[t.tabId] && !busyOrSending(t.status, activity.byTab[t.tabId], now),
     );
     const skipped = live.length - readyTabs.length;
     if (readyTabs.length === 0) {

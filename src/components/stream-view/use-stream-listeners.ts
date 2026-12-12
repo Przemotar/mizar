@@ -312,9 +312,10 @@ export function useStreamListeners({
     };
     const sendInterrupt = () => {
       // B853: his message has no sign from Claude Code yet - an interrupt now would reach an idle
-      // Claude Code. The stop waits for its first sign and goes then; a turn that ends first drops it.
+      // Claude Code. The machine holds the stop (the row says so): it goes at Claude Code's first
+      // sign, a new send drops it, and with no sign the turn ends locally (session-machine B853).
       if (usePaneActivityStore.getState().byTab[tab.tabId]?.sendUnconfirmed) {
-        stopHeld = true;
+        turnSignal(tab.tabId, { kind: "sendStop", now: Date.now() });
         return;
       }
       invoke("interrupt_session", { sessionId })
@@ -327,10 +328,11 @@ export function useStreamListeners({
         })
         .catch((err) => console.warn("interrupt_session failed:", err));
     };
-    let stopHeld = false;
-    const offStopHeld = usePaneActivityStore.subscribe((st) => {
-      if (!stopHeld || st.byTab[tab.tabId]?.sendUnconfirmed) return;
-      stopHeld = false;
+    // B853: a held stop is released when Claude Code's first sign clears the flag with the turn
+    // running (a new send drops it in the machine; an end of the turn leaves no turn to stop)
+    const offStopHeld = usePaneActivityStore.subscribe((st, prev) => {
+      const was = prev.byTab[tab.tabId];
+      if (!was?.sendUnconfirmed || !was.sendStopAt || st.byTab[tab.tabId]?.sendUnconfirmed) return;
       if (turnInProgressRef.current) sendInterrupt();
     });
     // B391: the card's Stop (its button or Enter) for this pane.

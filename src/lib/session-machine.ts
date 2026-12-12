@@ -71,6 +71,9 @@
 //                                   first after a turn end only (handle-stream-event)
 // sendConfirmed                  -> B853: Claude Code's record of his message came back (the
 //                                   bubble's delivery evidence); only clears sendUnconfirmed
+// sendStop                       -> B853: a stop (Esc) while the send is unconfirmed is held
+//                                   (sendStopAt); a tick SEND_STOP_MS later with no sign ends the
+//                                   turn quietly (see the B853 block)
 //
 // Inputs decided outside, from what only the pane sees: `armsTurn` (the full-screen view state),
 // `compacting` on a done row (the store's /compact flag), the rewind, stranding and agents-gone
@@ -147,6 +150,8 @@ export interface SessionState {
   endReason: TurnEndReason | null;
   /** B853: the turn his send opened has no sign from Claude Code yet (see the B853 block). */
   sendUnconfirmed: boolean;
+  /** B853: when he asked to stop that unconfirmed send (0 = not). */
+  sendStopAt: number;
 }
 
 /** B618: turn.complete's reason (the mod API's TurnCompleteReason). */
@@ -177,7 +182,9 @@ export type Signal =
    *  (measured 27-42 ms ahead of the screen, and right where the screen misreads a dialog). */
   | { kind: "modTurnEnd"; reason: TurnEndReason; now: number }
   /** B853: Claude Code's own record of his message (the bubble's delivery confirmation). */
-  | { kind: "sendConfirmed"; now: number };
+  | { kind: "sendConfirmed"; now: number }
+  /** B853: he asked to stop (Esc, the confirm card's Stop) while the send is unconfirmed. */
+  | { kind: "sendStop"; now: number };
 
 export type EndHow =
   | "result"
@@ -192,7 +199,8 @@ export type EndHow =
   | "rewound"
   | "stranded"
   | "agentsGone"
-  | "mod";
+  | "mod"
+  | "sendStopped";
 
 export type Effect =
   | { kind: "turnStarted"; at: number; how: TurnOpener }
@@ -242,6 +250,7 @@ export function initialSessionState(): SessionState {
     clock: NO_SPINNER_CLOCK,
     endReason: null,
     sendUnconfirmed: false,
+    sendStopAt: 0,
   };
 }
 
@@ -264,6 +273,7 @@ export function turnMarks(s: SessionState) {
     turnOpenedTs: s.turnOpenedAt,
     endReason: s.endReason,
     sendUnconfirmed: s.sendUnconfirmed,
+    sendStopAt: s.sendStopAt,
   };
 }
 export type TurnMarks = ReturnType<typeof turnMarks>;
@@ -288,6 +298,7 @@ export function withMarks(s: SessionState, m: Partial<TurnMarks> | undefined): S
     turnOpenedAt: m?.turnOpenedTs ?? 0,
     endReason: m?.endReason ?? null,
     sendUnconfirmed: m?.sendUnconfirmed ?? false,
+    sendStopAt: m?.sendStopAt ?? 0,
   };
 }
 
@@ -593,8 +604,7 @@ export function reduce(prev: SessionState, signal: Signal): Step {
   }
   // B618: a new turn has no end reason yet
   if (s.endReason !== null && effects.some((e) => e.kind === "turnStarted")) s = { ...s, endReason: null };
-  const unconfirmed = sendUnconfirmedAfter(s, signal, effects);
-  if (unconfirmed !== s.sendUnconfirmed) s = { ...s, sendUnconfirmed: unconfirmed };
+  s = sendUnconfirmedStep(prev, s, signal, effects);
   return { state: s, effects };
 }
 
@@ -606,16 +616,39 @@ export function reduce(prev: SessionState, signal: Signal): Step {
 // it has come, the turn is `sendUnconfirmed`: the store does not derive "busy" from it (so the next
 // send is no mid-turn one), the spinner row says a quiet "Sending…" (no verb, no clock, no "esc to
 // interrupt"), the header says "sending", and an Esc is held until Claude Code works (no
-// interrupt_session to an idle Claude Code). Set by a send that opens a turn (not one that joins a
-// running turn); cleared by Claude Code's first sign - a spinner on its screen (a status after the
-// B252 filter, a live beat), a user or assistant record of the session, the bubble's delivery
-// confirmation, or a turn opened by the screen or a record - and by any end of the turn.
+// interrupt_session to an idle Claude Code). Set by a send that opens a turn from idle (or after a
+// send that was itself unconfirmed) - not by one into a turn Claude Code is running, whatever its
+// midTurn flag (the B811 drain, an external message, /init); cleared by Claude Code's first sign - a
+// spinner on its screen (a status after the B252 filter, a live beat), a user or assistant record of
+// the session, the bubble's delivery confirmation, or a turn opened by the screen or a record - and
+// by any end of the turn.
+//
+// A stop while it is set (sendStop) is held, not sent: the pane sends the interrupt once a sign
+// clears the flag with the turn running. Every new send drops a held stop (it was for the message
+// before). With no sign SEND_STOP_MS after the stop, the next tick ends the turn quietly - nothing
+// of Claude Code's runs, so there is nothing to interrupt and no turn to announce.
 // ---------------------------------------------------------------------------
 
-function sendUnconfirmedAfter(s: SessionState, signal: Signal, effects: readonly Effect[]): boolean {
+/** B853: how long a held stop waits for Claude Code's first sign before the turn ends locally. */
+export const SEND_STOP_MS = 3_000;
+
+function sendUnconfirmedStep(prev: SessionState, s: SessionState, signal: Signal, effects: Effect[]): SessionState {
+  if (signal.kind === "sendStop") {
+    return s.inProgress && s.sendUnconfirmed && !s.sendStopAt ? { ...s, sendStopAt: signal.now } : s;
+  }
+  if (signal.kind === "tick" && s.inProgress && s.sendUnconfirmed && s.sendStopAt > 0 && signal.now - s.sendStopAt >= SEND_STOP_MS) {
+    effects.push({ kind: "turnEnded", how: "sendStopped" }, { kind: "announceEnd", quiet: true });
+    return { ...quietEnded(ended(s)), parserArmed: false, interruptPending: false, sendUnconfirmed: false, sendStopAt: 0 };
+  }
+  const unconfirmed = sendUnconfirmedAfter(prev, s, signal, effects);
+  const stopAt = unconfirmed && signal.kind !== "localSend" ? s.sendStopAt : 0;
+  return unconfirmed === s.sendUnconfirmed && stopAt === s.sendStopAt ? s : { ...s, sendUnconfirmed: unconfirmed, sendStopAt: stopAt };
+}
+
+function sendUnconfirmedAfter(prev: SessionState, s: SessionState, signal: Signal, effects: readonly Effect[]): boolean {
   if (!s.inProgress) return false;
   const started = effects.find((e) => e.kind === "turnStarted");
-  if (started) return started.how === "send";
+  if (started) return started.how === "send" && (!prev.inProgress || prev.sendUnconfirmed);
   switch (signal.kind) {
     case "screenStatus":
       return s.sendUnconfirmed && !effects.some((e) => e.kind === "status" && e.status !== null);

@@ -4,8 +4,8 @@
 // a mid-turn one and Esc reached an idle Claude Code. Until Claude Code shows its first sign, the
 // turn a send opened is `sendUnconfirmed` and the store's marks do not derive "busy".
 import { describe, it, expect } from "vitest";
-import { initialSessionState, reduce, turnMarks, type SessionState, type Signal } from "@/lib/session-machine";
-import { derivePaneState, type PaneActivity } from "@/stores/paneActivityStore";
+import { initialSessionState, reduce, SEND_STOP_MS, turnMarks, type Effect, type SessionState, type Signal } from "@/lib/session-machine";
+import { busyOrSending, derivePaneState, type PaneActivity } from "@/stores/paneActivityStore";
 import { attentionState } from "@/lib/attention-state";
 import type { PtyStatus } from "@/lib/pty-activity";
 
@@ -75,5 +75,61 @@ describe("B853 - a send Claude Code has not taken yet", () => {
     const working = run([{ kind: "screenStatus", status: crunching(1), now: 2000 }], s);
     const b = attentionState({ status: "ready", activity: turnMarks(working) as PaneActivity, menuOpen: false, seenAt: 0, now: 2100 });
     expect(b.kind).toBe("working");
+  });
+
+  it("review: a send into a turn Claude Code runs (the B811 drain, an external message) keeps it busy", () => {
+    const running = run([...send(1000), { kind: "screenStatus", status: crunching(1), now: 2000 }]);
+    // a localSend {midTurn:false} into the running turn restarts its clock, never the flag
+    const s = run([{ kind: "localSend", now: 3000 }], running);
+    expect(s.inProgress).toBe(true);
+    expect(s.sendUnconfirmed).toBe(false);
+    expect(pane(s, 3100)).toBe("busy");
+    // a send after one Claude Code has not taken yet is unconfirmed too
+    const again = run(send(5000), run(send(4000)));
+    expect(again.sendUnconfirmed).toBe(true);
+  });
+
+  it("review: the guards count a send in flight as busy (busyOrSending)", () => {
+    const s = run(send(1000));
+    const marks = turnMarks(s) as PaneActivity;
+    expect(derivePaneState("ready", marks, 1500)).toBe("ready");
+    expect(busyOrSending("ready", marks, 1500)).toBe(true);
+    expect(busyOrSending("ready", turnMarks(run([{ kind: "sendFailed", now: 1200 }], s)) as PaneActivity, 1500)).toBe(false);
+  });
+});
+
+describe("B853 review - a stop while the send is unconfirmed", () => {
+  it("is held, and Claude Code's first sign releases it (the flag clears with the turn running)", () => {
+    const held = run([...send(1000), { kind: "sendStop", now: 1500 }]);
+    expect(held.sendStopAt).toBe(1500);
+    expect(turnMarks(held).sendStopAt).toBe(1500);
+    const signed = run([{ kind: "screenStatus", status: crunching(1), now: 2000 }], held);
+    expect(signed).toMatchObject({ inProgress: true, sendUnconfirmed: false, sendStopAt: 0 });
+  });
+
+  it("THE CASE: a held stop then a second send - the stop is dropped, not fired into the new message", () => {
+    const held = run([...send(1000), { kind: "sendStop", now: 1500 }]);
+    const b = run(send(60_000), held);
+    expect(b).toMatchObject({ inProgress: true, sendUnconfirmed: true, sendStopAt: 0 });
+    // and no tick ends B's turn for A's stop
+    expect(run([{ kind: "tick", now: 60_000 + SEND_STOP_MS + 10 }], b).inProgress).toBe(true);
+  });
+
+  it("an Esc on a Sending… that never gets a sign ends the turn locally, quietly, after SEND_STOP_MS", () => {
+    const held = run([...send(1000), { kind: "sendStop", now: 1500 }]);
+    expect(reduce(held, { kind: "tick", now: 1500 + SEND_STOP_MS - 1 }).state.inProgress).toBe(true);
+    const step = reduce(held, { kind: "tick", now: 1500 + SEND_STOP_MS });
+    expect(step.state).toMatchObject({ inProgress: false, sendUnconfirmed: false, sendStopAt: 0 });
+    expect(step.effects).toEqual<Effect[]>([{ kind: "turnEnded", how: "sendStopped" }, { kind: "announceEnd", quiet: true }]);
+    const now = 1500 + SEND_STOP_MS + 100;
+    expect(pane(step.state, now)).toBe("ready");
+    const a = attentionState({ status: "ready", activity: turnMarks(step.state) as PaneActivity, menuOpen: false, seenAt: 0, now });
+    expect(a.kind).toBe("quiet");
+    expect(a.label).toBe("idle");
+  });
+
+  it("a stop with no send in flight is not held", () => {
+    const running = run([...send(1000), { kind: "screenStatus", status: crunching(1), now: 2000 }]);
+    expect(run([{ kind: "sendStop", now: 2500 }], running).sendStopAt).toBe(0);
   });
 });
