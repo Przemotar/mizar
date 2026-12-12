@@ -11,7 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initialSessionState, owedResultsAt, reduce, RESUME_SETTLE_MS, screenEndHeldAt, type Effect, type SessionState, type Signal } from "@/lib/session-machine";
 import { screenEndsTurn } from "@/lib/screen-turn-done";
-import { createSpinnerClock, isStaleStatus, NO_SPINNER_CLOCK, SPINNER_TICK_GRACE_MS, stepSpinnerClock } from "@/lib/stale-status";
+import { createSpinnerClock, isStaleStatus } from "@/lib/stale-status";
 import { statusElapsedMs, type PtyStatus } from "@/lib/pty-activity";
 import type { Dispatch, SetStateAction } from "react";
 import type { AuqEvent } from "@/lib/auq-lifecycle";
@@ -132,11 +132,7 @@ function oldPane(tabId: string, frozen: ReturnType<typeof frozenStore>) {
     compactSeen: false,
     interruptPending: false,
     lastStream: 0,
-    /** B854: the status on screen that may arm a turn. */
-    statusOnScreen: null as { status: PtyStatus; at: number } | null,
   };
-  /** B854: the spinner clock's state, for the re-arm's ticking test. */
-  let b854Clock = NO_SPINNER_CLOCK;
   const ref = <K extends keyof typeof r>(k: K) => ({
     get current() {
       return r[k];
@@ -207,14 +203,6 @@ function oldPane(tabId: string, frozen: ReturnType<typeof frozenStore>) {
             r.startedAt = null;
             r.interruptPending = false;
             store().markEndTurn(tabId);
-            // B854: a live status still on screen re-arms the turn as the screen's
-            const on = r.statusOnScreen;
-            const ticking = now - b854Clock.movedAt <= SPINNER_TICK_GRACE_MS;
-            if (on && (ticking || !isStaleStatus(on.status, on.at, store().byTab[tabId]?.lastEndTurnTs ?? 0))) {
-              const startedAt = on.at - (statusElapsedMs(on.status.detail) ?? 0);
-              Object.assign(r, { inProgress: true, startedAt, parserArmed: true, parserClosedTurn: null, spinnerTurn: startedAt, armDoneRow: r.lastDoneRow, compactSeen: Boolean(on.status.compact) });
-              store().byTab[tabId]!.lastActivityTs = now + 1;
-            }
           }
         } else if (sig.record === "assistant") {
           store().markActivity(tabId);
@@ -229,8 +217,6 @@ function oldPane(tabId: string, frozen: ReturnType<typeof frozenStore>) {
         const ticking = clock.ticking(raw, now);
         const status = !ticking && isStaleStatus(raw, now, store().byTab[tabId]?.lastEndTurnTs ?? 0) ? null : raw;
         out.status = status ? "shown" : "none";
-        b854Clock = stepSpinnerClock(b854Clock, raw, now).clock;
-        r.statusOnScreen = status && sig.armsTurn !== false ? { status, at: now } : null;
         if (status && !r.inProgress && sig.armsTurn !== false) {
           const startedAt = now - (statusElapsedMs(status.detail) ?? 0);
           r.inProgress = true;
@@ -264,10 +250,7 @@ function oldPane(tabId: string, frozen: ReturnType<typeof frozenStore>) {
           armDoneRow: r.armDoneRow,
           compacting: r.compactSeen || Boolean(sig.compacting),
         });
-        if (sig.doneRow) {
-          r.lastDoneRow = sig.doneRow;
-          r.statusOnScreen = null; // B854
-        }
+        if (sig.doneRow) r.lastDoneRow = sig.doneRow;
         out.screenEnd = false;
         if (!ends) break;
         r.spinnerTurn = null;

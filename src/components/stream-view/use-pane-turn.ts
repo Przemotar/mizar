@@ -1,7 +1,7 @@
 // B654 (3), from StreamView: the pane's wiring to its turn owner (pane-machine.ts, B410 stage 2) -
 // the turn's read surface for the event handlers (refs: a useState value would be captured in their
 // closures, s117), the registration that lets the machine write this pane's state, and the three
-// signals the hidden screen reader sends it.
+// signals the hidden screen reader sends it (and B854's Claude Code queue).
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { registerPaneTurn, turnSignal, endedBy, shownStatus, type PaneTurnIo } from "./pane-machine";
 import { spinnerArmsTurn, type FullScreenView } from "@/lib/slash-fullscreen";
@@ -23,7 +23,7 @@ export function usePaneTurn(tabId: string, io: Io) {
   return { turnInProgressRef, turnStartedAtRef };
 }
 
-/** The screen reader's three turn signals for PtyLiveStatus. */
+/** The screen reader's turn signals for PtyLiveStatus. */
 export function screenTurnSignals(
   tabId: string,
   fullScreenViewRef: RefObject<FullScreenView | null>,
@@ -50,6 +50,10 @@ export function screenTurnSignals(
       // T617: Claude Code IS working (even with no JSONL events) - the stuck-turn clock resets
       turnSignal(tabId, { kind: "screenLive", now: Date.now() });
       setStuckTurn(false); // React bails out if already false (no re-render churn)
+    },
+    onCcQueue: (queued: boolean) => {
+      // B854: a turn end right after Claude Code's own queue may re-arm the turn it took from it
+      turnSignal(tabId, { kind: "ccQueue", queued, now: Date.now() });
     },
   };
 }

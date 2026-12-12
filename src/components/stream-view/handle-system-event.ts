@@ -16,7 +16,8 @@ import { NOT_READY_NOTICE } from "@/lib/startup-notice";
 import { conversationClearedNotice, takeLocalClear, conversationBranchedNotice } from "@/lib/conversation-cleared";
 import { appendPluginNotice, parsePluginNotice } from "@/lib/plugin-notice";
 import { appendStartHook } from "@/lib/start-hooks";
-import { menuOnScreen, rearmed, turnSignal } from "./pane-machine";
+import { rearmed, turnEndScreen, turnSignal } from "./pane-machine";
+import { readScreen } from "@/lib/pty-screen-registry";
 
 /** B305 (owner report 2026-10-16 18:19, "what is this?"): Claude Code's informational notices
  * (e.g. "This computer was enrolled as a trusted device") read as the launcher's own words, so
@@ -150,7 +151,7 @@ export function handleSystemEvent(ctx: StreamEventContext, evt: SystemStreamEven
       if (name) appendSystemMsg(`▸ ${name.startsWith("/") ? name : `/${name}`}`);
       // Neither name nor stdout (empty output) → silent; the teardown below still runs.
     }
-    const step = turnSignal(tab.tabId, { kind: "transcriptRecord", record: "localCommand", now: Date.now(), menuOpen: menuOnScreen(tab.tabId) });
+    const step = turnSignal(tab.tabId, { kind: "transcriptRecord", record: "localCommand", now: Date.now(), screen: turnEndScreen(sessionId ? readScreen(sessionId)?.lines : null) });
     // B854: a turn still running on screen keeps its spinner row
     if (!rearmed(step)) setPtyActivity(null);
     dispatchAuq({ kind: "turn-start" });

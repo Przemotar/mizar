@@ -14,7 +14,9 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { AuqEvent } from "@/lib/auq-lifecycle";
 import type { PtyStatus } from "@/lib/pty-activity";
-import { initialSessionState, reduce, sameMarks, turnMarks, withMarks, type EndHow, type SessionState, type Signal, type Step } from "@/lib/session-machine";
+import { initialSessionState, reduce, sameMarks, turnMarks, withMarks, type EndHow, type SessionState, type Signal, type Step, type TurnEndScreen } from "@/lib/session-machine";
+import { extractStatusFromLines } from "@/lib/pty-activity";
+import { parseAuqMenu } from "@/lib/pty-auq";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { noteSeen } from "@/stores/paneSignalStore";
 import { noteTurnEnd } from "@/stores/lastRequestStore";
@@ -96,9 +98,11 @@ export function shownStatus(step: Step): PtyStatus | null {
   return null;
 }
 
-/** B854: a question or permission menu is on screen (the turn-end records pass it to the machine). */
-export function menuOnScreen(tabId: string): boolean {
-  return Boolean(usePaneActivityStore.getState().menuOpenByTab[tabId]);
+/** B854: what the session's screen shows as a turn-end record lands, read fresh (the status
+ *  reader's last word can be old: it stops at a menu, and the store's menu flag follows a render). */
+export function turnEndScreen(lines: string[] | null | undefined): TurnEndScreen | null {
+  if (!lines) return null;
+  return { status: extractStatusFromLines(lines) !== null, menu: parseAuqMenu(lines) !== null };
 }
 
 /** B854: the turn end re-armed the turn its spinner, still on screen, runs (keep the spinner row). */
