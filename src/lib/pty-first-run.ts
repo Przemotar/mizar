@@ -22,43 +22,62 @@
 import type { AuqMenu } from "@/lib/pty-auq/types";
 import { findComposerBlock } from "@/lib/pty-activity";
 
-/** One first-run screen: its marker row and a row Claude Code draws next to it (within `near`). */
+// The second review (12.12): a pane under ~58 columns wraps a marker row, so rows are matched with
+// their whitespace squashed and up to three rows joined (as the backend reads them); the security
+// notes are a numbered list in 2.1.332 ("1. Claude can make mistakes."), and outside Apple Terminal
+// the terminal-setup screen says "This changes your terminal's settings". And it runs after the
+// question reader: a real permission or question prompt drawn under a reply that quotes these rows
+// always wins.
+
+/** One first-run screen: its marker row and a row Claude Code draws next to it (squashed, lower case). */
 interface Screen {
-  marker: RegExp;
-  partner: RegExp;
+  marker: string;
+  partners: string[];
   /** rows to look for the partner: negative above the marker, positive below */
   near: number;
 }
 const SCREENS: Screen[] = [
   // the theme picker: "Let's get started." right above (/theme has no greeting)
-  { marker: /^\s*Choose the text style that looks best with your terminal\s*$/, partner: /^\s*Let's get started\.\s*$/, near: -3 },
+  { marker: "choosethetextstylethatlooksbestwithyourterminal", partners: ["let'sgetstarted."], near: -5 },
   // the login method of the first run: the subscription preamble above it, and no Login title
-  { marker: /^\s*Select login method:\s*$/, partner: /^\s*Claude Code can be used with your Claude subscription\b/, near: -3 },
+  { marker: "selectloginmethod:", partners: ["claudecodecanbeusedwithyourclaudesubscription"], near: -6 },
   // the security notes: their first point below
-  { marker: /^\s*Security notes:\s*$/, partner: /^\s*\S?\s*Claude can make mistakes\.?\s*$/, near: 4 },
-  // the terminal-setup question: its recommendation below
-  { marker: /^\s*Use Claude Code's terminal setup\?\s*$/, partner: /^\s*(?:Recommended for your terminal|For the optimal coding experience)/, near: 6 },
+  { marker: "securitynotes:", partners: ["claudecanmakemistakes"], near: 6 },
+  // the terminal-setup question: its explanation below
+  {
+    marker: "useclaudecode'sterminalsetup?",
+    partners: ["thischangesyourterminal'ssettings", "recommendedforyourterminal", "fortheoptimalcodingexperience"],
+    near: 8,
+  },
 ];
 /** /login's own title: its method screen belongs to the login card. */
 const LOGIN_TITLE_RE = /^\s*Login\s*$/;
 
-function partnerNear(lines: string[], at: number, s: Screen): number {
-  const [from, to] = s.near < 0 ? [at + s.near, at - 1] : [at + 1, at + s.near];
-  for (let i = Math.max(0, from); i <= Math.min(lines.length - 1, to); i++) {
-    if (s.partner.test(lines[i]!)) return i;
-  }
-  return -1;
+const squash = (l: string) =>
+  l
+    .replace(/^\s*(?:\d+\.|[•·*-])\s+/, "")
+    .toLowerCase()
+    .replace(/\s+/g, "");
+/** Does the text starting at row `i` (up to three rows, wraps joined) begin with `what`? */
+function startsAt(rows: string[], i: number, what: string): boolean {
+  if (!rows[i]) return false;
+  return rows.slice(i, i + 3).join("").startsWith(what);
 }
 
 /** Claude Code's first-run setup on screen, as the rows-as-drawn card, or null. */
 export function parseFirstRunScreen(screen: string[]): AuqMenu | null {
   const lines = screen.map((l) => (l ?? "").replace(/\s+$/, ""));
   if (findComposerBlock(lines)) return null;
+  const rows = lines.map(squash);
   let start = -1;
-  for (let i = lines.length - 1; i >= 0 && start < 0; i--) {
+  for (let i = rows.length - 1; i >= 0 && start < 0; i--) {
     for (const s of SCREENS) {
-      if (!s.marker.test(lines[i]!)) continue;
-      const p = partnerNear(lines, i, s);
+      if (!startsAt(rows, i, s.marker)) continue;
+      const [from, to] = s.near < 0 ? [i + s.near, i - 1] : [i + 1, i + s.near];
+      let p = -1;
+      for (let j = Math.max(0, from); j <= Math.min(rows.length - 1, to) && p < 0; j++) {
+        if (s.partners.some((w) => startsAt(rows, j, w))) p = j;
+      }
       if (p < 0) continue;
       if (lines.slice(Math.max(0, i - 6), i).some((l) => LOGIN_TITLE_RE.test(l))) continue;
       start = Math.min(i, p);
@@ -66,10 +85,10 @@ export function parseFirstRunScreen(screen: string[]): AuqMenu | null {
     }
   }
   if (start < 0) return null;
-  const rows = lines.slice(start).filter((l) => l.trim());
-  const indent = Math.min(...rows.map((l) => l.length - l.trimStart().length));
+  const kept = lines.slice(start).filter((l) => l.trim());
+  const indent = Math.min(...kept.map((l) => l.length - l.trimStart().length));
   return {
-    header: rows.map((l) => l.slice(indent)).join("\n"),
+    header: kept.map((l) => l.slice(indent)).join(String.fromCharCode(10)),
     options: [],
     tabTitles: null,
     multiSelect: false,

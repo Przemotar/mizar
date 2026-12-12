@@ -10,7 +10,7 @@ import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/re
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...a: unknown[]) => invoke(...a) }));
 
-import { AuthOnboardingModal, AUTH_RECHECK_MS, LOGIN_COMMAND } from "@/components/onboarding/AuthOnboardingModal";
+import { AuthOnboardingModal, AUTH_RECHECK_MS, LOGIN_COMMAND, SIGN_IN_FINISH_MS } from "@/components/onboarding/AuthOnboardingModal";
 import { handleSystemEvent } from "@/components/stream-view/handle-system-event";
 import type { StreamEventContext } from "@/components/stream-view/event-context";
 
@@ -139,6 +139,9 @@ describe("B848 review - Mizar's own sign-in does not outlive the window", () => 
       signedIn = true; // signed in with the terminal command meanwhile
       await vi.advanceTimersByTimeAsync(AUTH_RECHECK_MS + 50);
       await waitFor(() => expect(done).toHaveBeenCalled());
+      // not at once: it may be Mizar's own login, still finishing
+      expect(invoke).not.toHaveBeenCalledWith("account_sign_in_cancel");
+      await vi.advanceTimersByTimeAsync(SIGN_IN_FINISH_MS + 50);
       await waitFor(() => expect(invoke).toHaveBeenCalledWith("account_sign_in_cancel"));
     } finally {
       vi.useRealTimers();

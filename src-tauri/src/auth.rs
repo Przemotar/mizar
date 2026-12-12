@@ -310,6 +310,12 @@ pub async fn account_sign_in(app: tauri::AppHandle) -> Result<Option<ClaudeAccou
         }
     };
     clear();
+    // A cancel ends the login process before its output is drained: the readers end only when its
+    // pipes close, so waiting for them first left `claude auth login` running until the browser
+    // finished (an independent review of 12.12; the Cancel button never got its answer).
+    if outcome.is_none() {
+        let _ = child.kill().await;
+    }
     for r in readers {
         let _ = r.await;
     }
