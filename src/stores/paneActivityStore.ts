@@ -98,6 +98,9 @@ export interface PaneActivity {
   waitingAgents?: number;
   /** B491 review (6): when Claude Code's spinner last moved (a live beat, ms epoch) - a sub-turn runs. */
   lastLiveTs?: number;
+  /** B853: his send opened the turn and Claude Code has shown no sign of it yet (session-machine's
+   *  B853 block): not "busy" - the next send is no mid-turn one, the header says "sending". */
+  sendUnconfirmed?: boolean;
 }
 
 /** B491 review (6): how recent a spinner beat must be for a sub-turn to count as running. */
@@ -266,6 +269,9 @@ export function derivePaneState(
   // end) the gaps are held again as above.
   // B491: the wait for background agents is a running turn with a static screen: no cap.
   if (waitingForAgents(activity)) return "busy";
+  // B853: a send Claude Code has not taken yet is no running turn (its own heartbeat moved the
+  // activity): nothing reads "working" and the next send goes as a new message.
+  if (activity.sendUnconfirmed) return "ready";
   const turnInProgress = activity.lastActivityTs > activity.lastEndTurnTs;
   const quietOk = (activity.backgroundRunning ?? 0) > 0 || Boolean(activity.quietExpected);
   const quietCap = activity.resumeUnconfirmed && !quietOk ? RESUME_QUIET_MS : 10 * 60 * 1000;

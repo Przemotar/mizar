@@ -139,6 +139,12 @@ function applyStore(tabId: string, signal: Signal, prev: SessionState, step: Ste
   if (signal.kind === "resumed" && signal.lastTurnClosed && step.state !== prev) noteSeen(tabId, signal.now);
 }
 
+/** B853: Claude Code's sign that it has his message (its record of it, a reply, its queue's
+ *  enqueue) - a signal only while a send waits for one, so nothing else moves. */
+export function noteSendConfirmed(tabId: string): void {
+  if (paneOf(tabId).state.sendUnconfirmed) turnSignal(tabId, { kind: "sendConfirmed", now: Date.now() });
+}
+
 /** One turn signal through the pane's machine: decide, then apply to the pane and the store. */
 export function turnSignal(tabId: string, signal: Signal): Step {
   const p = paneOf(tabId);

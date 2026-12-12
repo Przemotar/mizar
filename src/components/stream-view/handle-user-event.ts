@@ -10,7 +10,7 @@ import { dedupeImages, imageBlockToRef, imageKey, isImageDimsNote, parseImageRef
 import { noteUnrenderedToolResultFields } from "@/lib/tool-result-fields";
 import { scopeBashEditDiffToSession } from "@/lib/bash-edit-diff";
 import { useMessageDeliveryStore } from "@/stores/messageDeliveryStore";
-import { turnSignal } from "./pane-machine";
+import { noteSendConfirmed, turnSignal } from "./pane-machine";
 import { compactSummaryText, isCompactedStdout } from "@/lib/compact-card";
 import { parsePasteSnippets, parsePastedContent } from "@/lib/paste-snippet";
 import { KNOWN_USER_BLOCKS, noteUnknownBlockKind } from "@/lib/protocol-drift";
@@ -129,6 +129,8 @@ export function handleUserEvent(ctx: StreamEventContext, evt: UserEvent): void {
   // / paste / dims early returns (a message with a picture aged out to "unknown").
   if (sessionId && textBlock && textBlock.type === "text") {
     useMessageDeliveryStore.getState().confirm(sessionId, textBlock.text);
+    // B853: Claude Code has his message - the send's turn is no longer unconfirmed
+    noteSendConfirmed(tab.tabId);
     // T1875: a queued bubble whose words come back as a user row went in as its own turn: out of the
     // tray, to the end of the conversation.
     const rowText = textBlock.text;

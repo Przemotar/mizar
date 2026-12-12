@@ -311,6 +311,12 @@ export function useStreamListeners({
       sendInterrupt();
     };
     const sendInterrupt = () => {
+      // B853: his message has no sign from Claude Code yet - an interrupt now would reach an idle
+      // Claude Code. The stop waits for its first sign and goes then; a turn that ends first drops it.
+      if (usePaneActivityStore.getState().byTab[tab.tabId]?.sendUnconfirmed) {
+        stopHeld = true;
+        return;
+      }
       invoke("interrupt_session", { sessionId })
         .then(() => {
           turnSignal(tab.tabId, { kind: "interrupt", now: Date.now() }); // s813: the watchdog confirms it
@@ -321,6 +327,12 @@ export function useStreamListeners({
         })
         .catch((err) => console.warn("interrupt_session failed:", err));
     };
+    let stopHeld = false;
+    const offStopHeld = usePaneActivityStore.subscribe((st) => {
+      if (!stopHeld || st.byTab[tab.tabId]?.sendUnconfirmed) return;
+      stopHeld = false;
+      if (turnInProgressRef.current) sendInterrupt();
+    });
     // B391: the card's Stop (its button or Enter) for this pane.
     const onEscConfirmStop = (e: Event) => {
       if ((e as CustomEvent<{ tabId: string }>).detail?.tabId !== tab.tabId) return;
@@ -353,6 +365,7 @@ export function useStreamListeners({
       window.removeEventListener("lc-clear-view", onClearView);
       window.removeEventListener("keydown", onKeydown);
       window.removeEventListener(ESC_CONFIRM_STOP_EVENT, onEscConfirmStop);
+      offStopHeld();
       useEscConfirmStore.getState().close(tab.tabId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

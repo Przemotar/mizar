@@ -41,6 +41,7 @@ vi.mock("react-virtuoso", () => ({
 
 import { invoke } from "@tauri-apps/api/core";
 import { StreamView } from "../stream-view/StreamView";
+import { turnSignal } from "../stream-view/pane-machine";
 import type { Tab } from "@/stores/tabsStore";
 
 class NoopResizeObserver {
@@ -91,6 +92,37 @@ describe("B250 B6 Esc right after a send interrupts", () => {
     });
     vi.mocked(invoke).mockClear();
     fireEvent.keyDown(document.querySelector("[data-testid=composer]")!, { key: "Escape" });
+    // B853: Claude Code has shown nothing of the message yet - the stop waits for its first sign
+    expect(interrupts()).toBe(0);
+    act(() => {
+      turnSignal(T.tabId, { kind: "screenStatus", status: { verb: "Crunching", detail: "0s · esc to interrupt", activity: null, activityDetail: null, tip: null }, now: Date.now() });
+    });
     expect(interrupts()).toBe(1);
+  });
+
+  it("B853: a held stop is dropped when the turn ends before Claude Code shows the message", async () => {
+    render(
+      <div className="lc-pane">
+        <StreamView tab={T} isActive />
+        <textarea data-testid="composer" />
+      </div>,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("lc-local-user-msg", { detail: { sessionId: "sess-alpha", text: "hello", msgId: "m2" } }),
+      );
+    });
+    vi.mocked(invoke).mockClear();
+    fireEvent.keyDown(document.querySelector("[data-testid=composer]")!, { key: "Escape" });
+    act(() => {
+      turnSignal(T.tabId, { kind: "externalEnd", how: "stranded", now: Date.now() });
+    });
+    act(() => {
+      turnSignal(T.tabId, { kind: "screenLive", now: Date.now() });
+    });
+    expect(interrupts()).toBe(0);
   });
 });

@@ -41,6 +41,7 @@ vi.mock("react-virtuoso", () => ({
 
 import { invoke } from "@tauri-apps/api/core";
 import { StreamView } from "../stream-view/StreamView";
+import { turnSignal } from "../stream-view/pane-machine";
 import type { Tab } from "@/stores/tabsStore";
 
 class NoopResizeObserver {
@@ -90,6 +91,7 @@ async function mountTwoBusyPanes(active: "A" | "B" = "B") {
       window.dispatchEvent(
         new CustomEvent("lc-local-user-msg", { detail: { sessionId: t.session!.session_id, text: "go" } }),
       );
+      turnSignal(t.tabId, { kind: "screenLive", now: Date.now() }); // B853: Claude Code works on it
     });
   }
   vi.mocked(invoke).mockClear();
