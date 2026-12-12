@@ -107,7 +107,8 @@ await step("250-m1-not-started-notice-win-dark", {
   drive: async (p) => {
     await parkedOn(null)(p);
     const txt = await paneText(p);
-    if (!/has not started this session after 30 s/.test(txt)) throw new Error("b250-m1: the notice is missing with no card up");
+    // B847: the notice comes after 3 s for a first-run screen, so its head names no time
+    if (!/has not started this session yet./.test(txt)) throw new Error("b250-m1: the notice is missing with no card up");
     if (!/a new MCP server in this project/.test(txt)) throw new Error("b250-m1: the notice does not name the MCP screen");
   },
 });
