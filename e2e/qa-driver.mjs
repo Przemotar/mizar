@@ -53,6 +53,8 @@ export function parseQaArgs(argv, { env = process.env, platform = process.platfo
     dry: flag("dry"),
     show: flag("show"),
     app: value("app", null),
+    // B855: where a `fresh_folder` case makes its folder (outside any tree Claude Code trusts)
+    freshRoot: value("fresh-root", null),
     driver: chooseDriver(platform, value("driver", null)),
   };
 }
