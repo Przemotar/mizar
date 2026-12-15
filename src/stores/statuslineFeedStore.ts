@@ -103,13 +103,39 @@ function sampleOf(r: StatuslineReading): LimitsSample | null {
   };
 }
 
-/** Pure: the next history after one more reading. A repeated instant is the same sample. */
-export function appendSample(history: LimitsSample[], r: StatuslineReading, nowMs: number): LimitsSample[] {
-  const s = sampleOf(r);
-  if (!s) return history;
-  if (history.some((h) => h.atMs === s.atMs)) return history;
+/** The first index of `history` (oldest first) at or after `atMs`. */
+function indexFrom(history: readonly LimitsSample[], atMs: number): number {
+  let lo = 0;
+  let hi = history.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (history[mid]!.atMs < atMs) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * Pure: the next history after these readings, in one pass. A repeated instant is the same sample;
+ * a reading older than the window never enters (the poll hands over every session's file, most of
+ * them days old: each used to be dropped and put back with a filter and a sort of the whole day,
+ * half a second on the main thread every minute). Nothing new and nothing to trim = the same array.
+ */
+export function appendSamples(history: LimitsSample[], readings: readonly StatuslineReading[], nowMs: number): LimitsSample[] {
   const floor = nowMs - HISTORY_WINDOW_MS;
-  return [...history.filter((h) => h.atMs >= floor), s].sort((a, b) => a.atMs - b.atMs);
+  const fresh = new Map<number, LimitsSample>();
+  for (const r of readings) {
+    const s = sampleOf(r);
+    if (!s || s.atMs < floor || fresh.has(s.atMs)) continue;
+    if (history[indexFrom(history, s.atMs)]?.atMs !== s.atMs) fresh.set(s.atMs, s);
+  }
+  const from = indexFrom(history, floor);
+  if (fresh.size === 0) return from === 0 ? history : history.slice(from);
+  const added = [...fresh.values()].sort((a, b) => a.atMs - b.atMs);
+  // Only the stretch the new samples reach into is sorted; a push lands at the end.
+  const at = Math.max(from, indexFrom(history, added[0]!.atMs));
+  const tail = [...history.slice(at), ...added].sort((a, b) => a.atMs - b.atMs);
+  return history.slice(from, at).concat(tail);
 }
 
 /** Pure: a reading replaces the session's previous one unless it is older (a late poll result).
@@ -236,21 +262,21 @@ export const useStatuslineFeedStore = create<StatuslineFeedState>((set) => ({
       const switchSnapshot = withLazy(s.switchSnapshot, s.switchLazyUntil, reading, nowMs);
       return {
         bySession: mergeReading(s.bySession, reading),
-        limitsHistory: fromBeforeSwitch(switchSnapshot, reading) ? s.limitsHistory : appendSample(s.limitsHistory, reading, nowMs),
+        limitsHistory: fromBeforeSwitch(switchSnapshot, reading) ? s.limitsHistory : appendSamples(s.limitsHistory, [reading], nowMs),
         ...(switchSnapshot !== s.switchSnapshot ? { switchSnapshot } : {}),
       };
     }),
   ingestAll: (readings, nowMs = Date.now()) =>
     set((s) => {
       let bySession = s.bySession;
-      let limitsHistory = s.limitsHistory;
+      const current: StatuslineReading[] = [];
       let switchSnapshot = s.switchSnapshot;
       for (const r of readings) {
         switchSnapshot = withLazy(switchSnapshot, s.switchLazyUntil, r, nowMs);
         bySession = mergeReading(bySession, r);
-        if (!fromBeforeSwitch(switchSnapshot, r)) limitsHistory = appendSample(limitsHistory, r, nowMs);
+        if (!fromBeforeSwitch(switchSnapshot, r)) current.push(r);
       }
-      return { bySession, limitsHistory, ...(switchSnapshot !== s.switchSnapshot ? { switchSnapshot } : {}) };
+      return { bySession, limitsHistory: appendSamples(s.limitsHistory, current, nowMs), ...(switchSnapshot !== s.switchSnapshot ? { switchSnapshot } : {}) };
     }),
   // B381: a new account id after a known one is a switch: snapshot every session's figures and drop
   // the pace history (it was the old account's). B386: the first id of a run is compared with the
