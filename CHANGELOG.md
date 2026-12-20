@@ -10,6 +10,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **Artifacts shows every page, and the project's earlier ones.** Pages Claude publishes with its newer artifact tools were missing from a pane's Artifacts panel. They are listed now, and below them the artifacts of the project's earlier sessions, so a new session can open them too.
 
+- **No leftover Mizar processes from the status line.** With "Usage from every session" on, Windows could keep a few status line steps a day that were created and never ran. Mizar ends its own ones.
+
 - **No pause once a minute.** Mizar went through the whole day's usage history once for every old session file, every minute; with a few hundred sessions that stopped the window for a fifth of a second or more each time.
 
 - **A message held for after the turn stays held.** Reopening its pane (Take back, a restart with other settings) no longer sends it into the turn that is running.

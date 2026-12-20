@@ -389,6 +389,41 @@ pub(crate) fn run_global(echo: bool) {
     let _ = crate::statusline_shim::write_atomically(&path, &text);
 }
 
+/// A step older than this (s) hangs for good: one that runs ends itself after `STEP_MAX` (10 s).
+#[cfg_attr(not(windows), allow(dead_code))]
+const STUCK_AFTER_S: u64 = 60;
+
+/// Is this the command line of a status line step (this one or the per-session one)? The flag must
+/// be the first argument: a Mizar opened by a link may carry any text further on. Pure.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn is_step_command(cmd: &str) -> bool {
+    let cmd = cmd.trim_start();
+    let args = match cmd.strip_prefix('"') {
+        Some(quoted) => quoted.split_once('"').map(|(_, rest)| rest),
+        None => cmd.split_once(char::is_whitespace).map(|(_, rest)| rest),
+    };
+    args.and_then(|a| a.split_whitespace().next())
+        .is_some_and(|first| first == GLOBAL_FLAG || first == crate::SHIM_FLAG)
+}
+
+/// B865: on Windows a shell ended in the middle of starting a pipe leaves the step created but never
+/// resumed (its only thread suspended, 0 CPU, the parent gone): not one instruction of it runs, so no
+/// limit of its own can end it - 42 of them in eleven days on the maintainer's machine. Mizar ends
+/// them a minute after its start and once an hour.
+#[cfg(windows)]
+fn start_sweep() {
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_secs(STUCK_AFTER_S));
+        loop {
+            let n = crate::perf::end_own(|cmd, age| age > STUCK_AFTER_S && is_step_command(cmd));
+            if n > 0 {
+                log::info!("[statusline-global] ended {n} status line step(s) that never ran");
+            }
+            std::thread::sleep(std::time::Duration::from_secs(3600));
+        }
+    });
+}
+
 /// A build Mizar's own checks run (the audit twin): it never points the user's real Claude Code at
 /// itself, unless Claude Code's folder is an isolated one.
 fn is_test_build(exe: &Path) -> bool {
@@ -450,6 +485,8 @@ fn set(on: bool) -> Result<(), String> {
 /// and another program took out is put back, and from then on a change of settings.json is watched
 /// for the same. A test build leaves it all.
 pub(crate) fn refresh() {
+    #[cfg(windows)]
+    start_sweep();
     let Some(path) = settings_path() else { return };
     let Ok(exe) = std::env::current_exe() else { return };
     if is_test_build(&exe) {
@@ -527,6 +564,46 @@ pub(crate) async fn statusline_global_set(on: bool) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn b865_a_step_is_known_by_its_first_argument() {
+        assert!(is_step_command(r"D:\Mizar\mizar.exe --statusline-global --echo"));
+        assert!(is_step_command(r#""D:\My Apps\mizar.exe" --statusline-shim abc"#));
+        assert!(!is_step_command(r#""D:\My Apps\mizar.exe""#));
+        assert!(!is_step_command(r"D:\Mizar\mizar.exe"));
+        assert!(!is_step_command(
+            r#""D:\Mizar\mizar.exe" "mizar://open" --statusline-global"#
+        ));
+        assert!(!is_step_command(r"D:\Mizar\mizar.exe --statusline-globally"));
+        assert!(!is_step_command(""));
+    }
+
+    /// The real case: a process of this program created suspended and never resumed is ended, and
+    /// one whose command line is not a step's is left alone.
+    #[cfg(windows)]
+    #[test]
+    fn b865_a_step_that_never_ran_is_ended() {
+        use std::os::windows::process::CommandExt;
+        const CREATE_SUSPENDED: u32 = 0x4;
+        let start = |args: &[&str]| {
+            crate::silent_command(&std::env::current_exe().unwrap().to_string_lossy())
+                .args(args)
+                .creation_flags(CREATE_SUSPENDED)
+                .spawn()
+                .unwrap()
+        };
+        let tag = format!("b865-{}", std::process::id());
+        let (mut step, mut other) = (start(&[GLOBAL_FLAG, &tag]), start(&["--list", &tag]));
+        // too young: left; then picked by the flag alone (the tag keeps a parallel run's out)
+        let young = crate::perf::end_own(|cmd, age| age > 60 && cmd.contains(&tag));
+        let ended = crate::perf::end_own(|cmd, _| cmd.contains(&tag) && is_step_command(cmd));
+        let left = other.try_wait().unwrap().is_none();
+        other.kill().unwrap();
+        other.wait().unwrap();
+        let _ = step.kill();
+        step.wait().unwrap();
+        assert_eq!((young, ended, left), (0, 1, true));
+    }
 
     const EXE_WIN: &str = r"D:\Apps\Mizar\mizar.exe";
     /// A statusLine of a real one's shape: a quoted program, flags, a quoted script and folder.

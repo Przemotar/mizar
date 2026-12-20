@@ -341,7 +341,8 @@ mod win {
     };
     use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
     use windows_sys::Win32::System::Threading::{
-        GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_VM_READ,
+        GetProcessTimes, OpenProcess, TerminateProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+        PROCESS_VM_READ,
     };
 
     fn ft_100ns(ft: &FILETIME) -> u64 {
@@ -418,6 +419,44 @@ mod win {
     /// The ToolHelp snapshot - no subprocess. Command lines and start times only for the exes the
     /// roster uses.
     pub(super) fn scan() -> Vec<WinProc> {
+        // B691.2: the session hosts too (the profiler's tree: a pane's processes live under them)
+        scan_named(|lower| {
+            lower == "claude.exe" || lower == "msedgewebview2.exe" || lower == crate::host_client::HOST_EXE
+        })
+    }
+
+    /// B865: ends the processes of this very program whose command line and age (s) `stuck` picks;
+    /// says how many. Each is judged again on the handle that ends it: a pid can be reused.
+    pub(super) fn end_own(stuck: impl Fn(&str, u64) -> bool) -> usize {
+        let own = std::process::id();
+        // the name it was started under: a running exe can be renamed
+        let Some(name) = scan_named(|_| false)
+            .into_iter()
+            .find(|p| p.pid == own)
+            .map(|p| p.exe.to_ascii_lowercase())
+        else {
+            return 0;
+        };
+        let picked = |cmd: Option<&str>, age: u64| cmd.is_some_and(|c| stuck(c, age));
+        scan_named(|lower| lower == name)
+            .into_iter()
+            .filter(|p| p.pid != own && picked(p.cmd.as_deref(), p.elapsed_s))
+            .filter(|p| {
+                let h =
+                    unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE, 0, p.pid) };
+                if h.is_null() {
+                    return false;
+                }
+                let h = Proc(h);
+                let age =
+                    times(&h).map_or(0, |(created, _)| now_100ns().saturating_sub(created) / 10_000_000);
+                picked(command_line(&h).as_deref(), age) && unsafe { TerminateProcess(h.0, 0) } != 0
+            })
+            .count()
+    }
+
+    /// This process, and those whose exe name (lower case) `want` takes.
+    fn scan_named(want: impl Fn(&str) -> bool) -> Vec<WinProc> {
         let snap = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
         if snap == INVALID_HANDLE_VALUE {
             return Vec::new();
@@ -438,12 +477,7 @@ mod win {
             let exe = String::from_utf16_lossy(&entry.szExeFile[..len]);
             let lower = exe.to_ascii_lowercase();
             let pid = entry.th32ProcessID;
-            // B691.2: the session hosts too (the profiler's tree: a pane's processes live under them)
-            if pid == own
-                || lower == "claude.exe"
-                || lower == "msedgewebview2.exe"
-                || lower == crate::host_client::HOST_EXE
-            {
+            if pid == own || want(&lower) {
                 let h = open(pid);
                 let cmd = if pid == own {
                     None
@@ -481,6 +515,12 @@ mod win {
             c.PagefileUsage as u64 / 1024,
         ))
     }
+}
+
+/// B865: see `win::end_own`.
+#[cfg(windows)]
+pub(crate) fn end_own(stuck: impl Fn(&str, u64) -> bool) -> usize {
+    win::end_own(stuck)
 }
 
 /// How long a discovery scan stays good; a new session is at most this late to the HUD.
