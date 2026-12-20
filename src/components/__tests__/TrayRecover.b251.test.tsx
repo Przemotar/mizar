@@ -47,11 +47,12 @@ describe("B251 - a stuck message is never lost", () => {
     render(
       <MidTurnTray tabId="t1" sessionId="s1" ccItems={[msg]} ccQueueOnScreen={false} onCcSendNow={() => {}} onCcEdit={() => {}} onCcRemove={() => {}} inCcQueue={() => false} />,
     );
-    fireEvent.click(screen.getByTestId("tray-copy"));
-    expect(writeText).toHaveBeenCalledWith(TEXT);
+    // C2 (pick A): Copy stands with the whole text, one click away
     const t = screen.getByTestId("tray-item-text");
     expect(t.getAttribute("data-full")).toBeNull();
     fireEvent.click(t);
     expect(t.getAttribute("data-full")).toBe("1");
+    fireEvent.click(screen.getByTestId("tray-copy"));
+    expect(writeText).toHaveBeenCalledWith(TEXT);
   });
 });

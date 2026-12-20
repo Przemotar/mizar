@@ -273,6 +273,7 @@ for (const [theme, platform, width] of [["dark", "win", 1512], ["light", "mac", 
       await queueOne(p, "Third: commit both");
       const before = await heldTexts(p);
       if (before.length !== 3) throw new Error(`b272: expected three queued messages, got ${JSON.stringify(before)}`);
+      await p.locator("[data-testid='tray-held-item']").nth(1).hover();
       await p.locator("[data-testid='tray-held-item']").nth(1).locator("[data-testid='queued-chip-edit']").click();
       await settle(p, 300);
       await busy(p);

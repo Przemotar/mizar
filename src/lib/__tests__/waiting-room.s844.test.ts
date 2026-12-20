@@ -5,7 +5,7 @@
 // session's parked items" - which is why the key is the session id, not the tab id.
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { park, parkedPreview, readWaitingRoom, unpark, waitingRoomKey } from "@/lib/waiting-room";
+import { park, readWaitingRoom, unpark, waitingRoomKey } from "@/lib/waiting-room";
 
 const SESSION = "sess-alpha";
 
@@ -48,11 +48,6 @@ describe("waiting room store (T1756)", () => {
     expect(readWaitingRoom(SESSION)).toEqual([]);
     window.localStorage.setItem(`lc-waiting-room:${SESSION}`, JSON.stringify([{ nope: 1 }]));
     expect(readWaitingRoom(SESSION)).toEqual([]);
-  });
-
-  it("the row preview is one line, cut with an ellipsis", () => {
-    expect(parkedPreview("line one\nline two")).toBe("line one");
-    expect(parkedPreview("x".repeat(200))).toBe(`${"x".repeat(80)}…`);
   });
 
 });

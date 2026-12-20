@@ -13,6 +13,7 @@ vi.mock("@/lib/tauri", () => ({
   openPtyDebugWindow: vi.fn(),
 }));
 
+import { HELD_LABEL } from "@/lib/mid-turn-queue";
 import { MidTurnTray } from "@/components/stream-view/MidTurnTray";
 import { useQueueStore } from "@/stores/queueStore";
 
@@ -36,7 +37,7 @@ describe("the launcher-held messages in the tray", () => {
 
   it("says what the hold means: a new message after this turn", () => {
     render(tray("sess-1"));
-    expect(screen.getAllByText(/sends as a new message after this turn/)).toHaveLength(2);
+    expect(screen.getAllByText("after this turn").map((e) => e.title)).toEqual([HELD_LABEL, HELD_LABEL]);
   });
 
   it("Send now delivers one held message into Claude Code's queue", () => {

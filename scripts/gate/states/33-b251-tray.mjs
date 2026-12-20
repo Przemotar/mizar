@@ -16,6 +16,9 @@ for (const [theme, platform, width] of [["dark", "win", 1512], ["light", "mac", 
         detail: { sessionId: s2, text, attachmentPaths: [], msgId: "b251", midTurn: true },
       })), [sid, TEXT]);
       await settle(p, 400);
+      // C2: a click shows the whole message, and its actions with Copy
+      await p.locator("[data-testid='tray-item-text']").first().click();
+      await settle(p, 200);
       const g = await p.evaluate(() => {
         const row = document.querySelector("[data-testid='tray-cc-item']");
         const r = row?.getBoundingClientRect();
@@ -27,8 +30,6 @@ for (const [theme, platform, width] of [["dark", "win", 1512], ["light", "mac", 
       if (!by("Copy")) throw new Error("b251: no Copy on the tray row");
       if (!by("Edit") || by("Edit").off) throw new Error("b251: Edit is off for a message Claude Code never took");
       if (g.btns.some((b) => b.r > g.row)) throw new Error(`b251: a button runs past the row: ${JSON.stringify(g)}`);
-      await p.locator("[data-testid='tray-item-text']").first().click();
-      await settle(p, 200);
       const full = await p.locator("[data-testid='tray-item-text'][data-full='1']").count();
       if (full !== 1) throw new Error("b251: a click on the text does not show the whole message");
     },

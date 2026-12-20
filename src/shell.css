@@ -3337,18 +3337,17 @@ html[data-motion="off"] .lc-recap-away { animation: none; }
 /* Owner pick D (2026-11-20): parked messages above the composer - no count chip; a muted pause mark
    leads each row; Send / Edit / Delete show on hover or keyboard focus (as the sidebar's rows); from
    three messages the rows fold behind one "N parked" row. */
-.lc-wr { display: grid; gap: 4px; }
-.lc-wr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 180px; overflow-y: auto; }
-.lc-wr-item { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-surface); min-width: 0; }
-.lc-wr-mark-wrap { flex: none; display: inline-flex; color: var(--fg-muted); }
-.lc-wr-mark { flex: none; color: var(--fg-muted); }
-.lc-wr-acts { flex: none; display: inline-flex; gap: 6px; opacity: 0; transition: opacity 120ms; }
-.lc-wr-item:hover .lc-wr-acts, .lc-wr-item:focus-within .lc-wr-acts { opacity: 1; }
-.lc-wr-fold { display: inline-flex; align-items: center; gap: 6px; width: max-content; background: transparent; border: 1px solid var(--border); border-radius: 6px; color: var(--fg-muted); cursor: pointer; font-size: 11.5px; padding: 2px 8px; }
-.lc-wr-fold:hover { color: var(--fg-secondary); background: var(--bg-hover); }
-.lc-wr-fold:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
-@media (prefers-reduced-motion: reduce) { .lc-wr-acts { transition: none; } }
-:root[data-motion="off"] .lc-wr-acts { transition: none; }
+.lc-wait { container-type: inline-size; margin: 8px 0; border: 1px solid var(--border-strong); border-radius: 8px; max-height: min(242px, 40vh); overflow: hidden auto; font-size: 13px; } .lc-wait ul { list-style: none; margin: 0; padding: 0; }
+.lc-wait-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 30px; padding: 0 10px; box-shadow: 0 -1px 0 var(--border); color: var(--fg-primary); }
+.lc-wait-row:hover, .lc-wait-row:focus-within { background: var(--bg-hover); }
+.lc-wait-row[data-kind="parked"], .lc-wait-fold { color: var(--fg-secondary); }
+.lc-wait-fold { font: inherit; border: 0; background: transparent; cursor: pointer; }
+.lc-wait-mark { flex: none; display: inline-flex; color: var(--fg-muted); }
+.lc-wait-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.lc-wait-row[data-full] { flex-wrap: wrap; padding-block: 7px; } .lc-wait-row[data-full] .lc-wait-text { flex-basis: calc(100% - 24px); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow-y: auto; user-select: text; cursor: text; }
+.lc-wait-end { flex: none; margin-left: auto; } .lc-wait-when { flex: none; font-size: 11.5px; color: var(--fg-muted); white-space: nowrap; }
+.lc-wait-acts { display: none; gap: 4px; } .lc-wait-row:is(:hover, :focus-within, [data-full]) .lc-wait-acts { display: flex; } .lc-wait-row:is(:hover, :focus-within, [data-full]) .lc-wait-end > .lc-wait-when { display: none; } @container (max-width: 380px) { .lc-wait-row:not([data-full]) .lc-wait-acts { display: none; } .lc-wait-row:not([data-full]) .lc-wait-end > .lc-wait-when { display: inline; } }
+.lc-wait-acts button { font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-surface); color: var(--fg-secondary); white-space: nowrap; cursor: pointer; } .lc-wait-acts button:disabled { opacity: 0.45; cursor: default; }
 
 /* B762: the quiet starting state over a restored history - the history stays in view, one small line
    says the session is being connected; the transparent layer above still takes a too-early click. */
