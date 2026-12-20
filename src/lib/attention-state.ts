@@ -70,6 +70,15 @@ function yourTurnTitle(age: number | null): string {
   return `Claude finished - your turn${age === null ? "" : ` (${compactDuration(age)} ago)`}.`;
 }
 
+function compactingState(age: number | null): AttentionState {
+  return {
+    kind: "working",
+    ageMs: age,
+    label: age === null ? "compacting" : `compacting ${formatClock(age)}`,
+    title: "Claude Code is compacting the conversation - a message you send now goes to the queue",
+  };
+}
+
 export function attentionState(i: AttentionInput): AttentionState {
   if (i.status === "error") return { kind: "error", ageMs: null, label: "error", title: "The session stopped with an error" };
   if (i.status === "ended") return { kind: "ended", ageMs: null, label: "ended", title: "The session has ended" };
@@ -141,14 +150,7 @@ export function attentionState(i: AttentionInput): AttentionState {
     // B250 B13 (QA run C40): his `/compact` is not a model turn; the header says what runs, in
     // Claude Code's word. Assumption: the kind stays "working" - Claude Code is busy and a message
     // queues, so the pane keeps the working motion, and no warmth is added (none is for working).
-    if (i.activity?.compacting) {
-      return {
-        kind: "working",
-        ageMs: age,
-        label: age === null ? "compacting" : `compacting ${formatClock(age)}`,
-        title: "Claude Code is compacting the conversation - a message you send now goes to the queue",
-      };
-    }
+    if (i.activity?.compacting) return compactingState(age);
     // B491 (coordinator's decision): the wait for background agents is working, in its own words.
     if (sig.agents) {
       const agents = `${sig.agents} ${sig.agents === 1 ? "subagent" : "subagents"}`;
@@ -179,6 +181,8 @@ export function attentionState(i: AttentionInput): AttentionState {
   // B853: his message is written and Claude Code has not shown it yet - not "working" (nothing runs
   // yet) and not "idle" (it is on its way): quiet, in its own word.
   if (i.activity?.sendUnconfirmed && i.status === "ready") {
+    // his `/compact` on its way: the pane's row already says "Compacting conversation…"
+    if (i.activity.compacting) return compactingState(null);
     return { kind: "quiet", ageMs: null, label: SENDING, title: "Sent - Claude Code has not taken the message yet" };
   }
   return { kind: "quiet", ageMs: null, label: IDLE, title: "Ready - nothing runs and nothing waits for you" };

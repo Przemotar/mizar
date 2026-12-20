@@ -113,3 +113,12 @@ describe("the other states", () => {
     expect(attentionState({ ...base, activity: undefined }).kind).toBe("quiet");
   });
 });
+
+describe("B853: a send on its way", () => {
+  const sent = (extra: Partial<PaneActivity> = {}) => attentionState({ ...base, activity: ended(4 * min, { sendUnconfirmed: true, ...extra }), seenAt: NOW });
+
+  it("says sending, and his /compact says compacting as the pane's row does", () => {
+    expect(sent()).toMatchObject({ kind: "quiet", label: "sending" });
+    expect(sent({ compacting: true })).toMatchObject({ kind: "working", label: "compacting" });
+  });
+});
