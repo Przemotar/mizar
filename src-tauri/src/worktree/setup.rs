@@ -519,9 +519,19 @@ mod tests {
         if setup_shell().is_err() {
             return;
         }
-        let (outcome, took) = run_collected("sleep 30 &\necho ready", Duration::from_secs(60));
+        // timed from the command's own line: a login shell alone took 12 to 16 s to start on a busy PC
+        let mut ready = None;
+        let (outcome, _) = run_collected_with("sleep 60 &\necho ready", Duration::from_secs(120), |l| {
+            if l == "ready" {
+                ready = Some(std::time::Instant::now());
+            }
+        });
         assert_eq!(outcome, SetupOutcome::Done);
-        assert!(took < Duration::from_secs(15), "took {took:?}");
+        let held = ready.expect("the command ran").elapsed();
+        assert!(
+            held < Duration::from_secs(30),
+            "held for {held:?} after the command's last line"
+        );
     }
 
     #[test]
@@ -531,7 +541,8 @@ mod tests {
         }
         let (outcome, took) = run_collected("while true; do echo x; done", Duration::from_secs(3));
         assert_eq!(outcome, SetupOutcome::NotFinished);
-        assert!(took < Duration::from_secs(15), "took {took:?}");
+        // before the fix it never ended; stopping the shell's tree takes a while on a busy PC
+        assert!(took < Duration::from_secs(60), "took {took:?}");
     }
 
     #[test]
