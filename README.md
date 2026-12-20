@@ -16,7 +16,7 @@ in several projects at once. Each pane runs your own `claude` - your login, sett
 
 <img alt="Real-speed demo: three sessions side by side; one finishes and its pane warms up, a question arrives as a card and is answered with a click, the sidebar rows follow" src="screenshots/readme-demo.gif" width="800">
 
-[Download](../../releases/latest) · Windows · macOS · Linux (build from source, experimental) · needs Claude Code installed and logged in · MIT · an independent project, not made by Anthropic
+[Download](../../releases/latest) · Windows installer · macOS and Linux from source (Linux experimental) · needs Claude Code installed and logged in · MIT · an independent project, not made by Anthropic
 
 ## Why
 
@@ -39,21 +39,14 @@ Mizar keeps them in one window and tells you:
 
 1. Install [Claude Code](https://docs.claude.com/en/docs/claude-code) and log in (`claude` on your
    PATH). Mizar hosts it; it does not bundle it.
-2. Download the installer from [Releases](../../releases/latest): Windows `.exe` or macOS `.dmg`.
-   Linux has no installer yet: build it from source (below); it is experimental. A Linux AppImage
-   needs `libfuse2` to start; a session Mizar starts never inherits the AppImage's own variables
-   or library paths.
-3. The installers are **not code-signed yet**, so the system asks once:
-   - **Windows**: "Windows protected your PC" - click **More info**, then **Run anyway**. With
-     **Smart App Control** on (a fresh Windows 11 can have it on), an unsigned app is blocked with no
-     "Run anyway"; until the installers are signed, Mizar cannot run there unless Smart App Control
-     is turned off (Windows Security > App & browser control), which cannot be turned back on
-     without resetting Windows - so weigh that first.
-   - **macOS**: open the app once (macOS says it cannot check it and offers only **Done**), then
-     go to **System Settings > Privacy & Security**, find "Mizar was blocked" near the bottom and
-     click **Open Anyway** (macOS 15 and newer no longer offer **Open** on a right-click; on macOS
-     14 and older, right-click the app, **Open**, then **Open** again). Or, in Terminal:
-     `xattr -dr com.apple.quarantine "/Applications/Mizar.app"`.
+2. **Windows**: download the installer (`.exe`) from [Releases](../../releases/latest). **macOS and
+   Linux** have no installer yet: [build from source](#building-from-source). macOS works and is
+   tested less than Windows; Linux is experimental.
+3. The installer is **not code-signed yet**, so Windows asks once: "Windows protected your PC" -
+   click **More info**, then **Run anyway**. With **Smart App Control** on (a fresh Windows 11 can
+   have it on), an unsigned app is blocked with no "Run anyway"; until the installer is signed, Mizar
+   cannot run there unless Smart App Control is turned off (Windows Security > App & browser
+   control), which cannot be turned back on without resetting Windows - so weigh that first.
 
 Updates arrive by themselves: the app checks for a new release, shows what changed, and installs it
 when you agree. Every download is verified against a signing key built into the app, and the app
@@ -143,7 +136,7 @@ documentation and code, November 2026 ("-" = not in its documentation; correctio
 | Questions and permission prompts | cards for both | in the conversation for both (2026-10-15) | questions in the list; permissions need an attach | in the app for both | - | - | - | - |
 | Subagents of a session | yes | listed under their parent (2026-10-15) | not as rows | yes, as tabs | - | - | - | yes, as panes |
 | Files, changes and a terminal beside the session | yes | side panel tabs on macOS; Windows and Linux "coming soon" (2026-11-23) | - | yes | - | - | - | - |
-| Windows / macOS / Linux | yes / yes / experimental | yes / yes / beta | yes / yes / yes | yes / yes / yes | - / yes / - | yes / yes / yes | beta / yes / yes | - / yes / - |
+| Windows / macOS / Linux | yes / from source / from source, experimental | yes / yes / beta | yes / yes / yes | yes / yes / yes | - / yes / - | yes / yes / yes | beta / yes / yes | - / yes / - |
 | Telemetry of its own | none (checked by a test, see [Privacy](#privacy-and-security)) | - | Claude Code's own, opt-out | on by default (PostHog), opt-out | - | - | - | - |
 | Open source | MIT | no | no | MIT | - | MIT | Apache 2.0 | GPL-3.0 |
 
@@ -188,8 +181,10 @@ from reading or editing Mizar's own files (a shell command the session runs is n
 goes through Claude Code's permission prompt like any other), and the choice to work in place rather
 than in a worktree. Each session also loads Mizar's small Claude Code mod (`--plugin-dir`, written to
 Mizar's data folder, nothing under `~/.claude`): it changes nothing and notes the permission prompts
-and turn ends the panes show. One setting of yours is written: when Mizar's own `/model` changed
-Claude Code's model or effort default in `~/.claude/settings.json`, Mizar puts the old value back.
+and turn ends the panes show. Of your own settings (`~/.claude/settings.json`) Mizar writes two: when
+its own `/model` changed Claude Code's model or effort default, it puts the old value back; and if you
+turn on **Usage from every session** (Settings, off by default), it puts itself in front of your
+`statusLine`, keeps a copy of the file first, and puts your line back when you turn it off.
 Every minor release renders about 960 screen states of the app from a mock backend, a
 dark and a light one counted apart (`pnpm gate --list` names each), and checks them before it is
 tagged (a patch release checks the states its change touches); the full story is in [CONTRIBUTING.md](CONTRIBUTING.md#architecture).
@@ -221,7 +216,8 @@ Two exceptions to the page rule, and the programs that go online when you ask th
   (`*.githubusercontent.com`).
 
 **Usage figures without your token.** The 5-hour and 7-day gauges show only what Claude Code itself
-reports to its status line in the sessions Mizar starts. Mizar never reads Claude Code's sign-in token
+reports to its status line: in the sessions Mizar starts, and with **Usage from every session** on, in
+every session of the machine. Mizar never reads Claude Code's sign-in token
 and never asks Anthropic for your usage (a subscription's sign-in is for Claude Code and claude.ai);
 until a session has reported a window, its gauge says `?` and why.
 
@@ -231,7 +227,7 @@ until a session has reported a window, its gauge says `?` and why.
 |---|---|---|
 | `~/.claude/projects/` | the transcripts of the sessions it shows and lists; on the first run, the folders Claude Code worked in recently | nothing |
 | `~/.claude/sessions/`, `~/.claude/jobs/` | which Claude Code sessions run on the machine, and in its background | nothing |
-| `~/.claude/settings.json`, `settings.local.json` | the model / effort default; Mizar puts it back when its own `/model` changed it | nothing |
+| `~/.claude/settings.json`, `settings.local.json` | the model / effort default, put back when Mizar's own `/model` changed it; your `statusLine`, changed only while Usage from every session is on | nothing |
 | `~/.claude.json` | the signed-in account and the models you used | nothing |
 | `~/.claude/file-history/` | the copies Claude Code keeps for `/rewind`, for a session's Changes view | nothing |
 | `~/.claude/commands/`, `skills/`, `agents/`, `plugins/` and a project's `.claude/` | the `/` menu | nothing |
@@ -250,14 +246,13 @@ project, never a session's title, id or content), and refuses any request made b
 
 ## Status
 
-0.2 is the first public release. It is used daily by its author on Windows; macOS works; Linux
-is **experimental**: it builds from source, but no installer is published and it is not tested
-before each release yet. Problems and ideas: the app's **Report a problem** button, or an
+0.2 is the first public release, with an installer for Windows, where its author uses it daily.
+macOS works, built from source, and is tested less; Linux is **experimental**: it builds from source
+and is not tested before each release yet. Problems and ideas: the app's **Report a problem** button, or an
 issue here.
 
 **Known limits.**
-- The installers are not code-signed yet: Windows SmartScreen and macOS Gatekeeper ask once (see
-  [Install](#install)).
+- The installer is not code-signed yet: Windows SmartScreen asks once (see [Install](#install)).
 - Mizar reads Claude Code's own screens. A new Claude Code release can move one before Mizar
   is adapted to it; until then the app says so and the session's real terminal is one click away.
 - Linux is experimental (above).
@@ -277,6 +272,12 @@ Windows the MSVC C++ Build Tools; see [CONTRIBUTING.md § Quickstart](CONTRIBUTI
 then `pnpm install --frozen-lockfile` and `pnpm tauri:dev`. On Windows, clone to a short path (deep
 paths fail at link time). How it is built, tested and released, how it drives Claude Code, and the
 gates every change passes: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Support
+
+Mizar is free and open source. If it saves you from hunting through terminal tabs and you want to say
+thanks, you can [leave a tip on Ko-fi](https://ko-fi.com/przemotar). A star on GitHub or telling
+someone who runs several Claude Code sessions helps just as much.
 
 ## About the name
 
