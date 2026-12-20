@@ -124,7 +124,8 @@ describe("T1875 - Claude Code's queue, mirrored in the tray", () => {
     expect(transcriptText()).not.toContain(MID);
     const item = screen.getByTestId("tray-cc-item");
     expect(item.textContent).toContain(MID);
-    expect(item.textContent).toContain("Claude Code queue · goes in at the next pause");
+    expect(item.textContent).toContain("next pause");
+    expect(within(item).getByText("next pause").title).toBe("Claude Code queue · goes in at the next pause");
   });
 
   it("CC's enqueue record is the delivery evidence: the message is never 'unknown'", async () => {

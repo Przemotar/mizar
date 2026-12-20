@@ -60,7 +60,7 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       await p.keyboard.press("Enter");
       await settle(p, 900);
       await p.locator("[data-testid='tray-held-item']").first().waitFor({ timeout: 8000 });
-      const tray = await p.locator("[data-testid='tray-held-item']").first().innerText();
+      const tray = await p.locator("[data-testid='tray-held-item']").first().evaluate((e) => `${e.innerText} | ${e.querySelector(".lc-wait-mark").title} | ${[...e.querySelectorAll("button")].map((b) => b.textContent)}`);
       console.log(`    b14/m2 ${platform}: tray ${JSON.stringify(tray)}`);
       if (!/sends by itself once the session has started/.test(tray)) throw new Error("m2: the tray does not say it waits for the start");
       if (/Send now/.test(tray)) throw new Error("m2: Send now is offered while the start-up question is up");

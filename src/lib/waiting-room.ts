@@ -137,9 +137,3 @@ export function parkedAttachmentChip(attachments: ParkedAttachment[] | undefined
   if (images === 0) return n === 1 ? "1 file" : `${n} files`;
   return `${n} attachments`;
 }
-
-/** The one-line preview a collapsed row shows. */
-export function parkedPreview(text: string, max = 80): string {
-  const line = (text.split("\n").find((l) => l.trim()) ?? "").trim();
-  return line.length > max ? `${line.slice(0, max)}…` : line;
-}

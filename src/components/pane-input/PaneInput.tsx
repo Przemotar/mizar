@@ -100,6 +100,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   const dropOver = useFileDropOverStore((s) => s.tabId === tab.tabId);
   // L12 point 6: the pane publishes them; select the MAP and read one key (stable under Zustand v5).
   // B202: every refusal clears with its own cause (the held input line too), or when the box empties.
+  const waitSlot = useComposerStore((s) => s.waitSlotByTab[tab.tabId] ?? null); // C2: under the queued messages
   const ccInputHeld = useComposerStore((s) => s.ccInputHeldByTab[tab.tabId] ?? false);
   useEffect(() => {
     setSendRefusal((r) => (refusalOutlived(r, { menuOpen, held: ccInputHeld, text }) ? null : r));
@@ -391,6 +392,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
       sendParked,
       setText,
       inputRef,
+      slot: waitSlot,
     });
 
   if (menuOpen) {

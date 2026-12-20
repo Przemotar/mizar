@@ -16,6 +16,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **What you click stays where it is.** A row of work opened at the end of a conversation no longer jumps up from under the pointer: its steps open below it. A pane minimized at the end of its conversation comes back at the end.
 
+- **Messages that wait are one list.** A message sent during a turn, one held for after it and one you parked stood in two places with two looks. Each is now one line above the box that says when it goes; its buttons show when you point at it, and a click shows the whole text. In a narrow pane the rows had shown no text at all.
+
 - **No pause once a minute.** Mizar went through the whole day's usage history once for every old session file, every minute; with a few hundred sessions that stopped the window for a fifth of a second or more each time.
 
 - **A message held for after the turn stays held.** Reopening its pane (Take back, a restart with other settings) no longer sends it into the turn that is running.

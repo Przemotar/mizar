@@ -98,7 +98,7 @@ describe("B250 M2 a message typed during a start-up question waits for the sessi
         inCcQueue={() => false}
       />,
     );
-    expect(screen.getByText(STARTUP_HELD_LABEL)).toBeTruthy();
+    expect(screen.getByText("once started").title).toBe(STARTUP_HELD_LABEL);
     expect(screen.queryByText("Send now")).toBeNull();
     expect(screen.getByText("Edit")).toBeTruthy();
   });

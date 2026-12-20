@@ -239,8 +239,8 @@ await step("36-l13-waiting-room-dark", {
     if ((await p.locator("[data-testid='waiting-room-item'] [aria-label='Parked']").count()) !== 2) throw new Error("pick D: a parked row without its pause mark");
     await p.locator("[data-testid='waiting-room-item']").first().hover();
     await settle(p, 250);
-    const acts = await p.evaluate(() => [...document.querySelectorAll("[data-testid='waiting-room-item'] .lc-wr-acts")].map((e) => getComputedStyle(e).opacity));
-    if (acts[0] !== "1" || acts[1] !== "0") throw new Error(`pick D: the row actions should show on hover only: ${JSON.stringify(acts)}`);
+    const acts = await p.evaluate(() => [...document.querySelectorAll("[data-testid='waiting-room-item'] .lc-wait-acts")].map((e) => getComputedStyle(e).display));
+    if (acts[0] !== "flex" || acts[1] !== "none") throw new Error(`pick D: the row actions should show on hover only: ${JSON.stringify(acts)}`);
   },
 });
 

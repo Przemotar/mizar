@@ -279,8 +279,9 @@ async function heldCommandRow(p) {
   await settle(p, 400);
   const row = p.locator("[data-testid='tray-held-item']").filter({ hasText: "/compact" });
   if ((await row.count()) !== 1) throw new Error("b621: the command does not wait in the tray");
-  if (!/a command - runs when this turn ends/.test(await row.innerText())) throw new Error("b621: the held command's label");
+  if (!/after this turn/.test(await row.innerText()) || !/a command - runs when this turn ends/.test((await row.locator(".lc-wait-mark").getAttribute("title")) ?? "")) throw new Error("b621: the held command's label");
   if (await row.getByText("Send now").count()) throw new Error("b621: a held command offers Send now");
+  await row.hover(); // C2: the actions show on hover
   await mustSee(p, "[data-testid='tray-held-item'] [data-testid='queued-chip-edit']", "Edit on the held command");
 }
 
@@ -293,6 +294,7 @@ await step("171a-b147-tray-remove-dark", {
       detail: { sessionId: s2, text, attachmentPaths: [], msgId: "b147", midTurn: true },
     })), [sid, B147_TEXT]);
     await settle(p, 400);
+    await p.locator("[data-testid='tray-cc-item']").first().hover();
     await mustSee(p, "[data-testid='tray-cc-item'] [data-testid='tray-cc-remove']", "Remove on the tray row");
     if (await p.locator("[data-testid='tray-cc-remove']").first().isDisabled()) throw new Error("b147: Remove is off for a message Claude Code never queued");
     await heldCommandRow(p);
