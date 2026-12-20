@@ -42,7 +42,8 @@ export interface ShortcutContext {
   toggleSidebar: () => void;
 }
 
-function inTextField(): boolean {
+/** The keyboard is in a text field or a terminal. */
+export function inTextField(): boolean {
   const el = document.activeElement;
   return (
     el instanceof HTMLInputElement ||
