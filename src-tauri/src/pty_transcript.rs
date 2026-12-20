@@ -214,49 +214,14 @@ fn emit_parsed(line: &str, v: &serde_json::Value, t: &str) -> Option<String> {
 
 /// s829: log each attachment SUBTYPE that is not forwarded, once. CC adds things on this channel:
 /// a 45-day census (37 transcripts, 3 570 attachment lines) found 25 subtypes. The known-dropped
-/// list below is that census minus the forwarded ones, so a NEW subtype is one loud log line.
+/// list (`dropped.rs`) is that census minus the forwarded ones: a NEW subtype is one loud line.
 fn note_unforwarded_attachment(kind: &str) {
     use std::collections::HashSet;
     use std::sync::{Mutex, OnceLock};
     static SEEN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
-    // Prompt plumbing + bookkeeping CC's own TUI does not render either. Forwarding any of these
-    // would be strictly worse than silence (the first one alone is 2 716 lines in 45 days).
-    const KNOWN_DROPPED: [&str; 24] = [
-        "total_tokens_reminder",
-        "batching_reminder_sent",
-        "bash_output_audience_note",
-        "queued_command",
-        "hook_additional_context",
-        // B487: a SessionStart one is forwarded (slim); the others stay dropped here.
-        "hook_success",
-        "skill_listing",
-        "deferred_tools_delta",
-        "deferred_tools_record",
-        "task_reminder",
-        "environment",
-        "remote_session_change",
-        "auto_mode",
-        "agent_listing_delta",
-        "prompt_snapshot",
-        "date",
-        "date_change",
-        "command_permissions",
-        "model",
-        "session_context",
-        "instructions",
-        "silent_turn_reminder",
-        // B795 (census 2.12, 2.1.334): MCP servers' instructions put into the context (since 2.1.260;
-        // its size is a context load, observability/context_load.rs) and the account's organization
-        // id (since 2.1.295). Claude Code's screen shows neither.
-        "mcp_instructions_delta",
-        "credential_org",
-    ];
-    if kind.is_empty() || KNOWN_DROPPED.contains(&kind) {
+    if kind.is_empty() || is_known_dropped_attachment(kind) {
         return;
     }
-    // T1746: `instructions` (agent-definition text injected before a turn) and
-    // `silent_turn_reminder` (an instruction to the model) are prompt plumbing CC's TUI does not
-    // render either: dropped on purpose.
     let cell = SEEN.get_or_init(|| Mutex::new(HashSet::new()));
     if let Ok(mut seen) = cell.lock() {
         if seen.insert(kind.to_string()) {
@@ -286,52 +251,6 @@ fn note_unforwarded_type(t: &str) {
             );
         }
     }
-}
-
-/// A top-level transcript type the launcher drops on purpose: plumbing with nothing for the pane.
-pub(crate) fn is_known_dropped_type(t: &str) -> bool {
-    const KNOWN_DROPPED: [&str; 24] = [
-        // s825 N5-a: "ai-title" is forwarded now, so it is not excused here.
-        "last-prompt",
-        // T1746: session plumbing with no operator-facing content (MEASURED: 100 lines each):
-        //   atis-latch:     {type, atis: "", sessionId}, an empty latch marker;
-        //   bridge-session: {type, sessionId, bridgeSessionId, lastSequenceNum, owner*Uuid}, the
-        //                   web bridge's bookkeeping.
-        "atis-latch",
-        "bridge-session",
-        "file-history-snapshot",
-        "file-history-delta",
-        "queue-operation",
-        "summary",
-        "mode",
-        "frame-link",
-        "agent-name",
-        // B49 (2.1.287): the session's running cost totals - plumbing, the statusline has them.
-        "cost-state",
-        // B49: consumed by the tail itself (`continued_in_target`), which follows it to the new file.
-        "continued-in",
-        // B208 (2.1.300): the request behind each turn - its shape, parameters and message copies.
-        "api-request",
-        "api-request-blob",
-        "api-request-shape",
-        // B644 (census 2026-11-24, his transcripts up to 2.1.331): plumbing, nothing he reads.
-        //   session-owner:      {type, accountUuid, organizationUuid, sessionId}, the first line;
-        //   data-flow-records / data-flow-incomplete: {type, v, sessionId, records: [...]}, bookkeeping;
-        //   tools-used:         {type, tools: [names], sessionId}, a summary of tool names;
-        //   artifact-autoreact-ledger / artifact-comment-monitor: artifact watchers' state;
-        //   derived-from:       the fork marker B596 reads from the file itself (new_forked_from).
-        "session-owner",
-        "data-flow-records",
-        "data-flow-incomplete",
-        "tools-used",
-        "artifact-autoreact-ledger",
-        "artifact-comment-monitor",
-        "derived-from",
-        // B644: consumed by the tail (JsonlTail::note_move_hints), which follows a moved file with them.
-        "relocated",
-        "worktree-state",
-    ];
-    KNOWN_DROPPED.contains(&t)
 }
 
 /// True if a line ends an assistant turn: the interactive transcript writes
@@ -723,6 +642,8 @@ pub(crate) fn screen_text(bytes: &[u8], tail: usize) -> String {
 }
 pub(crate) const SCREEN_TAIL: usize = 8192; // a check with no moment to start from: the last screen or two
 
+mod dropped;
+pub(crate) use dropped::{is_known_dropped_attachment, is_known_dropped_type};
 mod trust;
 pub use trust::*;
 

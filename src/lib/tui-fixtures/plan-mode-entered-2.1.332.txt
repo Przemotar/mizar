@@ -1,0 +1,57 @@
+# surface: plan-mode-entered
+# parser: extractLiveReply (src/lib/pty-reply.ts)
+# cc-version: 2.1.332
+# captured: 2026-12-12, audit QA run (e2e/qa-run.mjs, case C15): a live Haiku session at 200x50 asked to enter plan mode and exit it with a one-step plan, Claude Code's screen from the app's hidden emulator (frame 02-seen); the folder path anonymised
+# anchors: Entered plan mode
+# expect: Claude Code's own 'Entered plan mode' status block under the bullet, nothing else below the prompt; no reply text on this screen, so the live reply is null (B857)
+---
+
+ ▐▛███▛█   Claude Code v2.1.332
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   ~\work\C15
+
+▎ Using Haiku 5.5 (from .claude\settings.json) · /model
+
+❯ Call the EnterPlanMode tool. Then, without reading any file, call ExitPlanMode with this plan: '1. Create plan-out.txt containing the word done.'Call the EnterPlanMode tool. Then, without reading
+  any file, call ExitPlanMode with this plan: '1. Create plan-out.txt containing the word done.'
+
+● Entered plan mode
+  Claude is exploring and planning an approach.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+✢ Zesting… (3s · ↓ 20 tokens)
+                                                                                         You've used 82% of your weekly limit · resets 10pm (Europe/Warsaw) · /usage-credits to keep using Claude Code
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  ⏸ plan mode on (shift+tab to cycle) · esc to interrupt

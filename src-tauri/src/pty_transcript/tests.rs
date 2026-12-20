@@ -527,6 +527,20 @@ fn b644_plumbing_types_of_2_1_331_are_known_dropped() {
     assert!(!is_known_dropped_type("user"));
 }
 
+/// B857 (qa-run C15, 2.1.332): the plan-mode reminders are prompt plumbing - not forwarded, and on
+/// the known-dropped list, so they log no "Claude Code may have added something" warning. The
+/// records are real ones (2.1.197 / 2.1.263; the path and ids neutralised, `rendered` cut short).
+#[test]
+fn b857_plan_mode_reminders_are_dropped_on_purpose() {
+    let enter = r#"{"parentUuid":"p1","isSidechain":false,"attachment":{"type":"plan_mode","reminderType":"full","isSubAgent":false,"planFilePath":"C:\\Users\\u\\.claude\\plans\\soft-inventing-scone.md","planExists":false},"type":"attachment","uuid":"a1","timestamp":"2026-07-01T17:00:17.279Z","userType":"external","entrypoint":"cli","cwd":"C:\\Bare","sessionId":"s1","version":"2.1.197","gitBranch":"HEAD","slug":"soft-inventing-scone"}"#;
+    let exit = r#"{"parentUuid":"p2","isSidechain":false,"attachment":{"type":"plan_mode_exit","planFilePath":"C:\\Users\\u\\.claude\\plans\\drifting-rolling-jellyfish.md","planExists":false},"type":"attachment","uuid":"a2","timestamp":"2026-09-07T09:27:54.600Z","rendered":[{"content":"<system-reminder>\n## Exited Plan Mode\n\nYou have exited plan mode. You can now make edits, run tools, and take actions.\n</system-reminder>"}],"userType":"external","entrypoint":"cli","cwd":"C:\\Bare","sessionId":"s2","version":"2.1.263","gitBranch":"HEAD","slug":"drifting-rolling-jellyfish"}"#;
+    assert_eq!(emit(enter), None);
+    assert_eq!(emit(exit), None);
+    assert!(is_known_dropped_attachment("plan_mode"));
+    assert!(is_known_dropped_attachment("plan_mode_exit"));
+    assert!(!is_known_dropped_attachment("hook_blocking_error"));
+}
+
 /// E1 (B644): a moved transcript is found where its own `worktree-state` record points
 /// (ExitWorktree's way back), before any other project dir holding the same file name.
 #[test]

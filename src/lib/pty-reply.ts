@@ -100,6 +100,19 @@ const AGENTS_LAUNCHED_RE = /^\d+ background agents? launched(?: \(↓ to manage\
  *  advisor, Claude Code draws `● Advising using Opus 5.5` - the step's live state, not reply text
  *  (mirrored, it read as the turn's words, again on every frame that drew it). */
 const ADVISOR_ROW_RE = /^Advis(?:ing|ed) using (?:Opus|Sonnet|Haiku|Fable|Mythos) [\d.]+$/;
+/** B857 (qa-run C15, MEASURED on 2.1.332): after EnterPlanMode Claude Code draws its own status
+ *  block under the reply bullet with no `⎿` row - `● Entered plan mode` / `  Claude is exploring and
+ *  planning an approach.` The pane draws that step from the transcript (its own plan row); mirrored,
+ *  the block sat as the turn's words under that row, and below every later row (the approval, the
+ *  next tools) until the turn ended. Its neighbours (B250 A5, 2.1.303) with it. Whole rows only: a
+ *  reply that begins with the same words goes on past them. */
+const PLAN_STATUS_ROW_RE =
+  /^(?:(?:Entered|Exited) plan mode|Updated plan|(?:User (?:approved|rejected) |Approved |Rejected )Claude's plan:?|User declined to answer questions)$/;
+/** B857: a bullet row's text (bullet off) is Claude Code's own status, never Claude's words. One
+ *  list for the live reply and the question reader (`pty-auq/menu-screen`). */
+export function isCcStatusText(head: string): boolean {
+  return PLAN_STATUS_ROW_RE.test(head) || AGENTS_LAUNCHED_RE.test(head) || ADVISOR_ROW_RE.test(head);
+}
 /** B602 (MEASURED on 2.1.330, fullscreen renderer): a wheel turn scrolls Claude Code's own view,
  *  new output does not pull it back, and a pill over the bottom row says so: `Jump to bottom
  *  (ctrl+End) ↓`, or `1 new message (ctrl+End) ↓`. The key is left open (another platform may name
@@ -167,7 +180,7 @@ export function extractLiveReply(
       skippedEvent = true;
       continue;
     }
-    if (THINKING_RE.test(head) || TOOL_CALL_RE.test(head) || isToolSummaryRow(head) || AGENTS_LAUNCHED_RE.test(head) || ADVISOR_ROW_RE.test(head)) continue;
+    if (THINKING_RE.test(head) || TOOL_CALL_RE.test(head) || isToolSummaryRow(head) || isCcStatusText(head)) continue;
     if (blockEndsInResult(lines, i)) continue;
     bulletRow = i;
     break;
