@@ -2,6 +2,8 @@
 // the broadcast banner and the composer width measurement. Moved out of PaneInput.tsx unchanged;
 // each hook is called where its state and effects stood, so the effect order is the same.
 
+import { inTextField } from "@/lib/app-shell/global-shortcuts";
+import { anyDialogOpen } from "@/components/ui/Dialog";
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { draftToBox } from "@/lib/stop-draft";
 import { useTabsStore } from "@/stores/tabsStore";
@@ -100,6 +102,22 @@ export function removeInsert(text: string, content: string): string {
   if (i < 0) return text;
   const before = text.slice(0, i).replace(/\n\n$/, "");
   return before + text.slice(i + content.length);
+}
+
+/**
+ * B866 (a tester's first minute): a click on a project opened its pane and left the focus on the
+ * project's button, so the first words typed were lost and every space pressed the button again: one
+ * more session each. A pane that just arrived takes the focus into its box with its first frame -
+ * never out of a text field, a terminal or an open dialog.
+ */
+export function useArrivalFocus(tabId: string, inputRef: RefObject<HTMLTextAreaElement | null>) {
+  useEffect(() => {
+    const s = useTabsStore.getState();
+    const box = inputRef.current;
+    if (s.arrivedTabId !== tabId || s.activeTabId !== tabId || !box || box.disabled) return;
+    if (!inTextField() && !anyDialogOpen()) box.focus({ preventScroll: true });
+    // the pane's first frame only: a later arrival is another pane's
+  }, [tabId, inputRef]);
 }
 
 export function useInsertPrompt(

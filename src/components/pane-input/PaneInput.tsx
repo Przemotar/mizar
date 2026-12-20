@@ -41,6 +41,7 @@ import {
   useAutoGrow,
   useBroadcastBanner,
   useNarrowComposer,
+  useArrivalFocus,
   useInsertPrompt,
   useComposerSendRunner,
 } from "./use-composer-effects";
@@ -356,6 +357,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   const canPark = Boolean(text.trim()) || attachments.length > 0;
 
   // T468 (a library prompt into the ACTIVE pane) and the broadcast banner: use-composer-effects.ts.
+  useArrivalFocus(tab.tabId, inputRef);
   useInsertPrompt(tab.tabId, setText, inputRef, text);
   const broadcastBanner = useBroadcastBanner();
 

@@ -60,6 +60,8 @@ mod ccstate;
 mod changes_unseen; // B608: what the Changes list does not see (files git shows changed since).
 mod child_errors; // B609: no Windows error dialog from a process Mizar starts.
 mod claude_install;
+#[cfg(any(windows, test))]
+mod claude_shim;
 pub mod context_ledger; // T1838 SPEC v2 (s853): the Context panel's per-request ledger.
 mod control; // s790: argv control channel replacing the localhost HTTP server
 mod control_token; // s839: per-launch token + no-browser-origin gate on /orchestrator/* and /ui/*
