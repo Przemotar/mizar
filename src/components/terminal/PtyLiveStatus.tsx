@@ -1,6 +1,7 @@
 import { findScreenTurnDone } from "@/lib/screen-turn-done";
 import { isFocusReport } from "@/lib/cc-focus";
 import { useEffect, useRef } from "react";
+import { looksLikeChoiceHint } from "@/lib/cc-key-hints";
 import { parseSessionSurvey, type SessionSurvey } from "@/lib/pty-survey";
 import { createPortal } from "react-dom";
 import { Terminal } from "@xterm/xterm";
@@ -840,7 +841,6 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
 
 /** s792 drift sensor helpers, LOOSER than the parser: they notice that a menu is on screen at all
  *  (a numbered row is menu-screen's optionRow, the caret `❯` or `>` or none). */
-const CHOICE_HINT_RE = /(Enter|↵)\s*(to|=)?\s*(select|choose|confirm)|Tab\/Arrow|Esc to cancel|↑\/↓/i;
 
 /** s842 obs 25: Claude Code's multi-question REVIEW screen is a menu whatever its rows look like.
  *  MEASURED (CC 2.1.273): its rows can arrive overwritten by the footer
@@ -855,7 +855,7 @@ export function looksLikeMenuButUnparsed(screen: string[]): boolean {
   const lines = rowsBelowComposer(screen);
   if (lines.some((l) => SUBMIT_SCREEN_RE.test(l ?? ""))) return true;
   const numbered = lines.filter((l) => optionRow(l) !== null).length;
-  const hint = lines.some((l) => CHOICE_HINT_RE.test(l) && !LIMIT_ROW_RE.test(l));
+  const hint = lines.some((l) => looksLikeChoiceHint(l) && !LIMIT_ROW_RE.test(l));
   // Two numbered options is the weakest thing that is still unambiguously a choice list; the hint
   // line keeps ordinary numbered PROSE in a reply from tripping it.
   return numbered >= 2 && hint;

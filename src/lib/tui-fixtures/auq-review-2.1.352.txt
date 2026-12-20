@@ -1,0 +1,18 @@
+# surface: auq-review-2-1-352
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.352
+# captured: 2026-12-20, cc-update (.claude/skills/cc-update/drive.mjs): a live Haiku session at 120x40, classic renderer; the rows from the rule above the prompt
+# anchors: Submit answers
+# expect: the review step of 2.1.339+: a row per question named by its tab, the note kept
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Fruit ✔   Toppings ✔   Submit
+
+  Fruit:     Apple
+             Note: mango
+  Toppings:  Nuts, mint
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

@@ -55,6 +55,7 @@ import { parseUsageTui } from "./pty-usage-tui";
 import { parseDialogTui } from "./pty-dialog-tui";
 import { parseMcpElicitation } from "./pty-mcp-elicitation";
 import { parseFirstRunScreen } from "./pty-first-run";
+import { parseRewindList } from "./rewind";
 import { parseSessionSurvey } from "./pty-survey";
 
 // T1770 F18 (worker s846): `new URL(import.meta.url).pathname` carries a leading slash on Windows
@@ -100,6 +101,70 @@ function findInBinary(path: string, needles: readonly string[]): Map<string, boo
  * capture is decoration, and decoration is what let the AUQ parser rot.
  */
 const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
+  // B851 (cc-update 2.1.352 / 2.1.353): the key rows changed case, order and words (cc-key-hints reads
+  // them), questions open with `Ask`, the chat row is gone, the review step is a row per question.
+  "auq-single-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m).toMatchObject({ header: "Which fruit?", topic: "Fruit", multiSelect: false });
+    expect(m.options.map((o) => o.label)).toEqual(["Apple", "Pear", "Type something else"]);
+  },
+  "auq-multi-question-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m).toMatchObject({ header: "Which fruit?", tabTitles: ["Fruit", "Toppings"] });
+    expect(m.options[0]).toMatchObject({ label: "Apple", desc: "red", selected: true });
+  },
+  "auq-multiselect-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m).toMatchObject({ header: "Which toppings?", tabTitles: ["Fruit", "Toppings"], multiSelect: true, buttonRow: true });
+    expect(m.options.map((o) => [o.label, o.checked, o.desc])).toEqual([["Nuts", false, "crunchy"], ["Cream", false, "soft"], ["Type something else", false, undefined]]);
+    expect(parseDialogTui(f.lines), "the question was read as a Space-toggle dialog").toBeNull();
+  },
+  "auq-ms-typed-text-2-1-352": (f) => {
+    expect(parseAuqMenu(f.lines)!.options[2]).toMatchObject({ label: "mint", checked: true, selected: true });
+  },
+  "auq-ms-caret-on-submit-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m.buttonRow).toBe(true);
+    expect(m.options.some((o) => o.selected)).toBe(false);
+  },
+  "auq-ss-typed-text-2-1-352": (f) => {
+    expect(parseAuqMenu(f.lines)!.options[2]).toMatchObject({ label: "mango", selected: true });
+  },
+  "auq-review-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m.options.map((o) => o.label)).toEqual(["Submit answers", "Cancel"]);
+    expect(m.review).toEqual([{ question: "Fruit", answer: "Apple · Note: mango" }, { question: "Toppings", answer: "Nuts, mint" }]);
+  },
+  "permission-bash-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m.source).toBe("permission");
+    expect(m.permission).toMatchObject({ tool: "Bash command", command: "echo probe > probe-note.txt", description: 'Write "probe" into probe-note.txt in the working directory', amend: true });
+    expect(m.options.map((o) => o.label)).toEqual(["Yes", "Yes, and always allow access to C:\\work\\demo from this project", "Yes, and switch to auto mode", "No"]);
+    expect(m.options[3]!.desc).toBeUndefined();
+  },
+  "plan-approval-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m.options.map((o) => [o.label, o.desc])).toEqual([["Yes, and use auto mode", undefined], ["Yes, manually approve edits", undefined], ["Tell Claude what to change", undefined]]);
+  },
+  "confirm-switch-model-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m.header).toBe("Switch model?");
+    expect(m.options.map((o) => [o.label, o.desc])).toEqual([["Yes, switch to Sonnet 5.5", undefined], ["No, go back", undefined]]);
+  },
+  "rewind-list-2-1-352": (f) => {
+    expect(parseRewindList(f.lines)).toEqual([
+      { text: "Reply with the single word ok.", detail: "No code changes", selected: false, current: false },
+      { text: "(current)", detail: null, selected: true, current: true },
+    ]);
+  },
+  "first-run-theme-2-1-353": (f) => {
+    expect(parseFirstRunScreen(f.lines)?.header).toMatch(/Choose the text style/);
+    expect(parseDialogTui(f.lines)).toBeNull();
+  },
+  "first-run-login-2-1-353": (f) => {
+    expect(parseFirstRunScreen(f.lines)?.header).toMatch(/Select login method:/);
+    expect(parseLoginScreen(f.lines)).toBeNull();
+  },
   // T1778 (s847) — Claude Code's `/plugin` TUI. Recognising it means the launcher can draw its
   // own card for it; not recognising it is the owner's F26, where the pane said "a command the
   // launcher has no UI of its own for" and the whole menu sat invisible in the terminal.

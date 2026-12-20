@@ -1,0 +1,17 @@
+# surface: confirm-switch-model-2-1-352
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.352
+# captured: 2026-12-20, cc-update (.claude/skills/cc-update/drive.mjs): a live Haiku session at 120x40, classic renderer; the rows from the rule above the prompt
+# anchors: Switch model?
+# expect: the confirm under its lower-case key row
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Switch model?
+  Your next response will be slower and use more tokens
+
+  This conversation is cached for the current model. Switching to Sonnet 5.5 means the full history gets re-read.
+
+  ❯ 1. Yes, switch to Sonnet 5.5
+    2. No, go back
+
+  enter to confirm · esc to cancel

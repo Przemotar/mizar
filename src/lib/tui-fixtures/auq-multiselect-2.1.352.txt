@@ -1,0 +1,19 @@
+# surface: auq-multiselect-2-1-352
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.352
+# captured: 2026-12-20, cc-update (.claude/skills/cc-update/drive.mjs): a live Haiku session at 120x40, classic renderer; the rows from the rule above the prompt
+# anchors: Type something else
+# expect: a multi-select whose key row says `space to toggle`, with its Next row and no chat row; never a dialog card
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Fruit ✔   Toppings   Submit
+
+  Which toppings?
+  ❯ 1. [ ] Nuts
+           crunchy
+    2. [ ] Cream
+           soft
+    3. [ ] Type something else
+       Next
+
+  ↑/↓ to navigate · ←/→ to switch · space to toggle · esc to cancel

@@ -1,0 +1,20 @@
+# surface: rewind-list-2-1-352
+# parser: parseRewindList (src/lib/rewind.ts)
+# cc-version: 2.1.352
+# captured: 2026-12-20, cc-update (.claude/skills/cc-update/drive.mjs): a live Haiku session at 120x40, classic renderer; the rows from the rule above the prompt
+# anchors: Restore the code and/or conversation
+# expect: one message and (current), the caret on (current)
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Rewind
+
+  Restore the code and/or conversation to the point before…
+
+    Reply with the single word ok.
+    No code changes
+
+  ❯ (current)
+
+
+
+  ↑/↓ to navigate · enter to continue · esc to cancel

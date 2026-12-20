@@ -23,6 +23,7 @@
 // here. With a prompt box on screen only the rows below it are read (B150): a reply quoting these
 // words is not the dialog. Nothing here writes; the card asks, the caller writes the keys.
 
+import { hintFor, isHintRow, movesInList, offers } from "@/lib/cc-key-hints";
 import { optionRow, parseMcpServerDialog, parseTrustDialog, stripQuoteBar } from "@/lib/pty-auq";
 import type { AuqKeyStep } from "@/lib/pty-auq";
 import { rowsBelowComposer } from "@/lib/pty-activity";
@@ -73,9 +74,9 @@ export interface DialogTuiScreen {
   tabFocus?: boolean;
 }
 
-const FOOTER_RE = /(?:↑\s*\/\s*↓|↑↓)\s*to\s+(?:navigate|move)\b.*\bEnter\s+to\s+\w+.*\bEsc\s+to\s+\w+/i;
+const isListFooter = (l: string) => movesInList(l) && hintFor(l, "enter") !== null && hintFor(l, "esc") !== null;
 /** B728 (2.1.332): "Enter to copy link · Esc to close", "Enter to confirm · Esc to cancel" - no arrows. */
-const ENTER_FOOTER_RE = /^\s*Enter\s+to\s+([a-z][a-z ]*?)\s*·\s*Esc\s+to\s+\w+\s*$/i;
+const enterOnly = (l: string): string | null => (isHintRow(l, 2) && /^\w+$/.test(hintFor(l, "esc") ?? "") ? hintFor(l, "enter") : null);
 const CARET_RE = /^(\s*)[>❯]\s+(\S.*)$/;
 // B797 (qa-run C57, 2.1.334): in a Mizar pane Claude Code draws the rule above a panel as `▔` (the
 // probe's classic renderer drew `─`): /access, and the tabbed /sandbox, measured.
@@ -105,7 +106,7 @@ export function parseDialogTui(screen: string[], above?: () => string[]): Dialog
   if (tabbed) return tabbed;
   let foot = -1;
   for (let i = lines.length - 1; i >= 0; i--) {
-    if (FOOTER_RE.test(lines[i]!)) {
+    if (isListFooter(lines[i]!)) {
       foot = i;
       break;
     }
@@ -115,7 +116,7 @@ export function parseDialogTui(screen: string[], above?: () => string[]): Dialog
     if (slider) return slider;
     // B728: an Enter-and-Esc footer counts only as the last row on screen (as the info panel's)
     const last = lastContentRow(lines);
-    if (last >= 0 && ENTER_FOOTER_RE.test(lines[last]!)) foot = last;
+    if (last >= 0 && enterOnly(lines[last]!) !== null) foot = last;
     else return infoPanel(lines);
   }
   let top = Math.max(0, foot - MAX_ROWS);
@@ -128,7 +129,7 @@ export function parseDialogTui(screen: string[], above?: () => string[]): Dialog
   const block = lines.slice(top, foot);
   if (block.some((l) => optionRow(l) !== null)) return null;
   const caretAt = block.findIndex((l) => CARET_RE.test(l));
-  const enterVerb = ENTER_FOOTER_RE.exec(lines[foot]!)?.[1];
+  const enterVerb = enterOnly(lines[foot]!);
   // B729: a text field (/add-dir's path box) - the card's own field types into it
   if (enterVerb && block.some((l) => /^\s*[╭│╰]/.test(l))) return textPanel(block, lines[foot]!.trim(), enterVerb);
   if (caretAt < 0) return enterVerb ? enterPanel(block, lines[foot]!.trim(), enterVerb) : null;
@@ -199,11 +200,11 @@ function textPanel(block: string[], footer: string, verb: string): DialogTuiScre
 
 /** B730 (2.1.332): /autocompact's slider - "Window: auto", a track with ▲ under the current stop, the
  *  stops ("auto  100k  200k ... 1m"), "←/→ to adjust · Enter to apply · Esc to cancel" as the last row. */
-const SLIDER_FOOTER_RE = /^\s*←\s*\/\s*→\s*to\s+adjust\b.*\bEnter\s+to\s+\w+.*\bEsc\s+to\s+\w+\s*$/i;
+const isSliderFooter = (l: string) => isHintRow(l) && offers(l, { "←/→": "adjust" }) && hintFor(l, "enter") !== null && hintFor(l, "esc") !== null;
 
 function sliderPanel(lines: string[]): DialogTuiScreen | null {
   const foot = lastContentRow(lines);
-  if (foot < 0 || !SLIDER_FOOTER_RE.test(lines[foot]!)) return null;
+  if (foot < 0 || !isSliderFooter(lines[foot]!)) return null;
   let top = 0;
   for (let i = foot - 1; i >= Math.max(0, foot - MAX_ROWS); i--) {
     if (RULE_RE.test(lines[i]!) && lines[i]!.trim().length >= 8) {
@@ -235,11 +236,11 @@ function sliderPanel(lines: string[]): DialogTuiScreen | null {
 /** B737 (2.1.332): "↑/↓ to navigate · Space to toggle · [Enter to confirm · ]Esc to cancel" as the last
  *  row - /import's "[✔] <item>" rows (a detail row under some), /auto-mode-setup's "<label>  <value>" rows
  *  and its "Continue". */
-const TOGGLE_FOOTER_RE = /\bSpace\s+to\s+toggle\b.*\bEsc\s+to\s+\w+\s*$/i;
+const isToggleFooter = (l: string) => offers(l, { space: "toggle" }) && hintFor(l, "esc") !== null;
 
 function togglePanel(lines: string[]): DialogTuiScreen | null {
   const foot = lastContentRow(lines);
-  if (foot < 0 || !TOGGLE_FOOTER_RE.test(lines[foot]!)) return null;
+  if (foot < 0 || !isToggleFooter(lines[foot]!)) return null;
   let top = 0;
   for (let i = foot - 1; i >= Math.max(0, foot - MAX_ROWS); i--) {
     if (RULE_RE.test(lines[i]!) && lines[i]!.trim().length >= 8) {
@@ -248,6 +249,7 @@ function togglePanel(lines: string[]): DialogTuiScreen | null {
     }
   }
   const rows = lines.slice(top, foot).filter((l) => l.trim() !== "");
+  if (rows.some((l) => optionRow(l) !== null)) return null; // a multi-select question (2.1.339+), the AUQ reader's
   const caretAt = rows.findIndex((l) => CARET_RE.test(l));
   if (caretAt < 1) return null;
   const m = CARET_RE.exec(rows[caretAt]!)!;
@@ -280,7 +282,7 @@ function togglePanel(lines: string[]): DialogTuiScreen | null {
     });
   }
   if (!options.length) return null;
-  const enter = /\bEnter\s+to\s+(\w+)/i.exec(lines[foot]!)?.[1];
+  const enter = hintFor(lines[foot]!, "enter");
   return {
     title: rows[0]!.trim(),
     body: rows.slice(1, first).map((l) => l.trim()),
@@ -299,8 +301,8 @@ function artifactsPanel(lines: string[]): DialogTuiScreen | null {
   const last = lastContentRow(lines);
   if (last < 1) return null;
   const keyLine = `${lines[last - 1]!.trim()} ${lines[last]!.trim()}`;
-  const footAt = /c to copy url/.test(lines[last]!) ? last : /c to copy url/.test(lines[last - 1]!) ? last - 1 : -1;
-  if (footAt < 0 || !/Enter to attach/.test(keyLine)) return null;
+  const footAt = hintFor(lines[last]!, "c") === "copy url" ? last : hintFor(lines[last - 1]!, "c") === "copy url" ? last - 1 : -1;
+  if (footAt < 0 || !offers(keyLine, { enter: "attach" })) return null;
   let top = 0;
   for (let i = footAt - 1; i >= Math.max(0, footAt - MAX_ROWS); i--) {
     if (RULE_RE.test(lines[i]!) && lines[i]!.trim().length >= 8) {
@@ -384,11 +386,11 @@ function enterPanel(block: string[], footer: string, verb: string): DialogTuiScr
 // ends with a bare "Esc to close" as the LAST row on screen; it has no choices (a caret row in it,
 // /tasks's "❯ Earlier in this session (0)", is shown as drawn). Its block starts below the rule above it.
 // B813: /mcp's sign-in wait ("Authenticate with <server> · Waiting for you to sign in…") ends with "Esc to go back".
-const INFO_FOOTER_RE = /^\s*Esc\s+to\s+(?:close|cancel|go back)\s*$/i;
+const isInfoFooter = (l: string) => isHintRow(l, 1) && offers(l, { esc: ["close", "cancel", "go back"] });
 
 function infoPanel(lines: string[]): DialogTuiScreen | null {
   const foot = lastContentRow(lines);
-  if (foot < 0 || !INFO_FOOTER_RE.test(lines[foot]!)) return null;
+  if (foot < 0 || !isInfoFooter(lines[foot]!)) return null;
   let top = -1;
   for (let i = foot - 1; i >= Math.max(0, foot - MAX_ROWS); i--) {
     if (RULE_RE.test(lines[i]!) && lines[i]!.trim().length >= 8) {
@@ -422,7 +424,7 @@ export function dialogSelectPlan(delta: number, axis?: "horizontal"): AuqKeyStep
 //   `←/→ to switch · Esc to close`                   a tab with nothing to choose
 // Enter closes the panel and leaves one line (`✓ Sandbox enabled …`); Esc closes it with none. A tab
 // taller than the screen (/sandbox's Config, ~140 rows) starts in the scrollback: `above` gives it.
-const TABBED_FOOTER_RE = /←\s*\/\s*→\s*to\s+switch\b.*\bEsc\s+to\s+close\s*$/i;
+const isTabbedFooter = (l: string) => offers(l, { "←/→": "switch", esc: "close" });
 /** The rule above the tab row: `─` in the classic renderer, `▔` in a pane (qa-run C56, as /plugin and /usage). */
 const TABBED_RULE_RE = /^[\s─━▔]+$/;
 const TAB_ROW_RE = /^\s{0,4}(\S+(?: \S+)*)((?:\s{2,}\S+(?: \S+)*){2,})\s*$/;
@@ -437,7 +439,7 @@ const SANDBOX_TABS: Record<string, RegExp> = {
 function tabbedPanel(viewport: string[], above?: () => string[]): DialogTuiScreen | null {
   const foot = lastContentRow(viewport);
   if (foot < 0) return null;
-  if (!TABBED_FOOTER_RE.test(viewport[foot]!)) return clippedTabbedPanel(viewport, foot);
+  if (!isTabbedFooter(viewport[foot]!)) return clippedTabbedPanel(viewport, foot);
   const findHeader = (rows: string[], end: number): number => {
     for (let i = end - 1; i >= 1; i--) {
       if (TABBED_RULE_RE.test(rows[i - 1]!) && rows[i - 1]!.trim().length >= 8 && TAB_ROW_RE.test(rows[i]!)) return i;
@@ -486,7 +488,7 @@ function tabbedPanel(viewport: string[], above?: () => string[]): DialogTuiScree
     options,
     footer,
     tabs: { titles, current: current >= 0 ? current : fallback >= 0 ? fallback : null },
-    tabFocus: !/Enter\s+to\s+select/i.test(footer),
+    tabFocus: !offers(footer, { enter: "select" }),
   };
 }
 
@@ -504,7 +506,7 @@ function clippedTabbedPanel(lines: string[], last: number): DialogTuiScreen | nu
     if (!/^[A-Z][a-z]+$/.test(row[1]!.trim()) || !titles.every((t) => /^[A-Z][a-z]{1,14}$/.test(t))) continue;
     const body = lines.slice(i + 1, last + 1).filter((l) => l.trim() !== "");
     // read only: no caret, no key line (a panel with choices or keys on screen is another reader's)
-    if (!body.length || body.some((l) => /[❯>]\s/.test(l.trimStart().slice(0, 2)) || /\bEsc\s+to\b|\bEnter\s+to\b/i.test(l))) return null;
+    if (!body.length || body.some((l) => /[❯>]\s/.test(l.trimStart().slice(0, 2)) || hintFor(l, "esc") !== null || hintFor(l, "enter") !== null)) return null;
     const title = row[1]!.trim();
     const shown = body.map((l) => l.trim());
     const current = title === "Sandbox" ? titles.findIndex((t) => SANDBOX_TABS[t] && shown.some((x) => SANDBOX_TABS[t]!.test(x))) : -1;

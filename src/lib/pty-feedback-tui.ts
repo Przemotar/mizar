@@ -47,6 +47,7 @@
 // B150: Claude Code hides its prompt box while one of these screens is up, so with a prompt box on
 // screen only the rows below it are read - a reply quoting these words is not the dialog.
 
+import { offers } from "@/lib/cc-key-hints";
 import { optionRow, stripQuoteBar } from "@/lib/pty-auq";
 import { rowsBelowComposer } from "@/lib/pty-activity";
 import type { AuqKeyStep } from "@/lib/pty-auq";
@@ -89,11 +90,11 @@ export interface FeedbackChoice {
   selected: boolean;
 }
 
-const DRAFTS_FOOTER = /Enter to review\s*·\s*d to discard\s*·\s*Esc to close/;
-const REVIEW_FOOTER = /Enter to send\s*·\s*d to discard\s*·\s*Esc to later/;
-const NEW_FOOTER = /Enter to continue\s*·\s*Esc to cancel/;
-const HISTORY_FOOTER = /Enter to choose\s*·\s*Esc to cancel/;
-const CONFIRM_FOOTER = /Enter to submit\s*·\s*←\s*to change\s*·\s*Esc to cancel/;
+const DRAFTS_FOOTER = { enter: "review", d: "discard", esc: "close" };
+const REVIEW_FOOTER = { enter: "send", d: "discard", esc: "later" };
+const NEW_FOOTER = { enter: "continue", esc: "cancel" };
+const HISTORY_FOOTER = { enter: "choose", esc: "cancel" };
+const CONFIRM_FOOTER = { enter: "submit", "←": "change", esc: "cancel" };
 const DONE_FOOTER = /any key to close/i;
 const DONE_TITLE = /^\s*(Thank you for your report!|Feedback sent|Feedback bundle saved)\s*$/;
 const CONFIRM_TITLE = /^\s*(This report will include:|An archive will be saved to disk containing:|This shared conversation will include:)\s*$/;
@@ -105,7 +106,7 @@ const FIELD_RE = /^\s{2,}(Type|Title|Area|Failure mode|Task|Details|Send transcr
 /** The `/feedback` screen on display, or null when it is not one of its three screens. */
 export function parseFeedbackTui(lines: string[]): FeedbackTuiScreen | null {
   const clean = rowsBelowComposer(lines).map((l) => stripQuoteBar(l ?? "").replace(/\s+$/, ""));
-  const footerAt = (re: RegExp) => clean.findIndex((l) => re.test(l));
+  const footerAt = (want: Record<string, string>) => clean.findIndex((l) => offers(l, want));
 
   const drafts = footerAt(DRAFTS_FOOTER);
   if (drafts >= 0) return readDrafts(clean, drafts);
@@ -130,7 +131,7 @@ export function parseFeedbackTui(lines: string[]): FeedbackTuiScreen | null {
   if (history >= 0) return readHistory(clean, history);
   const confirm = footerAt(CONFIRM_FOOTER);
   if (confirm >= 0) return readConfirm(clean, confirm);
-  const done = footerAt(DONE_FOOTER);
+  const done = clean.findIndex((l) => DONE_FOOTER.test(l));
   if (done >= 0) return readDone(clean, done);
   return null;
 }

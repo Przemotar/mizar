@@ -32,6 +32,7 @@
 //     are the ones printed on the screen (`d to day · w to week`, `Esc to cancel`), so those —
 //     and only those — are what the card drives.
 
+import { offers } from "@/lib/cc-key-hints";
 import { optionRow, stripQuoteBar } from "@/lib/pty-auq";
 import type { AuqKeyStep } from "@/lib/pty-auq";
 
@@ -54,7 +55,7 @@ const NOTE_RE = /^(?:Scanning|Loading)\b|\b(?:unavailable|rate limited)\b/i;
 // B572 (QA run 2026-11-20): Claude Code 2.1.329 ends the report with "Esc to close"; the parser knew
 // only "Esc to cancel", so /usage and /cost never became a card. A permission prompt still says
 // "Esc to cancel", and the tab row plus a `% used` bar still has to be there (below).
-const ESCAPE_HINT_RE = /\bEsc to (?:cancel|close)\b/i;
+const offersEscape = (l: string) => offers(l, { esc: ["cancel", "close"] });
 
 /** A table header: a title, whitespace, and Claude Code's own `% of usage` column label. */
 const TABLE_HEADER_RE = /^\s*(\S.*?)\s{2,}% of usage\s*$/;
@@ -185,7 +186,7 @@ export function usageReportLines(all: string[], viewportStart: number): string[]
  */
 export function parseUsageTui(lines: string[]): UsageTuiScreen | null {
   const clean = lines.map((l) => stripQuoteBar(l ?? "").replace(/\s+$/, ""));
-  const escapeHint = clean.some((l) => ESCAPE_HINT_RE.test(l));
+  const escapeHint = clean.some((l) => offersEscape(l));
   const periodSwitch = clean.some((l) => PERIOD_SWITCH_RE.test(l));
   const tabRow = clean.some((l) => TAB_ROW_RE.test(l));
   const limitBar = clean.some((l) => LIMIT_USED_RE.test(l));
@@ -252,7 +253,7 @@ export function parseUsageTui(lines: string[]): UsageTuiScreen | null {
       continue;
     }
     if (RETRY_HINT_RE.test(text)) retry = true;
-    if (PERIOD_SWITCH_RE.test(text) || ESCAPE_HINT_RE.test(text)) continue;
+    if (PERIOD_SWITCH_RE.test(text) || offersEscape(text)) continue;
     if (TAB_ROW_RE.test(line) || /^▔+/.test(text)) continue;
 
     const used = LIMIT_USED_RE.exec(text);

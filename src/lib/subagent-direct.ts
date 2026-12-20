@@ -15,6 +15,7 @@
 // mid-turn it would interrupt the turn. Every key is followed by a screen read; an unexpected frame
 // ends the drive, the caller falls back to the T1844 relay and the TUI is walked back to `main`.
 
+import { offers } from "@/lib/cc-key-hints";
 import { parseAgentsStrip, type PtyAgentsStrip } from "@/lib/pty-agents";
 import { composerContent } from "@/lib/pty-activity";
 import type { ScreenRead } from "@/lib/pty-screen-registry";
@@ -45,7 +46,7 @@ export type DirectResult = { ok: true } | { ok: false; reason: string; delivered
 
 const SUBAGENT_COMPOSER_RE = /^\s*❯\s*Message @(\S+?)(?:…|\.\.\.)?\s*$/;
 /** A footer item's details dialog (a background shell), measured on 2.1.302: `← to go back · Esc/Enter/Space to close`. */
-const DETAILS_DIALOG_RE = /Esc\/Enter\/Space to close/;
+const isDetailsFooter = (l: string) => offers(l, { esc: "close", enter: "close", space: "close" });
 
 /** The type named by the subagent view's empty composer, or null when that view is not on screen. */
 export function subagentComposerType(lines: string[]): string | null {
@@ -124,7 +125,7 @@ async function enterList(io: DirectIo): Promise<boolean> {
       // nothing, so a step from the composer onto it is silent. It counts as a move unless a
       // details dialog opened instead.
       const now = io.read();
-      if (wasComposer || !now || DETAILS_DIALOG_RE.test(now.lines.join(" "))) return false;
+      if (wasComposer || !now || now.lines.some(isDetailsFooter)) return false;
     }
   }
   const s = io.read();
