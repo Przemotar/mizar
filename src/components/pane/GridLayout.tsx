@@ -67,19 +67,7 @@ function GridLayoutImpl({ tabs, agents, cliOptions }: Props) {
   // A solo target that no longer exists must not blank the grid (every sibling is parked
   // off-screen while solo is on), so the flag is derived from the LIVE tab list, not trusted.
   const solo = soloTabId && tabs.some((t) => t.tabId === soloTabId) ? soloTabId : null;
-  // T1851: every change that moves a pane - solo on/off, a pane added, closed, minimized, back from
-  // the dock, two panes swapped - animates by FLIP (transform/opacity on the same DOM nodes, so the
-  // no-remount rule above still holds). Splitter drags and resets are not in the signature: they stay
-  // instant (direct manipulation).
   const layoutSig = `${solo ?? ""}|${tabs.map((t) => (t.minimized ? `${t.tabId}:m` : t.tabId)).join(",")}`;
-  useLayoutFlip(layoutSig);
-  // B259 (the maintainer's pick "B"): the working bands run as one wave across the panes; a pane that moved takes
-  // its new place once the FLIP has settled.
-  useEffect(() => watchSweeps(), []);
-  useEffect(() => {
-    const t = window.setTimeout(() => syncSweeps(), 450);
-    return () => window.clearTimeout(t);
-  }, [layoutSig]);
   // B231 (owner 2026-10-18: Full window had a visible delay with nine panes): a parked pane (a solo
   // sibling, a minimized one) used to take a fixed 900 x 700, so going solo and back resized eight
   // panes twice and every message list measured all its rows again (~250 ms). It keeps the size it
@@ -102,6 +90,21 @@ function GridLayoutImpl({ tabs, agents, cliOptions }: Props) {
       el.style.setProperty("--park-w", `${size.w}px`);
       el.style.setProperty("--park-h", `${size.h}px`);
     }
+  }, [layoutSig]);
+  // B870 (5): the sizes above are set BEFORE the FLIP reads the new layout: it was read with the size
+  // of an older layout, a taller one cut the parked conversation's scroll, and a pane minimized at its
+  // end came back in the middle of it.
+  // T1851: every change that moves a pane - solo on/off, a pane added, closed, minimized, back from
+  // the dock, two panes swapped - animates by FLIP (transform/opacity on the same DOM nodes, so the
+  // no-remount rule above still holds). Splitter drags and resets are not in the signature: they stay
+  // instant (direct manipulation).
+  useLayoutFlip(layoutSig);
+  // B259 (the maintainer's pick "B"): the working bands run as one wave across the panes; a pane that moved takes
+  // its new place once the FLIP has settled.
+  useEffect(() => watchSweeps(), []);
+  useEffect(() => {
+    const t = window.setTimeout(() => syncSweeps(), 450);
+    return () => window.clearTimeout(t);
   }, [layoutSig]);
   // B27 (owner 2026-09-29): a swap reordered the keyed children, so React MOVED a pane's DOM node -
   // and a moved node loses its scroll position (measured: alpha read at answer 10 jumped to answer

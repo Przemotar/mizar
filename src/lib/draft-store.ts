@@ -84,8 +84,44 @@ export function stashCount(tabId: string): number {
   return readStash(tabId).length;
 }
 
-/** Drop everything this pane kept (called when its tab is closed for good). */
-export function clearDrafts(tabId: string): void {
+// B870 (3) (a tester 16.12: a session closed with unsent text opened again empty): the text is kept
+// under the SESSION's id when its pane closes, and given back once, by the next pane that opens it.
+
+interface ClosedDraft {
+  draft: string;
+  stash: string[];
+  at: number;
+}
+const CLOSED_KEY = "lc-closed-drafts";
+/** How many closed sessions keep their text; the oldest goes first. */
+const CLOSED_MAX = 30;
+
+const readClosed = () => readLocalJson<Record<string, ClosedDraft>>(CLOSED_KEY, {});
+
+/** A pane closes: its unsent text and stash go under its session's id. */
+function keepClosedDraft(tabId: string, sessionId: string): void {
+  const { [sessionId]: _old, ...others } = readClosed();
+  const draft = readDraft(tabId);
+  const stash = readStash(tabId);
+  const mine = draft.trim() || stash.length ? { [sessionId]: { draft, stash, at: Date.now() } } : {};
+  if (!_old && Object.keys(mine).length === 0) return;
+  const newest = Object.entries({ ...others, ...mine }).sort(([, a], [, b]) => b.at - a.at);
+  writeLocalJson(CLOSED_KEY, Object.fromEntries(newest.slice(0, CLOSED_MAX)));
+}
+
+/** What the session's last pane left unsent, taken out of the store. */
+export function takeClosedDraft(sessionId: string | null | undefined): ComposerCarry | undefined {
+  if (!sessionId) return undefined;
+  const { [sessionId]: kept, ...others } = readClosed();
+  if (!kept) return undefined;
+  writeLocalJson(CLOSED_KEY, others);
+  return { draft: kept.draft, stash: kept.stash, attachments: [] };
+}
+
+/** Drop everything this pane kept (called when its tab is closed for good); `sessionId`: that session
+ *  keeps the text and the stash for its next pane. */
+export function clearDrafts(tabId: string, sessionId?: string): void {
+  if (sessionId) keepClosedDraft(tabId, sessionId);
   try {
     window.localStorage.removeItem(DRAFT_PREFIX + tabId);
     window.localStorage.removeItem(STASH_PREFIX + tabId);
@@ -204,7 +240,8 @@ export function carryFromPreviousRun(oldTabId: string | undefined): ComposerCarr
 
 /** Put a captured composer under a (new) pane's tab id; a carry from the previous run leaves its
  *  old tab id then (B822). */
-export function restoreComposer(tabId: string, carry: ComposerCarry): void {
+export function restoreComposer(tabId: string, carry: ComposerCarry | undefined): void {
+  if (!carry) return;
   if (carry.draft) writeDraft(tabId, carry.draft);
   if (carry.stash.length) writeStash(tabId, carry.stash);
   if (carry.attachments.length) useAttachmentsStore.getState().restore(tabId, carry.attachments);

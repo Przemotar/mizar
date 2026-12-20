@@ -82,7 +82,7 @@ describe("E9: a session another window holds", () => {
     expect(out.cleared).toBe(true);
     expect(writeSession).not.toHaveBeenCalled(); // nothing written into the old, let-go attach
     expect(unfollowShared).toHaveBeenCalledWith("s-alpha");
-    expect(closeTab).toHaveBeenCalledWith("alpha", { keep: true });
+    expect(closeTab).toHaveBeenCalledWith("alpha", { carried: true, keep: true });
     const [agentId, , overrides, carry] = openTab.mock.calls[0]!;
     expect(agentId).toBe("alpha");
     expect(overrides.resume_uuid).toBe("s-alpha");
@@ -115,7 +115,7 @@ describe("E9: a session another window holds", () => {
       throw new Error("no restart for a session with an id");
     })).toBe("resumed");
     expect(unfollowShared).toHaveBeenCalledWith("s-alpha");
-    expect(closeTab).toHaveBeenCalledWith("alpha", { keep: true });
+    expect(closeTab).toHaveBeenCalledWith("alpha", { carried: true, keep: true });
     const [, , overrides, carry] = openTab.mock.calls[0]!;
     expect(overrides.resume_uuid).toBe("s-alpha");
     expect(carry.draft).toBe("then commit it");

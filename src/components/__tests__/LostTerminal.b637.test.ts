@@ -94,7 +94,7 @@ describe("E3: a send never dies on a closed pipe while the session lives", () =>
   it("the closed pipe re-attaches the pane (keep) and the message goes again from the new pane's tray", async () => {
     await sendFailingWith(LOST);
     expect(writeSession).toHaveBeenCalledTimes(1);
-    expect(closeTab).toHaveBeenCalledWith("alpha", { keep: true }); // never the close that stops it
+    expect(closeTab).toHaveBeenCalledWith("alpha", { carried: true, keep: true }); // never the close that stops it
     const [agentId, , overrides, carry] = openTab.mock.calls[0]!;
     expect(agentId).toBe("alpha");
     expect(overrides.resume_uuid).toBe("s-alpha");
@@ -129,7 +129,7 @@ describe("E3: the tray's Send now and the queue's drain on a lost terminal", () 
     render(createElement(MidTurnTray, props));
     fireEvent.click(screen.getByRole("button", { name: "Send now" }));
     await vi.waitFor(() => expect(openTab).toHaveBeenCalledTimes(1));
-    expect(closeTab).toHaveBeenCalledWith("alpha", { keep: true });
+    expect(closeTab).toHaveBeenCalledWith("alpha", { carried: true, keep: true });
     expect(openTab.mock.calls[0]![3].queued).toEqual({ text: "and the docs too", sessionId: null, attachmentPaths: [], first: true });
     expect(useQueueStore.getState().byTab["alpha"] ?? []).toEqual([]); // not held twice
   });

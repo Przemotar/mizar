@@ -12,6 +12,10 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **No leftover Mizar processes from the status line.** With "Usage from every session" on, Windows could keep a few status line steps a day that were created and never ran. Mizar ends its own ones.
 
+- **Unsent text comes back with its session.** Closing a pane dropped what you had typed and not sent. It is kept now, and stands in the box when you open that session again.
+
+- **What you click stays where it is.** A row of work opened at the end of a conversation no longer jumps up from under the pointer: its steps open below it. A pane minimized at the end of its conversation comes back at the end.
+
 - **No pause once a minute.** Mizar went through the whole day's usage history once for every old session file, every minute; with a few hundred sessions that stopped the window for a fifth of a second or more each time.
 
 - **A message held for after the turn stays held.** Reopening its pane (Take back, a restart with other settings) no longer sends it into the turn that is running.

@@ -22,7 +22,7 @@ export async function reopenTab(
   // (closeTab removes it before its first await), so the grid never reflows to one pane fewer and
   // back; its spawn waits for the old process (`after`), as the awaited close did before.
   const at = store.tabs.findIndex((t) => t.tabId === tab.tabId);
-  const closing = store.closeTab(tab.tabId, o.keep ? { keep: true } : undefined);
+  const closing = store.closeTab(tab.tabId, { carried: true, ...(o.keep ? { keep: true } : {}) });
   const title = o.title !== false && tab.sessionTitle ? tab.sessionTitle : undefined;
   await store.openTab(tab.agentId, tab.label, overrides, carry, { ...(title ? { title } : {}), after: closing, ...(at >= 0 ? { at } : {}) });
 }

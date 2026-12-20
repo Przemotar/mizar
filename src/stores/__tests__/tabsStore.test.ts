@@ -23,6 +23,7 @@ vi.mock("@/lib/agent-extras", () => ({
 }));
 
 import { restoreOverrides, useTabsStore } from "@/stores/tabsStore";
+import "@/lib/mid-turn-queue"; // closeTab loads it on demand: loaded here, it does not outlive the test
 import { useQueueStore } from "@/stores/queueStore";
 import { useObservabilityStore } from "@/stores/observabilityStore";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";

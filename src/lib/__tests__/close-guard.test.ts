@@ -58,6 +58,12 @@ describe("closeGuardVerdict", () => {
   // question — so the ✕ used to kill the child without a word (audit shot 24).
   // s825-fix2 C7: the sweep closed a session holding `STASH-s825-draft-persist` in the composer.
   // Nothing asked, and the text was gone — the reopened pane's field was `""`.
+  it("B870: unsent text of a session is said to come back; an ended one's needs no question", () => {
+    expect(closeGuardVerdict("ready", "idle", 0, "alpha", false, 5, true).message).toContain("it comes back when you open this session again");
+    expect(closeGuardVerdict("ended", "ended", 0, "alpha", false, 5, true).needsConfirm).toBe(false);
+    expect(closeGuardVerdict("ended", "ended", 0, "alpha", false, 5, false).needsConfirm).toBe(true);
+  });
+
   it("unsent text in the composer requires confirm", () => {
     const v = closeGuardVerdict("ready", "ready", 0, "bare", false, 24);
     expect(v.needsConfirm).toBe(true);

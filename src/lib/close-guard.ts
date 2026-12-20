@@ -32,6 +32,8 @@ export function closeGuardVerdict(
   /** s825-fix2 C7: unsent text in this pane's composer. The sweep closed a session holding
    *  `STASH-s825-draft-persist`; nothing asked, and the draft was gone. */
   draftLen = 0,
+  /** B870 (3): the pane has a session, so the text comes back with it. */
+  draftKept = false,
 ): CloseGuardVerdict {
   // App language = English (user ruling s668: "the app has to be in English").
   const parts: string[] = [];
@@ -45,7 +47,7 @@ export function closeGuardVerdict(
   }
   if (paneState === "busy") parts.push("the session is WORKING (turn in progress)");
   if (menuOpen) parts.push("a question / permission prompt is waiting for your answer");
-  if (draftLen > 0) parts.push("you have unsent text in the composer");
+  if (draftLen > 0) parts.push(`you have unsent text in the composer${draftKept ? " (it comes back when you open this session again)" : ""}`);
   if (queueLen > 0) {
     parts.push(
       queueLen === 1
@@ -57,7 +59,7 @@ export function closeGuardVerdict(
     // Nothing to lose (or the process is already gone — closing just clears the pane;
     // a dead session's queue can't be sent anyway, but DO warn about it so the user
     // can copy the queued text first).
-    if ((queueLen > 0 || draftLen > 0) && (tabStatus === "ended" || tabStatus === "error")) {
+    if ((queueLen > 0 || (draftLen > 0 && !draftKept)) && (tabStatus === "ended" || tabStatus === "error")) {
       return {
         needsConfirm: true,
         message: `"${label}": ${parts[parts.length - 1]} — closing will discard it. Close anyway?`,
@@ -95,6 +97,7 @@ export function closeTabWithConfirm(tabId: string): boolean {
     tab.sessionTitle ?? tab.label,
     menuOpen,
     readDraft(tabId).trim().length,
+    Boolean(tab.session),
   );
   // B518 (the maintainer's pick 2026-11-17): a session that can keep running without the pane (Claude Code's
   // background, a session host) is asked about first: Cancel / End session / Keep running in

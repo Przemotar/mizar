@@ -92,7 +92,7 @@ describe("E3 B645: sleep, then wake on restore", () => {
     // he restores it from the dock: the pane attaches its session again (a resume of its own id)
     useTabsStore.setState((s) => ({ tabs: s.tabs.map((x) => ({ ...x, minimized: false })) }));
     await vi.advanceTimersByTimeAsync(0);
-    expect(closeTab).toHaveBeenCalledWith("tab-alpha", { keep: true });
+    expect(closeTab).toHaveBeenCalledWith("tab-alpha", { carried: true, keep: true });
     expect(openTab).toHaveBeenCalledOnce();
     expect(openTab.mock.calls[0]).toMatchObject(["alpha", "alpha", { resume_uuid: "aaaaaaaa-0000-0000-0000-000000000001" }, expect.anything(), { title: "Alpha build" }]);
   });

@@ -10,7 +10,7 @@ import { forgetLogin } from "@/stores/loginStore";
 import { useCcStatusStore } from "@/stores/ccStatusStore";
 import { announceKept, endingDone, markEnding } from "@/lib/background-sessions";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
-import { restoreComposer, type ComposerCarry } from "@/lib/draft-store";
+import { clearDrafts, restoreComposer, takeClosedDraft, type ComposerCarry } from "@/lib/draft-store";
 import { lastVisible, soloFor } from "@/lib/active-pane";
 import { readFromStorage as readLaunchOptions } from "@/lib/launch-options";
 import { projectPick } from "@/lib/project-pick-memory";
@@ -129,7 +129,7 @@ interface TabsState {
    *  inverse of adoptSession). */
   releaseTab: (tabId: string) => void;
   /** B518: `keep` = the session keeps running without the pane (Running in background). */
-  closeTab: (tabId: string, opts?: { keep?: boolean }) => Promise<void>;
+  closeTab: (tabId: string, opts?: { keep?: boolean; /** reopenTab hands the composer on itself */ carried?: boolean }) => Promise<void>;
   /** B462: a pane that shows a session another program runs; a second click brings the same one up. */
   openWatch: (session: MachineSession, agentId: string, label: string) => void;
   setActive: (tabId: string) => void;
@@ -272,7 +272,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     // A functional updater: `tabs` was read before several awaits, so a concurrent openTab would
     // otherwise be lost (s545). B2: the carried draft is stored under the new id before the
     // placeholder mounts.
-    if (carry) restoreComposer(tabId, carry);
+    restoreComposer(tabId, carry ?? takeClosedDraft(effectiveOverrides.resume_uuid)); // B870 (3): its last pane's unsent text
     // B133: a new session takes the last slot and flashes once; B815: a reopen takes its old slot (`at`).
     set((state) => {
       const at = opts?.at === undefined ? state.tabs.length : Math.max(0, Math.min(state.tabs.length, opts.at));
@@ -306,6 +306,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
       return existing.tabId;
     }
     const tabId = `tab-adopt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    restoreComposer(tabId, takeClosedDraft(info.session_id)); // B870 (3)
     set((state) => ({
       tabs: [
         ...state.tabs,
@@ -407,8 +408,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     forgetLogin(tabId); // B517
     // B2: queued attachments are per-tab too; a restart captured them (`captureComposer`) first.
     useAttachmentsStore.getState().clear(tabId);
-    // s825: the pane's saved draft + stash.
-    void import("@/lib/draft-store").then(({ clearDrafts }) => clearDrafts(tabId));
+    clearDrafts(tabId, opts?.carried ? undefined : tab.session?.session_id); // s825 / B870 (3): the session keeps them
     if (tab.session) {
       useObservabilityStore.getState().clearSession(tab.session.session_id);
       // B415 review: the pane's remembered group toggles and its Expand all

@@ -507,6 +507,8 @@ const b88Check = async (p) => {
   await p.evaluate(() => window.__mockEmit("claude-pty-activity:mock-sess-4", {}));
   // B129: the dock strip shows only while the left panel is hidden (the panel lists them otherwise);
   // B155: below 1200 px it is hidden already
+  // B866: a pane just opened holds the keyboard, and Ctrl+B in a text field is not the panel's key
+  await p.evaluate(() => document.activeElement?.blur?.());
   if ((await p.locator("aside.lc-sidebar").count()) > 0) await p.keyboard.press("Control+b");
   await settle(p, 2400);
   const g = await p.evaluate(() => {

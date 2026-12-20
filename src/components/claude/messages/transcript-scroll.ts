@@ -257,6 +257,26 @@ function useFollowEnd({
       hand();
       if (e.offsetX > scrollParent.clientWidth) markReading(); // a scrollbar drag begins
     };
+    // B870 (1): a row he opens at the end stays under his pointer and its contents go down from it;
+    // the end pinned instead threw the row up and away. Opening is reading, so following ends until he
+    // is at the end again. A fold at the end can only bring the row down.
+    const onOpen = (e: MouseEvent) => {
+      const row = (e.target as Element | null)?.closest?.<HTMLElement>("[aria-expanded='false']:not([aria-haspopup])");
+      // a row of the conversation: the live line in the list's footer shows all of itself (B470)
+      if (!row?.closest("[data-index]") || !atBottomRef.current) return;
+      const at = row.getBoundingClientRect().top;
+      atBottomRef.current = false;
+      resumeAnchorRef.current = false;
+      let frames = 0;
+      const hold = () => {
+        if (!row.isConnected) return;
+        const moved = row.getBoundingClientRect().top - at;
+        if (Math.abs(moved) >= 1) owner.request({ kind: "by", px: moved }, "keep the opened row");
+        if (++frames <= KEEP_FRAMES) requestAnimationFrame(hold);
+        else if (isAtEnd(scrollParent)) atBottomRef.current = true; // nothing opened below the view
+      };
+      requestAnimationFrame(hold);
+    };
     const onPointerUp = () => {
       if (!pointerHeld) return;
       pointerHeld = false;
@@ -320,6 +340,7 @@ function useFollowEnd({
     scrollParent.addEventListener("wheel", onWheel, { passive: true });
     window.addEventListener("keydown", onKey);
     scrollParent.addEventListener("pointerdown", onPointerDown);
+    scrollParent.addEventListener("click", onOpen, true);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerUp);
     scrollParent.addEventListener("scroll", onScroll, { passive: true });
@@ -331,6 +352,7 @@ function useFollowEnd({
       scrollParent.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKey);
       scrollParent.removeEventListener("pointerdown", onPointerDown);
+      scrollParent.removeEventListener("click", onOpen, true);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
       scrollParent.removeEventListener("scroll", onScroll);
