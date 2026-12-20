@@ -65,6 +65,22 @@ describe("B815 - a reopened pane keeps its slot", () => {
     expect(useQueueStore.getState().get("b")).toEqual([]);
   });
 
+  // B862 (code review 14.12): every carried message was marked as a start-up one that may go once the
+  // pane holds the session, so one held for after the turn went INTO the running turn
+  it("B862: a message held for after the turn still waits for it; only the take back's own send goes at once", async () => {
+    closeSession.mockResolvedValue(undefined);
+    spawnSession.mockResolvedValue(session("s-b"));
+    useQueueStore.getState().push("b", "after this turn", "s-b");
+    useQueueStore.getState().push("b", "typed at the start", "s-b", undefined, undefined, true);
+    await reopenTab(useTabsStore.getState().tabs[1]!, { resume_uuid: "s-b" }, { keep: true, send: { text: "now", sessionId: null } });
+    const now = useTabsStore.getState().tabs[1]!.tabId;
+    expect(useQueueStore.getState().get(now).map((q) => [q.text, !!q.waitsForStart, !!q.afterAttach])).toEqual([
+      ["after this turn", false, false],
+      ["typed at the start", true, false],
+      ["now", true, true],
+    ]);
+  });
+
   it("a new session (no slot given) still takes the last slot (B133)", async () => {
     spawnSession.mockResolvedValue(session("s-e"));
     await useTabsStore.getState().openTab("e", "e");

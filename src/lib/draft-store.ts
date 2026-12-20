@@ -102,6 +102,10 @@ export function clearDrafts(tabId: string): void {
 /** What a queued message keeps on disk (its bubble id and edit state belong to this run). */
 export type SavedQueueItem = Pick<QueueItem, "text" | "sessionId" | "queuedAt" | "attachmentPaths">;
 
+/** B862: a live pane's message keeps how it waited: one held for after the turn went into the running
+ *  turn once its pane was reopened. */
+type CarriedQueueItem = SavedQueueItem & Pick<QueueItem, "waitsForStart" | "afterAttach">;
+
 function readQueue(tabId: string): SavedQueueItem[] {
   const parsed = readLocalJson<unknown>(QUEUE_PREFIX + tabId, []);
   if (!Array.isArray(parsed)) return [];
@@ -140,8 +144,9 @@ export interface ComposerCarry {
   /** B610 part 2: a message sent while another window held the session - it waits in the new pane's
    *  tray and goes by itself once the pane holds the session (the same drain as a start-up send). */
   queued?: { text: string; sessionId: string | null; attachmentPaths?: string[]; /** B837: it was the head of the queue: before the rest of it */ first?: boolean };
-  /** B810: the previous run's queue of this pane, oldest first. */
-  queue?: SavedQueueItem[];
+  /** The pane's queue, oldest first: the previous run's (B810), or a live pane's with how each
+   *  message waits (B862). */
+  queue?: CarriedQueueItem[];
   /** B822: the previous run's tab id the carry was read from; its keys are cleared only once the
    *  carry is stored under the new pane's id, so a restore that cannot place the pane loses nothing. */
   fromTabId?: string;
@@ -149,7 +154,7 @@ export interface ComposerCarry {
 
 /** Read this pane's unsent text, stash, queued attachments and (B837) held messages (nothing is removed). */
 export function captureComposer(tabId: string): ComposerCarry {
-  const queue = useQueueStore.getState().get(tabId).map(savedItem);
+  const queue = useQueueStore.getState().get(tabId).map((q): CarriedQueueItem => ({ ...savedItem(q), waitsForStart: q.waitsForStart, afterAttach: q.afterAttach }));
   return {
     ...(queue.length ? { queue } : {}),
     draft: readDraft(tabId),
@@ -203,10 +208,13 @@ export function restoreComposer(tabId: string, carry: ComposerCarry): void {
   if (carry.draft) writeDraft(tabId, carry.draft);
   if (carry.stash.length) writeStash(tabId, carry.stash);
   if (carry.attachments.length) useAttachmentsStore.getState().restore(tabId, carry.attachments);
-  // B810: the previous run's queue first (it was there before), each waiting for the session to be ready
-  // B811: both are carried into a pane that attaches to a running session: they go once it holds it
-  const q = carry.queued;
-  const items = [...(q?.first ? [q] : []), ...(carry.queue ?? []), ...(q && !q.first ? [q] : [])];
-  for (const item of items) useQueueStore.getState().push(tabId, item.text, item.sessionId, undefined, item.attachmentPaths, true, true);
+  // B811: the send the reopen carried and the previous run's queue (B810) go into a pane that attaches
+  // to a running session: once it holds it. B862: a live pane's held messages wait as they did.
+  const toAttach = { waitsForStart: true, afterAttach: true };
+  const q = carry.queued ? [{ ...carry.queued, ...toAttach }] : [];
+  const held = (carry.queue ?? []).map((i) => (carry.fromTabId ? { ...i, ...toAttach } : i));
+  for (const i of carry.queued?.first ? [...q, ...held] : [...held, ...q]) {
+    useQueueStore.getState().push(tabId, i.text, i.sessionId, undefined, i.attachmentPaths, i.waitsForStart, i.afterAttach);
+  }
   if (carry.fromTabId && carry.fromTabId !== tabId) clearDrafts(carry.fromTabId);
 }
