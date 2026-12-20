@@ -14,6 +14,7 @@ import {
   freshLeaf,
   freshRemovable,
   isCommand,
+  followedPane,
   newPaneIds,
   nextPaneToClose,
   paneIdsFromQuery,
@@ -46,6 +47,12 @@ describe("B855 (1): one pane per case", () => {
     expect(newPaneIds(["t1"], ["t1", ""])).toEqual([]);
     // the macOS channel counts: #1..#n
     expect(newPaneIds(["#1"], ["#1", "#2", "#3"])).toEqual(["#2", "#3"]);
+  });
+  it("a pane opened again under a new tab id is followed; a standing one is never left", () => {
+    expect(followedPane("t1", ["t2"])).toBe("t2");
+    expect(followedPane("t1", ["t1", "t2"])).toBe(null);
+    expect(followedPane("t1", [])).toBe(null);
+    expect(followedPane("t1", null)).toBe(null);
   });
   it("review: an unread grid is unknown, never every pane nor none", () => {
     expect(newPaneIds(null, ["t1", "t2"])).toBe(null);
