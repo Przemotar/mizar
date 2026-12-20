@@ -1,0 +1,18 @@
+# surface: auq-ss-typed-text-2-1-352
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.352
+# captured: 2026-12-20, cc-update (.claude/skills/cc-update/drive.mjs): a live Haiku session at 120x40, classic renderer; the rows from the rule above the prompt
+# anchors: enter to submit
+# expect: his own text on a single-select, the caret in its field
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Fruit   Toppings   Submit
+
+  Which fruit?
+    1. Apple
+       red
+    2. Pear
+       green
+  ❯ 3. mango
+
+  ↑/↓ to navigate · enter to submit · ctrl+g to edit in Notepad · esc to cancel

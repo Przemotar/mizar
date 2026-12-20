@@ -17,6 +17,8 @@ export interface AuqOption {
 }
 
 export interface AuqMenu {
+  /** B851 (2.1.339+): a multi-select with its Next / Submit row under the last option (no chat row). */
+  buttonRow?: boolean;
   header: string;
   options: AuqOption[];
   /** multi-question tab titles (e.g. ["Session start","Outreach","Training"]) or null if single. */

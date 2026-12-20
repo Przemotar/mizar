@@ -45,6 +45,8 @@ export const CHAT_EXIT_LABEL = "Chat about this";
 export function withChatExitRow(menu: AuqMenu): AuqMenu {
   if (menu.source) return menu; // not an AskUserQuestion at all (resume / trust dialog)
   if (menu.options.some((o) => isChatExitOption(o.label))) return menu;
+  // 2.1.339+ has no such row (its own-text row reads "Type something else"): Esc is the way out
+  if (menu.options.some((o) => /^type something else\b/i.test(o.label))) return menu;
   // B585 (2) (QA C09, 2.1.329): the review step offers Submit answers / Cancel and nothing else.
   if (menu.review?.length || menu.options.some((o) => /^submit answers\b/i.test(o.label))) return menu;
   return {

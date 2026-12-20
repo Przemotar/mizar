@@ -55,6 +55,8 @@ import { parseUsageTui } from "./pty-usage-tui";
 import { parseDialogTui } from "./pty-dialog-tui";
 import { parseMcpElicitation } from "./pty-mcp-elicitation";
 import { parseFirstRunScreen } from "./pty-first-run";
+import { parseRewindList } from "./rewind";
+import { parseFeedbackTui } from "./pty-feedback-tui";
 import { parseSessionSurvey } from "./pty-survey";
 
 // T1770 F18 (worker s846): `new URL(import.meta.url).pathname` carries a leading slash on Windows
@@ -100,6 +102,116 @@ function findInBinary(path: string, needles: readonly string[]): Map<string, boo
  * capture is decoration, and decoration is what let the AUQ parser rot.
  */
 const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
+  // B851 (cc-update 2.1.352 / 2.1.353): the key rows changed case, order and words (cc-key-hints reads
+  // them), questions open with `Ask`, the chat row is gone, the review step is a row per question.
+  "auq-single-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m).toMatchObject({ header: "Which fruit?", topic: "Fruit", multiSelect: false });
+    expect(m.options.map((o) => o.label)).toEqual(["Apple", "Pear", "Type something else"]);
+  },
+  "auq-multi-question-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m).toMatchObject({ header: "Which fruit?", tabTitles: ["Fruit", "Toppings"] });
+    expect(m.options[0]).toMatchObject({ label: "Apple", desc: "red", selected: true });
+  },
+  "auq-multiselect-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m).toMatchObject({ header: "Which toppings?", tabTitles: ["Fruit", "Toppings"], multiSelect: true, buttonRow: true });
+    expect(m.options.map((o) => [o.label, o.checked, o.desc])).toEqual([["Nuts", false, "crunchy"], ["Cream", false, "soft"], ["Type something else", false, undefined]]);
+    expect(parseDialogTui(f.lines), "the question was read as a Space-toggle dialog").toBeNull();
+  },
+  "auq-ms-typed-text-2-1-352": (f) => {
+    expect(parseAuqMenu(f.lines)!.options[2]).toMatchObject({ label: "mint", checked: true, selected: true });
+  },
+  "auq-ms-caret-on-submit-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m.buttonRow).toBe(true);
+    expect(m.options.some((o) => o.selected)).toBe(false);
+  },
+  "auq-ss-typed-text-2-1-352": (f) => {
+    expect(parseAuqMenu(f.lines)!.options[2]).toMatchObject({ label: "mango", selected: true });
+  },
+  "auq-review-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m.options.map((o) => o.label)).toEqual(["Submit answers", "Cancel"]);
+    expect(m.review).toEqual([{ question: "Fruit", answer: "Apple · Note: mango" }, { question: "Toppings", answer: "Nuts, mint" }]);
+  },
+  "auq-ms-single-2-1-352": (f) => {
+    expect(parseAuqMenu(f.lines)).toMatchObject({ header: "Which toppings?", topic: "Toppings", tabTitles: null, multiSelect: true, buttonRow: true });
+    expect(parseDialogTui(f.lines)).toBeNull();
+  },
+  "auq-ms-single-on-submit-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect([m.buttonRow, m.options.some((o) => o.selected), m.options[0]!.checked]).toEqual([true, false, true]);
+  },
+  "permission-write-2-1-352": (f) => {
+    expect(parseAuqMenu(f.lines)).toMatchObject({ source: "permission", permission: { tool: "Create file", command: "notes.txt", amend: true }, preamble: "1 alpha\n2 beta", excerptWhole: true });
+  },
+  "permission-edit-2-1-352": (f) => {
+    expect(parseAuqMenu(f.lines)).toMatchObject({ source: "permission", permission: { tool: "Edit file", command: "notes.txt" }, preamble: "1 -alpha\n1 +gamma\n2  beta" });
+  },
+  "web-search-permission-2-1-352": (f) => {
+    expect(parseAuqMenu(f.lines)!.permission).toMatchObject({ tool: "Tool use", command: 'Web Search("tauri release notes")', description: "Claude wants to search the web for: tauri release notes" });
+  },
+  "login-method-2-1-352": (f) => {
+    expect(parseLoginScreen(f.lines)!.options.map((o) => o.label)).toEqual(["Claude account with subscription", "Anthropic Console account", "3rd-party platform"]);
+  },
+  "feedback-new-2-1-352": (f) => {
+    expect(parseFeedbackTui(f.lines)).toEqual({ kind: "new", typed: "" });
+  },
+  "changelog-list-2-1-352": (f) => {
+    const d = parseDialogTui(f.lines)!;
+    expect(d.title).toBe("Changelog");
+    expect(d.options.map((o) => o.label.split(/\s{2,}/)[0]).slice(0, 10)).toEqual(["2.1.353", "Everything new", "2.1.352", "2.1.351", "2.1.350", "2.1.349", "2.1.348", "2.1.347", "2.1.346", "2.1.345"]);
+    expect(d.options.map((o) => o.pos)).toEqual(d.options.map((_, i) => i));
+    expect(d.options[1]!.selected).toBe(true);
+  },
+  "changelog-version-2-1-352": (f) => {
+    const d = parseDialogTui(f.lines)!;
+    expect([d.title, d.options.length, d.enterLabel]).toEqual(["Changelog", 0, undefined]);
+    expect(d.body.slice(0, 2).map((l) => l.trim())).toEqual(["2.1.352", "Features"]);
+  },
+  "notifications-2-1-352": (f) => {
+    expect(parseDialogTui(f.lines)).toMatchObject({ title: "Notifications", body: ["No notifications"], options: [], footer: "s to open settings · esc to close" });
+  },
+  "permission-bash-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m.source).toBe("permission");
+    expect(m.permission).toMatchObject({ tool: "Bash command", command: "echo probe > probe-note.txt", description: 'Write "probe" into probe-note.txt in the working directory', amend: true });
+    expect(m.options.map((o) => o.label)).toEqual(["Yes", "Yes, and always allow access to C:\\work\\demo from this project", "Yes, and switch to auto mode", "No"]);
+    expect(m.options[3]!.desc).toBeUndefined();
+  },
+  "plan-approval-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m.options.map((o) => [o.label, o.desc])).toEqual([["Yes, and use auto mode", undefined], ["Yes, manually approve edits", undefined], ["Tell Claude what to change", undefined]]);
+  },
+  "confirm-switch-model-2-1-352": (f) => {
+    const m = parseAuqMenu(f.lines)!;
+    expect(m.header).toBe("Switch model?");
+    expect(m.options.map((o) => [o.label, o.desc])).toEqual([["Yes, switch to Sonnet 5.5", undefined], ["No, go back", undefined]]);
+  },
+  "rewind-list-2-1-352": (f) => {
+    expect(parseRewindList(f.lines)).toEqual([
+      { text: "Reply with the single word ok.", detail: "No code changes", selected: false, current: false },
+      { text: "(current)", detail: null, selected: true, current: true },
+    ]);
+  },
+  // 2.1.353 asks in one line, names the folder under it and gives one warning
+  "trust-dialog-2-1-353": (f) => {
+    const m = parseTrustDialog(f.lines)!;
+    expect(m.source).toBe("trust-dialog");
+    expect(m.header).toBe("Claude Code asks: trust this folder? C:\\work\\demo");
+    expect(m.preamble).toMatch(/^Files here can run code without asking\. Learn more: https:\/\/code\.claude\.com\//);
+    expect(m.options.map((o) => [o.label, o.selected])).toEqual([["No, exit", true], ["Yes, I trust this folder", false]]);
+  },
+  "first-run-theme-2-1-353": (f) => {
+    expect(parseFirstRunScreen(f.lines)?.header).toMatch(/Choose the text style/);
+    expect(parseDialogTui(f.lines)).toBeNull();
+  },
+  "first-run-login-2-1-353": (f) => {
+    expect(parseFirstRunScreen(f.lines)?.header).toMatch(/Select login method:/);
+    expect(parseLoginScreen(f.lines)).toBeNull();
+  },
   // T1778 (s847) — Claude Code's `/plugin` TUI. Recognising it means the launcher can draw its
   // own card for it; not recognising it is the owner's F26, where the pane said "a command the
   // launcher has no UI of its own for" and the whole menu sat invisible in the terminal.

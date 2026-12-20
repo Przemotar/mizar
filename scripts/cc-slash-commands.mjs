@@ -11,7 +11,9 @@
  * Claude Code's OWN rows of the capture and drops the capturing user's:
  *
  *   - a `<plugin>:<name>` row is a plugin's;
- *   - a row whose name is not a string in the version's binary is not Claude Code's;
+ *   - a row whose name is not a string in the version's binary is not Claude Code's (B851: from
+ *     2.1.339 the binary is compiled and quotes no names: a row of the newest older list is Claude
+ *     Code's, and so is a new one the binary names that no folder on the disk has);
  *   - a row named like a skill or command found on disk (`~/.claude/skills` at any depth - synced
  *     account skills sit in subfolders -, `~/.claude/commands`, every installed plugin's folders)
  *     is the user's when the binary does not name it or the menu shows the disk file's description;
@@ -172,6 +174,18 @@ function diskCommands(home) {
   return found;
 }
 
+/** B851: does the version's binary name this command? `older` = the names of the newest older list. Pure. */
+export function namesCommand(bundle, older, disk) {
+  const compiled = !bundle.includes('"code-review"');
+  return (n) => bundle.includes(`"${n}"`) || (compiled && (older.has(n) || (!disk.has(n) && bundle.includes(n))));
+}
+
+/** The command names of the newest committed list older than `version`. */
+function olderNames(version) {
+  const older = readdirSync(OUT_DIR).map((n) => FILE_RE.exec(n)?.[1]).filter((v) => v && versionCmp(v, version) < 0).sort(versionCmp).at(-1);
+  return new Set(older ? JSON.parse(readFileSync(join(OUT_DIR, `cc-slash-commands.${older}.json`), "utf8")).commands.map((c) => c.name) : []);
+}
+
 function binaryFor(version, explicit) {
   if (explicit) return explicit;
   const candidates = [
@@ -196,10 +210,8 @@ function main() {
   const bin = binaryFor(version, explicitBin);
   if (!bin) throw new Error(`no Claude Code ${version} binary found; pass --bin <path>`);
   const bundle = readFileSync(bin, { encoding: "latin1" });
-  const commands = ccOwnCommands(capture.items ?? [], {
-    hasString: (n) => bundle.includes(`"${n}"`),
-    disk: diskCommands(homedir()),
-  });
+  const disk = diskCommands(homedir());
+  const commands = ccOwnCommands(capture.items ?? [], { hasString: namesCommand(bundle, olderNames(version), disk), disk });
   const file = join(OUT_DIR, `cc-slash-commands.${version}.json`);
   const doc = {
     $comment:

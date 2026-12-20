@@ -1,0 +1,19 @@
+# surface: web-search-permission-2-1-352
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.352
+# captured: 2026-12-20, cc-update (.claude/skills/cc-update/drive.mjs): a live Haiku session at 120x40, classic renderer; the rows from the rule above the prompt
+# anchors: wants to search the web for
+# expect: a web search: the query
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Tool use
+ │ Claude wants to search the web for: tauri release notes
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Web Search("tauri release notes")
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and don't ask again for Web Search commands in C:\work\demo
+   3. No
+
+ tab to amend · ctrl+x r to report unwanted prompt · esc to cancel

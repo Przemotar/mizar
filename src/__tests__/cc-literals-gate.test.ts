@@ -58,8 +58,9 @@ function sourceFiles(dir: string, acc: string[] = []): string[] {
   return acc;
 }
 
-/** Hook events are distinctive enough to grep as bare words. */
-const HOOK_RE = new RegExp(`\\b(${CC_HOOK_EVENTS.join("|")})\\b`);
+/** Hook events are distinctive enough to grep as bare words - but for `Interrupt` (2.1.335), the word
+ *  on Mizar's own buttons. */
+const HOOK_RE = new RegExp(`\\b(${CC_HOOK_EVENTS.filter((e) => e !== "Interrupt").join("|")})\\b`);
 
 /**
  * Effort levels are ordinary English words — `low` / `high` / `max` appear in severity scales,

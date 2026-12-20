@@ -1,0 +1,22 @@
+# surface: permission-bash-2-1-352
+# parser: parseAuqMenu (src/lib/pty-auq.ts) - the key row in its new order and case
+# cc-version: 2.1.352
+# captured: 2026-12-20, cc-update (.claude/skills/cc-update/drive.mjs): a live Haiku session at 120x40, classic renderer; the rows from the rule above the prompt
+# anchors: Do you want to proceed?
+# expect: source permission, tool Bash command, the command and description as drawn, amend true, `No` without a description
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command
+ Write "probe" into probe-note.txt in the working directory
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ echo probe > probe-note.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and always allow access to C:\work\demo from this project
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+
+ tab to amend · ctrl+x r to report unwanted prompt · esc to cancel

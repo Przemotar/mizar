@@ -372,6 +372,22 @@
         "file": "src-tauri/src/new_thing.rs",
         "line": "let out = crate::git_command().args([\"status\"]).output();"
       }
+    },
+    {
+      "id": "cc-key-hints",
+      "what": "a pattern of its own over Claude Code's key row (B851: the row's case, order and words moved three times in a month and eleven readers went blind)",
+      "pattern": "/[^/\\n]*\\b(?:Esc|Enter|Space|Tab)(?: |\\\\s[+*])to\\b[^/\\n]*/[a-z]*",
+      "in": [
+        "src/**"
+      ],
+      "owners": [
+        "src/lib/cc-key-hints.ts"
+      ],
+      "use": "offers(row, { enter: \"select\", esc: \"cancel\" }) / hintFor(row, key) from @/lib/cc-key-hints",
+      "probe": {
+        "file": "src/lib/new-thing.ts",
+        "line": "const FOOTER_RE = /Enter to select.*Esc to cancel/;"
+      }
     }
   ]
 }

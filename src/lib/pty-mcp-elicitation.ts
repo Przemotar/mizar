@@ -24,11 +24,12 @@
 // s842 obs 28), and as an open question it holds sends and the queue (`menuOnScreen`).
 
 import type { AuqMenu } from "@/lib/pty-auq/types";
+import { isHintRow, offers } from "@/lib/cc-key-hints";
 import { rowsBelowComposer } from "@/lib/pty-activity";
 
 const TITLE_RE = /^\s*MCP server [“"].+[”"] (?:requests your input|wants to open a URL)\s*$/;
-/** Claude Code's key row under the dialog: it starts with Esc to cancel. */
-const FOOTER_RE = /^\s*Esc to cancel\b/i;
+/** Claude Code's key row under the dialog. */
+const isFooter = (l: string) => isHintRow(l) && offers(l, { esc: "cancel" });
 /** How far below its title the key row may sit (a long form). */
 const MAX_ROWS = 40;
 
@@ -44,7 +45,7 @@ export function parseMcpElicitation(screen: string[]): AuqMenu | null {
   }
   if (title < 0) return null;
   // the key row says Claude Code is waiting on it (the title alone may be prose quoting it)
-  const end = lines.findIndex((l, i) => i > title && i <= title + MAX_ROWS && FOOTER_RE.test(l));
+  const end = lines.findIndex((l, i) => i > title && i <= title + MAX_ROWS && isFooter(l));
   if (end < 0) return null;
   const rows = lines.slice(title, end + 1).filter((l) => l.trim());
   // the rows keep their indent relative to the title (a list's rows sit under their field)

@@ -21,6 +21,7 @@
 // Claude Code is walked back out with its own Esc, so a failed rewind changes nothing.
 
 import type { RenderedMessage } from "@/lib/claude-session";
+import { offers } from "@/lib/cc-key-hints";
 import { composerContent } from "@/lib/pty-activity";
 import { messageText } from "@/lib/mid-turn-queue";
 import { optionRow } from "@/lib/pty-auq";
@@ -37,7 +38,7 @@ export const REWIND_OPTION_LABEL: Record<RewindChoice, string> = {
 };
 
 const LIST_LEAD_RE = /Restore the code and\/or conversation/; // the rest wraps in a narrow pane
-const LIST_FOOTER_RE = /Enter to continue\s*·\s*Esc to cancel/;
+const isListFooter = (l: string) => offers(l, { enter: "continue", esc: "cancel" });
 const CONFIRM_LEAD_RE = /Restore to the point before you/;
 const CARET_RE = /^\s*[❯>]\s?/;
 
@@ -53,7 +54,7 @@ export interface RewindListEntry {
 export function parseRewindList(lines: string[]): RewindListEntry[] | null {
   const lead = lines.findIndex((l) => LIST_LEAD_RE.test(l));
   if (lead < 0) return null;
-  const foot = lines.findIndex((l, i) => i > lead && LIST_FOOTER_RE.test(l));
+  const foot = lines.findIndex((l, i) => i > lead && isListFooter(l));
   if (foot < 0) return null;
   const blocks: string[][] = [];
   let cur: string[] = [];

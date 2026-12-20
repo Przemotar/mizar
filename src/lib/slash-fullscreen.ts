@@ -95,6 +95,10 @@ export const CARD_BACKED_TUI_COMMANDS: ReadonlySet<string> = new Set([
   "workflows",
   "mobile",
   "ide",
+  // B851 (2.1.352): the versions and one version's notes; the session's notifications.
+  "changelog",
+  "release-notes",
+  "notifications",
   // B728 (2.1.332): Enter-and-Esc panels - Copy link, Continue, the two privacy rows.
   "passes",
   "usage-credits",

@@ -1,7 +1,7 @@
 {
   "$comment": "B722 (run task 6, 2026-12-01): every command of Claude Code's / menu against what Mizar shows for it. how: mizar | card | dialog-card | question-card | transcript | line | model-turn | gap | unverified; a gap or an unverified row names its B line. Measured live on Claude Code 2.1.332 (cc-update drive, haiku, a throwaway folder); the menu itself is the 2.1.331 capture until cc-update records 2.1.332. scripts/__tests__/cc-command-coverage.b722.test.mjs holds it to the newest capture and to the code.",
-  "ccVersion": "2.1.334",
-  "menuCapture": "2.1.334",
+  "ccVersion": "2.1.352",
+  "menuCapture": "2.1.352",
   "commands": {
     "access": {
       "how": "dialog-card",
@@ -56,6 +56,11 @@
       "how": "transcript",
       "note": "a usage or status line the pane draws (B732, measured 2.1.332)"
     },
+    "buddy": {
+      "how": "gap",
+      "b": "B871",
+      "note": "needs the fullscreen renderer: Claude Code answers with a notice above the prompt, which the pane does not draw (measured 2.1.352)"
+    },
     "bug": {
       "how": "card",
       "note": "/feedback's new-report screen: the feedback card again, 2.1.332's wording read (B739)"
@@ -63,6 +68,10 @@
     "cd": {
       "how": "transcript",
       "note": "a usage or status line the pane draws (B732, measured 2.1.332)"
+    },
+    "changelog": {
+      "how": "dialog-card",
+      "note": "two levels on the dialog card: the versions as choices (Enter opens one), a version's notes as text with Close (Esc goes back); its search is typed in the terminal (B851, measured 2.1.352; /release-notes is its old name)"
     },
     "chrome": {
       "how": "dialog-card",
@@ -147,6 +156,10 @@
     "effort": {
       "how": "mizar",
       "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "eval-builder": {
+      "how": "model-turn",
+      "note": "a bundled skill: Claude Code runs a model turn, shown as any turn (2.1.347; not run, it costs)"
     },
     "exit": {
       "how": "mizar",
@@ -253,6 +266,10 @@
     "model": {
       "how": "mizar",
       "note": "Mizar's own UI (local-slash-command.ts)"
+    },
+    "notifications": {
+      "how": "dialog-card",
+      "note": "the list as text with Close; `s` (settings) is /config's own screen (B851, measured 2.1.352)"
     },
     "output-style": {
       "how": "transcript",

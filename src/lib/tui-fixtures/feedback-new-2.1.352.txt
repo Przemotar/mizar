@@ -1,0 +1,15 @@
+# surface: feedback-new-2-1-352
+# parser: parseFeedbackTui (src/lib/pty-feedback-tui.ts)
+# cc-version: 2.1.352
+# captured: 2026-12-20, cc-update (.claude/skills/cc-update/drive.mjs): a live Haiku session at 120x40, classic renderer; the rows from the rule above the prompt
+# anchors: Describe the issue
+# expect: the new-report step without a box, nothing typed
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Submit feedback / bug report
+
+  Describe the issue
+  >
+  ✘ Describe the issue first.
+
+  enter to retry · esc to cancel

@@ -8,6 +8,11 @@
 // frontend and `model.rs` prefer it over the snapshot. The snapshot stays as the fallback for a
 // machine where the read fails.
 //
+// B851: from 2.1.339 the binary is compiled ahead of time and holds no catalog text. Claude Code keeps
+// the model list its server sent it in `<config>/cache/model-catalog/<account>-cc.json` (read at every
+// start): ids, names, windows, efforts and the family aliases. It is laid over the committed snapshot,
+// which alone has the prices; a model the snapshot does not know has no price until the next one.
+//
 // The parser mirrors `parseModelCatalog` in `scripts/cc-capabilities.mjs`; both are held to one
 // fixture (`src/__tests__/fixtures/cc-model-catalog.*`), so they cannot drift apart silently.
 
@@ -311,14 +316,138 @@ pub(crate) fn catalog_from_binary(path: &std::path::Path) -> Result<ModelCatalog
         .ok_or_else(|| "the model catalog anchor matched but no model rows parsed".to_string())
 }
 
-type CacheSlot = Option<((u64, u64), LiveModelCatalog)>;
+/// B851: up to 2.1.338 the binary carries its JavaScript, the catalog in it; later ones are compiled
+/// (a 320 MB file is not searched for what it cannot hold). An unreadable version is searched. Pure.
+fn has_catalog_text(version: &str) -> bool {
+    let mut parts = version.split('.').map(|p| p.parse::<u32>().ok());
+    match (parts.next().flatten(), parts.next().flatten(), parts.next().flatten()) {
+        (Some(major), Some(minor), Some(patch)) => (major, minor, patch) < (2, 1, 339),
+        _ => true,
+    }
+}
+
+/// B851: the model list Claude Code last wrote for this machine's account, newest first.
+fn newest_cached_list() -> Option<(std::path::PathBuf, u64)> {
+    let dir = crate::model::cc_user_dir()?.join("cache").join("model-catalog");
+    std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().ends_with("-cc.json"))
+        .filter_map(|e| Some((e.path(), secs(e.metadata().ok()?.modified().ok()?))))
+        .max_by_key(|(_, at)| *at)
+}
+
+fn secs(t: std::time::SystemTime) -> u64 {
+    t.duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// The committed snapshot as a catalog: the rows, prices and aliases of the version it was read from.
+fn snapshot_catalog() -> Option<ModelCatalog> {
+    let v: serde_json::Value = serde_json::from_str(crate::cc_capabilities_manifest::CC_CAPABILITIES_JSON).ok()?;
+    let entry = |name: &str| v["entries"][name]["value"].clone();
+    Some(ModelCatalog {
+        models: serde_json::from_value(entry("modelCapabilities")).ok()?,
+        pricing_tiers: serde_json::from_value(entry("modelPricingTiers")).ok()?,
+        aliases: serde_json::from_value(entry("modelAliases")).ok()?,
+    })
+}
+
+/// B851: `base` with Claude Code's cached model list laid over it: a known model takes the list's
+/// name, efforts and default effort, a new one joins, an alias moves to its new target. A
+/// model the list leaves out stays (the list names what the account may pick). None: not that file. Pure.
+pub(crate) fn with_cached_list(mut base: ModelCatalog, text: &str) -> Option<ModelCatalog> {
+    let v: serde_json::Value = serde_json::from_str(text).ok()?;
+    let config = &v["catalog"]["config"];
+    let text_of = |x: &serde_json::Value| x.as_str().filter(|s| !s.is_empty()).map(str::to_string);
+    let mut read = 0;
+    for m in config["models"].as_array()? {
+        let Some(id) = text_of(&m["id"]).filter(|id| id.starts_with("claude-")) else {
+            continue;
+        };
+        read += 1;
+        let runtime = &m["runtime"];
+        let levels: Vec<&str> = runtime["effort_levels"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|x| x.as_str()).collect())
+            .unwrap_or_default();
+        // a dated id (`claude-haiku-4-5-20251001`) is its base model's row
+        let dateless = id
+            .rsplit_once('-')
+            .filter(|(_, d)| d.len() == 8 && d.bytes().all(|b| b.is_ascii_digit()))
+            .map_or(id.as_str(), |(head, _)| head)
+            .to_string();
+        let at = match base.models.iter().position(|r| r.id == id || r.id == dateless) {
+            Some(at) => at,
+            None => {
+                base.models.push(CatalogModel {
+                    id: dateless,
+                    family: None,
+                    display: None,
+                    window: None,
+                    pricing: None,
+                    capabilities: Vec::new(),
+                    default_effort: None,
+                });
+                base.models.len() - 1
+            }
+        };
+        let row = &mut base.models[at];
+        row.family = text_of(&runtime["family"]).or(row.family.take());
+        row.display = text_of(&m["name"]).or(row.display.take());
+        // a known model keeps its window: the list says what the ACCOUNT gets (a 1M Opus 4.6 on some plans)
+        row.window = row.window.or(runtime["max_input_tokens"].as_u64());
+        row.default_effort = text_of(&runtime["default_effort"]).or(row.default_effort.take());
+        if runtime["effort_levels"].is_array() {
+            for (capability, has) in [
+                ("effort", !levels.is_empty()),
+                ("max_effort", levels.contains(&"max")),
+                ("xhigh_effort", levels.contains(&"xhigh")),
+            ] {
+                let listed = row.capabilities.iter().position(|c| c == capability);
+                match (has, listed) {
+                    (true, None) => row.capabilities.push(capability.to_string()),
+                    (false, Some(i)) => drop(row.capabilities.remove(i)),
+                    _ => {}
+                }
+            }
+        }
+    }
+    for (alias, to) in config["provider_alias_targets"].as_object().into_iter().flatten() {
+        let Some(target) = text_of(&to["default"]) else {
+            continue;
+        };
+        match base.aliases.iter_mut().find(|a| a.alias == *alias) {
+            Some(a) => a.target = target,
+            None => base.aliases.push(ModelAlias {
+                alias: alias.clone(),
+                target,
+            }),
+        }
+    }
+    (read > 0).then_some(base)
+}
+
+/// The catalog of a binary that holds none: the cached list over the snapshot, or the binary's error.
+fn catalog_from_cached_list(why: String) -> Result<ModelCatalog, String> {
+    let (path, _) = newest_cached_list().ok_or(why)?;
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    snapshot_catalog()
+        .and_then(|base| with_cached_list(base, &text))
+        .ok_or_else(|| format!("{} holds no model list", path.display()))
+}
+
+/// The binary's size and mtime, and the cached list's mtime (B851: Claude Code rewrites it when the
+/// server's list changes, with no new binary).
+type CacheKey = (u64, u64, u64);
+type CacheSlot = Option<(CacheKey, LiveModelCatalog)>;
 
 fn cache() -> &'static std::sync::Mutex<CacheSlot> {
     static CACHE: std::sync::OnceLock<std::sync::Mutex<CacheSlot>> = std::sync::OnceLock::new();
     CACHE.get_or_init(|| std::sync::Mutex::new(None))
 }
 
-/// The installed binary's catalog, re-read only when the binary changed (size or mtime).
+/// The installed Claude Code's catalog, re-read only when its binary or its cached list changed.
 pub(crate) fn live_catalog_blocking() -> LiveModelCatalog {
     let bin = match crate::path::resolve_claude_path() {
         Ok(b) => b,
@@ -332,13 +461,8 @@ pub(crate) fn live_catalog_blocking() -> LiveModelCatalog {
     };
     let key = match std::fs::metadata(&bin) {
         Ok(m) => {
-            let mtime = m
-                .modified()
-                .ok()
-                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
-            (m.len(), mtime)
+            let mtime = m.modified().map_or(0, secs);
+            (m.len(), mtime, newest_cached_list().map_or(0, |(_, at)| at))
         }
         Err(e) => {
             return LiveModelCatalog {
@@ -360,7 +484,12 @@ pub(crate) fn live_catalog_blocking() -> LiveModelCatalog {
             .find(|w| w.chars().next().is_some_and(|c| c.is_ascii_digit()) && w.contains('.'))
             .map(str::to_string)
     });
-    let result = match catalog_from_binary(&bin) {
+    let compiled = cc_version.as_deref().is_some_and(|v| !has_catalog_text(v));
+    let read = match compiled {
+        true => Err(format!("Claude Code {} keeps no model catalog in its binary", cc_version.as_deref().unwrap_or("?"))),
+        false => catalog_from_binary(&bin),
+    };
+    let result = match read.or_else(catalog_from_cached_list) {
         Ok(catalog) => LiveModelCatalog {
             cc_version,
             catalog: Some(catalog),
@@ -472,6 +601,40 @@ mod tests {
         assert_eq!(m.default_effort.as_deref(), Some("low"));
         assert_eq!(got.pricing_tiers[0].input, 7.0);
         assert_eq!(got.aliases[0].target, "claude-nova-1");
+    }
+
+    // B851: from 2.1.339 no catalog is in the binary; a model released after the snapshot was read was
+    // unknown until Mizar's next release (its window, efforts and default effort guessed)
+    #[test]
+    fn b851_claude_codes_cached_list_is_laid_over_the_snapshot() {
+        let list = r#"{"version":2,"catalog":{"surface":"cc","config":{"models":[
+            {"id":"claude-nova-1","name":"Nova 1","runtime":{"max_input_tokens":2000000,"effort_levels":["low","medium","high","max"],"default_effort":"low","family":"nova"}},
+            {"id":"claude-opus-5-5","name":"Opus 5.5","runtime":{"max_input_tokens":1000000,"effort_levels":["low","medium","high"],"default_effort":"high","family":"opus"}},
+            {"id":"claude-haiku-4-5-20251001","name":"Haiku 4.5","runtime":{"max_input_tokens":200000,"family":"haiku"}}],
+            "provider_alias_targets":{"nova":{"default":"claude-nova-1"},"opus":{"default":"claude-opus-6"}}}}}"#;
+        let base = snapshot_catalog().expect("the committed snapshot is a catalog");
+        let c = with_cached_list(base.clone(), list).unwrap();
+        let row = |id: &str| c.models.iter().find(|m| m.id == id).unwrap_or_else(|| panic!("{id}"));
+        let nova = row("claude-nova-1");
+        assert_eq!((nova.window, nova.default_effort.as_deref()), (Some(2_000_000), Some("low")));
+        assert_eq!(nova.capabilities, ["effort", "max_effort"]);
+        assert_eq!(nova.pricing, None);
+        let opus = row("claude-opus-5-5");
+        assert!(opus.pricing.is_some(), "the snapshot's price stays");
+        assert_eq!(opus.default_effort.as_deref(), Some("high"));
+        assert!(!opus.capabilities.iter().any(|x| x == "xhigh_effort" || x == "max_effort"));
+        assert!(opus.capabilities.iter().any(|x| x == "fast_mode"), "what the list does not say stays");
+        assert_eq!(c.models.len(), base.models.len() + 1, "a dated id is its base model's row");
+        let alias = |a: &str| c.aliases.iter().find(|x| x.alias == a).map(|x| x.target.as_str());
+        assert_eq!((alias("nova"), alias("opus"), alias("sonnet")), (Some("claude-nova-1"), Some("claude-opus-6"), Some("claude-sonnet-5-5")));
+        assert_eq!(with_cached_list(base.clone(), "{}"), None);
+        assert_eq!(with_cached_list(base, "not json"), None);
+    }
+
+    #[test]
+    fn b851_only_a_binary_with_its_text_is_searched() {
+        assert!(has_catalog_text("2.1.338") && has_catalog_text("unknown"));
+        assert!(!has_catalog_text("2.1.339") && !has_catalog_text("2.2.0"));
     }
 
     #[test]

@@ -33,6 +33,7 @@
 //   * the caret row is the only thing the card may claim to know about the TUI's own focus, and
 //     every key plan is RELATIVE to it (`pluginSelectPlan`).
 
+import { hintFor, isHintRow, keyHints, offers } from "@/lib/cc-key-hints";
 import { stripQuoteBar } from "@/lib/pty-auq";
 import type { AuqKeyStep } from "@/lib/pty-auq";
 
@@ -48,11 +49,11 @@ export const PLUGIN_TAB_TITLES = [
 ] as const;
 
 /** `Esc to go back` — the footer that makes the screen a MENU rather than prose. */
-const PLUGIN_FOOTER_RE = /Esc to go back/i;
+const isPageFooter = (l: string) => offers(l, { esc: "go back" });
 
 /** B585 (9) (QA C36, Claude Code 2.1.329): while the marketplace loads, the screen is the tab row,
  *  `✶ Loading plugins…` and `←/→ to switch · Esc to close` - no row, no `Esc to go back`. */
-const LOADING_FOOTER_RE = /Esc to close/i;
+const isListFooter = (l: string) => offers(l, { esc: "close" });
 const LOADING_ROW_RE = /^\s*(?:[✀-➿·*]\s*)?(Loading plugins\b.*)$/u;
 
 /** A plugin row: optional caret, then Claude Code's install marker, then the label. */
@@ -66,7 +67,7 @@ const PLAIN_ROW = /^(\s*)([>❯▶]?)\s*(\S.*?)\s*$/;
 
 /** Chrome: the box-drawn search field, rules, "more below", warnings, the footer itself. */
 const CHROME_RE =
-  /^\s*(?:[─-╿]|[↓↑]\s*more|⚠|Type to search|Enter to (?:select|view)|Esc to)/;
+  /^\s*(?:[─-╿]|[↓↑]\s*more|⚠|Type to search)/i;
 
 export interface PluginTuiTab {
   title: string;
@@ -134,17 +135,17 @@ export function parsePluginTui(lines: string[], above?: () => string[]): PluginT
   // B798: a tab taller than the pane (Stats) has its tab row in the scrollback - read with it, only
   // when this screen ends in the 2.1.333+ footer
   const last = clean.filter((l) => l.trim()).pop() ?? "";
-  if (above && /←\/→ to switch · Esc to close$/.test(last.trim()) && !clean.some((l) => isTabRow(l))) {
+  if (above && isHintRow(last, 2) && offers(last, { "←/→": "switch", esc: "close" }) && !clean.some((l) => isTabRow(l))) {
     const back = above().map((l) => stripQuoteBar(l ?? "").replace(/\s+$/, ""));
     const tall = parseModernPluginTui([...back, ...clean]);
     if (tall) return tall;
   }
   const tabRow = clean.findIndex((l) => isTabRow(l));
   if (tabRow < 0) return null;
-  if (!clean.some((l) => PLUGIN_FOOTER_RE.test(l))) {
+  if (!clean.some((l) => isPageFooter(l))) {
     // B585 (9): the loading frame - the card is up at once, in Claude Code's own words.
     const loadingAt = clean.findIndex((l, i) => i > tabRow && LOADING_ROW_RE.test(l));
-    if (loadingAt < 0 || !clean.some((l, i) => i > loadingAt && LOADING_FOOTER_RE.test(l))) return null;
+    if (loadingAt < 0 || !clean.some((l, i) => i > loadingAt && isListFooter(l))) return null;
     return {
       tabs: readTabs(clean[tabRow]!, ""),
       heading: "",
@@ -153,13 +154,13 @@ export function parsePluginTui(lines: string[], above?: () => string[]): PluginT
       loading: LOADING_ROW_RE.exec(clean[loadingAt]!)![1]!.trim(),
     };
   }
-  const footerAt = clean.findIndex((l, i) => i > tabRow && PLUGIN_FOOTER_RE.test(l));
+  const footerAt = clean.findIndex((l, i) => i > tabRow && isPageFooter(l));
   const body = clean.slice(tabRow + 1, footerAt < 0 ? clean.length : footerAt);
 
   const rows: PluginTuiRow[] = [];
   let heading = "";
   for (const line of body) {
-    if (!line.trim() || CHROME_RE.test(line)) continue;
+    if (!line.trim() || CHROME_RE.test(line) || hintFor(line, "enter") !== null || hintFor(line, "esc") !== null) continue;
     const bullet = ROW_BULLET.exec(line);
     if (bullet) {
       rows.push({ index: rows.length + 1, label: bullet[4]!, selected: Boolean(bullet[2]) });
@@ -254,7 +255,7 @@ export function pluginBackPlan(): AuqKeyStep[] {
 // Configure options is an options screen: `❯ Auto charts   ◀ true ▶`, `←/→ to change`, Esc to
 // cancel. Esc on a list closes /plugin; on a page it goes back. `undefined` = not this layout (the
 // pre-2.1.333 reader above takes it); `null` = this layout's tab row with nothing readable yet.
-const MODERN_FOOTER_RE = /Esc to (?:close|go back|cancel|clear)\s*$/;
+const isModernFooter = (l: string) => offers(l, { esc: ["close", "go back", "cancel", "clear"] });
 const MODERN_ROW_RE = /^ {2}([❯ ]) (\[[ ✔x]\]|✔|→|←|\+) (\S.*)$/;
 const MODERN_ACTION_RE = /^ {2}([❯ ]) {1,3}(\S.*)$/;
 const SEARCH_RE = /^\s*│?\s*⌕\s*(.*?)\s*│?\s*$/;
@@ -280,7 +281,7 @@ function parseModernPluginTui(clean: string[]): PluginTuiScreen | null | undefin
   if (tabRow < 0) return undefined;
   let foot = -1;
   for (let i = clean.length - 1; i > tabRow; i--) {
-    if (MODERN_FOOTER_RE.test(clean[i]!)) {
+    if (isModernFooter(clean[i]!)) {
       foot = i;
       break;
     }
@@ -290,7 +291,7 @@ function parseModernPluginTui(clean: string[]): PluginTuiScreen | null | undefin
     // Config, qa-run C56): read only, the tab row's keys - a text view, if no caret and no search box
     const lastRow = clean.reduce((a, l, i) => (l.trim() ? i : a), -1);
     const tail = clean.slice(tabRow + 1).filter((l) => l.trim());
-    if (lastRow >= clean.length - 2 && tail.length >= 4 && !tail.some((l) => /❯|⌕|[↑↓←→].*\bto\b|\bEsc to\b/.test(l))) {
+    if (lastRow >= clean.length - 2 && tail.length >= 4 && !tail.some((l) => /❯|⌕|[↑↓←→].*\bto\b/.test(l) || hintFor(l, "esc") !== null)) {
       return {
         tabs: PLUGIN_TAB_TITLES.filter((t) => clean[tabRow]!.includes(t)).map((title) => ({ title, current: title === "Stats" && tail.some((l) => /^\s*context = /.test(l)) })),
         heading: "",
@@ -305,20 +306,22 @@ function parseModernPluginTui(clean: string[]): PluginTuiScreen | null | undefin
     return undefined; // the loading frame and older shapes: the reader above
   }
   const footer = clean[foot]!.trim();
+  const esc = hintFor(footer, "esc");
+  const favorite = hintFor(footer, "f");
   const keys = {
-    toggle: /Space to toggle/i.test(footer),
-    favorite: /f to unfavorite/i.test(footer) ? ("unfavorite" as const) : /f to favorite/i.test(footer) ? ("favorite" as const) : null,
-    search: /\/ to search/i.test(footer),
-    change: /←\/→ to change/i.test(footer),
-    back: /Esc to go back/i.test(footer) ? "Back" : /Esc to cancel/i.test(footer) ? "Cancel" : /Esc to clear/i.test(footer) ? "Clear" : "Close",
+    toggle: offers(footer, { space: "toggle" }),
+    favorite: favorite === "unfavorite" ? ("unfavorite" as const) : favorite === "favorite" ? ("favorite" as const) : null,
+    search: offers(footer, { "/": "search" }),
+    change: offers(footer, { "←/→": "change" }),
+    back: esc === "go back" ? "Back" : esc === "cancel" ? "Cancel" : esc === "clear" ? "Clear" : "Close",
     // B798 (qa-run C58): typing a search leaves the keys in the search box (`↓ to navigate · Esc to
     // clear`): a row is reached with ↓ first, and Esc clears the search before it closes anything
-    inSearch: /Esc to clear/i.test(footer),
+    inSearch: esc === "clear",
     // any other one-letter key the footer offers for the row under the caret (Marketplaces' `u to
     // update · d to turn off`, measured on 2.1.334 with a marketplace selected), as Claude Code words it
-    extra: [...footer.matchAll(/(?:^|·)\s*([a-z]) to ([a-z][a-z ]*?)\s*(?=·|$)/g)]
-      .filter((m) => m[1] !== "f")
-      .map((m) => ({ key: m[1]!, label: m[2]!.replace(/^./, (c) => c.toUpperCase()) })),
+    extra: keyHints(footer)
+      .filter((h) => /^[a-z]$/.test(h.key) && h.key !== "f")
+      .map((h) => ({ key: h.key, label: h.does.replace(/^./, (c) => c.toUpperCase()) })),
   };
   const body = clean.slice(tabRow + 1, foot);
   let search: string | undefined;

@@ -2,11 +2,12 @@
 // B83: split out of `lib/pty-auq.ts`; import from `@/lib/pty-auq`.
 
 import { QUOTE_BAR_RE, stripQuoteBar, DIVIDER_RE } from "./screen-text";
+import { hintFor, isHintRow, offers } from "@/lib/cc-key-hints";
 import type { PermissionContext, PermissionStack } from "./types";
 
 /** T1853: the footer Claude Code prints under a permission prompt (an AskUserQuestion footer says
  *  "Enter to select"), or the question a permission prompt asks. */
-const PERMISSION_FOOTER_RE = /Esc to cancel.*Tab to amend/i;
+export const isPermissionFooter = (row: string): boolean => offers(row, { tab: "amend", esc: "cancel" });
 
 const PERMISSION_QUESTION_RE = /^Do you want to (?:proceed|make this edit|create|allow)\b/i;
 
@@ -14,7 +15,8 @@ const PERMISSION_QUESTION_RE = /^Do you want to (?:proceed|make this edit|create
  *  cancel` alone, or with Claude Code's other hints after ` · ` (`Esc to cancel · ctrl+x ctrl+k
  *  twice to stop background agents`). Alone it says nothing about the menu above it, so it counts
  *  only for a block that asks a permission question under a permission title (`parseAuqMenu`). */
-export const PERMISSION_BARE_FOOTER_RE = /^\s*Esc to cancel(?:\s+·\s.*)?\s*$/i;
+export const isBarePermissionFooter = (row: string): boolean =>
+  isHintRow(row) && offers(row, { esc: "cancel" }) && hintFor(row, "enter") === null && !isPermissionFooter(row);
 
 /** B250 A1: does the menu's question read as a permission prompt's ("Do you want to proceed?"). */
 export function isPermissionQuestion(header: string): boolean {
@@ -93,7 +95,7 @@ function splitPermissionStack(row: string): { title: string; stack: PermissionSt
 }
 
 export function isPermissionPrompt(lines: string[], anchor: number, header: string): boolean {
-  return PERMISSION_FOOTER_RE.test(lines[anchor] ?? "") || PERMISSION_QUESTION_RE.test(header.trim());
+  return isPermissionFooter(lines[anchor] ?? "") || PERMISSION_QUESTION_RE.test(header.trim());
 }
 
 function indentOf(line: string): number {
@@ -183,7 +185,7 @@ function parseRuledPermission(
     body
       .slice(0, r1)
       .filter((l) => !PERMISSION_TIP_RE.test(l))
-      .map((l) => l.trim())
+      .map((l) => stripQuoteBar(l).trim()) // a web search's words stand behind Claude Code's `│` rail
       .filter(Boolean)
       .join(" ") || null;
   const { about, rest } = aboutBlock(body.slice(r2 + 1));

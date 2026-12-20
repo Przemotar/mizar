@@ -49,7 +49,8 @@
  * between patch releases; the STRINGS do not.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -341,13 +342,94 @@ function extractModelCatalog(bundle) {
   };
 }
 
+/** The committed manifest, or null. */
+function committed() {
+  const name = existsSync(OUT_DIR) ? committedManifests()[0] : undefined;
+  return name ? JSON.parse(readFileSync(join(OUT_DIR, name), "utf8")) : null;
+}
+
+/**
+ * B851: from 2.1.339 the binary is compiled ahead of time: no JavaScript in it, so no array or call to
+ * anchor on, only the names. What can still be known is read from Claude Code itself:
+ *   - efforts and the public flags: `claude --help`;
+ *   - hook events and hidden flags: the last manifest's names that are still in the binary (a removed one
+ *     drops out), plus `--add-hook <Name>` for one the changelog announces, which must be in the binary;
+ *   - models: the list Claude Code caches from its server, laid over the last manifest's rows (the prices
+ *     are nowhere else; a new model has none until Anthropic's price list is copied by hand).
+ * Mirrors `with_cached_list` in src-tauri/src/model_catalog.rs.
+ */
+export function extractCompiled(bundle, help, previous, cachedList, newHooks = []) {
+  if (!previous) return {};
+  const was = (name) => previous.entries[name].value;
+  const helpFlags = [...new Set([...help.matchAll(/(?<![\w-])--[a-z][a-z0-9-]*/g)].map((m) => m[0]))];
+  const still = (names) => names.filter((n) => bundle.includes(n));
+  const levels = /--effort <level>[^(]*\(([a-z, \s]+)\)/.exec(help)?.[1].split(",").map((x) => x.trim());
+  const note = "the last manifest's names still present in the compiled binary";
+  return {
+    effort: levels && { value: levels, source: "claude --help, --effort <level> (...)" },
+    hooks: { value: still([...new Set([...was("hookEvents"), ...newHooks])]), source: note },
+    flags: { value: [...new Set([...helpFlags, ...still(was("cliFlags"))])].sort(), source: `claude --help, and ${note}` },
+    hidden: { value: still(was("hiddenFlagsFloor")).filter((f) => !helpFlags.includes(f)), source: `${note} and absent from --help - a FLOOR` },
+    catalog: {
+      value: overlayCachedList({ models: was("modelCapabilities"), pricingTiers: was("modelPricingTiers"), aliases: was("modelAliases") }, cachedList),
+      source: "the last manifest's rows under Claude Code's cached model list (<config>/cache/model-catalog/*-cc.json)",
+    },
+  };
+}
+
+/** Claude Code's cached model list laid over a catalog; the catalog unchanged with no list. Pure. */
+export function overlayCachedList(base, list) {
+  const config = list?.catalog?.config;
+  if (!config) return base;
+  const models = base.models.map((m) => ({ ...m, capabilities: [...m.capabilities] }));
+  for (const m of config.models) {
+    if (!m.id?.startsWith("claude-")) continue;
+    const id = m.id.replace(/-\d{8}$/, "");
+    let row = models.find((r) => r.id === m.id || r.id === id);
+    if (!row) models.push((row = { id, family: null, display: null, window: null, pricing: null, capabilities: [], defaultEffort: null }));
+    const rt = m.runtime ?? {};
+    row.family = rt.family || row.family;
+    row.display = m.name || row.display;
+    // a known model keeps its window: the list says what the ACCOUNT gets (a 1M Opus 4.6 on some plans)
+    row.window ??= rt.max_input_tokens ?? null;
+    row.defaultEffort = rt.default_effort || row.defaultEffort;
+    if (!rt.effort_levels) continue;
+    for (const [cap, has] of [["effort", rt.effort_levels.length > 0], ["max_effort", rt.effort_levels.includes("max")], ["xhigh_effort", rt.effort_levels.includes("xhigh")]]) {
+      if (has && !row.capabilities.includes(cap)) row.capabilities.push(cap);
+      if (!has) row.capabilities = row.capabilities.filter((c) => c !== cap);
+    }
+  }
+  const aliases = base.aliases.map((a) => ({ ...a }));
+  for (const [alias, to] of Object.entries(config.provider_alias_targets ?? {})) {
+    const a = aliases.find((x) => x.alias === alias);
+    if (a) a.target = to.default ?? a.target;
+    else if (to.default) aliases.push({ alias, target: to.default });
+  }
+  return { ...base, models, aliases };
+}
+
+/** The model list Claude Code cached last on this machine, or null. */
+function newestCachedList() {
+  const dir = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "cache", "model-catalog");
+  if (!existsSync(dir)) return null;
+  const files = readdirSync(dir).filter((n) => n.endsWith("-cc.json")).map((n) => join(dir, n));
+  const newest = files.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
+  return newest ? JSON.parse(readFileSync(newest, "utf8")) : null;
+}
+
 export function extract(bin) {
   const bundle = readBundle(bin);
-  const effort = extractEffortLevels(bundle);
-  const hooks = extractHookEvents(bundle);
-  const flags = extractCliFlags(bundle);
-  const hidden = extractHiddenFlagsFloor(bundle);
-  const catalog = extractModelCatalog(bundle);
+  const compiled = !bundle.includes(CATALOG_ANCHOR);
+  const at = process.argv.indexOf("--add-hook");
+  const { effort, hooks, flags, hidden, catalog } = compiled
+    ? extractCompiled(bundle, execFileSync(bin, ["--help"], { encoding: "utf8", timeout: 20_000 }), committed(), newestCachedList(), at > 0 ? process.argv[at + 1].split(",") : [])
+    : {
+        effort: extractEffortLevels(bundle),
+        hooks: extractHookEvents(bundle),
+        flags: extractCliFlags(bundle),
+        hidden: extractHiddenFlagsFloor(bundle),
+        catalog: extractModelCatalog(bundle),
+      };
   const missing = [];
   if (!effort) missing.push("effortLevels");
   if (!hooks) missing.push("hookEvents");
@@ -386,8 +468,8 @@ export function extract(bin) {
         hiddenFlagsFloor: {
           policy: "pin",
           why: "flags hidden from --help. A FLOOR: only one registration shape is content-anchorable.",
-          source: hidden.source,
-          value: hidden.value,
+          source: hidden?.source ?? null,
+          value: hidden?.value ?? [],
         },
         modelCapabilities: {
           policy: "pin",

@@ -1,0 +1,34 @@
+# surface: changelog-list-2-1-352
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.352
+# captured: 2026-12-20, cc-update (.claude/skills/cc-update/drive.mjs): a live Haiku session at 120x40, classic renderer; the rows from the rule above the prompt
+# anchors: You updated from
+# expect: the versions as choices, the "You updated from" rule not one of them
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Changelog
+
+  ⌕ type to search
+
+    2.1.353          not installed · 14 features · 90 fixes · 33 other changes
+  ❯ Everything new   50 features · 263 fixes · 99 other changes
+    2.1.352          15 features · 73 fixes · 24 other changes
+    2.1.351          bug fixes
+    2.1.350          bug fixes
+    2.1.349          6 features · 58 fixes · 23 other changes
+    2.1.348          10 features · 71 fixes · 23 other changes
+    2.1.347          19 features · 61 fixes · 29 other changes
+    ──── You updated from 2.1.346 ──────────────────────────────────────────────────────────────────────────────────
+    2.1.346          9 features · 58 fixes · 16 other changes
+    2.1.345          16 features · 52 fixes · 37 other changes
+    2.1.341          6 features · 56 fixes · 28 other changes
+    2.1.340          8 features · 44 fixes · 23 other changes
+    2.1.339          15 features · 69 fixes · 39 other changes
+    2.1.337          6 features · 85 fixes · 29 other changes
+    2.1.336          18 features · 111 fixes · 53 other changes
+    2.1.335          16 features · 74 fixes · 35 other changes
+    2.1.334          29 features · 196 fixes · 58 other changes
+    2.1.333          53 features · 158 fixes · 57 other changes
+    ↓ 448 more
+
+  ↑/↓ to navigate · enter to view · esc to close

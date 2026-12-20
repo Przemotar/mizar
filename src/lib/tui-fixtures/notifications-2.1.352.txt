@@ -1,0 +1,13 @@
+# surface: notifications-2-1-352
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.352
+# captured: 2026-12-20, cc-update (.claude/skills/cc-update/drive.mjs): a live Haiku session at 120x40, classic renderer; the rows from the rule above the prompt
+# anchors: No notifications
+# expect: the empty list as text with Close
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Notifications
+
+  No notifications
+
+  s to open settings · esc to close

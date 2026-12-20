@@ -2,12 +2,14 @@
 // B83: split out of `lib/pty-auq.ts`; import from `@/lib/pty-auq`.
 
 import { QUOTE_BAR_RE, isFileExcerpt, stripQuoteBar, DIVIDER_RE } from "./screen-text";
+import { hintFor, isHintRow, keyHints, movesInList, offers } from "@/lib/cc-key-hints";
 import { isCcStatusText, isToolSummaryText } from "@/lib/pty-reply";
 import type { AuqOption, AuqMenu, AuqReviewAnswer } from "./types";
 import { isChatExitOption } from "./driving";
 import {
   DASH_RULE_RE,
-  PERMISSION_BARE_FOOTER_RE,
+  isBarePermissionFooter,
+  isPermissionFooter,
   isPermissionPrompt,
   isPermissionQuestion,
   parsePermissionContext,
@@ -55,11 +57,19 @@ export function unreadableMenuFromScreen(lines: string[]): AuqMenu | null {
 
 // s825: the PERMISSION prompt (CC 2.1.263) ends with `Esc to cancel · Tab to amend`; outside the
 // footer class it read as the last option's description.
-const FOOTER_RE = /Enter to select.*(navigate|cancel)|Esc to cancel.*Tab to amend/i;
+// B851: a list that Esc only closes or leaves (/plugin, /sandbox) is no question.
+function isMenuFooter(row: string): boolean {
+  if (isPermissionFooter(row)) return true;
+  const esc = hintFor(row, "esc");
+  if (offers(row, { enter: "select" }) && (esc === "cancel" || (esc === null && keyHints(row).some((h) => h.does === "navigate")))) return true;
+  // 2.1.339+: the own-text row and a multi-select end in other words: "enter to submit",
+  // "enter to confirm", "space to toggle" (fixtures auq-ms-*-2.1.352)
+  return esc === "cancel" && movesInList(row) && (["submit", "confirm"].includes(hintFor(row, "enter") ?? "") || hintFor(row, "space") === "toggle");
+}
 /** B812 (report 2026-12-02-2029): Claude Code 2.1.332 ends the model-switch confirm with this row. It is
  *  the confirm route's bottom (route 3 stays: the question is promoted above its explanation), never
  *  the last option's description. */
-const CONFIRM_FOOTER_RE = /^\s*Enter to confirm\s*·\s*Esc to cancel\s*$/i;
+const isConfirmFooter = (row: string) => isHintRow(row, 2) && offers(row, { enter: "confirm", esc: "cancel" });
 
 // s825: CC 2.1.263 draws the caret as `❯` (was `>`); both are accepted.
 const OPTION_RE = /^(\s*)([>❯]?)\s*(\d+)\.\s+(.*\S)\s*$/;
@@ -87,7 +97,10 @@ function matchOptionRow(line: string): RegExpMatchArray | null {
 // user's prompt. One ends the upward header walk.
 const HEADER_STOP_RE = /^\s*(?:●\s*)?(?:Thought for|Thinking for)\b|^\s*[❯>]\s/;
 
-const TABBAR_RE = /\[[^\]]*\][^[]*Submit|Submit\s*[→›]/;
+const TABBAR_RE = /\[[^\]]*\][^[]*Submit|Submit\s*[→›]|^\s*Ask\s{2,}\S.*\s{2,}Submit\s*$/;
+/** 2.1.339+: the block opens with `Ask · Fruit`, or with several questions `Ask  Fruit ✔   Toppings   Submit`. */
+const ASK_TOPIC_RE = /^\s*Ask · (\S.*?)\s*$/;
+const ASK_TABS_RE = /^\s*Ask\s{2,}(\S.*?)\s{2,}Submit\s*$/;
 
 /** B585 (24a): a single question's header chip, alone on its row (`☐ Fruit`). */
 const SINGLE_CHIP_RE = /^\s*[☐☑☒✔✓]\s+([^☐☑☒✔✓←→\d][^☐☑☒✔✓←→]{0,40}?)\s*$/;
@@ -145,6 +158,8 @@ const MENU_CHROME_RE = /^\s*(?:Notes: press n to add notes|Chat about this|Submi
  *  (`─────── size-shape-questions ─`); a rule all the same, never an option's description. */
 const NAMED_RULE_RE = /^\s*─{8,} \S.* ─+\s*$/;
 
+/** The multi-select's button row, the caret elsewhere. */
+const BUTTON_ROW_RE = /^\s*(?:Submit|Next)\s*$/;
 const SUBMIT_CARET_RE = /^\s*[❯>]\s+(?:Submit|Next)\s*$/;
 
 /** B257 (owner report 2026-10-20 22:32, his PTY capture on 2.1.304, fixture
@@ -153,10 +168,12 @@ const SUBMIT_CARET_RE = /^\s*[❯>]\s+(?:Submit|Next)\s*$/;
  *  The row is the button, found by the place Claude Code draws it (the caret or a space, four spaces,
  *  the word: an option row is `  N.`, a description sits 9 columns in); the tail goes back onto the
  *  answer above it. */
-const BUTTON_ROW_WRAPPED_RE = /^([❯>]| ) {4}(?:Submit|Next)(\S.*)$/;
+const BUTTON_ROW_WRAPPED_RE = /^(?: {2})?([❯>]| ) {4}(?:Submit|Next)(\S.*)$/;
 
 /** Parse an AUQ menu from raw screen lines. Returns null if the AUQ footer isn't present. */
 function extractTabTitles(line: string): string[] | null {
+  const ask = ASK_TABS_RE.exec(line);
+  if (ask) return ask[1]!.split(/\s{2,}/).map((t) => t.replace(/\s*[✔✓]$/, "").trim());
   const titles = [...line.matchAll(/\[[^\]]*\]\s*([^[\]√]+?)(?=\s*(?:\[|√|→|›|$))/g)]
     .map((m) => m[1].trim())
     .filter((t) => t && !/^submit$/i.test(t));
@@ -183,7 +200,7 @@ const ASSISTANT_MARKER_RE = /^\s*[⏺●]\s+(.*\S)\s*$/;
  *
  *  MEASURED (`src/lib/tui-fixtures/auq-back-to-back.txt`, CC 2.1.273): it was taken for Claude's
  *  message. A result echo is never a message. */
-const RESULT_ECHO_RE = /^(?:User answered\b|.*answered Claude's questions)/i;
+const RESULT_ECHO_RE = /^(?:User answered\b|Declined to answer\b|.*answered Claude's questions)/i;
 
 /** The row Claude Code hangs a tool RESULT on (`⎿  · Which fruit? → Apple`). Never message text. */
 const RESULT_ROW_RE = /^\s*⎿/;
@@ -323,7 +340,7 @@ export function parseReviewAnswers(lines: string[], optionOneIdx: number): { at:
       break;
     }
   }
-  if (at < 0) return { at, answers: [] };
+  if (at < 0) return askReview(lines, optionOneIdx);
   const answers: AuqReviewAnswer[] = [];
   let cur: AuqReviewAnswer | null = null;
   let inAnswer = false;
@@ -349,12 +366,30 @@ export function parseReviewAnswers(lines: string[], optionOneIdx: number): { at:
   return { at, answers: answers.filter((x) => x.answer) };
 }
 
+/** The review step of 2.1.339+: under the tab bar a `Fruit:     Apple` row per question, named by its
+ *  tab, its wrapped rows and note deeper in (`Note: mango`); `at` = the tab bar's row. */
+function askReview(lines: string[], optionOneIdx: number): { at: number; answers: AuqReviewAnswer[] } {
+  let at = -1;
+  for (let i = optionOneIdx - 1; i >= 0 && i >= optionOneIdx - 60 && at < 0; i--) if (ASK_TABS_RE.test(lines[i] ?? "")) at = i;
+  if (at < 0) return { at, answers: [] };
+  const titles = extractTabTitles(lines[at]!) ?? [];
+  const answers: AuqReviewAnswer[] = [];
+  for (const raw of lines.slice(at + 1, optionOneIdx)) {
+    const row = stripQuoteBar(raw ?? "").trim();
+    const title = titles.find((t) => row.startsWith(`${t}:`));
+    const cur = answers[answers.length - 1];
+    if (title && answers.length < titles.length && !answers.some((a) => a.question === title)) answers.push({ question: title, answer: row.slice(title.length + 1).trim() });
+    else if (row && cur) cur.answer += /^Note: /.test(row) ? ` · ${row}` : ` ${row}`;
+  }
+  return answers.length ? { at, answers } : { at: -1, answers: [] };
+}
+
 /** B250 A1: the row of a bare permission footer (`Esc to cancel`, 2.1.303), the last one on screen;
  *  -1 when the screen has a full footer, a Submit screen, or none of it. */
 function barePermissionFooterAt(lines: string[]): number {
-  if (lines.some((l) => FOOTER_RE.test(l ?? ""))) return -1;
+  if (lines.some((l) => isMenuFooter(l ?? ""))) return -1;
   for (let i = lines.length - 1; i >= 0; i--) {
-    if (PERMISSION_BARE_FOOTER_RE.test(lines[i] ?? "")) return i;
+    if (isBarePermissionFooter(lines[i] ?? "")) return i;
   }
   return -1;
 }
@@ -378,7 +413,7 @@ function parseMenuAt(screenLines: string[], opts: { mutedRows?: boolean[] }, bar
   const lines = panel.lines;
   const bareRoute = bareFooter >= 0;
   // Detected by the footer (question menus) OR the multi-question Submit / Review screen (no footer).
-  const hasFooter = bareRoute || lines.some((l) => FOOTER_RE.test(l));
+  const hasFooter = bareRoute || lines.some((l) => isMenuFooter(l));
   const isSubmitScreen = lines.some((l) => /Ready to submit|Submit answers/i.test(l));
   // s691: route 3, the CONFIRM menu: short caret menus WITHOUT the footer ("Switch model?"). Only
   // under a TIGHT gate after the walk: a header ending in "?", 2..5 options numbered from 1, a caret.
@@ -387,7 +422,7 @@ function parseMenuAt(screenLines: string[], opts: { mutedRows?: boolean[] }, bar
   // Anchor at the footer (the CURRENT menu's bottom); without a footer (Submit screen) anchor at end.
   let anchor = bareRoute ? bareFooter : lines.length;
   for (let i = lines.length - 1; i >= 0 && !bareRoute; i--) {
-    if (FOOTER_RE.test(lines[i]) || (confirmScan && CONFIRM_FOOTER_RE.test(lines[i]))) {
+    if (isMenuFooter(lines[i]!) || (confirmScan && isConfirmFooter(lines[i]!))) {
       anchor = i;
       break;
     }
@@ -399,6 +434,7 @@ function parseMenuAt(screenLines: string[], opts: { mutedRows?: boolean[] }, bar
   let pendingDesc = "";
   let optionOneIdx = -1;
   let caretOnSubmit = false;
+  let buttonRow = false;
   let wrappedTail = "";
   for (let i = anchor - 1; i >= 0; i--) {
     const raw = lines[i];
@@ -439,20 +475,27 @@ function parseMenuAt(screenLines: string[], opts: { mutedRows?: boolean[] }, bar
       continue;
     }
     if (DIVIDER_RE.test(raw) || NAMED_RULE_RE.test(raw)) continue;
-    if (MENU_CHROME_RE.test(stripQuoteBar(raw))) continue;
+    if (MENU_CHROME_RE.test(stripQuoteBar(raw))) {
+      if (BUTTON_ROW_RE.test(raw)) buttonRow = true;
+      continue;
+    }
     // B39 (MEASURED on 2.1.287, fixture auq-ms-caret-on-submit): a multi-select's Submit row is a
     // caret stop of its own (`❯    Submit`).
     if (SUBMIT_CARET_RE.test(stripQuoteBar(raw))) {
-      caretOnSubmit = true;
+      caretOnSubmit = buttonRow = true;
       continue;
     }
     const wrapped = BUTTON_ROW_WRAPPED_RE.exec(stripQuoteBar(raw));
     if (wrapped && options.length > 0 && !pendingDesc) {
+      buttonRow = true;
       if (wrapped[1] !== " ") caretOnSubmit = true;
       wrappedTail = wrapped[2]!.trim();
       continue;
     }
     if (raw.trim()) {
+      // B851: the key row under a plan (`ctrl+g to edit in Notepad · <file> · esc to cancel`) and a key
+      // of the terminal's own under an option are no description
+      if (hintFor(raw, "esc") !== null || (isHintRow(raw) && /^(?:ctrl|shift|alt)\+/.test(keyHints(raw)[0]!.key))) continue;
       // A non-option, non-divider line between options = a description. Multi-select indents them
       // only 2 spaces, so no 4+ space rule (s256).
       const descLine = stripQuoteBar(raw).trim();
@@ -530,7 +573,7 @@ function parseMenuAt(screenLines: string[], opts: { mutedRows?: boolean[] }, bar
       continue;
     }
     // checked AFTER the option branch: a caret'd option line starts with the same glyph.
-    if (HEADER_STOP_RE.test(raw)) break;
+    if (HEADER_STOP_RE.test(raw) || ASK_TOPIC_RE.test(raw)) break;
     // The first plain line above the options = the question; further ones = claude's PREAMBLE for
     // this turn (not in the JSONL while paused, s256). L15: the quote bar is chrome.
     const text = stripQuoteBar(raw).trim();
@@ -582,7 +625,8 @@ function parseMenuAt(screenLines: string[], opts: { mutedRows?: boolean[] }, bar
       // Review fix: the rule Claude Code draws above the question block ends the search - a chip
       // above it belongs to something older on the screen.
       if (DIVIDER_RE.test(lines[i] ?? "") && (lines[i] ?? "").trim()) break;
-      const chip = SINGLE_CHIP_RE.exec(stripQuoteBar(lines[i] ?? ""));
+      const row = stripQuoteBar(lines[i] ?? "");
+      const chip = SINGLE_CHIP_RE.exec(row) ?? ASK_TOPIC_RE.exec(row);
       if (chip) {
         topic = chip[1]!.trim();
         break;
@@ -629,7 +673,7 @@ function parseMenuAt(screenLines: string[], opts: { mutedRows?: boolean[] }, bar
     const permission = parsePermissionContext(lines, optionOneIdx, mutedRows);
     // B250 A19: the card offers "Tab to amend" only where Claude Code's footer does (2.1.303's
     // Bash prompt has none).
-    if (lines.slice(optionOneIdx).some((l) => /\bTab to amend\b/i.test(l ?? ""))) permission.amend = true;
+    if (lines.slice(optionOneIdx).some((l) => hintFor(l ?? "", "tab") === "amend")) permission.amend = true;
     // B261 (f): a tall file prompt's title is off screen; its question and excerpt rule name it.
     if (!permission.tool) {
       permission.tool = toolFromFileQuestion(lines, optionOneIdx, header);
@@ -682,6 +726,9 @@ function parseMenuAt(screenLines: string[], opts: { mutedRows?: boolean[] }, bar
     preamble,
     pendingText,
     multiSelect,
+    // with no chat row under it (2.1.339+) the button is the one way out of a multi-select: the driver
+    // goes to it from the last option
+    ...(multiSelect && buttonRow && !options.some((o) => isChatExitOption(o.label)) ? { buttonRow: true } : {}),
     ...(review.answers.length ? { review: review.answers } : {}),
   };
 }
@@ -703,7 +750,7 @@ export function parseAuqMenuWithScrollback(viewport: string[], above: string[]):
     return full?.source === "permission" && full.permission?.tool ? full : direct;
   }
   if (direct || above.length === 0) return direct;
-  if (!viewport.some((l) => FOOTER_RE.test(l) || PERMISSION_BARE_FOOTER_RE.test(l))) return null;
+  if (!viewport.some((l) => isMenuFooter(l) || isBarePermissionFooter(l))) return null;
   return parseAuqMenu([...above, ...viewport]);
 }
 

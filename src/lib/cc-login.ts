@@ -42,6 +42,7 @@
 //   claude-staging.fedstart.com, beacon.claude-ai.staging.ant.dev), each with /oauth/authorize.
 //   A Cloud gateway's sign-in names the company's own host: the card says so and leaves it to the terminal.
 
+import { isHintRow, offers } from "@/lib/cc-key-hints";
 import type { AuqMenu, AuqOption } from "@/lib/pty-auq/types";
 
 /** One transcript record: did Claude Code refuse a request because the login ended? */
@@ -110,7 +111,7 @@ const BROWSER_RE = /Browser didn't open\? Use the URL below to sign in/i;
 
 const ERROR_RE = /^\s*✘\s+(.+?)\s*$/;
 const FINISHING_RE = /^\s*Finishing sign-in…?\s*$/;
-const FOOTER_RE = /^\s*Esc to cancel\s*$/;
+const isFooter = (l: string) => isHintRow(l) && offers(l, { esc: "cancel" });
 
 function submenu(block: string[], footer: number): AuqMenu | null {
   if (footer < 0) return null;
@@ -152,7 +153,7 @@ export function parseLoginScreen(lines: string[]): AuqMenu | null {
   // The newest Login title above Claude Code's footer is the open screen.
   let footer = -1;
   for (let i = lines.length - 1; i >= 0; i--) {
-    if (FOOTER_RE.test(lines[i] ?? "")) {
+    if (isFooter(lines[i] ?? "")) {
       footer = i;
       break;
     }

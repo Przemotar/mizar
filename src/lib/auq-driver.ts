@@ -73,6 +73,13 @@ function isReviewScreen(m: AuqMenu): boolean {
   return m.options.some((o) => /^submit answers\b/i.test(o.label));
 }
 
+/** The caret stop of a multi-select's Next / Submit row: right above the chat row, or under the last
+ *  option where Claude Code draws no chat row (2.1.339+); -1 = not on screen. */
+function buttonStop(m: AuqMenu): number {
+  const chat = m.options.findIndex((o) => isChatExitOption(o.label));
+  return chat > 0 ? chat : m.buttonRow ? m.options.length : -1;
+}
+
 async function waitFor(
   deps: AuqDriverDeps,
   opts: Required<AuqDriverOptions>,
@@ -112,11 +119,13 @@ export async function driveAuqAction(
     // where it is - Confirm dimmed and came back, nothing moved. The button row Claude Code draws
     // under the options (`Next`, or `Submit` on the last question; B39: a caret stop right above
     // "Chat about this") leaves the question from any row: the caret goes there, proven, then Enter.
-    const chatIdx = start.options.findIndex((o) => isChatExitOption(o.label));
-    if (chatIdx > 0) {
+    // 2.1.339+ draws no chat row: the button sits under the last option (a one-question form has no
+    // tab for `->` to go to).
+    const button = buttonStop(start);
+    if (button > 0) {
       const listed = start.options.findIndex((o) => o.selected);
-      const caretStop = listed < 0 ? chatIdx : listed >= chatIdx ? listed + 1 : listed;
-      const delta = chatIdx - caretStop;
+      const caretStop = listed < 0 ? button : listed >= button ? listed + 1 : listed;
+      const delta = button - caretStop;
       if (delta !== 0) {
         await deps.send((delta > 0 ? DOWN : UP).repeat(Math.abs(delta)));
         const onButton = await waitFor(deps, opts, (m) => sameQuestion(m) && !m.options.some((o) => o.selected));
@@ -128,7 +137,12 @@ export async function driveAuqAction(
     } else {
       await deps.send(NEXT_TAB);
     }
-    const next = await waitFor(deps, opts, moved);
+    let next = await waitFor(deps, { ...opts, timeoutMs: Math.min(opts.timeoutMs, 1500) }, moved);
+    // B851 (MEASURED twice on 2.1.352): a one-question multi-select swallows the first Enter on its
+    // Submit row. Pressed once more only while the caret still stands there; one that was only slow
+    // lands on "Submit answers", which is pressed next anyway, or on an empty prompt.
+    if (!next.hit && button > 0 && next.menu && !next.menu.options.some((o) => o.selected)) await deps.send(ENTER);
+    if (!next.hit) next = await waitFor(deps, opts, moved);
     if (!next.hit) return fail("Claude Code did not leave this question after Confirm. Check the terminal.");
     if (!next.menu) return { ok: true, outcome: "closed" };
     if (!isReviewScreen(next.menu)) return { ok: true, outcome: "advanced" };
@@ -157,10 +171,10 @@ export async function driveAuqAction(
   // between "Type something" and "Chat about this", is a caret stop the option list does not
   // count - a move across it takes one more key, or it ends on Submit. Positions here count it:
   // rows from the Chat row down sit one stop lower than their index.
-  const chatIdx = start.multiSelect ? start.options.findIndex((o) => isChatExitOption(o.label)) : -1;
-  const stop = (i: number) => (chatIdx > 0 && i >= chatIdx ? i + 1 : i);
+  const button = start.multiSelect ? buttonStop(start) : -1;
+  const stop = (i: number) => (button > 0 && i >= button ? i + 1 : i);
   const listed = start.options.findIndex((o) => o.selected);
-  const caretStop = listed >= 0 ? stop(listed) : chatIdx > 0 ? chatIdx : -1; // -1 = no caret at all
+  const caretStop = listed >= 0 ? stop(listed) : button > 0 ? button : -1; // -1 = no caret at all
   if (caretStop < 0) return fail("The terminal shows no cursor on this question, so no key was sent.");
 
   // 1. the caret to the clicked row, and PROOF it is there before anything is chosen

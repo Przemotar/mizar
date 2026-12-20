@@ -1,0 +1,18 @@
+# surface: trust-dialog-2-1-353
+# parser: parseTrustDialog (src/lib/pty-auq.ts)
+# cc-version: 2.1.353
+# captured: 2026-12-20, cc-update: a start at 120x40 in a throwaway CLAUDE_CONFIG_DIR with a made-up API key, the folder never opened before
+# anchors: Trust this folder?
+# expect: the folder's path, the one warning with its link, No on the caret
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Trust this folder?
+
+ C:\work\demo
+
+ Files here can run code without asking. Learn more: https://code.claude.com/docs/en/permissions
+
+ ❯ No, exit
+   Yes, I trust this folder
+
+ enter to confirm · esc to cancel
