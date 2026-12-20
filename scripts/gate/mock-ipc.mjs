@@ -156,6 +156,8 @@ export const MOCK = `
     account_sign_in_cancel: () => true,
     // B158: a session's artifacts (the Rust filter's shape) and the local-page preview permission.
     session_artifacts: () => window.__mockArtifacts ?? { records: [], plan: null, plan_at: null },
+    // B872: the folder's other sessions: [{ session_id, records }]
+    earlier_artifacts: () => window.__mockEarlierArtifacts ?? [],
     // B430: the Changes view. A state sets __mockChanges = { session: {...}, turn: {...} } (the Rust
     // answer's shape) and __mockChangeFiles = { "<scope>:<path>": <session_change_file's answer, with hunks> }.
     // B479: with agentId, one subagent's own changes: __mockSubagentChanges = { "<agent id>": <answer> }

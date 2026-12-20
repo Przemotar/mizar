@@ -8,6 +8,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **Claude Code's questions and permissions are read again on its newest versions.** Claude Code 2.1.337 to 2.1.352 reworded the rows under its dialogs and redrew its questions. A permission prompt had lost its tool and command in Mizar, and several-choice questions, the answers' review, Rewind and the feedback and sign-in screens could stay unread. All of them are cards again, and the next change of wording is handled in one place.
 
+- **Artifacts shows every page, and the project's earlier ones.** Pages Claude publishes with its newer artifact tools were missing from a pane's Artifacts panel. They are listed now, and below them the artifacts of the project's earlier sessions, so a new session can open them too.
+
 - **No pause once a minute.** Mizar went through the whole day's usage history once for every old session file, every minute; with a few hundred sessions that stopped the window for a fifth of a second or more each time.
 
 - **A message held for after the turn stays held.** Reopening its pane (Take back, a restart with other settings) no longer sends it into the turn that is running.

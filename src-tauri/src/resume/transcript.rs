@@ -58,8 +58,28 @@ pub(crate) fn transcript_path(working_dir: &str, uuid: &str) -> Result<std::path
     // `uuid` is joined into the transcript path — reject traversal so a crafted value can't
     // read a `.jsonl` outside the projects dir (the resume list supplies real session ids).
     crate::path::reject_unsafe_component(uuid, "session uuid")?;
+    transcript_path_in(&projects_root()?, working_dir, uuid)
+}
+
+/// Where Claude Code keeps every project's transcripts.
+fn projects_root() -> Result<std::path::PathBuf, String> {
     let home = dirs::home_dir().ok_or_else(|| "no home dir".to_string())?;
-    transcript_path_in(&home.join(".claude").join("projects"), working_dir, uuid)
+    Ok(home.join(".claude").join("projects"))
+}
+
+/// The name of the folder Claude Code keeps a working dir's transcripts in, and that dir's real path.
+fn project_slug_in(projects_root: &std::path::Path, working_dir: &str) -> (String, String) {
+    // B328: the real path, as Claude Code files it (a symlinked working dir has another slug).
+    let abs_path = crate::path::claude_cwd_in(projects_root, &resolve_working_dir(working_dir));
+    let abs_str = abs_path.to_string_lossy().to_string();
+    (sanitize_claude_project_dir(&abs_str), abs_str)
+}
+
+/// B872: the folder that holds every transcript of a working dir (it may not exist yet).
+pub(crate) fn project_transcripts_dir(working_dir: &str) -> Result<std::path::PathBuf, String> {
+    let root = projects_root()?;
+    let (slug, _) = project_slug_in(&root, working_dir);
+    Ok(root.join(slug))
 }
 
 /// The IO seam of [`transcript_path`]: tests point it at a fixture projects root.
@@ -68,10 +88,7 @@ pub(crate) fn transcript_path_in(
     working_dir: &str,
     uuid: &str,
 ) -> Result<std::path::PathBuf, String> {
-    // B328: the real path, as Claude Code files it (a symlinked working dir has another slug).
-    let abs_path = crate::path::claude_cwd_in(projects_root, &resolve_working_dir(working_dir));
-    let abs_str = abs_path.to_string_lossy().to_string();
-    let sanitized = sanitize_claude_project_dir(&abs_str);
+    let (sanitized, abs_str) = project_slug_in(projects_root, working_dir);
     crate::path::locate_transcript(projects_root, &sanitized, uuid).ok_or_else(|| {
         format!(
             "{TRANSCRIPT_NOT_FOUND} no transcript for {uuid} under {} (working_dir={working_dir:?} → {abs_str:?})",

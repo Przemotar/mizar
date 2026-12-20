@@ -3,12 +3,14 @@
 //  - Artifacts: a header switcher (Created or edited / Referenced, newest first) with Open on
 //    claude.ai, Open in browser, Refresh and Copy link; the preview is the LOCAL page the session
 //    wrote, in a sandboxed iframe (claude.ai cannot be framed); ⤢ fills the grid area, Esc returns.
+//    B872: below them the artifacts of the project's earlier sessions; a session with none of its own
+//    shows that list in place of the preview until one is picked.
 //  - Files: a file or image link from the conversation previews here, not over the whole window.
 //  - Plan: the newest plan the session presented.
 // Where it stands (right / below / its own column) is the pane ⋯ menu's choice, remembered per
 // session. Nothing opens by itself when an artifact is published - the count in the menu grows.
 
-import { memo, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { Check, ChevronDown, Copy, ExternalLink, Maximize2, Minimize2, RefreshCw, SquareArrowOutUpRight, X } from "lucide-react";
@@ -32,13 +34,13 @@ const FileDrawer = lazy(() => import("@/components/files/FileDrawer").then((m) =
 /** The local page's address for the sandboxed iframe. The backend admits it only when this
  *  session's transcript names it as an Artifact file and its canonical path is an .html page; the
  *  frame then loads it from the app's own `lcpreview` scheme by an opaque token. */
-function usePreviewSrc(path: string | null, workingDir: string | null, sessionId: string | null, nonce: number) {
+function usePreviewSrc(path: string | null, workingDir: string | null, sessionId: string | null, sourceSession: string | null, nonce: number) {
   const [state, setState] = useState<{ src: string | null; abs: string | null; error: string | null }>({ src: null, abs: null, error: null });
   useEffect(() => {
     let alive = true;
     setState({ src: null, abs: null, error: null });
     if (!path || !workingDir || !sessionId) return;
-    invoke<{ token: string; path: string }>("allow_artifact_preview", { path, workingDir, sessionId })
+    invoke<{ token: string; path: string }>("allow_artifact_preview", { path, workingDir, sessionId, sourceSession })
       .then((grant) => {
         if (!alive) return;
         const src = convertFileSrc(grant.token, "lcpreview");
@@ -48,7 +50,7 @@ function usePreviewSrc(path: string | null, workingDir: string | null, sessionId
     return () => {
       alive = false;
     };
-  }, [path, workingDir, sessionId, nonce]);
+  }, [path, workingDir, sessionId, sourceSession, nonce]);
   return state;
 }
 
@@ -60,6 +62,12 @@ function ArtifactsPanelImpl({ tab }: { tab: Tab }) {
   const data = useArtifactsStore((s) => (sid ? s.bySession[sid] : undefined));
   const entries = data?.entries ?? NO_ENTRIES;
   const store = useArtifactsStore.getState;
+
+  // B872: the project's earlier sessions, each time the list is opened (read once, then cached)
+  const listOpen = panel.open && panel.tab === "artifacts";
+  useEffect(() => {
+    if (listOpen && sid && wd) void useArtifactsStore.getState().loadEarlier(sid, wd);
+  }, [listOpen, sid, wd]);
 
   // Review finding 6: the admitted pages are dropped when the panel closes or the session ends.
   useEffect(() => {
@@ -150,7 +158,11 @@ function ArtifactsPanelImpl({ tab }: { tab: Tab }) {
           selectedUrl={panel.selectedUrl}
           workingDir={wd}
           sessionId={sid}
-          onRefresh={() => sid && wd && void store().load(sid, wd)}
+          onRefresh={() => {
+            if (!sid || !wd) return;
+            void store().load(sid, wd);
+            void store().loadEarlier(sid, wd);
+          }}
         />
       )}
       {panel.tab === "files" && <FilesView tab={tab} />}
@@ -178,8 +190,14 @@ function ArtifactView({
   const [menuOpen, setMenuOpen] = useState(false);
   const [nonce, setNonce] = useState(0);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const current = entries.find((e) => e.url === selectedUrl) ?? entries[0] ?? null;
-  const preview = usePreviewSrc(current?.localPath ?? null, workingDir, sessionId, nonce);
+  const earlierState = useArtifactsStore((s) => (sessionId ? s.earlierBySession[sessionId] : undefined));
+  const earlier = useMemo(() => {
+    const own = new Set(entries.map((e) => e.url));
+    return (earlierState?.entries ?? NO_ENTRIES).filter((e) => !own.has(e.url));
+  }, [entries, earlierState]);
+  const chosen = entries.find((e) => e.url === selectedUrl) ?? earlier.find((e) => e.url === selectedUrl);
+  const current = chosen ?? entries[0] ?? null;
+  const preview = usePreviewSrc(current?.localPath ?? null, workingDir, sessionId, current?.fromSession ?? null, nonce);
   const groups = groupArtifacts(entries);
   const now = useSlowNow(); // B406 review: its own clock now that the pane is memoized
 
@@ -203,20 +221,12 @@ function ArtifactView({
     };
   }, [menuOpen]);
 
-  if (!current) {
-    return (
-      <div className="lc-art-empty" data-testid="art-empty">
-        No artifacts yet. When this session publishes or reads one, it is listed here - nothing opens by itself.
-      </div>
-    );
-  }
-
   const row = (e: ArtifactEntry) => (
     <button
       key={e.url}
       type="button"
-      role="menuitemradio"
-      aria-checked={e.url === current.url}
+      role={current ? "menuitemradio" : undefined}
+      aria-checked={current ? e.url === current.url : undefined}
       className="lc-art-menu-row"
       data-testid="art-switch-row"
       onClick={() => {
@@ -227,9 +237,36 @@ function ArtifactView({
     >
       <span className="lc-art-glyph" aria-hidden>{e.group === "created" ? "▣" : "◇"}</span>
       <span className="lc-art-menu-title">{e.title}</span>
-      {e.url === current.url && <Check size={13} aria-hidden className="lc-art-check" />}
+      {e.fromSession && <span className="lc-art-meta">{artifactAge(e.at, now)}</span>}
+      {e.url === current?.url && <Check size={13} aria-hidden className="lc-art-check" />}
     </button>
   );
+
+  const earlierNote = earlierState?.error
+    ? `The earlier sessions could not be read: ${earlierState.error}`
+    : !earlierState || (earlierState.loading && earlier.length === 0)
+      ? "Looking through this project's earlier sessions…"
+      : null;
+  const earlierGroup = earlier.length > 0 && (
+    <>
+      <div className="lc-art-menu-group">Earlier sessions · {earlier.length}</div>
+      {earlier.map(row)}
+    </>
+  );
+
+  if (!current) {
+    return (
+      <div className="lc-art-body" data-testid="art-empty">
+        <div className="lc-art-empty" role="status">
+          {earlierNote ??
+            (earlier.length > 0
+              ? "None in this session yet. These are from this project's earlier sessions."
+              : "No artifacts yet. When a session of this project publishes or reads one, it is listed here - nothing opens by itself.")}
+        </div>
+        <div style={{ padding: "0 8px 8px" }}>{earlierGroup}</div>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -245,6 +282,8 @@ function ArtifactView({
             {groups.created.map(row)}
             {groups.referenced.length > 0 && <div className="lc-art-menu-group">Referenced · {groups.referenced.length}</div>}
             {groups.referenced.map(row)}
+            {earlierGroup}
+            {earlierNote && <div className="lc-art-empty" role="status">{earlierNote}</div>}
             <div className="lc-art-menu-sep" />
             <button type="button" role="menuitem" className="lc-art-menu-row" data-testid="art-open-claude" onClick={() => { setMenuOpen(false); void openUrl(current.url).catch(() => {}); }}>
               <ExternalLink size={13} aria-hidden /> Open on claude.ai
@@ -304,7 +343,7 @@ function ArtifactView({
           )
         ) : (
           <div className="lc-art-empty" data-testid="art-preview-note">
-            No local copy of this page in this session (it was {current.group === "created" ? "made from an Artifact type" : "only read"}). Open it on claude.ai.
+            No local copy of this page (it was {current.group === "created" ? "published without a page on disk" : "only read"}). Open it on claude.ai.
           </div>
         )}
       </div>

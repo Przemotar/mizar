@@ -66,8 +66,8 @@ describe("B72: the pane menu", { timeout: 20000 }, () => {
       "Files",
       "Context",
       "Repository",
-      // B158: the session's artifacts ("none yet" while there are none).
-      "Artifacts none yet",
+      // B158: the session's artifacts ("none in this session" while there are none).
+      "Artifacts none in this session",
       "View settings…",
       // B128: Expand all left the header for this menu.
       "Expand all",

@@ -673,6 +673,7 @@ pub fn run() {
             resume::read_watch_transcript,
             resume::read_resume_state,
             session_artifacts::session_artifacts,
+            session_artifacts::earlier_artifacts,
             session_changes::session_changes,
             session_changes::session_change_file,
             crash_note::take_crash_note,

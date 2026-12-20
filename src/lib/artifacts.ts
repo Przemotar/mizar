@@ -35,6 +35,14 @@ export interface ArtifactEntry {
   at: number;
   /** How many times this session published it. */
   publishes: number;
+  /** B872: the earlier session it comes from; unset = the pane's own. */
+  fromSession?: string;
+}
+
+/** B872: one other session of the same folder, as the Rust side lists them. */
+export interface EarlierSessionPayload {
+  session_id: string;
+  records: ArtifactRecord[];
 }
 
 const URL_RE = /https:\/\/claude\.ai\/(?:code\/)?artifact\/[A-Za-z0-9_-]+/;
@@ -91,6 +99,30 @@ export function parseArtifacts(records: ArtifactRecord[]): ArtifactEntry[] {
     }
   }
   return [...byUrl.values()].sort((a, b) => b.at - a.at);
+}
+
+/** B872: the folder's other sessions as one list, newest first: an artifact touched by several stands
+ *  once, under its newest title; "created" in any of them wins. The local page is the newest one a
+ *  session names, and `fromSession` is that session: the preview is admitted by its transcript. */
+export function parseEarlier(sessions: EarlierSessionPayload[]): ArtifactEntry[] {
+  const all = sessions
+    .flatMap((s) => parseArtifacts(s.records).map((e) => ({ ...e, fromSession: s.session_id })))
+    .sort((a, b) => b.at - a.at);
+  const byUrl = new Map<string, ArtifactEntry>();
+  for (const e of all) {
+    const newest = byUrl.get(e.url);
+    if (!newest) {
+      byUrl.set(e.url, e);
+      continue;
+    }
+    newest.publishes += e.publishes;
+    if (e.group === "created") newest.group = "created";
+    if (!newest.localPath && e.localPath) {
+      newest.localPath = e.localPath;
+      newest.fromSession = e.fromSession;
+    }
+  }
+  return [...byUrl.values()];
 }
 
 export function groupArtifacts(entries: ArtifactEntry[]): { created: ArtifactEntry[]; referenced: ArtifactEntry[] } {

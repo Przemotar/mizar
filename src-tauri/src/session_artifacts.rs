@@ -18,12 +18,16 @@
 //!    so the set never only grows (finding 6). The asset protocol, whose scope cannot shrink, is not
 //!    used.
 //!
+//! B872: the same for the MCP server's tools (`mcp__claude-artifacts__*`), and for the folder's other
+//! sessions (`earlier_artifacts`), read only when the panel is opened.
+//!
 //! The transcript read is cached by file size and mtime, read lossily (a half-written UTF-8 tail
 //! does not fail it), and a result line is parsed only when it names a known Artifact call (finding 5).
 
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::SystemTime;
@@ -115,75 +119,179 @@ fn result_text(content: &Value) -> Option<String> {
     Some(s[..end].to_string())
 }
 
-/// Filter a transcript's lines to the Artifact calls and their answers, plus the newest plan.
-pub fn filter_transcript<'a>(lines: impl Iterator<Item = &'a str>) -> SessionArtifacts {
-    let mut out = SessionArtifacts::default();
-    let mut ids: HashSet<String> = HashSet::new();
-    for line in lines {
+/// B872: the artifact tools Claude Code also gets from an MCP server (`mcp__claude-artifacts__*`).
+const MCP_PREFIX: &str = "mcp__claude-artifacts__";
+
+/// What an MCP tool's call does to an artifact: "publish", "read", or None (not listed: comments,
+/// the page's database, guides, lists). The built-in tool names its action in its input.
+fn mcp_action(tool: &str) -> Option<&'static str> {
+    match tool.strip_prefix(MCP_PREFIX)? {
+        "publish_files" | "publish_version" | "edit_version" | "create_from_type" => Some("publish"),
+        "get_artifact" | "read_artifact" | "read_shared_artifact" => Some("read"),
+        _ => None,
+    }
+}
+
+/// B872: an MCP call's input in the built-in tool's shape: the action, the title, and the local
+/// page among the files it sends (`files[].as == "index.html"`).
+fn mcp_input(action: &str, input: &Value) -> Value {
+    let mut out = serde_json::Map::new();
+    out.insert("action".into(), action.into());
+    if let Some(t) = input.get("title").filter(|t| t.is_string()) {
+        out.insert("title".into(), t.clone());
+    }
+    // a read may name the page by its link
+    if let Some(s) = input
+        .get("slug")
+        .and_then(|s| s.as_str())
+        .filter(|s| s.starts_with("https://"))
+    {
+        out.insert("url".into(), s.into());
+    }
+    let page = input.get("files").and_then(|f| f.as_array()).and_then(|files| {
+        files
+            .iter()
+            .find(|f| f.get("as").and_then(|a| a.as_str()) == Some("index.html"))
+            .and_then(|f| f.get("path"))
+    });
+    if let Some(p) = page.filter(|p| p.is_string()) {
+        out.insert("file_path".into(), p.clone());
+    }
+    Value::Object(out)
+}
+
+/// B872: an MCP answer opens with a JSON object; only its own fields are used. The text after it can
+/// be another page's whole document, whose links are not this artifact's.
+fn mcp_result(content: &Value) -> Option<Value> {
+    let first = match content {
+        Value::String(s) => s.as_str(),
+        Value::Array(parts) => parts
+            .iter()
+            .find_map(|p| p.get("text").and_then(|t| t.as_str()))?,
+        _ => return None,
+    };
+    let head = serde_json::Deserializer::from_str(first)
+        .into_iter::<Value>()
+        .next()?
+        .ok()?;
+    head.is_object()
+        .then(|| pick(&head, &["url", "title", "version"]))
+}
+
+/// The filter's state while a transcript goes past line by line.
+#[derive(Default)]
+struct Filter {
+    out: SessionArtifacts,
+    /// The calls whose answer has not come yet; true = an MCP tool's.
+    waiting: HashMap<String, bool>,
+}
+
+impl Filter {
+    fn line(&mut self, line: &str) {
+        // Cheap pre-filters, so most lines are never parsed: a call names the tool; an answer is
+        // parsed only when it carries an id of a call that still waits for one.
+        let is_call =
+            line.contains("\"Artifact\"") || line.contains("ExitPlanMode") || line.contains(MCP_PREFIX);
+        let is_answer = !self.waiting.is_empty()
+            && line.contains("tool_result")
+            && self.waiting.keys().any(|id| line.contains(id.as_str()));
+        if !is_call && !is_answer {
+            return;
+        }
         // B208: a 2.1.300 request blob copies the call and its answer without a time.
         if crate::transcript_records::is_api_request_line(line) {
-            continue;
-        }
-        // Cheap pre-filters, so most lines are never parsed: a call names the tool; an answer is
-        // parsed only when it carries an id of a call already seen.
-        let is_call = line.contains("\"Artifact\"") || line.contains("ExitPlanMode");
-        let is_answer = !ids.is_empty()
-            && line.contains("tool_result")
-            && ids.iter().any(|id| line.contains(id.as_str()));
-        if !is_call && !is_answer {
-            continue;
+            return;
         }
         let Ok(rec) = serde_json::from_str::<Value>(line) else {
-            continue;
+            return;
         };
         let ts = rec.get("timestamp").and_then(|t| t.as_str()).map(str::to_string);
         let Some(content) = rec.pointer("/message/content").and_then(|c| c.as_array()) else {
-            continue;
+            return;
         };
         for block in content {
-            let ty = block.get("type").and_then(|t| t.as_str()).unwrap_or("");
-            if ty == "tool_use" {
-                let name = block.get("name").and_then(|n| n.as_str()).unwrap_or("");
-                let id = block.get("id").and_then(|n| n.as_str()).unwrap_or("").to_string();
-                if name == "Artifact" && !id.is_empty() {
-                    ids.insert(id.clone());
-                    out.records.push(ArtifactRecord {
-                        kind: "use".into(),
-                        tool_use_id: id,
-                        timestamp: ts.clone(),
-                        input: Some(pick(block.get("input").unwrap_or(&Value::Null), INPUT_KEYS)),
-                        result: None,
-                        text: None,
-                        is_error: false,
-                    });
-                } else if name == "ExitPlanMode" {
-                    if let Some(plan) = block.pointer("/input/plan").and_then(|p| p.as_str()) {
-                        out.plan = Some(plan.to_string());
-                        out.plan_at = ts.clone();
-                    }
-                }
-            } else if ty == "tool_result" {
-                let id = block.get("tool_use_id").and_then(|n| n.as_str()).unwrap_or("");
-                if !ids.contains(id) {
-                    continue;
-                }
-                let structured = rec
-                    .get("toolUseResult")
-                    .filter(|v| v.is_object())
-                    .map(|v| pick(v, RESULT_KEYS));
-                out.records.push(ArtifactRecord {
-                    kind: "result".into(),
-                    tool_use_id: id.to_string(),
-                    timestamp: ts.clone(),
-                    input: None,
-                    result: structured,
-                    text: block.get("content").and_then(result_text),
-                    is_error: block.get("is_error").and_then(|e| e.as_bool()).unwrap_or(false),
-                });
+            match block.get("type").and_then(|t| t.as_str()) {
+                Some("tool_use") => self.call(block, &ts),
+                Some("tool_result") => self.answer(block, rec.get("toolUseResult"), &ts),
+                _ => {}
             }
         }
     }
-    out
+
+    fn call(&mut self, block: &Value, ts: &Option<String>) {
+        let name = block.get("name").and_then(|n| n.as_str()).unwrap_or("");
+        let id = block.get("id").and_then(|n| n.as_str()).unwrap_or("");
+        let input = block.get("input").unwrap_or(&Value::Null);
+        if name == "ExitPlanMode" {
+            if let Some(plan) = input.get("plan").and_then(|p| p.as_str()) {
+                self.out.plan = Some(plan.to_string());
+                self.out.plan_at = ts.clone();
+            }
+            return;
+        }
+        let mcp = mcp_action(name);
+        if id.is_empty() || (name != "Artifact" && mcp.is_none()) {
+            return;
+        }
+        self.waiting.insert(id.to_string(), mcp.is_some());
+        self.out.records.push(ArtifactRecord {
+            kind: "use".into(),
+            tool_use_id: id.to_string(),
+            timestamp: ts.clone(),
+            input: Some(match mcp {
+                Some(action) => mcp_input(action, input),
+                None => pick(input, INPUT_KEYS),
+            }),
+            result: None,
+            text: None,
+            is_error: false,
+        });
+    }
+
+    fn answer(&mut self, block: &Value, structured: Option<&Value>, ts: &Option<String>) {
+        let id = block.get("tool_use_id").and_then(|n| n.as_str()).unwrap_or("");
+        let Some(mcp) = self.waiting.remove(id) else {
+            return;
+        };
+        let content = block.get("content");
+        let (result, text) = if mcp {
+            (content.and_then(mcp_result), None)
+        } else {
+            (
+                structured.filter(|v| v.is_object()).map(|v| pick(v, RESULT_KEYS)),
+                content.and_then(result_text),
+            )
+        };
+        self.out.records.push(ArtifactRecord {
+            kind: "result".into(),
+            tool_use_id: id.to_string(),
+            timestamp: ts.clone(),
+            input: None,
+            result,
+            text,
+            is_error: block.get("is_error").and_then(|e| e.as_bool()).unwrap_or(false),
+        });
+    }
+}
+
+/// Filter a transcript's lines to the Artifact calls and their answers, plus the newest plan.
+#[cfg(test)]
+pub fn filter_transcript<'a>(lines: impl Iterator<Item = &'a str>) -> SessionArtifacts {
+    let mut f = Filter::default();
+    lines.for_each(|l| f.line(l));
+    f.out
+}
+
+/// The same over a file, one line in memory at a time (a transcript can be 100 MB and more).
+fn filter_file(path: &Path) -> std::io::Result<SessionArtifacts> {
+    let mut reader = BufReader::with_capacity(1 << 20, std::fs::File::open(path)?);
+    let mut f = Filter::default();
+    let mut buf = Vec::new();
+    while reader.read_until(b'\n', &mut buf)? > 0 {
+        f.line(&String::from_utf8_lossy(&buf));
+        buf.clear();
+    }
+    Ok(f.out)
 }
 
 /// (size, mtime) -> the filtered result, per transcript file: a turn end that wrote nothing new
@@ -207,9 +315,7 @@ pub fn read_artifacts_cached(path: &Path) -> Result<SessionArtifacts, String> {
             return Ok(hit.clone());
         }
     }
-    let bytes = std::fs::read(path).map_err(|e| format!("could not read the transcript: {e}"))?;
-    let text = String::from_utf8_lossy(&bytes);
-    let got = filter_transcript(text.lines());
+    let got = filter_file(path).map_err(|e| format!("could not read the transcript: {e}"))?;
     cache()
         .lock()
         .map_err(|e| e.to_string())?
@@ -222,6 +328,57 @@ pub async fn session_artifacts(working_dir: String, uuid: String) -> Result<Sess
     tauri::async_runtime::spawn_blocking(move || {
         let path = crate::resume::transcript_path(&working_dir, &uuid)?;
         read_artifacts_cached(&path)
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join: {e}"))?
+}
+
+/// B872: what one earlier session of the same folder published or read.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct EarlierSession {
+    pub session_id: String,
+    pub records: Vec<ArtifactRecord>,
+}
+
+/// Every other transcript in the folder that has artifacts. One file after another on one thread:
+/// the folder can hold gigabytes, and only the first reading costs that (the cache keeps the rest).
+fn earlier_in(dir: &Path, current: &str) -> Vec<EarlierSession> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut out: Vec<EarlierSession> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "jsonl"))
+        .filter_map(|p| {
+            let session_id = p.file_stem()?.to_str()?.to_string();
+            if session_id == current {
+                return None;
+            }
+            let records = read_artifacts_cached(&p)
+                .inspect_err(|e| log::warn!("[artifacts] {session_id}: {e}"))
+                .ok()?
+                .records;
+            (!records.is_empty()).then_some(EarlierSession { session_id, records })
+        })
+        .collect();
+    out.sort_by(|a, b| a.session_id.cmp(&b.session_id));
+    out
+}
+
+/// B872: the artifacts of the folder's other sessions, read when the panel is opened.
+#[tauri::command]
+pub async fn earlier_artifacts(working_dir: String, uuid: String) -> Result<Vec<EarlierSession>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = crate::resume::project_transcripts_dir(&working_dir)?;
+        let started = std::time::Instant::now();
+        let got = earlier_in(&dir, &uuid);
+        log::info!(
+            "[artifacts] {} earlier session(s) in {} ms",
+            got.len(),
+            started.elapsed().as_millis()
+        );
+        Ok(got)
     })
     .await
     .map_err(|e| format!("spawn_blocking join: {e}"))?
@@ -328,9 +485,12 @@ pub async fn allow_artifact_preview(
     path: String,
     working_dir: String,
     session_id: String,
+    // B872: the earlier session whose transcript names the page (default: this one)
+    source_session: Option<String>,
 ) -> Result<PreviewGrant, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let transcript = crate::resume::transcript_path(&working_dir, &session_id)?;
+        let source = source_session.as_deref().unwrap_or(&session_id);
+        let transcript = crate::resume::transcript_path(&working_dir, source)?;
         let named = read_artifacts_cached(&transcript)?.named_files();
         let wd = crate::path::resolve_working_dir(&working_dir);
         let canon = preview_target(&path, Some(&wd), &named)?;
@@ -465,6 +625,100 @@ mod tests {
             got.named_files(),
             vec!["/tmp/alpha/page.html", "/tmp/alpha/page.html"]
         );
+    }
+
+    /// Records shaped like the MCP server's real ones (values replaced).
+    fn mcp_lines() -> Vec<String> {
+        use serde_json::json;
+        let call = |id: &str, tool: &str, input: Value| {
+            json!({"type":"assistant","timestamp":"2026-12-20T06:35:00Z","message":{"content":[{"type":"tool_use","id":id,"name":format!("mcp__claude-artifacts__{tool}"),"input":input}]}}).to_string()
+        };
+        let answer = |id: &str, text: String| {
+            let parts =
+                json!([{"type":"text","text":text},{"type":"text","text":"When you tell the user ..."}]);
+            json!({"type":"user","timestamp":"2026-12-20T06:36:00Z","toolUseResult":parts,"message":{"content":[{"type":"tool_result","tool_use_id":id,"content":parts}]}}).to_string()
+        };
+        let summary = |url: &str, title: &str| {
+            json!({"contract":"0.0.0","slug":"s-1","title":title,"url":url,"version":"v1"}).to_string()
+        };
+        vec![
+            call("m1", "guide", json!({"topic":"pages"})),
+            answer("m1", "see https://claude.ai/artifact/guideLink".into()),
+            call(
+                "m2",
+                "publish_files",
+                json!({"title":"Alpha","files":[{"as":"a.mp4","path":"/w/a.mp4"},{"as":"index.html","path":"/w/index.html"}]}),
+            ),
+            answer("m2", summary("https://claude.ai/artifact/mcpOne", "Alpha")),
+            call("m3", "edit_version", json!({"slug":"s-1","edits":[]})),
+            answer("m3", summary("https://claude.ai/artifact/mcpOne", "Alpha 2")),
+            call("m4", "read_artifact", json!({"slug":"s-2"})),
+            answer(
+                "m4",
+                format!(
+                    "{}\n<html><a href=\"https://claude.ai/artifact/otherPage\">",
+                    json!({"notice":"n","slug":"s-2"})
+                ),
+            ),
+        ]
+    }
+
+    #[test]
+    fn b872_the_mcp_tools_are_listed_like_the_built_in_one() {
+        let lines = mcp_lines();
+        let got = filter_transcript(lines.iter().map(String::as_str));
+        let ids: Vec<&str> = got.records.iter().map(|r| r.tool_use_id.as_str()).collect();
+        assert_eq!(
+            ids,
+            ["m2", "m2", "m3", "m3", "m4", "m4"],
+            "a guide is no artifact"
+        );
+        let input = got.records[0].input.as_ref().unwrap();
+        assert_eq!(input["action"], "publish");
+        assert_eq!(input["file_path"], "/w/index.html");
+        assert_eq!(
+            got.records[1].result.as_ref().unwrap()["url"],
+            "https://claude.ai/artifact/mcpOne"
+        );
+        assert_eq!(got.records[3].result.as_ref().unwrap()["title"], "Alpha 2");
+        // a page that was read brings its own links: none of them is its address
+        let read = &got.records[5];
+        assert!(read.text.is_none());
+        assert!(read.result.as_ref().unwrap().get("url").is_none());
+        assert_eq!(got.named_files(), ["/w/index.html"]);
+    }
+
+    #[test]
+    fn b872_the_folders_other_sessions_are_listed() {
+        let dir = scratch("earlier");
+        std::fs::write(dir.join("now.jsonl"), mcp_lines().join("\n")).unwrap();
+        std::fs::write(dir.join("old.jsonl"), fixture_lines().join("\n")).unwrap();
+        std::fs::write(dir.join("plain.jsonl"), "{}\n").unwrap();
+        std::fs::write(dir.join("notes.txt"), mcp_lines().join("\n")).unwrap();
+        let got = earlier_in(&dir, "now");
+        let ids: Vec<&str> = got.iter().map(|s| s.session_id.as_str()).collect();
+        assert_eq!(ids, ["old"]);
+        assert_eq!(got[0].records.len(), 4);
+        assert!(earlier_in(&dir.join("missing"), "now").is_empty());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The cost of a real folder's first reading: MIZAR_ARTIFACTS_DIR=<dir> cargo test --release
+    /// b872_measure -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn b872_measure() {
+        let dir = PathBuf::from(std::env::var("MIZAR_ARTIFACTS_DIR").unwrap());
+        for round in ["first", "cached"] {
+            let t = std::time::Instant::now();
+            let got = earlier_in(&dir, "none");
+            let n: usize = got.iter().map(|s| s.records.len()).sum();
+            println!(
+                "{round}: {} sessions, {n} records, {} ms",
+                got.len(),
+                t.elapsed().as_millis()
+            );
+        }
     }
 
     fn scratch(name: &str) -> PathBuf {

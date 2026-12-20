@@ -883,7 +883,7 @@ for (const theme of ["dark", "light"]) {
       await settle(p, 600);
       // nothing opens by itself
       if ((await b158Panel(p)).open) throw new Error("b158: the panel opened by itself");
-      // beta's menu: "Artifacts · none yet", greyed
+      // beta's menu: "Artifacts · none in this session"; it opens the panel all the same (B872)
       await b158OpenMenu(p, 1);
       const none = await p.evaluate(() => { const i = document.querySelector("[data-testid='menu-artifacts']"); return { text: i?.textContent ?? null, disabled: i?.hasAttribute("data-disabled") ?? false }; });
       await p.keyboard.press("Escape");
@@ -896,7 +896,7 @@ for (const theme of ["dark", "light"]) {
       await settle(p, 700);
       const g = await b158Panel(p);
       console.log(`    b158 ${theme}: ${JSON.stringify({ none, four, g })}`);
-      if (!/none yet/.test(none.text ?? "") || !none.disabled) throw new Error(`b158: beta's menu item: ${JSON.stringify(none)}`);
+      if (!/none in this session/.test(none.text ?? "") || none.disabled) throw new Error(`b158: beta's menu item: ${JSON.stringify(none)}`);
       if (!/Artifacts\s*4/.test(four ?? "")) throw new Error(`b158: alpha's menu item: ${four}`);
       if (!g.open || g.placement !== "right" || !/^Artifacts/.test(g.tab ?? "") || g.title !== "Now, A and A2") throw new Error(`b158: the panel: ${JSON.stringify(g)}`);
       if (!g.frame || /allow-same-origin/.test(g.frameSandbox ?? "x")) throw new Error(`b158: the preview is not a sandboxed frame: ${g.frameSandbox}`);
@@ -928,6 +928,45 @@ await step("177-b155-5-artifacts-switcher-dark", {
     console.log(`    b158 switcher: ${JSON.stringify(m)}`);
     if (JSON.stringify(m.groups) !== JSON.stringify(["Created or edited · 3", "Referenced · 1"])) throw new Error(`b158: the switcher's groups: ${JSON.stringify(m.groups)}`);
     if (!/Now, A and A2$/.test(m.rows[0] ?? "") || m.actions.some((x) => !x)) throw new Error(`b158: the switcher: ${JSON.stringify(m)}`);
+  },
+});
+
+// B872 (a report of 2026-12-20): a session with none of its own lists the project's earlier ones, and
+// a click opens one; a session with its own has them as the switcher's last group.
+const B872_EARLIER = `window.__mockEarlierArtifacts = [
+  { session_id: "old-1", records: [["e1", "Blind test, A and B", 60 * 26], ["e2", "Launch plan", 60 * 80]].flatMap(([id, title, min]) => { const timestamp = new Date(Date.now() - min * 60000).toISOString(); return [
+    { kind: "use", tool_use_id: id, timestamp, input: { action: "publish", title, file_path: "/mock/alpha/layout-options.html" } },
+    { kind: "result", tool_use_id: id, timestamp, result: { url: "https://claude.ai/artifact/mockOld" + id, title } } ]; }) },
+];`;
+for (const pick of [false, true]) await step(`177-b872-earlier-artifacts-${pick ? "picked" : "list"}-dark`, {
+  width: 1512,
+  height: 900,
+  extraInit: B158_ART + B158_ONLY_ALPHA + B872_EARLIER,
+  drive: async (p) => {
+    await b155ThreePanes(p, convo);
+    await b158OpenMenu(p, 0);
+    await p.locator("[data-testid='menu-artifacts']").click();
+    await p.keyboard.press("Escape");
+    await settle(p, 500);
+    await p.locator("[data-testid='art-switch']").click();
+    await settle(p, 300);
+    const groups = await p.evaluate(() => [...document.querySelectorAll("[data-testid='art-switch-menu'] .lc-art-menu-group")].map((x) => x.textContent));
+    if (groups.at(-1) !== "Earlier sessions · 2") throw new Error(`b872: alpha's groups: ${JSON.stringify(groups)}`);
+    await p.keyboard.press("Escape");
+    await p.locator("[data-testid='art-close']").click();
+    await settle(p, 300);
+    await b158OpenMenu(p, 1);
+    await p.locator("[data-testid='menu-artifacts']").click();
+    await p.keyboard.press("Escape");
+    await settle(p, 500);
+    const rows = p.locator("[data-testid='art-empty'] [data-testid='art-switch-row']");
+    const texts = await rows.allTextContents();
+    if (texts.length !== 2 || !/Blind test, A and B/.test(texts[0])) throw new Error(`b872: beta's list: ${JSON.stringify(texts)}`);
+    if (!pick) return; // the shot is the list
+    await rows.nth(1).click();
+    await settle(p, 500);
+    const picked = await b158Panel(p);
+    if (picked.title !== "Launch plan" || !picked.frame) throw new Error(`b872: the picked one: ${JSON.stringify(picked)}`);
   },
 });
 

@@ -3,13 +3,22 @@
 //  - `bySession`: what the transcript says this session published or read (lib/artifacts.ts), and
 //    its newest plan. Re-read when a turn ends and on Refresh - the count in the pane's ⋯ menu grows;
 //    nothing opens by itself.
+//  - `earlierBySession`: what the folder's other sessions made (B872), read only while the panel is
+//    open: the first reading goes through every transcript of the folder.
 //  - `panelByTab`: the panel in a pane - open or not, which tab (Artifacts / Files / Plan), which
 //    artifact, the files previewed in this pane, and whether it fills the grid (⤢, Esc returns).
 //  - the placement (right / below / its own column) is remembered per session in localStorage.
 
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
-import { parseArtifacts, latestArtifact, type ArtifactEntry, type SessionArtifactsPayload } from "@/lib/artifacts";
+import {
+  parseArtifacts,
+  parseEarlier,
+  latestArtifact,
+  type ArtifactEntry,
+  type EarlierSessionPayload,
+  type SessionArtifactsPayload,
+} from "@/lib/artifacts";
 
 export type PanelTab = "artifacts" | "files" | "plan";
 export type PanelPlacement = "right" | "below" | "column";
@@ -38,6 +47,12 @@ export interface SessionArtifactsState {
   error: string | null;
 }
 
+export interface EarlierArtifactsState {
+  entries: ArtifactEntry[];
+  loading: boolean;
+  error: string | null;
+}
+
 const PLACEMENT_KEY = "cl-artifact-panel-placement-v1";
 
 function readPlacements(): Record<string, PanelPlacement> {
@@ -54,9 +69,11 @@ const EMPTY_PANEL: PanelState = { open: false, tab: "artifacts", selectedUrl: nu
 
 interface ArtifactsStore {
   bySession: Record<string, SessionArtifactsState>;
+  earlierBySession: Record<string, EarlierArtifactsState>;
   panelByTab: Record<string, PanelState>;
   placementBySession: Record<string, PanelPlacement>;
   load: (sessionId: string, workingDir: string) => Promise<void>;
+  loadEarlier: (sessionId: string, workingDir: string) => Promise<void>;
   /** Open the panel on a tab; Artifacts opens on the latest artifact unless one is chosen. */
   openPanel: (tabId: string, sessionId: string | null, tab: PanelTab, selectUrl?: string) => void;
   closePanel: (tabId: string) => void;
@@ -72,6 +89,7 @@ interface ArtifactsStore {
 
 export const useArtifactsStore = create<ArtifactsStore>((set, get) => ({
   bySession: {},
+  earlierBySession: {},
   panelByTab: {},
   placementBySession: readPlacements(),
   load: async (sessionId, workingDir) => {
@@ -97,6 +115,18 @@ export const useArtifactsStore = create<ArtifactsStore>((set, get) => ({
           [sessionId]: { ...(s.bySession[sessionId] ?? { entries: [], plan: null, planAt: null }), loadedAt: Date.now(), error: String(e) },
         },
       }));
+    }
+  },
+  loadEarlier: async (sessionId, workingDir) => {
+    const prev = get().earlierBySession[sessionId];
+    if (prev?.loading) return;
+    const put = (v: EarlierArtifactsState) => set((s) => ({ earlierBySession: { ...s.earlierBySession, [sessionId]: v } }));
+    put({ entries: prev?.entries ?? [], loading: true, error: null });
+    try {
+      const sessions = await invoke<EarlierSessionPayload[] | null>("earlier_artifacts", { workingDir, uuid: sessionId });
+      put({ entries: parseEarlier(sessions ?? []), loading: false, error: null });
+    } catch (e) {
+      put({ entries: prev?.entries ?? [], loading: false, error: String(e) });
     }
   },
   openPanel: (tabId, sessionId, tab, selectUrl) =>

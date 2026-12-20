@@ -295,7 +295,8 @@ function PaneOverflowMenu({
   const hasFiles = hasSidePanel(tab, "files");
   const hasContextPanel = hasSidePanel(tab, "context");
   const hasRepo = hasSidePanel(tab, "repo") || hasSidePanel(tab, "diff");
-  // B158: the session's artifacts - "Artifacts N", greyed "none yet" at 0; the panel's placement.
+  // B158: the session's artifacts - "Artifacts N", "none in this session" at 0 (B872: the row still opens the
+  // panel, which lists the project's earlier sessions too); the panel's placement.
   const sid = tab.session?.session_id ?? null;
   const artCount = useArtifactsStore((s) => (sid ? s.bySession[sid]?.entries.length ?? 0 : 0));
   const artOpen = useArtifactsStore((s) => Boolean(s.panelByTab[tab.tabId]?.open));
@@ -389,7 +390,7 @@ function PaneOverflowMenu({
           <DropdownMenu.CheckboxItem
             key="panel-artifacts"
             checked={artOpen}
-            disabled={artCount === 0 && !artOpen}
+            disabled={!sid && !artOpen}
             data-testid="menu-artifacts"
             onSelect={(e) => {
               e.preventDefault();
@@ -397,15 +398,15 @@ function PaneOverflowMenu({
               if (artOpen) st.closePanel(tab.tabId);
               else st.openPanel(tab.tabId, sid, "artifacts");
             }}
-            style={{ ...itemStyle, opacity: artCount === 0 && !artOpen ? 0.5 : 1 }}
+            style={{ ...itemStyle, opacity: !sid && !artOpen ? 0.5 : 1 }}
             className="lc-menu-item"
           >
             {iconSlot(<AppWindow size={14} />)}
             <span style={{ flex: 1 }}>Artifacts</span>
-            {/* the space keeps the row's text "Artifacts none yet" / "Artifacts 4" (screen readers,
+            {/* the space keeps the row's text "Artifacts none in this session" / "Artifacts 4" (screen readers,
                 selectors); a flex container drops it visually */}
             {" "}
-            <span style={{ fontSize: 11, color: "var(--fg-muted)", fontFamily: "var(--font-mono)" }}>{artCount === 0 ? "none yet" : artCount}</span>
+            <span style={{ fontSize: 11, color: "var(--fg-muted)", fontFamily: "var(--font-mono)" }}>{artCount === 0 ? "none in this session" : artCount}</span>
             {check}
           </DropdownMenu.CheckboxItem>
           {artOpen && (
