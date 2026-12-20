@@ -242,7 +242,7 @@
       {"answer": "Yes"},
       {"wait_for": "Would you like to proceed|keep planning"},
       {"wait_ms": 1500},
-      {"answer": "Yes, and manually approve edits"},
+      {"answer": "Yes, manually approve edits"},
       {"wait_for": "Do you want to create|· done \\d"},
       {"answer": "Yes"},
       {"wait_for": "· done \\d"}
