@@ -3,7 +3,7 @@
 // `app-shell/use-status-api.ts` feeds it the stores and pushes the result to Rust.
 
 import { isAwaitingUser } from "@/lib/attention";
-import { asksDecision, derivePaneState, type PaneActivity } from "@/stores/paneActivityStore";
+import { asksDecision, busyOrSending, type PaneActivity } from "@/stores/paneActivityStore";
 import { isSessionTab, type Tab } from "@/stores/tabsStore";
 
 /** Calm to urgent, so a client that only reads thresholds can colour it. */
@@ -50,7 +50,7 @@ export function paneStatus(
   if (tab.status === "error") return "error";
   if (tab.status === "ended") return "ended";
   if (menuOpen) return "asking";
-  if (derivePaneState(tab.status, activity, now) === "busy") return "working";
+  if (busyOrSending(tab.status, activity, now)) return "working"; // B853: a send in flight too
   if ((activity?.backgroundRunning ?? 0) > 0) return "background";
   if (isAwaitingUser(tab.status, activity)) return "waiting";
   return "idle";

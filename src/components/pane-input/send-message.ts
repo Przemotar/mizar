@@ -14,7 +14,7 @@ import type { ParkedAttachment } from "@/lib/waiting-room";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import { usePtyWitnessStore } from "@/stores/ptyWitnessStore";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
-import { usePaneActivityStore, derivePaneState, waitingForAgents } from "@/stores/paneActivityStore";
+import { usePaneActivityStore, derivePaneState, busyOrSending, waitingForAgents } from "@/stores/paneActivityStore";
 import { turnSignal } from "@/components/stream-view/pane-machine";
 import { flushStreamRecordsFor } from "@/components/stream-view/stream-record-batch";
 import { useQueueStore, type QueueItem } from "@/stores/queueStore";
@@ -127,7 +127,8 @@ export function makeSend({
     // B621: a slash command typed while a turn runs waits for the turn's end (Enter or Alt+Enter alike):
     // held here, it goes from the tray through this same path then, so Mizar's own handling runs too.
     // Its attachments stay in the box.
-    const busy = derivePaneState(tab.status, usePaneActivityStore.getState().byTab[tab.tabId], Date.now()) === "busy";
+    // B853: a send Claude Code has not taken yet counts - a /clear right after it must not overtake it
+    const busy = busyOrSending(tab.status, usePaneActivityStore.getState().byTab[tab.tabId], Date.now());
     const known = allCommands.length ? (n: string) => allCommands.some((c) => c.name.toLowerCase() === n || c.aliasOf?.toLowerCase() === n) : undefined;
     if (!relayTo && busy && slashWaitsForTurnEnd(trimmed, known)) {
       enqueue(undefined, trimmed, []);
@@ -224,7 +225,11 @@ ${attachmentPaths.join(" ")}` : trimmed;
     // T1875: a send-now mid-turn goes into CC's own queue; its bubble waits in the tray until the
     // transcript says it went in.
     let midTurn = false;
-    if (paneState === "busy") {
+    // B853 (QA re-run C42): a send made while the one before is still unconfirmed goes the mid-turn
+    // way too - Claude Code takes the first as a turn and queues this one, so its bubble waits in
+    // the tray and lands where Claude Code takes it, never above the first reply. Only the pane's
+    // word and Esc treat an unconfirmed send differently (session-machine B853).
+    if (paneState === "busy" || activity?.sendUnconfirmed) {
       // T1776: a hold as an explicit CHOICE - CC surfaces a mid-turn message to the model alongside
       // the next tool result (MEASURED), inside the running turn. While a turn runs Enter follows the
       // agent default (send-now since s850; queue = first message of the next turn), Alt+Enter the
@@ -340,7 +345,7 @@ export function makeBroadcastSend({ tab, text, setText, setHistoryOffset }: Broa
     const now = Date.now();
     const readyTabs = live.filter(
       (t) =>
-        !activity.menuOpenByTab[t.tabId] && derivePaneState(t.status, activity.byTab[t.tabId], now) !== "busy",
+        !activity.menuOpenByTab[t.tabId] && !busyOrSending(t.status, activity.byTab[t.tabId], now),
     );
     const skipped = live.length - readyTabs.length;
     if (readyTabs.length === 0) {

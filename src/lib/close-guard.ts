@@ -9,7 +9,7 @@
 
 import { useTabsStore } from "@/stores/tabsStore";
 import { useQueueStore } from "@/stores/queueStore";
-import { usePaneActivityStore, derivePaneState, asksDecision } from "@/stores/paneActivityStore";
+import { usePaneActivityStore, derivePaneState, busyOrSending, asksDecision } from "@/stores/paneActivityStore";
 import { confirmInApp, useConfirmStore } from "@/stores/confirmStore";
 import { useUiPrefsStore } from "@/stores/uiPrefsStore";
 import { readDraft } from "@/lib/draft-store";
@@ -83,7 +83,9 @@ export function closeTabWithConfirm(tabId: string): boolean {
   if (!tab) return false;
   const queueLen = useQueueStore.getState().get(tabId).length;
   const activity = usePaneActivityStore.getState().byTab[tabId];
-  const paneState = derivePaneState(tab.status, activity, Date.now());
+  // B853: a send Claude Code has not taken yet is closed over as a running turn is
+  const now = Date.now();
+  const paneState = busyOrSending(tab.status, activity, now) ? "busy" : derivePaneState(tab.status, activity, now);
   // B323: a read-only report (/usage) on screen is no prompt waiting for an answer.
   const menuOpen = asksDecision(usePaneActivityStore.getState(), tabId);
   const verdict = closeGuardVerdict(

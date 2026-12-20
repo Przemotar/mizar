@@ -14,7 +14,9 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { AuqEvent } from "@/lib/auq-lifecycle";
 import type { PtyStatus } from "@/lib/pty-activity";
-import { initialSessionState, reduce, sameMarks, turnMarks, withMarks, type EndHow, type SessionState, type Signal, type Step } from "@/lib/session-machine";
+import { initialSessionState, reduce, sameMarks, turnMarks, withMarks, type EndHow, type SessionState, type Signal, type Step, type TurnEndScreen } from "@/lib/session-machine";
+import { extractStatusFromLines } from "@/lib/pty-activity";
+import { parseAuqMenu } from "@/lib/pty-auq";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { noteSeen } from "@/stores/paneSignalStore";
 import { noteTurnEnd } from "@/stores/lastRequestStore";
@@ -96,6 +98,18 @@ export function shownStatus(step: Step): PtyStatus | null {
   return null;
 }
 
+/** B854: what the session's screen shows as a turn-end record lands, read fresh (the status
+ *  reader's last word can be old: it stops at a menu, and the store's menu flag follows a render). */
+export function turnEndScreen(lines: string[] | null | undefined): TurnEndScreen | null {
+  if (!lines) return null;
+  return { status: extractStatusFromLines(lines) !== null, menu: parseAuqMenu(lines) !== null };
+}
+
+/** B854: the turn end re-armed the turn its spinner, still on screen, runs (keep the spinner row). */
+export function rearmed(step: Step): boolean {
+  return step.effects.some((e) => e.kind === "turnStarted");
+}
+
 /** B317 M1: the `result` belonged to a turn the screen already ended (write its done line only). */
 export function owedResult(step: Step): boolean {
   return step.effects.some((e) => e.kind === "owedResult");
@@ -137,6 +151,16 @@ function applyStore(tabId: string, signal: Signal, prev: SessionState, step: Ste
   // B493: a resumed closed history is not a finished turn for him - its end counts as seen (only
   // when the restore applied: after his send it changes nothing)
   if (signal.kind === "resumed" && signal.lastTurnClosed && step.state !== prev) noteSeen(tabId, signal.now);
+}
+
+/** B853: Claude Code's sign that it has his message (its record of it, a reply, its queue's
+ *  enqueue) - a signal only while a send waits for one, so nothing else moves. `at`: the record's
+ *  own time; one written before the send (a late record of the turn before) is no sign of it. */
+export function noteSendConfirmed(tabId: string, at: number | null = null): void {
+  const s = paneOf(tabId).state;
+  if (!s.sendUnconfirmed) return;
+  if (at !== null && s.startedAt !== null && at < s.startedAt) return;
+  turnSignal(tabId, { kind: "sendConfirmed", now: Date.now() });
 }
 
 /** One turn signal through the pane's machine: decide, then apply to the pane and the store. */

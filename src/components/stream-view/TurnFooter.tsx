@@ -39,6 +39,10 @@ export interface TurnFooterArgs {
   appendSystemMsg: (text: string, title?: string) => void;
   /** B250 B13: his `/compact` runs (no compact card yet) - the row names it as Claude Code does. */
   compacting?: boolean;
+  /** B853: the turn his send opened has no sign from Claude Code yet (the store's sendUnconfirmed). */
+  sendUnconfirmed?: boolean;
+  /** B853: he asked to stop it; the stop waits for Claude Code's first sign. */
+  sendStopRequested?: boolean;
 }
 
 export function renderTurnFooter({
@@ -58,6 +62,8 @@ export function renderTurnFooter({
   stuckTurn,
   appendSystemMsg,
   compacting = false,
+  sendUnconfirmed = false,
+  sendStopRequested = false,
 }: TurnFooterArgs) {
   // B250 B13 (QA run C40): Claude Code draws `✽ Compacting conversation… (1s)` while `/compact`
   // runs; the row said "Blanching…" like a model turn. Its own words win while the command is
@@ -109,6 +115,8 @@ export function renderTurnFooter({
                 compact={ptyActivity?.compact ?? undefined}
                 // B56: Claude Code retrying a failed API call - its own red row, mirrored.
                 liveRetry={ptyActivity?.apiRetry ?? undefined}
+                sending={sendUnconfirmed}
+                stopRequested={sendUnconfirmed && sendStopRequested}
               />
               {turnState.inProgress && turnState.startedAt && (
               <>

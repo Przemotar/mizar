@@ -59,6 +59,8 @@ export interface AttentionInput {
 
 /** B250 B21: the quiet word of a pane nothing runs in and nothing new waits in. */
 export const IDLE = "idle";
+/** B853: the quiet word of a pane whose send Claude Code has not taken yet. */
+export const SENDING = "sending";
 
 function yourTurn(age: number | null): string {
   return age === null ? "your turn" : `your turn · ${compactDuration(age)}`;
@@ -173,6 +175,11 @@ export function attentionState(i: AttentionInput): AttentionState {
       label: age === null ? "working" : `working ${formatClock(age)}`,
       title: "Claude is working - a message you send now goes to the queue",
     };
+  }
+  // B853: his message is written and Claude Code has not shown it yet - not "working" (nothing runs
+  // yet) and not "idle" (it is on its way): quiet, in its own word.
+  if (i.activity?.sendUnconfirmed && i.status === "ready") {
+    return { kind: "quiet", ageMs: null, label: SENDING, title: "Sent - Claude Code has not taken the message yet" };
   }
   return { kind: "quiet", ageMs: null, label: IDLE, title: "Ready - nothing runs and nothing waits for you" };
 }

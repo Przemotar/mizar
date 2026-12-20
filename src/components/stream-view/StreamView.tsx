@@ -445,6 +445,9 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
     if (!turnState.inProgress) useEscConfirmStore.getState().close(tab.tabId);
   }, [turnState.inProgress, tab.tabId]);
   const compacting = turnState.inProgress && compactPending(messages);
+  // B853: the send's turn has no sign from Claude Code yet - the spinner row waits quietly.
+  const sendUnconfirmed = usePaneActivityStore((s) => Boolean(s.byTab[tab.tabId]?.sendUnconfirmed));
+  const sendStopRequested = usePaneActivityStore((s) => Boolean(s.byTab[tab.tabId]?.sendStopAt));
   useEffect(() => {
     usePaneActivityStore.getState().setCompacting(tab.tabId, compacting);
   }, [tab.tabId, compacting]);
@@ -566,7 +569,10 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
           onUsageTui={setUsageTui}
           onComposer={handleComposer}
           onReply={onScreenReply}
-          onCcQueue={setCcQueueScreen}
+          onCcQueue={(q) => {
+            setCcQueueScreen(q);
+            screenTurn.onCcQueue(q !== null);
+          }}
           onSurvey={setSurvey}
         />
       )}
@@ -643,6 +649,8 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
               stuckTurn,
               appendSystemMsg,
               compacting,
+              sendUnconfirmed,
+              sendStopRequested,
             })
           )
         }

@@ -52,6 +52,7 @@ vi.mock("react-virtuoso", () => ({
 }));
 
 import { StreamView } from "../stream-view/StreamView";
+import { turnSignal } from "../stream-view/pane-machine";
 import type { Tab } from "@/stores/tabsStore";
 import { __resetDeliveryStoreForTests } from "@/stores/messageDeliveryStore";
 import { __resetQueueLedgerForTests } from "@/lib/mid-turn-queue";
@@ -171,6 +172,7 @@ describe("B373 - a frame's records are one commit", () => {
       window.dispatchEvent(
         new CustomEvent("lc-local-user-msg", { detail: { sessionId: SESSION_ID, text: "do the long thing", msgId: "m2" } }),
       );
+      turnSignal(TAB.tabId, { kind: "screenLive", now: Date.now() }); // B853: Claude Code works on it
     });
     act(() => {
       document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));

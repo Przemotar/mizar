@@ -41,6 +41,9 @@ vi.mock("react-virtuoso", () => ({
 
 import { invoke } from "@tauri-apps/api/core";
 import { StreamView } from "../stream-view/StreamView";
+import { paneTurnState, turnSignal } from "../stream-view/pane-machine";
+import { usePaneActivityStore } from "@/stores/paneActivityStore";
+import { SEND_STOP_MS } from "@/lib/session-machine";
 import type { Tab } from "@/stores/tabsStore";
 
 class NoopResizeObserver {
@@ -67,6 +70,7 @@ const interrupts = () => vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === 
 // B391: these cases test where an Esc goes; the "Ask first" guard has its own test (EscConfirm.b391).
 beforeEach(() => {
   h.listeners.clear();
+  usePaneActivityStore.setState({ byTab: {}, menuOpenByTab: {} });
   window.localStorage.setItem("cl-esc-confirm-v1", "false");
 });
 afterEach(() => cleanup());
@@ -91,6 +95,86 @@ describe("B250 B6 Esc right after a send interrupts", () => {
     });
     vi.mocked(invoke).mockClear();
     fireEvent.keyDown(document.querySelector("[data-testid=composer]")!, { key: "Escape" });
+    // B853: Claude Code has shown nothing of the message yet - the stop waits for its first sign
+    expect(interrupts()).toBe(0);
+    act(() => {
+      turnSignal(T.tabId, { kind: "screenStatus", status: { verb: "Crunching", detail: "0s · esc to interrupt", activity: null, activityDetail: null, tip: null }, now: Date.now() });
+    });
     expect(interrupts()).toBe(1);
+  });
+
+  it("B853: a held stop is dropped when the turn ends before Claude Code shows the message", async () => {
+    render(
+      <div className="lc-pane">
+        <StreamView tab={T} isActive />
+        <textarea data-testid="composer" />
+      </div>,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("lc-local-user-msg", { detail: { sessionId: "sess-alpha", text: "hello", msgId: "m2" } }),
+      );
+    });
+    vi.mocked(invoke).mockClear();
+    fireEvent.keyDown(document.querySelector("[data-testid=composer]")!, { key: "Escape" });
+    act(() => {
+      turnSignal(T.tabId, { kind: "externalEnd", how: "stranded", now: Date.now() });
+    });
+    act(() => {
+      turnSignal(T.tabId, { kind: "screenLive", now: Date.now() });
+    });
+    expect(interrupts()).toBe(0);
+  });
+
+  const mountPane = async () => {
+    render(
+      <div className="lc-pane">
+        <StreamView tab={T} isActive />
+        <textarea data-testid="composer" />
+      </div>,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+  };
+  const localSend = (msgId: string, text: string) =>
+    act(() => {
+      window.dispatchEvent(new CustomEvent("lc-local-user-msg", { detail: { sessionId: "sess-alpha", text, msgId } }));
+    });
+  const esc = () => fireEvent.keyDown(document.querySelector("[data-testid=composer]")!, { key: "Escape" });
+  const crunching = () =>
+    act(() => {
+      turnSignal(T.tabId, { kind: "screenStatus", status: { verb: "Crunching", detail: "0s · esc to interrupt", activity: null, activityDetail: null, tip: null }, now: Date.now() });
+    });
+
+  it("B853 review: a stop held for message A is dropped by the next send, never fired into B", async () => {
+    await mountPane();
+    localSend("a1", "message A");
+    vi.mocked(invoke).mockClear();
+    esc();
+    // the row says "Sending… · stop requested" (TurnFooter.b853; the footer is not drawn here)
+    expect(usePaneActivityStore.getState().byTab[T.tabId]?.sendStopAt).toBeGreaterThan(0);
+    localSend("b1", "message B");
+    expect(usePaneActivityStore.getState().byTab[T.tabId]).toMatchObject({ sendUnconfirmed: true, sendStopAt: 0 });
+    crunching(); // B's first spinner frame
+    expect(interrupts()).toBe(0);
+    expect(paneTurnState(T.tabId).inProgress).toBe(true);
+  });
+
+  it("B853 review: an Esc on a Sending… that never gets a sign ends the turn locally, with no interrupt", async () => {
+    await mountPane();
+    localSend("c1", "never drawn");
+    vi.mocked(invoke).mockClear();
+    esc();
+    act(() => {
+      turnSignal(T.tabId, { kind: "tick", now: Date.now() + SEND_STOP_MS });
+    });
+    expect(paneTurnState(T.tabId)).toMatchObject({ inProgress: false, sendUnconfirmed: false });
+    expect(usePaneActivityStore.getState().byTab[T.tabId]?.sendUnconfirmed).toBe(false);
+    crunching(); // a spinner afterwards opens its own turn; the dropped stop does not fire
+    expect(interrupts()).toBe(0);
   });
 });

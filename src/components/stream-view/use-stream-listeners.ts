@@ -311,6 +311,13 @@ export function useStreamListeners({
       sendInterrupt();
     };
     const sendInterrupt = () => {
+      // B853: his message has no sign from Claude Code yet - an interrupt now would reach an idle
+      // Claude Code. The machine holds the stop (the row says so): it goes at Claude Code's first
+      // sign, a new send drops it, and with no sign the turn ends locally (session-machine B853).
+      if (usePaneActivityStore.getState().byTab[tab.tabId]?.sendUnconfirmed) {
+        turnSignal(tab.tabId, { kind: "sendStop", now: Date.now() });
+        return;
+      }
       invoke("interrupt_session", { sessionId })
         .then(() => {
           turnSignal(tab.tabId, { kind: "interrupt", now: Date.now() }); // s813: the watchdog confirms it
@@ -321,6 +328,13 @@ export function useStreamListeners({
         })
         .catch((err) => console.warn("interrupt_session failed:", err));
     };
+    // B853: a held stop is released when Claude Code's first sign clears the flag with the turn
+    // running (a new send drops it in the machine; an end of the turn leaves no turn to stop)
+    const offStopHeld = usePaneActivityStore.subscribe((st, prev) => {
+      const was = prev.byTab[tab.tabId];
+      if (!was?.sendUnconfirmed || !was.sendStopAt || st.byTab[tab.tabId]?.sendUnconfirmed) return;
+      if (turnInProgressRef.current) sendInterrupt();
+    });
     // B391: the card's Stop (its button or Enter) for this pane.
     const onEscConfirmStop = (e: Event) => {
       if ((e as CustomEvent<{ tabId: string }>).detail?.tabId !== tab.tabId) return;
@@ -353,6 +367,7 @@ export function useStreamListeners({
       window.removeEventListener("lc-clear-view", onClearView);
       window.removeEventListener("keydown", onKeydown);
       window.removeEventListener(ESC_CONFIRM_STOP_EVENT, onEscConfirmStop);
+      offStopHeld();
       useEscConfirmStore.getState().close(tab.tabId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

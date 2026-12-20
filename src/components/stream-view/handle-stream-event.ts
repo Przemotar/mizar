@@ -24,7 +24,7 @@ import {
 import { onPopAll } from "./use-stop-draft";
 import { useMessageDeliveryStore } from "@/stores/messageDeliveryStore";
 import { resultOwedNow } from "@/lib/session-machine";
-import { owedResult, paneTurnState, turnSignal } from "./pane-machine";
+import { noteSendConfirmed, owedResult, paneTurnState, rearmed, turnEndScreen, turnSignal } from "./pane-machine";
 import { noteReply, usePaneSignalStore } from "@/stores/paneSignalStore";
 import { cacheTtlFromUsage } from "@/lib/pane-signal";
 import { factsFromAssistantRecord, useSessionFactsStore } from "@/stores/sessionFactsStore";
@@ -122,6 +122,9 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
     useSessionFactsStore.getState().note(tab.tabId, factsFromAssistantRecord(evt));
     // B102: Claude replied - a wait that follows is new until he looks at this pane.
     noteReply(tab.tabId);
+    // B853: a reply record is Claude Code's sign that it has his message (a finalized record
+    // returns below before its `assistant` turn signal) - not a late one of the turn before
+    noteSendConfirmed(tab.tabId, recordTime((evt as { timestamp?: unknown }).timestamp));
   }
 
   // DEV-only event log (s382: in production it serialised JSON per token chunk).
@@ -225,6 +228,7 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
       if (op.op === "enqueue") {
         ledgerEnqueue(sessionId, op.text);
         useMessageDeliveryStore.getState().confirm(sessionId, op.text);
+        noteSendConfirmed(tab.tabId); // B853: Claude Code has it
       } else if (op.op === "popAll") {
         onPopAll(sessionId, tab.tabId, op.text, setMessages); // B147 / B621: use-stop-draft.ts
         return;
@@ -440,7 +444,9 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
     }
     // the turn owner ends the turn, or (B317 M1) takes down the result a screen-ended turn owed
     const turnStart = turnStartedAtRef.current;
-    const owed = owedResult(turnSignal(tab.tabId, { kind: "transcriptRecord", record: "result", now: Date.now() }));
+    const screen = sessionId ? readScreen(sessionId) : null;
+    const resultStep = turnSignal(tab.tabId, { kind: "transcriptRecord", record: "result", now: Date.now(), screen: turnEndScreen(screen?.lines) });
+    const owed = owedResult(resultStep);
     const startedAt = owed ? null : turnStart;
     const usageText = usage && (usage.inputTokens || usage.outputTokens)
       ? ` · ↑${formatTokensCompact(usage.inputTokens)} ↓${formatTokensCompact(usage.outputTokens)}`
@@ -457,7 +463,6 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
     // B319: the verb Claude Code drew on its own done line (the duration's record carries none);
     // our own past-tense pick only when no pane holds the session's screen or the line is not there.
     const spanMs = ccMs ?? (typeof startedAt === "number" ? now - startedAt : null);
-    const screen = sessionId ? readScreen(sessionId) : null;
     const ccLine = screen && spanMs !== null ? ccDoneLine(screen.lines, spanMs) : null;
     const ccVerb = ccLine?.verb ?? null;
     const verbs = ["Baked", "Brewed", "Cooked", "Crafted", "Forged", "Stewed", "Whisked", "Zested"];
@@ -507,7 +512,8 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
     // Sweep this turn's partial-delta accumulators: an interrupted message would leak its text in
     // the ref for good. `result` is terminal for the turn.
     partialBuffer.current.clear();
-    setPtyActivity(null);
+    // B854: a turn Claude Code took from its own queue runs under its spinner row: the row stays
+    if (!rearmed(resultStep)) setPtyActivity(null);
     // s792: do NOT clear a PENDING question here. On PTY the `result` is synthesised from CC's
     // `turn_duration`, which CC emits when the turn PAUSES on an AskUserQuestion. A question clears
     // when ANSWERED (its tool_result) or a new turn starts.
