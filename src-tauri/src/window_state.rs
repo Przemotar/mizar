@@ -38,7 +38,8 @@ static LAST_NORMAL: std::sync::Mutex<Option<WindowState>> = std::sync::Mutex::ne
 
 /// What a close saves: the frame as it is, or for a maximised window the last normal frame (this
 /// run's, else the one saved before), so 'restore down' after the next start gives that size back,
-/// not a window the size of the screen. With neither, the maximised frame (the old behaviour). Pure.
+/// not a window the size of the screen. With neither, the maximised frame marked as one (`v` 0): the
+/// next start keeps the config's frame for 'restore down'. Pure.
 pub fn state_to_save(
     maximized: bool,
     current: WindowState,
@@ -50,6 +51,12 @@ pub fn state_to_save(
     } else {
         None
     };
+    // B859: a maximised frame is never marked a normal one, or every later start gives it back
+    let v = if maximized && normal.is_none() {
+        0
+    } else {
+        NORMAL_FRAME_V
+    };
     let frame = normal.unwrap_or(current);
     WindowState {
         maximized,
@@ -57,7 +64,7 @@ pub fn state_to_save(
         y: frame.y,
         width: frame.width,
         height: frame.height,
-        v: NORMAL_FRAME_V,
+        v,
     }
 }
 
@@ -312,8 +319,10 @@ mod tests {
         let old = frame(true, -8, -8, 2576, 1398, 0);
         assert_eq!(
             state_to_save(true, maxed, None, Some(old)),
-            frame(true, -8, -8, 2576, 1398, 2)
+            frame(true, -8, -8, 2576, 1398, 0)
         );
+        // B859: nor is this run's, on a fresh install maximised at once
+        assert_eq!(state_to_save(true, maxed, None, None).v, 0);
         // a window that is not maximised saves its own frame
         assert_eq!(
             state_to_save(false, normal, Some(frame(false, 0, 0, 800, 600, 2)), Some(before)),
