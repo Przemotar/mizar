@@ -2,4 +2,4 @@
 // `include_str!` needs a literal path and the manifest's name carries the CC version, so
 // this one line is regenerated with it. A missing manifest fails the BUILD, which is the
 // point: the Rust side must never spawn a session against a manifest that is not there.
-pub const CC_CAPABILITIES_JSON: &str = include_str!("../../src/generated/cc-capabilities.2.1.334.json");
+pub const CC_CAPABILITIES_JSON: &str = include_str!("../../src/generated/cc-capabilities.2.1.352.json");

@@ -137,7 +137,12 @@ export async function driveAuqAction(
     } else {
       await deps.send(NEXT_TAB);
     }
-    const next = await waitFor(deps, opts, moved);
+    let next = await waitFor(deps, { ...opts, timeoutMs: Math.min(opts.timeoutMs, 1500) }, moved);
+    // B851 (MEASURED twice on 2.1.352): a one-question multi-select swallows the first Enter on its
+    // Submit row. Pressed once more only while the caret still stands there; one that was only slow
+    // lands on "Submit answers", which is pressed next anyway, or on an empty prompt.
+    if (!next.hit && button > 0 && next.menu && !next.menu.options.some((o) => o.selected)) await deps.send(ENTER);
+    if (!next.hit) next = await waitFor(deps, opts, moved);
     if (!next.hit) return fail("Claude Code did not leave this question after Confirm. Check the terminal.");
     if (!next.menu) return { ok: true, outcome: "closed" };
     if (!isReviewScreen(next.menu)) return { ok: true, outcome: "advanced" };

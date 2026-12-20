@@ -42,6 +42,28 @@ describe("B851: Confirm on a multi-select with no chat row", () => {
     expect(f.sent[0]).toBe(DOWN.repeat(3));
   });
 
+  // MEASURED twice on 2.1.352: the first Enter on a one-question form's Submit row does nothing
+  it("a swallowed Enter on the Submit row is pressed once more, and only there", async () => {
+    const sent: string[] = [];
+    let now = 0;
+    let shown: AuqMenu | null = screen("auq-ms-single-on-submit");
+    const deps = {
+      send: async (k: string) => {
+        sent.push(k);
+        if (sent.length === 2) shown = null;
+      },
+      screen: () => shown,
+      sleep: async (ms: number) => void (now += ms),
+      now: () => now,
+    };
+    expect(await driveAuqAction({ kind: "confirm" }, deps)).toEqual({ ok: true, outcome: "closed" });
+    expect(sent).toEqual(["\r", "\r"]);
+
+    const stuck = form(screen("auq-ms-single"), "never");
+    expect((await driveAuqAction({ kind: "confirm" }, stuck.deps, { timeoutMs: 500, pollMs: 50 })).ok).toBe(false);
+    expect(stuck.sent).toEqual([DOWN.repeat(3)]);
+  });
+
   it("the card gets no exit row Claude Code does not draw", () => {
     expect(withChatExitRow(OPEN).options.map((o) => o.label)).toEqual(["Nuts", "Cream", "Type something else"]);
   });

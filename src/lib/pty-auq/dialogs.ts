@@ -1,6 +1,7 @@
 // Claude Code's start-up dialogs as menus: resume from summary, trust this folder, a new project
 // MCP server. B83: split out of `lib/pty-auq.ts`; import from `@/lib/pty-auq`.
 
+import { offers } from "@/lib/cc-key-hints";
 import type { AuqMenu, DialogWarning } from "./types";
 import { PRODUCT } from "@/lib/product";
 
@@ -81,9 +82,10 @@ const TRUST_AFFIRMATIVE = /^(?:yes, i trust|yes, proceed|yes)\b/i;
 
 const TRUST_NEGATIVE = /^(?:no, exit|no, thanks|no)\b/i;
 
-/** The workspace path the dialog is asking about (the line under "Accessing workspace:"). */
+/** The workspace path the dialog is asking about (the line under "Accessing workspace:", or from 2.1.353
+ *  under "Trust this folder?"). */
 function trustWorkspacePath(lines: string[]): string | null {
-  const i = lines.findIndex((l) => /accessing workspace/i.test(l));
+  const i = lines.findIndex((l) => /accessing workspace|^\s*trust this folder\?\s*$/i.test(l));
   if (i < 0) return null;
   for (let j = i + 1; j < lines.length && j <= i + 3; j++) {
     const t = (lines[j] ?? "").trim();
@@ -95,7 +97,7 @@ function trustWorkspacePath(lines: string[]): string | null {
 /** B788 (Mac QA C28: the card dropped Claude Code's own lines, e.g. what trusting the folder lets
  *  run): Claude Code's words on the trust screen, from its question to "Security guide", the warning
  *  or the options - a terminal's wrapped rows joined, its paragraphs kept. */
-const TRUST_ASKS = /hasn.t worked here before|is this a (?:project|directory) you created or one you trust|trust the files in this folder/i;
+const TRUST_ASKS = /hasn.t worked here before|is this a (?:project|directory) you created or one you trust|trust the files in this folder|files here can run code/i;
 
 function trustProse(lines: string[]): string {
   const start = lines.findIndex((l) => TRUST_ASKS.test(l));
@@ -103,7 +105,7 @@ function trustProse(lines: string[]): string {
   const paras: string[][] = [[]];
   for (const raw of lines.slice(start)) {
     const t = raw.trim();
-    if (/^security guide$/i.test(t) || /^[>❯▶⚠]/.test(t) || /enter to confirm/i.test(t) || TRUST_AFFIRMATIVE.test(t) || TRUST_NEGATIVE.test(t)) break;
+    if (/^security guide$/i.test(t) || /^[>❯▶⚠]/.test(t) || offers(t, { enter: "confirm" }) || TRUST_AFFIRMATIVE.test(t) || TRUST_NEGATIVE.test(t)) break;
     if (t) paras.at(-1)!.push(t);
     else if (paras.at(-1)!.length) paras.push([]);
   }
@@ -162,7 +164,7 @@ function trustWarning(lines: string[]): DialogWarning | null {
   const block: string[] = [];
   for (let i = start; i < lines.length && block.length < 10; i++) {
     const t = (lines[i] ?? "").trim();
-    if (!t || /^security guide$/i.test(t) || /^[>❯▶]/.test(t) || /enter to confirm/i.test(t)) break;
+    if (!t || /^security guide$/i.test(t) || /^[>❯▶]/.test(t) || offers(t, { enter: "confirm" })) break;
     if (i > start && (TRUST_AFFIRMATIVE.test(t) || TRUST_NEGATIVE.test(t))) break;
     block.push(i === start ? t.replace(/^⚠️?\s*/, "") : t);
   }

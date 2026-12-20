@@ -92,7 +92,7 @@ export interface FeedbackChoice {
 
 const DRAFTS_FOOTER = { enter: "review", d: "discard", esc: "close" };
 const REVIEW_FOOTER = { enter: "send", d: "discard", esc: "later" };
-const NEW_FOOTER = { enter: "continue", esc: "cancel" };
+const NEW_FOOTER = { enter: ["continue", "retry"], esc: "cancel" };
 const HISTORY_FOOTER = { enter: "choose", esc: "cancel" };
 const CONFIRM_FOOTER = { enter: "submit", "←": "change", esc: "cancel" };
 const DONE_FOOTER = /any key to close/i;
@@ -106,7 +106,7 @@ const FIELD_RE = /^\s{2,}(Type|Title|Area|Failure mode|Task|Details|Send transcr
 /** The `/feedback` screen on display, or null when it is not one of its three screens. */
 export function parseFeedbackTui(lines: string[]): FeedbackTuiScreen | null {
   const clean = rowsBelowComposer(lines).map((l) => stripQuoteBar(l ?? "").replace(/\s+$/, ""));
-  const footerAt = (want: Record<string, string>) => clean.findIndex((l) => offers(l, want));
+  const footerAt = (want: Record<string, string | readonly string[]>) => clean.findIndex((l) => offers(l, want));
 
   const drafts = footerAt(DRAFTS_FOOTER);
   if (drafts >= 0) return readDrafts(clean, drafts);
@@ -121,8 +121,9 @@ export function parseFeedbackTui(lines: string[]): FeedbackTuiScreen | null {
     if (!/below:/.test(clean[head]!) && !clean.slice(0, head).some((l) => /Submit feedback/.test(l))) return null;
     const typed = clean
       .slice(head + 1, fresh)
-      .filter((l) => !/^\s*[╭╰]/.test(l))
-      .map((l) => l.replace(/^\s*│/, "").replace(/│\s*$/, "").trim())
+      // 2.1.337+ draws no box: a `>` before the text, and `✘ Describe the issue first.` after an empty Enter
+      .filter((l) => !/^\s*(?:[╭╰]|✘ )/.test(l))
+      .map((l) => l.replace(/^\s*(?:│|>(?=\s|$))/, "").replace(/│\s*$/, "").trim())
       .filter(Boolean)
       .join("\n");
     return { kind: "new", typed };

@@ -1,0 +1,19 @@
+# surface: auq-ms-single-2-1-352
+# parser: parseAuqMenu (src/lib/pty-auq.ts)
+# cc-version: 2.1.352
+# captured: 2026-12-20, cc-update (.claude/skills/cc-update/drive.mjs): a live Haiku session at 120x40, classic renderer; the rows from the rule above the prompt
+# anchors: Type something else
+# expect: one multi-select question: its topic, a Submit row under the options
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Toppings
+
+  Which toppings?
+  ❯ 1. [ ] Nuts
+           crunchy
+    2. [ ] Cream
+           soft
+    3. [ ] Type something else
+       Submit
+
+  ↑/↓ to navigate · space to toggle · esc to cancel

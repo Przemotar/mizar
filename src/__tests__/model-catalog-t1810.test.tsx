@@ -92,10 +92,11 @@ describe("T1810 - one parser, two implementations", () => {
   });
 
   it("a row never borrows a field from its neighbour (the pre-T1810 2000-char slice did)", () => {
-    // Sonnet 4.6 and Opus 4.6 carry no default_effort in CC's catalog; the old extractor gave them
-    // the NEXT row's (`high` / `xhigh`).
-    expect(modelCapability("claude-sonnet-4-6")?.defaultEffort).toBeNull();
-    expect(modelCapability("claude-opus-4-6")?.defaultEffort).toBeNull();
+    // Two rows as the bundle wrote them: the first carries no default_effort, and the old extractor
+    // gave it the NEXT row's. (The manifest's own 4.6 rows have one since B851, from the cached list.)
+    const row = (id: string, more: string) => `{id:"claude-${id}",family:"x",context:{window:2e5},pricing:"t",capabilities:["effort"]${more}}`;
+    const read = parseModelCatalog(`pricing_tiers:{t:{input:1,output:2}},models:[${row("a-1", "")},${row("b-1", ',default_effort:"high"')}],aliases:{}`);
+    expect(read!.models.map((m: { defaultEffort: string | null }) => m.defaultEffort)).toEqual([null, "high"]);
   });
 
   it("the committed manifest carries the price tiers and aliases the UI reads", () => {

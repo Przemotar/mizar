@@ -185,7 +185,7 @@ function parseRuledPermission(
     body
       .slice(0, r1)
       .filter((l) => !PERMISSION_TIP_RE.test(l))
-      .map((l) => l.trim())
+      .map((l) => stripQuoteBar(l).trim()) // a web search's words stand behind Claude Code's `│` rail
       .filter(Boolean)
       .join(" ") || null;
   const { about, rest } = aboutBlock(body.slice(r2 + 1));
