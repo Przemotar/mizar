@@ -183,10 +183,11 @@ function stop(): void {
 
 /**
  * B297 § 7: the 5-hour pace projection from the readings' history, judged against the window's
- * reset on the gauges. Recomputed on every store change and once a minute (the clock moves).
+ * reset on the gauges. Recomputed when the account's figure or its reset changes and once a minute
+ * (the clock moves), never on a push: working sessions push several readings a second, and a fit
+ * over a day's samples costs ~9 ms.
  */
 export function useFiveHourPace(): FiveHourPace | null {
-  const history = useStatuslineFeedStore((s) => s.limitsHistory);
   const rl = useCcRateLimits();
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -194,8 +195,9 @@ export function useFiveHourPace(): FiveHourPace | null {
     return () => window.clearInterval(id);
   }, []);
   const resetsAt = rl?.five_hour_resets_at ?? null;
+  const pct = rl?.five_hour_pct ?? null;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => fiveHourPace(history, resetsAt, Date.now()), [history, resetsAt, tick]);
+  return useMemo(() => fiveHourPace(useStatuslineFeedStore.getState().limitsHistory, resetsAt, Date.now()), [pct, resetsAt, tick]);
 }
 
 /** The last answer from the usage API, shared by every gauge. `null` = not answered (or refused). */

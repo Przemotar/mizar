@@ -1,7 +1,7 @@
 // B297: the feed store - one reading per session, a limits history across sessions.
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
-  appendSample,
+  appendSamples,
   mergeReading,
   accountLimits,
   useStatuslineFeedStore,
@@ -50,18 +50,18 @@ describe("statuslineFeedStore", () => {
 
   it("the limits history dedups by instant, drops samples older than a day and stays sorted", () => {
     const old = reading({ session_uuid: "z", at: new Date(NOW - HISTORY_WINDOW_MS - 1000).toISOString() });
-    let h = appendSample([], old, NOW);
-    expect(h).toHaveLength(1);
+    let h = appendSamples([], [old], NOW);
+    expect(h).toHaveLength(0);
     const a = reading({ session_uuid: "a", at: "2026-10-23T09:50:00+00:00" });
     const b = reading({ session_uuid: "b", at: "2026-10-23T09:40:00+00:00" });
-    h = appendSample(h, a, NOW);
-    h = appendSample(h, b, NOW);
-    h = appendSample(h, a, NOW);
+    h = appendSamples(h, [a], NOW);
+    h = appendSamples(h, [b], NOW);
+    h = appendSamples(h, [a], NOW);
     expect(h.map((s) => s.atMs)).toEqual([Date.parse(b.at), Date.parse(a.at)]);
     expect(h[0].five).toBe(62);
     // a reading without limits adds no sample
     const none = reading({ session_uuid: "c", at: "2026-10-23T09:55:00+00:00", rate_limits: { five_hour: { pct: null, resets_at: null }, seven_day: { pct: null, resets_at: null } } });
-    expect(appendSample(h, none, NOW)).toBe(h);
+    expect(appendSamples(h, [none], NOW)).toBe(h);
   });
 
   it("the account's limits come from whichever session's reading knows them (B370: not the newest file)", () => {
@@ -92,5 +92,28 @@ describe("statuslineFeedStore", () => {
     const s = useStatuslineFeedStore.getState();
     expect(Object.keys(s.bySession).sort()).toEqual(["a", "b"]);
     expect(s.limitsHistory).toHaveLength(2);
+  });
+
+  it("a poll over hundreds of days-old session files leaves the day's history as it is (the once-a-minute freeze)", () => {
+    const history = Array.from({ length: 5000 }, (_, i) => ({ atMs: NOW - 6_000_000 + i * 1000, five: 10, seven: 5 }));
+    const files = Array.from({ length: 300 }, (_, i) =>
+      reading({ session_uuid: `old-${i}`, at: new Date(NOW - HISTORY_WINDOW_MS - 1000 * (i + 1)).toISOString(), stale: true }),
+    );
+    useStatuslineFeedStore.setState({ bySession: {}, limitsHistory: history });
+    const sort = vi.spyOn(Array.prototype, "sort");
+    useStatuslineFeedStore.getState().ingestAll(files, NOW);
+    const sorts = sort.mock.calls.length;
+    sort.mockRestore();
+    expect(useStatuslineFeedStore.getState().limitsHistory).toBe(history);
+    expect(sorts).toBe(0);
+  });
+
+  it("late and new readings of one poll land in order, and what left the window goes", () => {
+    const at = (ms: number) => new Date(NOW + ms).toISOString();
+    const gone = { atMs: NOW - HISTORY_WINDOW_MS - 1, five: 1, seven: 1 };
+    const kept = { atMs: NOW - 60_000, five: 2, seven: 1 };
+    const h = appendSamples([gone, kept], [reading({ session_uuid: "a", at: at(-1000) }), reading({ session_uuid: "b", at: at(-90_000) }), reading({ session_uuid: "c", at: at(-60_000) })], NOW);
+    expect(h.map((s) => s.atMs - NOW)).toEqual([-90_000, -60_000, -1000]);
+    expect(h[1]).toBe(kept);
   });
 });

@@ -3,7 +3,7 @@
 // as a window reset, restarted its fit and dropped or shifted the forced yellow / red tone.
 import { describe, it, expect } from "vitest";
 import { fiveHourPace, oneSamplePerResponse } from "../limits-pace";
-import { appendSample, type LimitsSample } from "@/stores/statuslineFeedStore";
+import { appendSamples, type LimitsSample } from "@/stores/statuslineFeedStore";
 import type { StatuslineReading } from "@/lib/ipc/statusline-feed";
 
 const NOW = Date.parse("2026-10-26T18:00:00Z");
@@ -37,7 +37,7 @@ describe("B382: the pace across several sessions' readings", () => {
   });
   it("the store keeps the reading's reset on the sample", () => {
     const r = { session_uuid: "s", at: new Date(NOW).toISOString(), rate_limits: { five_hour: { pct: 40, resets_at: new Date(RESET).toISOString() } } } as unknown as StatuslineReading;
-    expect(appendSample([], r, NOW)[0]).toEqual({ atMs: NOW, five: 40, seven: null, fiveResetMs: RESET, session: "s" });
+    expect(appendSamples([], [r], NOW)[0]).toEqual({ atMs: NOW, five: 40, seven: null, fiveResetMs: RESET, session: "s" });
   });
 
   // B387: an idle session (b) rewrites its statusline with the figure of its last API response at the
