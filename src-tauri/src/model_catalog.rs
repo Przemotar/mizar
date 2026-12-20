@@ -320,7 +320,11 @@ pub(crate) fn catalog_from_binary(path: &std::path::Path) -> Result<ModelCatalog
 /// (a 320 MB file is not searched for what it cannot hold). An unreadable version is searched. Pure.
 fn has_catalog_text(version: &str) -> bool {
     let mut parts = version.split('.').map(|p| p.parse::<u32>().ok());
-    match (parts.next().flatten(), parts.next().flatten(), parts.next().flatten()) {
+    match (
+        parts.next().flatten(),
+        parts.next().flatten(),
+        parts.next().flatten(),
+    ) {
         (Some(major), Some(minor), Some(patch)) => (major, minor, patch) < (2, 1, 339),
         _ => true,
     }
@@ -338,13 +342,13 @@ fn newest_cached_list() -> Option<(std::path::PathBuf, u64)> {
 }
 
 fn secs(t: std::time::SystemTime) -> u64 {
-    t.duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
+    t.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
 /// The committed snapshot as a catalog: the rows, prices and aliases of the version it was read from.
 fn snapshot_catalog() -> Option<ModelCatalog> {
-    let v: serde_json::Value = serde_json::from_str(crate::cc_capabilities_manifest::CC_CAPABILITIES_JSON).ok()?;
+    let v: serde_json::Value =
+        serde_json::from_str(crate::cc_capabilities_manifest::CC_CAPABILITIES_JSON).ok()?;
     let entry = |name: &str| v["entries"][name]["value"].clone();
     Some(ModelCatalog {
         models: serde_json::from_value(entry("modelCapabilities")).ok()?,
@@ -486,7 +490,10 @@ pub(crate) fn live_catalog_blocking() -> LiveModelCatalog {
     });
     let compiled = cc_version.as_deref().is_some_and(|v| !has_catalog_text(v));
     let read = match compiled {
-        true => Err(format!("Claude Code {} keeps no model catalog in its binary", cc_version.as_deref().unwrap_or("?"))),
+        true => Err(format!(
+            "Claude Code {} keeps no model catalog in its binary",
+            cc_version.as_deref().unwrap_or("?")
+        )),
         false => catalog_from_binary(&bin),
     };
     let result = match read.or_else(catalog_from_cached_list) {
@@ -614,19 +621,44 @@ mod tests {
             "provider_alias_targets":{"nova":{"default":"claude-nova-1"},"opus":{"default":"claude-opus-6"}}}}}"#;
         let base = snapshot_catalog().expect("the committed snapshot is a catalog");
         let c = with_cached_list(base.clone(), list).unwrap();
-        let row = |id: &str| c.models.iter().find(|m| m.id == id).unwrap_or_else(|| panic!("{id}"));
+        let row = |id: &str| {
+            c.models
+                .iter()
+                .find(|m| m.id == id)
+                .unwrap_or_else(|| panic!("{id}"))
+        };
         let nova = row("claude-nova-1");
-        assert_eq!((nova.window, nova.default_effort.as_deref()), (Some(2_000_000), Some("low")));
+        assert_eq!(
+            (nova.window, nova.default_effort.as_deref()),
+            (Some(2_000_000), Some("low"))
+        );
         assert_eq!(nova.capabilities, ["effort", "max_effort"]);
         assert_eq!(nova.pricing, None);
         let opus = row("claude-opus-5-5");
         assert!(opus.pricing.is_some(), "the snapshot's price stays");
         assert_eq!(opus.default_effort.as_deref(), Some("high"));
-        assert!(!opus.capabilities.iter().any(|x| x == "xhigh_effort" || x == "max_effort"));
-        assert!(opus.capabilities.iter().any(|x| x == "fast_mode"), "what the list does not say stays");
-        assert_eq!(c.models.len(), base.models.len() + 1, "a dated id is its base model's row");
+        assert!(!opus
+            .capabilities
+            .iter()
+            .any(|x| x == "xhigh_effort" || x == "max_effort"));
+        assert!(
+            opus.capabilities.iter().any(|x| x == "fast_mode"),
+            "what the list does not say stays"
+        );
+        assert_eq!(
+            c.models.len(),
+            base.models.len() + 1,
+            "a dated id is its base model's row"
+        );
         let alias = |a: &str| c.aliases.iter().find(|x| x.alias == a).map(|x| x.target.as_str());
-        assert_eq!((alias("nova"), alias("opus"), alias("sonnet")), (Some("claude-nova-1"), Some("claude-opus-6"), Some("claude-sonnet-5-5")));
+        assert_eq!(
+            (alias("nova"), alias("opus"), alias("sonnet")),
+            (
+                Some("claude-nova-1"),
+                Some("claude-opus-6"),
+                Some("claude-sonnet-5-5")
+            )
+        );
         assert_eq!(with_cached_list(base.clone(), "{}"), None);
         assert_eq!(with_cached_list(base, "not json"), None);
     }

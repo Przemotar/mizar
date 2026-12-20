@@ -98,7 +98,7 @@ describe("hasLauncherCard", () => {
     // means only "expect nothing in the transcript, so send it yourself and open no turn"; the
     // terminal-opening it used to imply is gone from `PaneInput`, and its own test pins that.
     // B726: /chrome measured on 2.1.332 (report 2026-11-30-2255): its own dialog, the generic dialog card.
-    expect([...CARD_BACKED_TUI_COMMANDS].sort()).toEqual(["access", "add-dir", "artifacts", "auto-mode-setup", "autocompact", "bug", "chrome", "cost", "feedback", "ide", "import", "mobile", "passes", "plugin", "plugins", "privacy-settings", "rewind", "sandbox", "tasks", "theme", "usage", "usage-credits", "workflows"]);
+    expect([...CARD_BACKED_TUI_COMMANDS].sort()).toEqual(["access", "add-dir", "artifacts", "auto-mode-setup", "autocompact", "bug", "changelog", "chrome", "cost", "feedback", "ide", "import", "mobile", "notifications", "passes", "plugin", "plugins", "privacy-settings", "release-notes", "rewind", "sandbox", "tasks", "theme", "usage", "usage-credits", "workflows"]);
     for (const name of FULLSCREEN_TUI_COMMANDS) {
       expect(hasLauncherCard(name), `${name} is full-screen and must have a card`).toBe(true);
     }

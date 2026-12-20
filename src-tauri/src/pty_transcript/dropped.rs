@@ -6,7 +6,7 @@
 /// TUI does not render either. Forwarding any of these would be strictly worse than silence (the
 /// first one alone is 2 716 lines in 45 days).
 pub(crate) fn is_known_dropped_attachment(kind: &str) -> bool {
-    const KNOWN_DROPPED: [&str; 32] = [
+    const KNOWN_DROPPED: &[&str] = &[
         "total_tokens_reminder",
         "batching_reminder_sent",
         "bash_output_audience_note",
@@ -61,7 +61,7 @@ pub(crate) fn is_known_dropped_attachment(kind: &str) -> bool {
 
 /// A top-level transcript type the launcher drops on purpose: plumbing with nothing for the pane.
 pub(crate) fn is_known_dropped_type(t: &str) -> bool {
-    const KNOWN_DROPPED: [&str; 24] = [
+    const KNOWN_DROPPED: &[&str] = &[
         // s825 N5-a: "ai-title" is forwarded now, so it is not excused here.
         "last-prompt",
         // T1746: session plumbing with no operator-facing content (MEASURED: 100 lines each):

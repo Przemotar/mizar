@@ -115,7 +115,7 @@ describe("the other states", () => {
 });
 
 describe("B853: a send on its way", () => {
-  const sent = (extra: Partial<PaneActivity> = {}) => attentionState({ ...base, activity: ended(4 * min, { sendUnconfirmed: true, ...extra }), seenAt: NOW });
+  const sent = (extra: Partial<PaneActivity> = {}) => attentionState({ ...base, activity: ended(4 * min, { lastUserInputTs: NOW, sendUnconfirmed: true, ...extra }), seenAt: NOW });
 
   it("says sending, and his /compact says compacting as the pane's row does", () => {
     expect(sent()).toMatchObject({ kind: "quiet", label: "sending" });
