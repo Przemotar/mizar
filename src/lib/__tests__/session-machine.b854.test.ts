@@ -4,12 +4,15 @@
 // ends it. Bounded: only right after Claude Code's queue was on screen, with a spinner row and no
 // menu on the screen read as the record lands, never after the session ended or was restored.
 import { describe, it, expect } from "vitest";
-import { CC_QUEUE_REARM_MS, initialSessionState, reduce, turnMarks, type Effect, type SessionState, type Signal, type TurnEndScreen } from "@/lib/session-machine";
+import { initialSessionState, reduce, turnMarks, type Effect, type SessionState, type Signal, type TurnEndScreen } from "@/lib/session-machine";
 import type { PtyStatus } from "@/lib/pty-activity";
 import { derivePaneState } from "@/stores/paneActivityStore";
 import { turnEndScreen } from "@/components/stream-view/pane-machine";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
+/** How long a drawn queue still counts (session-machine.ts). */
+const CC_QUEUE_REARM_MS = 15_000;
 
 /** A real question screen (Claude Code 2.1.287). */
 const questionScreen = () =>

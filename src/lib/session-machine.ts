@@ -394,7 +394,7 @@ function ended(s: SessionState): SessionState {
 // ---------------------------------------------------------------------------------------------
 /** B854: how long after Claude Code's own queue left the screen a turn end may re-arm (the
  *  transcript's turn end lands seconds after the screen's, B317). */
-export const CC_QUEUE_REARM_MS = 15_000;
+const CC_QUEUE_REARM_MS = 15_000;
 
 function rearmOnStatus(s: SessionState, now: number, effects: Effect[], screen: TurnEndScreen | null | undefined): SessionState {
   if (!s.statusOnScreen || s.inProgress || !screen?.status || screen.menu) return s;
