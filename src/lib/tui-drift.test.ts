@@ -159,6 +159,21 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
   "feedback-new-2-1-352": (f) => {
     expect(parseFeedbackTui(f.lines)).toEqual({ kind: "new", typed: "" });
   },
+  "changelog-list-2-1-352": (f) => {
+    const d = parseDialogTui(f.lines)!;
+    expect(d.title).toBe("Changelog");
+    expect(d.options.map((o) => o.label.split(/\s{2,}/)[0]).slice(0, 10)).toEqual(["2.1.353", "Everything new", "2.1.352", "2.1.351", "2.1.350", "2.1.349", "2.1.348", "2.1.347", "2.1.346", "2.1.345"]);
+    expect(d.options.map((o) => o.pos)).toEqual(d.options.map((_, i) => i));
+    expect(d.options[1]!.selected).toBe(true);
+  },
+  "changelog-version-2-1-352": (f) => {
+    const d = parseDialogTui(f.lines)!;
+    expect([d.title, d.options.length, d.enterLabel]).toEqual(["Changelog", 0, undefined]);
+    expect(d.body.slice(0, 2).map((l) => l.trim())).toEqual(["2.1.352", "Features"]);
+  },
+  "notifications-2-1-352": (f) => {
+    expect(parseDialogTui(f.lines)).toMatchObject({ title: "Notifications", body: ["No notifications"], options: [], footer: "s to open settings · esc to close" });
+  },
   "permission-bash-2-1-352": (f) => {
     const m = parseAuqMenu(f.lines)!;
     expect(m.source).toBe("permission");

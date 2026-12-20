@@ -1,0 +1,34 @@
+# surface: changelog-version-2-1-352
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.352
+# captured: 2026-12-20, cc-update (.claude/skills/cc-update/drive.mjs): a live Haiku session at 120x40, classic renderer; the rows from the rule above the prompt
+# anchors: to navigate · esc to go back
+# expect: one version: its notes as text, Esc goes back
+---
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Changelog
+
+  2.1.352
+
+    Features
+  ❯ ● Added /code-review --stack to review a branch and those it is stacked on in one run, with findings grouped
+      by branch. With --comment, each finding goes to its own branch's pull request
+    ● Added support in settings files for deny and ask rules on one parameter of an MCP tool, such as
+      mcp__github__create_pull_request(repo:acme*)
+    ● Added pluginRedirects managed setting: organizations can move users from a plugin to a vetted copy in a
+      marketplace they manage, keeping its enabled state and non-secret options
+    ● Added tabs to /diff for your session's repositories, such as one added with /add-dir, and /diff support
+      for sessions started in a folder that holds several repositories
+    ● Added sandbox.network.allowLocalPorts to let sandboxed commands on macOS connect to specific localhost
+      ports
+    ● Added fast mode (/fast) on Claude Models on Google Cloud (Anthropic managed), except in Claude Desktop, for
+      Opus 5.5 and the newest Fable; it falls back to standard speed if refused
+    ● Added OTEL_LOG_TOOL_NAMES to log MCP, skill and plugin names, without tool inputs, in OpenTelemetry's tool,
+      skill_activated and plugin_loaded events
+    ● Added Rust to the /claude-api skill: in Rust projects, Claude now uses the Anthropic SDK for Rust instead
+      of suggesting cURL
+    ● Added a warning at startup when CLAUDE_CONFIG_DIR starts with ~: it isn't expanded, so each project gets
+      its own config folder
+    ↓ 103 more
+
+  ↑/↓ to navigate · esc to go back

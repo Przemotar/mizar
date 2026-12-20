@@ -23,7 +23,7 @@
 // here. With a prompt box on screen only the rows below it are read (B150): a reply quoting these
 // words is not the dialog. Nothing here writes; the card asks, the caller writes the keys.
 
-import { hintFor, isHintRow, movesInList, offers } from "@/lib/cc-key-hints";
+import { hintFor, isHintRow, keyHints, movesInList, offers } from "@/lib/cc-key-hints";
 import { optionRow, parseMcpServerDialog, parseTrustDialog, stripQuoteBar } from "@/lib/pty-auq";
 import type { AuqKeyStep } from "@/lib/pty-auq";
 import { rowsBelowComposer } from "@/lib/pty-activity";
@@ -85,6 +85,8 @@ const RULE_RE = /^[\s─━▔—_=–-]+$/;
 const MAX_ROWS = 40;
 
 /** The dialog on screen, or null when there is none (or it is a numbered menu: the AUQ reader's). */
+/** B851: /changelog's `──── You updated from 2.1.346 ────` between two versions: no stop for the caret. */
+const GROUP_RULE_RE = /^\s*─{2,} .+ ─{2,}\s*$/;
 /** B813: a row's leading status mark in a list like /mcp's servers. */
 const STATUS_MARK_RE = /^[✔✓⚠…✘✗◯○]\s/;
 
@@ -151,7 +153,8 @@ export function parseDialogTui(screen: string[], above?: () => string[]): Dialog
   while (first > 0 && isSibling(block[first - 1]!)) first--;
   let last = caretAt;
   while (last + 1 < block.length && isSibling(block[last + 1]!)) last++;
-  const options: DialogTuiOption[] = block.slice(first, last + 1).map((l, pos) => {
+  const choices = block.slice(first, last + 1).filter((l) => !GROUP_RULE_RE.test(l));
+  const options: DialogTuiOption[] = choices.map((l, pos) => {
     const caret = CARET_RE.exec(l);
     return { pos, label: (caret ? caret[2]! : l).trim(), selected: caret !== null };
   });
@@ -386,7 +389,9 @@ function enterPanel(block: string[], footer: string, verb: string): DialogTuiScr
 // ends with a bare "Esc to close" as the LAST row on screen; it has no choices (a caret row in it,
 // /tasks's "❯ Earlier in this session (0)", is shown as drawn). Its block starts below the rule above it.
 // B813: /mcp's sign-in wait ("Authenticate with <server> · Waiting for you to sign in…") ends with "Esc to go back".
-const isInfoFooter = (l: string) => isHintRow(l, 1) && offers(l, { esc: ["close", "cancel", "go back"] });
+// B851 (2.1.352): a version's notes in /changelog (`↑/↓ to navigate · esc to go back`) and /notifications
+// (`s to open settings · esc to close`) are text too: nothing on them is chosen with Enter.
+const isInfoFooter = (l: string) => isHintRow(l) && offers(l, { esc: ["close", "cancel", "go back"] }) && keyHints(l).every((h) => h.key === "esc" || h.does === "navigate" || h.does === "open settings");
 
 function infoPanel(lines: string[]): DialogTuiScreen | null {
   const foot = lastContentRow(lines);

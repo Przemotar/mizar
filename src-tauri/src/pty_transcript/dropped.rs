@@ -6,7 +6,7 @@
 /// TUI does not render either. Forwarding any of these would be strictly worse than silence (the
 /// first one alone is 2 716 lines in 45 days).
 pub(crate) fn is_known_dropped_attachment(kind: &str) -> bool {
-    const KNOWN_DROPPED: [&str; 26] = [
+    const KNOWN_DROPPED: [&str; 32] = [
         "total_tokens_reminder",
         "batching_reminder_sent",
         "bash_output_audience_note",
@@ -46,6 +46,15 @@ pub(crate) fn is_known_dropped_attachment(kind: &str) -> bool {
         // EnterPlanMode / ExitPlanMode tool rows and the mode from the statusline.
         "plan_mode",
         "plan_mode_exit",
+        // B851 (census 2026-12-20, up to 2.1.352): words to the model and bookkeeping - the spend so
+        // far, auto mode's rules, a background hook's answer (as hook_success), a warning about
+        // others' content, dropped thinking, prompts auto mode took back. Not on Claude Code's screen.
+        "budget_usd",
+        "auto_mode_rules",
+        "async_hook_response",
+        "critical_system_reminder",
+        "thinking_drop",
+        "blocked_prompts_withdrawn",
     ];
     KNOWN_DROPPED.contains(&kind)
 }
@@ -89,6 +98,15 @@ pub(crate) fn is_known_dropped_type(t: &str) -> bool {
         "artifact-autoreact-ledger",
         "artifact-comment-monitor",
         "derived-from",
+        // B851 (census 2026-12-20, 2.1.352), plumbing too:
+        //   api-request-route: {type, provider, credential, sessionId}, which login paid for a request;
+        //   call-started:      {type, timestamp, toolUseId, name, input}, a tool call as it starts (the
+        //                      assistant record that follows carries the call itself);
+        //   declined-call:     {type, call, sessionId}; fork-context-ref: a fork's pointer.
+        "api-request-route",
+        "call-started",
+        "declined-call",
+        "fork-context-ref",
         // B644: consumed by the tail (JsonlTail::note_move_hints), which follows a moved file with them.
         "relocated",
         "worktree-state",
