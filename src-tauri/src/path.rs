@@ -163,6 +163,14 @@ pub(crate) fn resolve_claude_path() -> Result<PathBuf, String> {
             return Ok(p.clone());
         }
     }
+    // B867: installed by npm, pnpm or yarn: the program its shim starts, without cmd.exe between
+    if let Some(exe) = candidates
+        .iter()
+        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("cmd")))
+        .find_map(|p| crate::claude_shim::exe_behind_shim(p))
+    {
+        return Ok(exe);
+    }
     // .exe not found — fall back to first candidate (.cmd / .ps1 / .bat)
     if let Some(p) = candidates.first() {
         log::warn!(

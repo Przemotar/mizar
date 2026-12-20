@@ -313,8 +313,21 @@ pub async fn account_sign_in(app: tauri::AppHandle) -> Result<Option<ClaudeAccou
     // A cancel ends the login process before its output is drained: the readers end only when its
     // pipes close, so waiting for them first left `claude auth login` running until the browser
     // finished (an independent review of 12.12; the Cancel button never got its answer).
+    // B861: behind a `claude.cmd` the kill ended cmd.exe alone: Claude Code ran on and held the pipes,
+    // and the readers (and Cancel's answer) waited for it. The whole tree ends, the readers are let go.
     if outcome.is_none() {
+        #[cfg(windows)]
+        if let Some(pid) = child.id() {
+            let pid = pid.to_string();
+            let _ = tokio::task::spawn_blocking(move || {
+                crate::silent_command("taskkill")
+                    .args(["/PID", &pid, "/T", "/F"])
+                    .output()
+            })
+            .await;
+        }
         let _ = child.kill().await;
+        readers.iter().for_each(|r| r.abort());
     }
     for r in readers {
         let _ = r.await;
