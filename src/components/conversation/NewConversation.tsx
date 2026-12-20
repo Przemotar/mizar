@@ -32,6 +32,7 @@ import {
   awaitsApproval,
   baseName,
   buildGroupHeader,
+  headerRepeatsRow,
   planPathOf,
   formatDuration,
   groupDurationMs,
@@ -83,12 +84,28 @@ function Chevron({ open }: { open: boolean }) {
 
 /** B289: memoised - a streaming group re-renders with every row that joins it, and its earlier
  *  rows' props (`block` keeps its identity in the reducers) have not changed. */
-export const NewActionRow = memo(function NewActionRow({ block, forceOpen = false, live = false }: { block: ToolBlock; forceOpen?: boolean; live?: boolean }) {
+export const NewActionRow = memo(function NewActionRow({
+  block,
+  forceOpen = false,
+  live = false,
+  memoryId,
+}: {
+  block: ToolBlock;
+  forceOpen?: boolean;
+  live?: boolean;
+  /** B858a review: a one-step group's row keeps his toggle across a scroll away and back (the list
+   *  is virtualized), as a group's header does (B415 `rememberHand`), under the group's id. */
+  memoryId?: string;
+}) {
   const sessionId = usePaneSessionId();
   // T1876 item 4: the pane header's "Expand all / Collapse all" opens the row bodies too (mock v8's
   // "expanded" state); a row toggled by hand afterwards keeps its own state.
   const all = usePaneExpandStore((s) => (sessionId ? s.bySession[sessionId] : undefined));
-  const [hand, setHand] = useState<HandToggle | null>(null);
+  const [hand, setHandState] = useState<HandToggle | null>(() => rememberedHand(sessionId, memoryId));
+  const setHand = (toggle: HandToggle) => {
+    rememberHand(sessionId, memoryId, toggle);
+    setHandState(toggle);
+  };
   const handNow = hand && hand.gen === (all?.gen ?? 0) ? hand : null;
   // B168: an edit's diff starts collapsed like every other row (the Display "File diffs" switch is gone).
   const open = handNow ? handNow.open : forceOpen || (all?.open ?? false);
@@ -323,7 +340,8 @@ export function NewActionGroup({ items, groupId, settled = false }: { items: Gro
   // preview?"): the header's picture opens the preview (it used to fold / unfold the group)
   const [lightbox, setLightbox] = useState<{ images: LightboxImage[]; index: number; origin: DOMRect | null; tabId?: string } | null>(null);
   const hookBlocked = useMemo(() => items.some((i) => i.kind === "tool" && hookBlockOf(i.block) !== null), [items]);
-  const open = blockOpen(hand, all, groupDefaultOpen(mode, settled, hookBlocked));
+  const oneStep = items.length === 1 && items[0]!.kind === "tool";
+  const open = blockOpen(hand, all, groupDefaultOpen(mode, settled, hookBlocked, oneStep));
   const ref = useRef<HTMLDivElement>(null);
   const header = useMemo(() => buildGroupHeader(items), [items]);
   // B183 (6): when the group finishes, its gloss fades out over 120 ms instead of being cut
@@ -368,14 +386,16 @@ export function NewActionGroup({ items, groupId, settled = false }: { items: Gro
   // B484 (owner 2026-11-08: 'Loaded skill' twice is needless; the maintainer's pick: as recommended): a run of ONE
   // step draws only its row - the card's header said the same words above it (T1759 made a run of
   // one a card). The card stays when its header says MORE than the row: two or more steps, a thinking
-  // or note item, pictures, a second phrase (declined, a hook blocked it), an error count, or the
-  // (+ -) control that opens the diffs (B247).
-  const headerAddsNothing = header.phrases.length === 1 && !header.phrases[0]!.diff && header.errors === 0;
-  const single = items.length === 1 && items[0]!.kind === "tool" && pictures.length === 0 && headerAddsNothing ? items[0] : null;
+  // or note item, pictures, a second phrase (declined, a hook blocked it), or an error count or
+  // (+ -) the row does not show itself. B858a: one edit's (+1 -1) and one failed command's "1 error"
+  // are the row's own stat - the header repeated them, then folded the row away when the turn ended
+  // (B415); a one-step group has no header, so nothing folds by itself.
+  const only = items.length === 1 && items[0]!.kind === "tool" && pictures.length === 0 ? items[0] : null;
+  const single = only && only.kind === "tool" && headerRepeatsRow(header, only.block) ? only : null;
   if (single && single.kind === "tool") {
     return (
       <div className="lc-nc-grp is-single" ref={ref} data-testid="nc-group" data-single="true">
-        <NewActionRow block={single.block} live={header.running} />
+        <NewActionRow block={single.block} live={header.running} memoryId={groupId} />
       </div>
     );
   }

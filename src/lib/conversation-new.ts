@@ -1027,6 +1027,25 @@ export function buildGroupHeader(items: readonly GroupItem[]): GroupHeader {
   return { phrases, errors, running };
 }
 
+/**
+ * B484 / B858a (DESIGN "Say a thing once"): whether a one-step group's header would only repeat its
+ * row. One phrase says the row's verb again; its (+a -r) is the row's own diff stat when the numbers
+ * match (the row opens to the same diff); "1 error" is the row's own error stat. The header stays
+ * when it says more: two phrases (declined, a hook blocked it), a diff or an error count the row
+ * does not show. qa-run C03 drew "Edited 1 file (+1 -1)" above "Edited notes.txt +1 -1", and the
+ * header then folded away the file name once the turn ended (B415); C33 "Ran a command · 1 error"
+ * above "Ran sleep 30 · error · Blocked: ...".
+ */
+export function headerRepeatsRow(header: GroupHeader, block: ToolBlock): boolean {
+  if (header.phrases.length > 1) return false;
+  if (header.phrases.length === 0 && header.errors === 0) return false;
+  const stat = rowStat(block);
+  const diff = header.phrases[0]?.diff;
+  if (diff && !(stat?.kind === "diff" && stat.added === diff.added && stat.removed === diff.removed)) return false;
+  if (header.errors > 0 && !(header.errors === 1 && stat?.kind === "error")) return false;
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Durations and token figures
 // ---------------------------------------------------------------------------

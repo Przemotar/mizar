@@ -53,21 +53,23 @@ for (const [theme, platform] of [["dark", "win"], ["light", "mac"]]) {
       if (!/2/.test(second.count ?? "")) throw new Error(`b248: the count does not name the session's pictures: ${second.count}`);
       await p.keyboard.press("Escape");
       await settle(p, 300);
-      // B247: the (+ -) of the edit group opens it with the diff showing
-      const add = p.locator("[data-testid='nc-group-diff']").first();
-      if ((await add.count()) === 0) throw new Error("b247: the group's (+ -) is not a control");
+      // B247: the (+ -) of the edit opens it with the diff showing. B858a: one edit is its row alone
+      // (a header "Edited 1 file (+N -M)" only repeated it); its +N -M is on the row's own button.
+      if ((await p.locator("[data-testid='nc-group-header']", { hasText: "Edited 1 file" }).count()) !== 0) throw new Error("b858a: the one-edit group repeats its row in a header");
+      const add = p.locator("[data-testid='nc-action-row']", { hasText: "keys.ts" }).locator("[data-testid='nc-row-stat']").first();
+      if ((await add.count()) === 0) throw new Error("b247: the edit's (+ -) is not on its row");
       await add.click();
       await settle(p, 500);
       const diff = await p.locator("[data-testid='nc-diff']").count();
       console.log(`    b247 ${platform}: diffs showing ${diff}`);
       if (diff < 1) throw new Error("b247: the click on (+ -) did not show the diff");
-      // B249: the group's "+N -M" and the diff's own agree (they counted unchanged lines before)
+      // B249: the row's "+N -M" and the diff's own agree (they counted unchanged lines before)
       const counts = await p.evaluate(() => ({
-        group: document.querySelector("[data-testid='nc-group-diff']")?.textContent?.replace(/\s+/g, "") ?? null,
+        row: [...document.querySelectorAll("[data-testid='nc-action-row']")].find((r) => /keys\.ts/.test(r.textContent ?? ""))?.querySelector("[data-testid='nc-row-stat']")?.textContent?.replace(/\s+/g, "") ?? null,
         diff: [...(document.querySelector("[data-testid='nc-diff'] .lc-nc-dh")?.querySelectorAll(".lc-nc-add, .lc-nc-del") ?? [])].map((e) => e.textContent).join(""),
       }));
       console.log(`    b249 ${platform}: ${JSON.stringify(counts)}`);
-      if (counts.group !== `(${counts.diff.replace(/(\+\d+)(-\d+)/, "$1$2")})`) throw new Error(`b249: the group says ${counts.group}, the diff ${counts.diff}`);
+      if (counts.row !== counts.diff) throw new Error(`b249: the row says ${counts.row}, the diff ${counts.diff}`);
     },
   });
 }

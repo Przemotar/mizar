@@ -40,7 +40,7 @@ import { createPortal } from "react-dom";
 import { visibleSelectionText } from "@/lib/visible-selection";
 import { selectionPlainText, visibleSelectionHtml } from "@/lib/selection-text";
 import type { PtyStatus } from "@/lib/pty-activity";
-import { shellCommandsOfTurn, withoutFinishedCommand } from "@/lib/pty-activity";
+import { shellCommandsOfTurn, withoutDrawnCommand } from "@/lib/pty-activity";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { compactPending } from "@/lib/compact-card";
 import { useAgentsStore } from "@/stores/agentsStore";
@@ -198,11 +198,11 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   // T1875 / B147 / B399: Claude Code's mid-turn queue in the tray (use-cc-tray.ts)
   const { ccQueued, ccSendNow, ccEdit, ccRemove } = useCcTray({ tabId: tab.tabId, sessionId: tab.session?.session_id, messages, setMessages, tuiComposer, ccQueueScreen, containerRef });
-  // B573 (h): Claude Code's live row naming a command whose row is already finished is not drawn.
+  // B573 (h) / B858b: Claude Code's live row naming a command the conversation draws (finished or running) is not drawn again.
   const turnCmds = useMemo(() => shellCommandsOfTurn(messages), [messages]);
   // B581: a backgrounded subagent's row stops reading "in background" when its notification lands.
   const backgroundOutcomes = useBackgroundOutcomes(messages);
-  const liveActivity = useMemo(() => withoutFinishedCommand(ptyActivity, turnCmds), [ptyActivity, turnCmds]);
+  const liveActivity = useMemo(() => withoutDrawnCommand(ptyActivity, turnCmds), [ptyActivity, turnCmds]);
 
   const [captureToast, setCaptureToast] = useState<string | null>(null);
   // The turn's read surface for the event handlers (a useState value would be captured in the

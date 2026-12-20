@@ -208,22 +208,28 @@ function firstCommandLine(s: string): string {
   return (s.split(/\r?\n/).find((l) => l.trim()) ?? "").trim();
 }
 
-/** B573 (h): the live row whose command line (`$ cmd`) names a finished command is not live work. */
-export function withoutFinishedCommand(status: PtyStatus | null, cmds: TurnShellCommands): PtyStatus | null {
-  if (!status?.activity || !status.activityDetail || cmds.done.size === 0) return status;
-  const m = /^\$\s+(.+?)\s*(…)?$/u.exec(status.activityDetail.trim());
+/**
+ * B573 (h): the live row whose command line (`$ cmd`) names a finished command is not live work.
+ * B858b (qa-run C54 / C42 / C01, 2.1.332): nor is it while that command still runs - the
+ * conversation already draws its row ("Running du -sh /usr/share"), and below it the pane drew
+ * Claude Code's counter again ("Listing 1 directory · 34s / $ du -sh /usr/share (33s)"). A counter
+ * naming a command the conversation draws goes; a sentence is Claude Code's own words (B463) and
+ * stays, without the command line its row already shows.
+ */
+export function withoutDrawnCommand(status: PtyStatus | null, cmds: TurnShellCommands): PtyStatus | null {
+  if (!status?.activity || !status.activityDetail || (cmds.done.size === 0 && cmds.running.size === 0)) return status;
+  // B858b: Claude Code 2.1.332 ends a long-running command's line with its clock (`$ sleep 20 (45s)`).
+  const line = status.activityDetail.trim().replace(/\s*\((?:\d+[hms]\s*)+\)$/u, "");
+  const m = /^\$\s+(.+?)\s*(…)?$/u.exec(line);
   if (!m) return status;
   const shown = m[1]!;
   const truncated = Boolean(m[2]);
-  // B573 review: a cut line may be a longer command still running (`pnpm vitest run a.test.ts…`
-  // over a running `pnpm vitest run a.test.ts b.test.ts`): it stays.
-  for (const cmd of cmds.running) if (cmd === shown || (truncated && cmd.startsWith(shown))) return status;
-  for (const cmd of cmds.done) {
-    if (cmd === shown || (truncated && cmd.startsWith(shown))) {
-      return { ...status, activity: null, activityDetail: null, activityDetailRest: undefined, activitySentence: undefined };
-    }
-  }
-  return status;
+  // B573 review: a cut line is a prefix of the command it names (`pnpm vitest run a.test.ts…`).
+  const names = (cmd: string) => cmd === shown || (truncated && cmd.startsWith(shown));
+  const running = [...cmds.running].some(names);
+  if (!running && ![...cmds.done].some(names)) return status;
+  if (running && status.activitySentence) return { ...status, activityDetail: null, activityDetailRest: undefined };
+  return { ...status, activity: null, activityDetail: null, activityDetailRest: undefined, activitySentence: undefined };
 }
 
 /** B491 review (2): a new tool started - a sentence it shows is its own, even if worded the same. */

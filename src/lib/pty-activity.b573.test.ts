@@ -5,7 +5,7 @@
 // while the next call waited for a permission. The screen shape is the run's capture (mock path).
 
 import { describe, expect, it } from "vitest";
-import { extractActivity, shellCommandsOfTurn, withoutFinishedCommand, type PtyStatus } from "./pty-activity";
+import { extractActivity, shellCommandsOfTurn, withoutDrawnCommand, type PtyStatus } from "./pty-activity";
 import type { RenderedMessage } from "./claude-session";
 
 const SCREEN = [
@@ -39,30 +39,28 @@ describe("B573 (h): the live row of a finished command goes", () => {
 
   it("is dropped once that command's row is finished in the transcript", () => {
     expect(read).toMatchObject({ summary: "Running 2 shell commands", detail: "$ echo one >> note-b.txt" });
-    const out = withoutFinishedCommand(status, shellCommandsOfTurn(turn([bash("t1", "echo one >> note-b.txt", true)])));
+    const out = withoutDrawnCommand(status, shellCommandsOfTurn(turn([bash("t1", "echo one >> note-b.txt", true)])));
     expect(out?.activity).toBeNull();
     expect(out?.verb).toBe("Crystallizing");
   });
 
-  it("stays while the command still runs, or runs again", () => {
-    expect(withoutFinishedCommand(status, shellCommandsOfTurn(turn([bash("t1", "echo one >> note-b.txt", false)])))).toBe(status);
-    const again = turn([bash("t1", "echo one >> note-b.txt", true), bash("t2", "echo one >> note-b.txt", false)]);
-    expect(withoutFinishedCommand(status, shellCommandsOfTurn(again))).toBe(status);
+  it("stays while that command's row is not in the transcript yet", () => {
+    expect(withoutDrawnCommand(status, shellCommandsOfTurn(turn([bash("t1", "echo two >> note-b.txt", true)])))).toBe(status);
   });
 
   // review: a message he typed DURING the turn (a queued / dequeued / inserted bubble) is not the
   // turn's prompt - the walk stopped at it and the finished command's live line came back.
   it("a bubble he typed during the turn does not end the turn's walk", () => {
     const typed = [...turn([bash("t1", "echo one >> note-b.txt", true)]), prompt("u2", "also check the log", "queued")];
-    expect(withoutFinishedCommand(status, shellCommandsOfTurn(typed))?.activity).toBeNull();
+    expect(withoutDrawnCommand(status, shellCommandsOfTurn(typed))?.activity).toBeNull();
   });
 
-  // review: a cut line (`…`) is a prefix; a longer command still running with that prefix keeps it.
-  it("a cut line that may name a longer running command stays", () => {
+  // review: a cut line (`…`) is a prefix of the command it names; one that names none stays.
+  it("a cut line names the command it is a prefix of", () => {
     const cut: PtyStatus = { ...status, activityDetail: "$ pnpm vitest run src/a.test.ts…" };
-    const both = turn([bash("t1", "pnpm vitest run src/a.test.ts", true), bash("t2", "pnpm vitest run src/a.test.ts src/b.test.ts", false)]);
-    expect(withoutFinishedCommand(cut, shellCommandsOfTurn(both))).toBe(cut);
     const onlyDone = turn([bash("t1", "pnpm vitest run src/a.test.ts", true)]);
-    expect(withoutFinishedCommand(cut, shellCommandsOfTurn(onlyDone))?.activity).toBeNull();
+    expect(withoutDrawnCommand(cut, shellCommandsOfTurn(onlyDone))?.activity).toBeNull();
+    const other = turn([bash("t1", "pnpm lint", true)]);
+    expect(withoutDrawnCommand(cut, shellCommandsOfTurn(other))).toBe(cut);
   });
 });
