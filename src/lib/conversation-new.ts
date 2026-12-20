@@ -320,7 +320,11 @@ export function awaitsApproval(block: ToolBlock, permissionText: string | null |
   const path = inputString(block, "file_path") || inputString(block, "notebook_path");
   if (path) return hay.includes(baseName(path));
   const url = inputString(block, "url");
-  return url.length > 0 && hay.includes(url.slice(0, 40));
+  if (url) return hay.includes(url.slice(0, 40));
+  // B856b (QA C53, 2.1.332): a WebSearch has no url, only its query; Claude Code's card names it
+  // twice ('Web Search("tauri 2 release notes")', "Claude wants to search the web for: ...").
+  const query = kind === "web" ? squash(inputString(block, "query")) : "";
+  return query.length > 0 && hay.includes(query.slice(0, 40));
 }
 
 export function rowTitle(block: ToolBlock, opts: { awaitingApproval?: boolean } = {}): RowTitle {

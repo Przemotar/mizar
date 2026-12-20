@@ -198,6 +198,7 @@ const STATE_AREAS = [
   "89-b801-spinner-one-line",
   "89-b786-plan",
   "89-b850-mcp-question",
+  "89-b856-stale-rows",
   "94-b691-profiler",
   "89-b430-changes",
   "89-b395-group-header",
