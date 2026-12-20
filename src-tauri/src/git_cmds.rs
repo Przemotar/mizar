@@ -40,150 +40,9 @@ fn no_diff_programs<'a>(args: &[&'a str]) -> Vec<&'a str> {
 /// filter programs off. Every wrapper builds here.
 pub(crate) fn git_in_dir(dir: &std::path::Path, args: &[&str]) -> std::process::Command {
     let mut cmd = git_command();
-    cmd.args(repo_filter_overrides(dir))
-        .args(no_diff_programs(args))
-        .current_dir(dir);
+    crate::git_filters::turn_off(&mut cmd, dir);
+    cmd.args(no_diff_programs(args)).current_dir(dir);
     cmd
-}
-
-/// B696 (security review 27.11, review 1 #7): a filter driver named in a repository's OWN config
-/// (`[filter "x"] clean = <program>` in `.git/config`, which a zip or a shared drive carries and a
-/// clone does not) runs on a plain `git status` once a tracked file's stat changed - measured on Git
-/// 2.43 for Windows: `touch f.txt; git status` started the program. Every such driver gets empty
-/// clean / smudge / process programs, which Git treats as no filter; the user's own global drivers
-/// (git-lfs) are left alone, and so (B821) is a repository's own `lfs` driver whose programs are
-/// exactly the ones `git lfs install --local` writes (they start `git-lfs` from the user's PATH, which
-/// a folder cannot change) - blanking it gave a new worktree pointer files instead of the real ones.
-/// Reads files only, never starts git.
-pub(crate) fn repo_filter_overrides(dir: &std::path::Path) -> Vec<String> {
-    let Some(git_dir) = git_dir_of(dir) else {
-        return Vec::new();
-    };
-    let mut configs = vec![git_dir.join("config"), git_dir.join("config.worktree")];
-    if let Ok(common) = std::fs::read_to_string(git_dir.join("commondir")) {
-        configs.push(git_dir.join(common.trim()).join("config"));
-    }
-    let mut filters: Vec<FilterDef> = Vec::new();
-    for c in configs {
-        filter_names_in(&c, 0, &mut filters);
-    }
-    // B754: `required=false` too - git fails a required filter whose command is blanked (`git lfs
-    // install --local` writes required = true), so the files pass through unfiltered instead
-    filters
-        .iter()
-        .filter(|f| !is_git_lfs_own(f))
-        .map(|f| &f.name)
-        .flat_map(|n| {
-            ["clean=", "smudge=", "process=", "required=false"]
-                .map(|k| ["-c".to_string(), format!("filter.{n}.{k}")])
-        })
-        .flatten()
-        .collect()
-}
-
-/// The repository's git dir: `<dir or an ancestor>/.git`, or where a `.git` file (`gitdir: <path>`,
-/// a linked worktree or a submodule) points.
-fn git_dir_of(dir: &std::path::Path) -> Option<std::path::PathBuf> {
-    let at = dir.ancestors().find(|d| d.join(".git").exists())?;
-    let dot = at.join(".git");
-    if dot.is_dir() {
-        return Some(dot);
-    }
-    let text = std::fs::read_to_string(&dot).ok()?;
-    let path = text.trim().strip_prefix("gitdir:")?.trim();
-    Some(at.join(path))
-}
-
-/// A filter driver a repository's config defines: its name and the values of its keys (lower-case
-/// key, trimmed value), from every file that names it.
-#[derive(Debug, Default)]
-struct FilterDef {
-    name: String,
-    keys: Vec<(String, String)>,
-}
-
-/// B821: the programs `git lfs install --local` writes (with or without `--skip-smudge`).
-const GIT_LFS_PROGRAMS: [(&str, &str); 5] = [
-    ("clean", "git-lfs clean -- %f"),
-    ("smudge", "git-lfs smudge -- %f"),
-    ("smudge", "git-lfs smudge --skip -- %f"),
-    ("process", "git-lfs filter-process"),
-    ("process", "git-lfs filter-process --skip"),
-];
-
-/// A repository's own `lfs` driver that is git-lfs's and nothing else: every program key it sets is
-/// one git-lfs writes, and it sets no other key but `required`. Pure.
-fn is_git_lfs_own(f: &FilterDef) -> bool {
-    f.name == "lfs"
-        && !f.keys.is_empty()
-        && f.keys
-            .iter()
-            .all(|(k, v)| (k == "required") || GIT_LFS_PROGRAMS.iter().any(|(pk, pv)| pk == k && pv == v))
-}
-
-/// The filter drivers a config file defines (`[filter "x"]`, or the old `[filter.x]`) with their
-/// keys, and those of the files it includes (`[include]` / `[includeIf ...]` `path = ...`, three
-/// levels deep).
-fn filter_names_in(file: &std::path::Path, depth: u8, out: &mut Vec<FilterDef>) {
-    let Ok(text) = std::fs::read_to_string(file) else {
-        return;
-    };
-    let mut in_include = false;
-    let mut in_filter: Option<usize> = None;
-    for raw in text.lines() {
-        let line = raw.trim();
-        if let Some(head) = line.strip_prefix('[').and_then(|l| l.split(']').next()) {
-            let head = head.trim();
-            let lower = head.to_ascii_lowercase();
-            in_include = lower == "include" || lower.starts_with("includeif");
-            let name = match lower.starts_with("filter") {
-                true => head[6..]
-                    .trim()
-                    .trim_start_matches('.')
-                    .trim_matches('"')
-                    .to_string(),
-                false => String::new(),
-            };
-            in_filter = None;
-            if !name.is_empty() {
-                let at = match out.iter().position(|f| f.name == name) {
-                    Some(at) => at,
-                    None => {
-                        out.push(FilterDef {
-                            name,
-                            keys: Vec::new(),
-                        });
-                        out.len() - 1
-                    }
-                };
-                in_filter = Some(at);
-            }
-            continue;
-        }
-        if let Some(at) = in_filter {
-            // a key with no value, or a line Git would read in some other way, is kept as a key
-            // with an unknown value, so the driver is never taken for git-lfs's own
-            let (k, v) = line.split_once('=').unwrap_or((line, "\u{0}"));
-            let k = k.trim().to_ascii_lowercase();
-            if !k.is_empty() && !k.starts_with('#') && !k.starts_with(';') {
-                out[at].keys.push((k, v.trim().trim_matches('"').to_string()));
-            }
-            continue;
-        }
-        if in_include && depth < 3 {
-            if let Some((k, v)) = line.split_once('=') {
-                if k.trim().eq_ignore_ascii_case("path") {
-                    let inc = std::path::Path::new(v.trim().trim_matches('"'));
-                    let inc = if inc.is_absolute() {
-                        inc.to_path_buf()
-                    } else {
-                        file.parent().map(|p| p.join(inc)).unwrap_or_default()
-                    };
-                    filter_names_in(&inc, depth + 1, out);
-                }
-            }
-        }
-    }
 }
 
 /// `git <args>` in `root`, bounded by [`GIT_CEILING`]: every local git read goes through here.
@@ -592,6 +451,7 @@ fn in_linked_worktree(dir: &std::path::Path) -> bool {
 #[cfg(test)]
 mod b696_tests {
     use super::*;
+    use crate::git_filters::repo_filter_overrides;
 
     /// A repository whose own `.git/config` names a clean filter that leaves a marker file.
     fn evil_repo() -> (std::path::PathBuf, std::path::PathBuf) {

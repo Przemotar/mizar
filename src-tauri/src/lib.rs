@@ -50,6 +50,7 @@ mod projects; // T223: Add-Project UX backend (detect/add/remove/update — full
 mod git_cmds;
 // s836 point H: `git diff -- <file>` for a file a Bash command wrote.
 mod git_diff;
+mod git_filters;
 // B144: Add project from GitHub - gh state, repository list, local clones by origin, clone with progress.
 mod github_clone;
 mod repo_view;
