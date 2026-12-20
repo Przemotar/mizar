@@ -37,9 +37,7 @@ pull request reviewable:
 - **Written with an agent?** Welcome, under the same rules; say so, and answer the review yourself.
 - **Security problems** go privately, as [`SECURITY.md`](SECURITY.md) says, never in an issue.
 
-An accepted change ships in the next release: this repository is exported from the maintainer's own
-at each release, so your commit arrives there with you as its co-author, and the pull request is
-closed with a link to that release.
+An accepted change is merged here, with you as its author, and ships in the next release.
 
 ## Quickstart
 
@@ -605,8 +603,6 @@ Notes for a new machine:
   (the notes are CHANGELOG § Unreleased, folded under its heading, unless a --notes file is given),
   moves the maintainer's `**DONE (next release)**` backlog lines to its archive when that private
   backlog is present (it is not part of the public repository), commits and tags.
-  The release commit's attribution lines come from `RELEASE_TRAILER` (the session's `Co-Authored-By` /
-  `Claude-Session` lines); without it the commit has none (0.1.72).
 - `pnpm ki ...`: the maintainer's edits to a private backlog that stays out of the public
   repository; here it says so and stops. Bugs and ideas go to GitHub issues.
 - `pnpm wt new <id>` / `pnpm wt rm <id>` / `pnpm wt ls`: the worktrees parallel work runs in
