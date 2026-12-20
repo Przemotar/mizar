@@ -49,6 +49,7 @@ import {
   LAST_PANE_SELECTOR,
   fillCaseScript,
   fillPaneSelector,
+  followedPane,
   freshLeaf,
   freshRemovable,
   newPaneIds,
@@ -676,6 +677,7 @@ for (const c of cases) {
     const before = new Set((await list()).map((s) => s.session_id));
     let sid = null;
     let mine = [];
+    let casePaneId = null;
     let lastClick = null;
     let clicks = 0;
     // a background start takes 4-7 s on 2.1.332, and the orchestrator lists the session later still:
@@ -702,6 +704,7 @@ for (const c of cases) {
     if (mine === null) throw new Error("the grid could not be read after the spawn - the case's pane is unknown");
     if (!mine.length) throw new Error(`session ${sid.slice(0, 8)} spawned but no pane of its own came (${panesBefore.length} pane(s) before the case)`);
     if (!mine[0].startsWith("#")) casePaneSel = paneSelector(mine[0]);
+    casePaneId = mine[0];
     // past Claude Code's start-up: a trust question is answered by the case or by the first option
     let composer = casePane().locator("[data-testid=composer]").first();
     // Claude Code draws its trust question a few seconds AFTER the composer shows (measured in the
@@ -743,6 +746,14 @@ for (const c of cases) {
     await record(c, dir, "00-ready");
     let n = 0;
     for (const s of [...warmup(c).map((w) => ({ ...w, warm: true })), ...(c.steps ?? [])]) {
+      // the case's pane was opened again under a new tab id (S2, C38, C47): the case goes on in it
+      const next = followedPane(casePaneId, newPaneIds(panesBefore, await gridPaneIds()));
+      if (next && !next.startsWith("#")) {
+        casePaneId = next;
+        casePaneSel = paneSelector(next);
+        composer = casePane().locator("[data-testid=composer]").first();
+        res.steps.push("the case follows its pane, opened again");
+      }
       n++;
       const tag = String(n).padStart(2, "0");
       if (s.send !== undefined) {
@@ -1015,6 +1026,7 @@ for (const c of cases) {
         const newest = opened[opened.length - 1];
         if (newest && !newest.startsWith("#") && paneSelector(newest) !== casePaneSel) {
           casePaneSel = paneSelector(newest);
+          casePaneId = newest;
           composer = casePane().locator("[data-testid=composer]").first();
           res.steps.push("resume_copy: the case follows the resumed pane");
         }

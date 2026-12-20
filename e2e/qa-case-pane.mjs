@@ -46,6 +46,14 @@ export function nextPaneToClose(mine, tried) {
   return null;
 }
 
+/** The pane a case goes on in: its own while it stands, else the newest one that came since the case
+ *  began (a pane opened again - Keep running, /model, a restart - has a new tab id); null = no change
+ *  (nothing came, or the grid was not read). Pure. */
+export function followedPane(current, opened) {
+  if (!Array.isArray(opened) || !opened.length || opened.includes(current)) return null;
+  return opened[opened.length - 1];
+}
+
 /** The CSS of one pane by its tab id (`data-pane-tab`, PaneShell's root). */
 export function paneSelector(tabId) {
   return `.lc-grid > .lc-pane[data-pane-tab=${JSON.stringify(String(tabId))}]`;
