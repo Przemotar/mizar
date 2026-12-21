@@ -107,8 +107,9 @@ pub(crate) fn start_watcher(app: tauri::AppHandle) {
     let Some(dir) = mod_dir() else { return };
     install_into(&dir);
     let out = dir.join("out");
-    // B696: the per-session logs of sessions a week gone are dropped at start
-    crate::file_prune::prune_older_than(&out, crate::file_prune::KEEP_PASTED_FOR);
+    if let Some(state) = dir.parent() {
+        crate::file_prune::prune_at_start(state, &std::env::temp_dir()); // B696 / B903
+    }
     let mut seen: HashMap<PathBuf, Vec<String>> = HashMap::new();
     if let Ok(entries) = std::fs::read_dir(&out) {
         for e in entries.flatten() {

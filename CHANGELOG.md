@@ -6,6 +6,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 ## [Unreleased] - fold into the next release's notes at `pnpm release:cut` (this section is not a release)
 
+The first public release. Mizar shows several Claude Code sessions in one window and tells you which one is waiting for you. Windows has an installer (not code-signed yet); macOS and Linux build from source. The [README](README.md) has the features and the known limits; the list below is what changed since the last private build.
+
 - **A picture is sent once.** A picture with no words, sent to a session Mizar had just attached to, went twice: Claude Code shows it as "[Image #1]", Mizar waited for its file name, took it for lost and pasted it again.
 
 - **The file preview saves what you see.** An edit to a file opened from a session in a worktree was written over the project's main copy. It goes into the file you see now. A file Claude changed after you opened it is not written over without asking, edits you have not saved are there when you open the file again, and Windows line ends are kept.
@@ -44,7 +46,7 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **A downloaded folder cannot start a program through Git.** Mizar asks Git about a project's folder by itself. A folder from a zip or a shared drive carries its own Git settings, and through a submodule, a hook, a signature check or a missing object they could start a program of its own, before you had trusted the folder. None of these runs on Mizar's own reads now, and such a read never goes online. A new worktree, which you ask for, still runs the project's checkout hook. A submodule shows as changed when its commit moved, no longer for edits inside it.
 
-- **Saved terminal screens go after a week.** When a menu cannot be read, Mizar saves the screen to find out why; those files stayed for good.
+- **Saved terminal screens and pasted pictures go after a week.** When a menu cannot be read, Mizar saves the screen to find out why; those files stayed for good, and the last pasted pictures until the next one. Both are cleared when Mizar starts.
 
 - **A question held back is shown.** When its own input line holds unsent text, Claude Code takes no answer to a question or a permission. The pane says so now, and one click moves the text to your message box and frees the question; a folded paste, which the screen shows only as a label, is set aside by Claude Code and comes back after your next message.
 

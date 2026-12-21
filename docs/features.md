@@ -3,16 +3,17 @@
 The list behind the short one in the [README](../README.md).
 
 - **A grid you arrange** - resize, swap, maximize one pane, minimize others to a dock.
-- **Sessions in a worktree** - start a session on its own git worktree and branch from the
-  project's menu, so two sessions in one repository do not edit the same files.
+- **Sessions in a worktree** - turn **Worktree** on (the `+` beside Projects, "New sessions"): each new
+  session gets its own git worktree and branch, so two sessions in one repository do not edit the same
+  files.
 - **Notifications that say what** - when the window is in the background, a finished turn, a
   question or a permission raises a system notification naming the project and what it asks;
   clicking it brings that pane forward. Each project can be quieted (only when it asks, silent for
   an hour, silent) from its menu.
 - **A line per session** - the sidebar says what each busy session is doing or asking right now
   (the current command, the question), without a model call.
-- **One prompt to every session** - broadcast a message to all ready sessions at once, after a
-  confirmation step.
+- **One prompt to every session** - send a message to all ready sessions at once (`Ctrl+Shift+Enter`). It
+  goes at once; a note then says how many sessions got it.
 - **What it costs** - a spend rate in dollars per hour across every Claude Code session on the
   machine, which session spends most, and an alert when the rate jumps well above your usual pace.
 - **Review what a session changed** - one view of every file the session wrote (this session, the
@@ -24,8 +25,8 @@ The list behind the short one in the [README](../README.md).
   rows that open to the diff or the output, thinking, images, box-drawn tables kept intact.
 - **Subagents** - every subagent a session started, what it is doing, its model and effort; open
   any one's transcript.
-- **Context and usage** - context %, message age and the 5-hour / 7-day usage figures per pane, a
-  row that says when a usage limit is hit and when it resets; a Context panel shows what went into
+- **Context and usage** - context % and message age per pane, your account's 5-hour / 7-day usage in the
+  sidebar, a row that says when a usage limit is hit and when it resets; a Context panel shows what went into
   the context, turn by turn.
 - **Resume** - reopen past sessions from Claude Code's own logs, with the model and reasoning effort
   they had.

@@ -8,8 +8,8 @@ sessions in one window, as readable pages, and tells you which one needs you. It
 
 **[Download for Windows](../../releases/latest)** · [macOS and Linux: build from source](#building-from-source)
 
-Needs Claude Code, installed and signed in. No Mizar account, no telemetry. MIT. An independent
-project, not made by Anthropic.
+Needs Claude Code, installed and signed in; built and tested on Windows 11 (x64). No Mizar account, no
+telemetry. MIT. An independent project, not made by Anthropic.
 
 <img alt="Three Claude Code sessions side by side: one has finished and waits for you, one is running the test suite, one asks a question drawn as a card; their sidebar rows say your turn, working and question" src="screenshots/readme-hero-dark.png" width="800">
 
@@ -24,8 +24,8 @@ is still working - and nothing tells you which. Mizar keeps them in one window a
 - **What it is asking** - a multiple-choice question or a permission prompt becomes a card you click,
   at the end of the conversation.
 - **How long its prompt cache lasts** - after it expires, your next message re-reads the whole
-  context. The wait is measured against the expiry Claude Code itself reports (an hour on a
-  subscription, five minutes on an API key).
+  conversation and uses more of your limit. The wait is measured against the expiry Claude Code itself
+  reports (an hour on a subscription, five minutes on an API key).
 
 <img alt="Real-speed demo: three sessions side by side; one finishes and its pane warms up, a question arrives as a card and is answered with a click, the sidebar rows follow" src="screenshots/readme-demo.gif" width="800">
 
@@ -38,21 +38,29 @@ is still working - and nothing tells you which. Mizar keeps them in one window a
 3. The installer is **not code-signed yet**. Windows shows "Windows protected your PC": click
    **More info**, then **Run anyway**. If **Smart App Control** is on (Windows Security > App &
    browser control), Windows blocks Mizar. Don't turn it off just for Mizar: Windows may not let you
-   turn it back on. Wait for a signed installer.
+   turn it back on. Wait for a signed installer. To check a download, compare `Get-FileHash <file>` in
+   PowerShell with the SHA-256 GitHub shows beside it on the release page.
 
-Mizar checks for updates and installs one only when you agree. Each update is verified against a key
-built into the app. In Settings > Updates you can turn the check off, switch to the Beta channel, or
-update Claude Code.
+Mizar checks for updates at start and every 6 hours, downloads a new version in the background and
+installs it only when you agree. Each update is verified against a key built into the app. In Settings >
+Updates you can turn the check off, switch to the Beta channel, or update Claude Code.
+
+**To uninstall**, remove Mizar in Windows Settings > Apps. What it added to Claude Code's settings and to
+PATH, if you turned those on, goes with it. Its data stays: delete the folders named under
+[Privacy](#privacy-and-security).
 
 ## First steps
 
 1. **Add a project** - any folder on your computer, or a new empty one. On the first run the window
    lists the folders Claude Code worked in recently (the busy ones already ticked): one click adds them.
+   Each gets one small file, `.mizar.json` (its colour and name); commit it or ignore it.
 2. **Click it** in the sidebar - Claude Code starts in that folder, in its own pane.
 3. **Open more** - up to 12 run side by side. `?` lists the shortcuts; `Ctrl/Cmd+K` opens every
    command.
 4. **Close a pane** when you are done: Mizar asks whether to end the session or keep it running.
-   Sessions run in Claude Code's background, so they also survive a restart of Mizar.
+   Sessions run in Claude Code's background, so they also survive a restart of Mizar. While Mizar is
+   open, a session with no pane ends after 4 idle hours, also one you started with `claude --bg`; you can
+   resume it later. Settings > New sessions > Idle background sessions changes that.
 
 <table>
   <tr>
@@ -68,8 +76,9 @@ update Claude Code.
 ## What else it does
 
 - **A grid you arrange** - resize, swap, maximize one pane, minimize others to a dock.
-- **Sessions in a worktree** - start a session on its own git worktree and branch from the
-  project's menu, so two sessions in one repository do not edit the same files.
+- **Sessions in a worktree** - turn **Worktree** on (the `+` beside Projects, "New sessions"): each new
+  session gets its own git worktree and branch, so two sessions in one repository do not edit the same
+  files.
 - **Notifications that say what** - when the window is in the background, a finished turn, a
   question or a permission raises a system notification naming the project and what it asks;
   clicking it brings that pane forward. Each project can be quieted (only when it asks, silent for
@@ -121,10 +130,14 @@ Each pane starts your own `claude` in a pseudo-terminal. Mizar reads the session
 terminal screen, draws them as a page, and sends what you type or click back as keystrokes. Nothing is
 intercepted on the way to Anthropic. For each session Mizar adds:
 
-- a status-line hook, for the usage figures;
+- its own status line command, for the usage figures; your own `statusLine` does not run in these
+  sessions;
+- `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS=400000`, unless you set it: Claude Code compacts an idle session
+  only above 400k tokens;
 - rules that keep Claude Code's file tools out of Mizar's own files (a shell command is not held by
   them; it goes through Claude Code's permission prompt like any other);
-- the choice to work in place rather than in a worktree;
+- a setting that lets the session edit your project's folder directly; otherwise Claude Code moves a
+  background session to a git worktree first;
 - a small plugin that records permission prompts and turn ends on your machine, for the panes. It
   lives in Mizar's data folder, nothing under `~/.claude`.
 
@@ -152,8 +165,9 @@ These go online when you use them:
 
 - **The Artifacts panel** previews an HTML page a session published, in a sandboxed frame that runs
   the page's scripts. Like the same page in a browser, it can load from and send to any host.
-- **Add project** runs GitHub's own `gh` (`gh auth status`, `gh api user`, `gh repo list`) and
-  `git clone`, which talk to GitHub with your `gh` sign-in.
+- **Add project** runs GitHub's own `gh`, to read your account, organizations and repositories, and
+  `git clone`, with your `gh` sign-in. If you sign in there, it also runs `gh auth login` and
+  `gh auth setup-git`, which makes `gh` Git's credential helper for github.com.
 - **Install Claude Code** runs Anthropic's installer (`claude.ai/install.ps1` or `install.sh`).
 
 **Usage figures without your token.** The 5-hour and 7-day gauges show only what Claude Code itself
@@ -172,15 +186,18 @@ until a session has reported a window, its gauge says `?` and why.
 | `~/.claude.json` | the signed-in account and the models you used |
 | `~/.claude/file-history/` | the copies Claude Code keeps for `/rewind`, for a session's Changes view |
 | `~/.claude/commands/`, `skills/`, `agents/`, `plugins/` and a project's `.claude/` | the `/` menu |
+| `CLAUDE.md` in the project, the folders above it and `~/.claude/`; `~/.claude/cache/model-catalog/` | the Context panel; the list of models |
 | a project's folder (`git status`, its files when you open them) | the Changes view, the file drawer |
 | Mizar's own data folder | its settings, logs, the session host's plans |
 
-**Files Mizar keeps.** Besides its settings and logs, Mizar's data folder (`~/.claude-launcher/`, the app's name before it was Mizar)
-holds `mod/out/<session id>.jsonl`: each session's last 40 permission prompts and turn ends, the
-prompt's tool input included (a command, a file's text, up to 200,000 characters a field). When a
-menu cannot be read or a turn looks stuck, the terminal screen is saved in `captures/` there, to find out
-why. Images you paste into a pane are saved in the system's temp folder (`claude-launcher-images`). Mizar
-deletes all three after a week.
+**Files Mizar keeps.** On Windows the project list is in `%APPDATA%\com.ptarkowski.mizar`; settings,
+logs, unsent text and each pane's last 50 prompts are in `%LOCALAPPDATA%\com.ptarkowski.mizar`. A
+third folder, `~/.claude-launcher/` (the app's name before it was Mizar), holds `mod/out/<session
+id>.jsonl`: each session's last 40 permission prompts and turn ends, the prompt's tool input included
+(a command, a file's text, up to 200,000 characters a field). When a menu cannot be read or a turn
+looks stuck, the terminal screen is saved in `captures/` there, to find out why. Images you paste into
+a pane are saved in the system's temp folder (`claude-launcher-images`). When it starts, Mizar deletes
+what is older than a week of all three.
 
 Sessions, transcripts and settings stay on your machine. A small local control server on `127.0.0.1` accepts control requests only with this
 launch's token, answers the read-only status API without one (what each pane is doing and its
