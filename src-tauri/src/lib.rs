@@ -73,6 +73,7 @@ mod file_prune; // B696: pasted images and mod logs a week old are dropped.
 mod files;
 mod first_run;
 mod flight_recorder; // B642: a capped rolling file of what the app did (dev + his build:exe copy).
+mod folder_trust; // B900: did the user trust this folder in Claude Code?
 mod hooks;
 mod identifier_migration; // B279: the old identifier's folders are copied to the new one at start-up.
 mod idle_exit; // B378: the screen check before `/exit` is typed into an idle background session.
@@ -289,9 +290,7 @@ pub const SHIM_FLAG: &str = statusline_shim::SHIM_FLAG;
 /// B590 (security second pass): does this process argv carry an app link (`mizar:` / `coorbit:`)?
 /// `main` handles the statusline-shim flag before Tauri starts, so it asks this first: a link
 /// launch never runs the shim (B419: a link may only focus a pane).
-pub fn argv_carries_app_link(args: &[String]) -> bool {
-    control::argv_carries_app_link(args)
-}
+pub use control::argv_carries_app_link;
 
 /// T1775: run as Claude Code's statusLine command and exit: tee its `rate_limits`, then run the
 /// user's own statusLine with the same stdin.
@@ -300,7 +299,7 @@ pub fn run_statusline_shim(session_uuid: &str) {
 }
 
 /// B767: `<exe> --statusline-global [--echo]`, the step in front of the user's statusLine; true = it ran.
-pub use statusline_global::run_from_args as run_statusline_global;
+pub use statusline_global::{before_uninstall, run_from_args as run_statusline_global, UNINSTALL_FLAG};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

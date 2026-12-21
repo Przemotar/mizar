@@ -275,6 +275,16 @@ fn write_command(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// B900: at the uninstall: the command goes when it starts `exe`, the program that goes.
+pub(crate) fn remove_if_mine(exe: &Path) {
+    let mine = bin_dir()
+        .and_then(|d| std::fs::read_to_string(command_file(&d)).ok())
+        .is_some_and(|text| text == command_text(exe));
+    if mine {
+        let _ = set(false);
+    }
+}
+
 /// Turn the switch on or off.
 pub(crate) fn set(on: bool) -> Result<(), String> {
     let dir = bin_dir().ok_or("no folder for the mizar command")?;

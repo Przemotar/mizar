@@ -55,8 +55,9 @@ fn no_diff_programs<'a>(args: &[&'a str]) -> Vec<&'a str> {
     out
 }
 
-/// `git worktree add`, the one command here that a click asks for and that changes the project: the
-/// project's own `post-checkout` hook runs, and a partial clone may fetch the files it lacks.
+/// `git worktree add`, the one command here that a click asks for and that changes the project: in a
+/// folder the user trusts (B900), the project's own `post-checkout` hook runs, and a partial clone may
+/// fetch the files it lacks.
 fn makes_a_worktree(args: &[&str]) -> bool {
     let at = subcommand_at(args);
     args.get(at) == Some(&"worktree") && args.get(at + 1) == Some(&"add")
@@ -68,10 +69,24 @@ fn makes_a_worktree(args: &[&str]) -> bool {
 /// hook (`post-index-change` ran on a status), checks no signature (`gpg.program`), and talks to no
 /// remote: a missing object of a planted partial clone was fetched by the config's own program.
 pub(crate) fn git_in_dir(dir: &std::path::Path, args: &[&str]) -> std::process::Command {
+    let programs = makes_a_worktree(args) && crate::folder_trust::is_trusted(dir);
+    git_in_dir_with(dir, args, programs)
+}
+
+/// `programs`: may the project's hooks run and its remote answer?
+pub(crate) fn git_in_dir_with(dir: &std::path::Path, args: &[&str], programs: bool) -> std::process::Command {
     let mut cmd = git_command();
-    crate::git_filters::turn_off(&mut cmd, dir);
+    if crate::git_filters::sends_git_to_a_server(dir) {
+        // Git stops at a folder that is not there, before it opens a file of the repository
+        cmd.env(
+            "GIT_DIR",
+            std::env::temp_dir().join("mizar-no-git-for-a-network-path"),
+        );
+    } else {
+        crate::git_filters::turn_off(&mut cmd, dir);
+    }
     cmd.args(["-c", "log.showSignature=false"]);
-    if !makes_a_worktree(args) {
+    if !programs {
         cmd.args(["-c", "core.hooksPath=/dev/null"])
             .env("GIT_ALLOW_PROTOCOL", "");
     }

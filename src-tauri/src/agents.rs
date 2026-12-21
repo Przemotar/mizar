@@ -437,7 +437,10 @@ pub(crate) fn app_config_candidates(app: &tauri::AppHandle) -> Vec<PathBuf> {
     if let Ok(dir) = app.path().app_config_dir() {
         paths.push(dir.join("agents-config.yaml"));
     }
-    if let Ok(cwd) = std::env::current_dir() {
+    if let Some(cwd) = std::env::current_dir()
+        .ok()
+        .filter(|_| crate::path::LISTS_FROM_CWD)
+    {
         paths.push(cwd.join("agents-config.yaml"));
         // Dev convenience: when cargo run from src-tauri/, config lives one level up.
         paths.push(cwd.join("..").join("agents-config.yaml"));

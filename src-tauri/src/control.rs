@@ -51,7 +51,7 @@ fn is_app_link(arg: &str) -> bool {
 }
 
 /// B590: any argument after the program carries an app link (`main`'s shim check uses this too).
-pub(crate) fn argv_carries_app_link(argv: &[String]) -> bool {
+pub fn argv_carries_app_link(argv: &[String]) -> bool {
     argv.iter().skip(1).any(|a| is_app_link(a))
 }
 

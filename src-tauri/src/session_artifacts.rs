@@ -418,6 +418,7 @@ pub fn preview_target(
     if !listed {
         return Err("this session's transcript does not name that page as an artifact".into());
     }
+    crate::path::refuse_remote_path(&want.to_string_lossy())?;
     let canon = std::fs::canonicalize(&want).map_err(|e| format!("the page is not on disk: {e}"))?;
     let ext = canon
         .extension()

@@ -448,8 +448,36 @@ fn write_settings(path: &Path, before: &str, after: &str) -> Result<(), String> 
             format!("Could not keep a copy of settings.json first: {e}; nothing was changed.")
         })?;
     }
-    crate::statusline_shim::write_atomically(path, after)
+    // B900: through a link (a settings.json kept in a dotfiles repository) and with its permissions
+    crate::atomic_write::write_atomic(path, after)
         .map_err(|e| format!("Could not write {}: {e}", path.display()))
+}
+
+/// B900: the uninstaller runs `<exe> --before-uninstall`: a step left in Claude Code's settings would
+/// name a program that is gone, and the user's own status line behind it would get no input. Only a step
+/// that names THIS program goes (another build's stays), and the `mizar` command with it.
+pub const UNINSTALL_FLAG: &str = "--before-uninstall";
+
+pub fn before_uninstall() {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let mine = settings_path()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .is_some_and(|text| names_this_program(&text, &exe));
+    if mine {
+        let _ = set(false);
+    }
+    crate::path_command::remove_if_mine(&exe);
+}
+
+/// Pure: does the status line in `text` run Mizar's step from `exe`?
+fn names_this_program(text: &str, exe: &Path) -> bool {
+    let norm = |p: &str| p.replace('\\', "/").to_lowercase();
+    parse_root(text)
+        .ok()
+        .and_then(|r| current_command(&r).ok().flatten())
+        .filter(|c| is_ours(c))
+        .and_then(|c| named_exe(&c))
+        .is_some_and(|named| norm(&named) == norm(&exe.to_string_lossy()))
 }
 
 fn set(on: bool) -> Result<(), String> {
@@ -563,6 +591,26 @@ pub(crate) async fn statusline_global_set(on: bool) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    /// B900: the uninstaller takes out only the step that names the program that goes.
+    #[test]
+    fn b900_only_this_programs_step_goes_at_the_uninstall() {
+        let me = r"C:\mock\Mizar\mizar.exe";
+        let text = super::install_text(
+            r#"{"statusLine":{"type":"command","command":"my-line"}}"#,
+            me,
+            true,
+        )
+        .unwrap();
+        let is = |t: &str, exe: &str| super::names_this_program(t, std::path::Path::new(exe));
+        assert!(is(&text, r"c:\mock\mizar\mizar.exe"));
+        assert!(!is(&text, r"C:\mock\other\mizar.exe"));
+        assert!(!is(
+            r#"{"statusLine":{"type":"command","command":"my-line"}}"#,
+            me
+        ));
+        assert!(!is("", me));
+    }
+
     use super::*;
 
     #[test]

@@ -180,15 +180,51 @@ fn a_missing_object_is_not_fetched() {
     only_plain_git_runs_it(&r, &["cat-file", "-p", &tree], || {});
 }
 
-/// What a click asks for still runs the project's own hook.
+/// B900: the repository that names a server is refused before Git opens anything of it.
 #[test]
-fn a_new_worktree_runs_the_projects_checkout_hook() {
+fn b900_a_repository_on_a_server_gets_no_git() {
+    let r = hostile();
+    assert!(git_out(&r.dir, &["status"]).unwrap().status.success());
+    plain(&r.dir, &["config", "core.attributesFile", "//host.invalid/s/x"]);
+    let out = git_out(&r.dir, &["status"]).unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("mizar-no-git-for-a-network-path"));
+}
+
+/// B900: a new worktree, which a click asks for, runs the project's own hook only in a folder the
+/// user trusts.
+#[test]
+fn b900_a_new_worktree_runs_the_checkout_hook_only_in_a_trusted_folder() {
+    let r = hostile();
+    let hooks = r.dir.join(".git/hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    let hook = hooks.join("post-checkout");
+    std::fs::write(&hook, format!("#!/bin/sh\necho hit >> \"{}\"\n", fwd(&r.marker))).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let add = |name: &str, programs: bool| {
+        let args = ["worktree", "add", "-q", name];
+        let out = crate::git_cmds::git_in_dir_with(&r.dir, &args, programs)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    };
+    add("one", false);
+    assert!(!r.marker.exists(), "an untrusted folder's hook ran");
+    add("two", true);
+    assert!(r.marker.exists(), "a trusted project's hook did not run");
+}
+
+#[test]
+fn only_a_new_worktree_may_run_the_projects_programs() {
     let args = |a: &[&str]| -> Vec<String> {
         let cmd = crate::git_cmds::git_in_dir(Path::new("."), a);
         cmd.get_args().map(|x| x.to_string_lossy().into_owned()).collect()
     };
     let no_hooks = "core.hooksPath=/dev/null".to_string();
-    assert!(!args(&["worktree", "add", "x"]).contains(&no_hooks));
     assert!(args(&["worktree", "list"]).contains(&no_hooks));
     assert!(args(&["status"]).contains(&no_hooks));
 }

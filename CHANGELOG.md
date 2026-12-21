@@ -6,6 +6,12 @@ back to: install that release's installer from the repository's Releases page. R
 
 ## [Unreleased] - fold into the next release's notes at `pnpm release:cut` (this section is not a release)
 
+- **A picture is sent once.** A picture with no words, sent to a session Mizar had just attached to, went twice: Claude Code shows it as "[Image #1]", Mizar waited for its file name, took it for lost and pasted it again.
+
+- **More of what a downloaded folder cannot do.** Before you trust a folder in Claude Code, a new worktree runs none of its hooks and `/mcp` starts none of its servers. A repository whose Git files point at a server gets no Git from Mizar, and neither such a repository nor a file name in a conversation makes Windows sign in there. Mizar started from a terminal in a cloned folder no longer takes that folder's project list for yours, and a click on a folder never opens a program of the same name beside it.
+
+- **Uninstalling leaves Claude Code as it was.** With "Usage from every session" on, the uninstaller left Claude Code's status line pointing at a program that was gone. It takes that step and the `mizar` command out first. A linked `settings.json` stays a link.
+
 - **The first session on a new computer starts with cards, not a terminal.** Claude Code asks a newcomer for its text style and shows its security notes before the first session; both are cards to click now, instead of a raw screen Mizar "cannot read". The first window fits a small screen, and the row about a newer Claude Code comes only when it is about a month ahead of what Mizar was tested with.
 
 - **Clearer first minutes and main screens.** Two outside readers went through them. The list of sessions uses the free room and is no longer cut in half; a session whose first message is on its way says "sending", not "0s · warm"; how long a background session works is never cut off; a project just added scrolls fully into view; Claude Code's security notes are headed "Before you start"; the sign-in window, the start page, the settings and a waiting question use plainer words. A picture parked without words offers no Copy.

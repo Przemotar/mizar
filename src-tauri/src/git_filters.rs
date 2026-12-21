@@ -6,6 +6,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod remote_paths; // B900: a repository that sends Git to a server gets no Git.
+pub(crate) use remote_paths::sends_git_to_a_server;
+
 /// Empty, and `false`, for a driver whose name holds a `=` (see [`override_args`]).
 const ENV_EMPTY: &str = "MIZAR_GIT_EMPTY";
 const ENV_FALSE: &str = "MIZAR_GIT_FALSE";

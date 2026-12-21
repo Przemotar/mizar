@@ -35,7 +35,7 @@ export function WorktreeSetupPanel({ projectId }: { projectId: string }) {
           checked={saved.cleanup}
           onChange={() => set(projectId, { cleanup: !saved.cleanup })}
         />
-        <span>Remove the worktree when its session ends - only when nothing in it is uncommitted; its branch only when merged</span>
+        <span>Remove the worktree when its session ends - only when nothing in it is uncommitted; files Git ignores (.env, node_modules) go with it, its branch only when merged</span>
       </label>
     </div>
   );

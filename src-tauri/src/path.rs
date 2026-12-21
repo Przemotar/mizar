@@ -240,8 +240,13 @@ pub(crate) fn git_main_worktree_root(cwd: &std::path::Path) -> Option<PathBuf> {
     PathBuf::from(common).parent().map(|p| p.to_path_buf())
 }
 
-pub(crate) fn find_repo_root() -> Option<PathBuf> {
-    let cwd = std::env::current_dir().ok()?;
+/// Does this build read its project list from the folder it is started in? B900: only a development
+/// build. `mizar` typed in a cloned repository started Mizar there, and that folder's `agents.toml` or
+/// `agents-config.yaml` was taken for the user's own list.
+pub(crate) const LISTS_FROM_CWD: bool = cfg!(debug_assertions);
+
+/// The registry at or above `cwd`.
+fn registry_root_at(cwd: PathBuf) -> Option<PathBuf> {
     // T919: anchor at the MAIN worktree root (see git_main_worktree_root); the walk-up is the fallback.
     if let Some(main_root) = git_main_worktree_root(&cwd) {
         if main_root.join("agents.toml").exists() {
@@ -249,13 +254,15 @@ pub(crate) fn find_repo_root() -> Option<PathBuf> {
         }
     }
     // Walk up from cwd looking for agents.toml. The repo root is the level where .git lives.
-    let mut current = cwd;
-    loop {
-        if current.join("agents.toml").exists() {
-            return Some(current);
-        }
-        if !current.pop() {
-            break;
+    cwd.ancestors()
+        .find(|d| d.join("agents.toml").exists())
+        .map(|d| d.to_path_buf())
+}
+
+pub(crate) fn find_repo_root() -> Option<PathBuf> {
+    if LISTS_FROM_CWD {
+        if let Some(root) = std::env::current_dir().ok().and_then(registry_root_at) {
+            return Some(root);
         }
     }
     // s703: a GUI launch has cwd "/" and found no registry; the bootstrap chain of

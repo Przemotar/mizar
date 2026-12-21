@@ -260,7 +260,7 @@ pub fn extract_file_read_events(session_id: &str, line: &str, turn: u32) -> Vec<
             .and_then(|p| p.as_str())
             .map(|s| s.to_string());
         // s702: carry the file's SIZE, stat-ed at capture time while the path is valid.
-        let bytes = std::fs::metadata(&file_path).ok().map(|m| m.len());
+        let bytes = size_on_disk(&file_path);
         events.push(ObservabilityEvent::FileRead {
             session_id: session_id.to_string(),
             tool_use_id: tool_use_id.to_string(),
@@ -275,6 +275,15 @@ pub fn extract_file_read_events(session_id: &str, line: &str, turn: u32) -> Vec<
         });
     }
     events
+}
+
+/// The size of a file a tool call names. B900: a network path is not asked for: the call may still
+/// wait for the user's permission, and the question alone signs Windows in to that server (B273).
+fn size_on_disk(path: &str) -> Option<u64> {
+    if crate::path::is_remote_path(path) {
+        return None;
+    }
+    std::fs::metadata(path).ok().map(|m| m.len())
 }
 
 /// s841 point 7 - the FileRead events hidden inside ONE Bash `tool_use` block (recogniser:
@@ -302,7 +311,7 @@ pub(super) fn bash_read_events(
             let (offset, limit) = read.scope.offset_limit();
             // Stat-ed while the path is valid; a partial read still reports the whole file's size
             // (the scope says it was partial).
-            let bytes = std::fs::metadata(&read.path).ok().map(|m| m.len());
+            let bytes = size_on_disk(&read.path);
             ObservabilityEvent::FileRead {
                 session_id: session_id.to_string(),
                 tool_use_id: tool_use_id.to_string(),
@@ -499,7 +508,7 @@ pub fn event_from_tool_block(
                 .unwrap_or("")
                 .to_string();
             // s702: stat at capture time.
-            let bytes = std::fs::metadata(&file_path).ok().map(|m| m.len());
+            let bytes = size_on_disk(&file_path);
             ObservabilityEvent::FileRead {
                 session_id: session_id.to_string(),
                 tool_use_id: tool_use_id.to_string(),
@@ -524,5 +533,20 @@ pub fn event_from_tool_block(
             turn,
             timestamp,
         },
+    }
+}
+
+#[cfg(test)]
+mod size_tests {
+    /// B900: a tool call that names a server is not followed there.
+    #[test]
+    fn b900_a_network_path_is_never_asked_for_its_size() {
+        let here = std::env::temp_dir().join(format!("lc-b900-size-{}", uuid::Uuid::new_v4()));
+        std::fs::write(&here, "abc").unwrap();
+        assert_eq!(super::size_on_disk(here.to_str().unwrap()), Some(3));
+        std::fs::remove_file(&here).unwrap();
+        let t0 = std::time::Instant::now();
+        assert_eq!(super::size_on_disk("//host.invalid/s/a.txt"), None);
+        assert!(t0.elapsed() < std::time::Duration::from_millis(100));
     }
 }

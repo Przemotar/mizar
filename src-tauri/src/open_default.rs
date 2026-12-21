@@ -45,7 +45,16 @@ pub(crate) fn open_dir_with_os(dir: &Path) -> Result<(), String> {
     if cfg!(target_os = "macos") && is_mac_bundle(&dir.to_string_lossy()) {
         return reveal_with_os(&dir.to_string_lossy());
     }
-    open_with_os(&dir.to_string_lossy())
+    open_with_os(&as_folder(&dir.to_string_lossy()))
+}
+
+/// B900: a folder's path with its separator at the end. ShellExecute looks for `docs\setup.exe` beside
+/// a `docs\setup` it is given without one.
+fn as_folder(dir: &str) -> String {
+    if dir.ends_with(std::path::is_separator) {
+        return dir.to_string();
+    }
+    format!("{dir}{}", std::path::MAIN_SEPARATOR)
 }
 
 /// SEC D: folder types macOS treats as one launchable or installable item.
@@ -307,6 +316,14 @@ pub(crate) async fn open_url(url: String) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    /// B900: `setup.exe` beside a folder `setup` is not what a click on the folder opens.
+    #[test]
+    fn b900_a_folder_is_opened_with_its_separator() {
+        let sep = std::path::MAIN_SEPARATOR;
+        assert_eq!(super::as_folder("docs"), format!("docs{sep}"));
+        assert_eq!(super::as_folder(&format!("docs{sep}")), format!("docs{sep}"));
+    }
+
     /// B777: a link named like a document leads to a script; the classification sees the script.
     #[cfg(unix)]
     #[test]

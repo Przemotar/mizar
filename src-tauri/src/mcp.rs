@@ -110,9 +110,23 @@ struct CliOut {
     text: String,
 }
 
+const NOT_TRUSTED: &str =
+    "this folder is not trusted yet. Open a session here and answer Claude Code's trust question first."; // B900
+
+fn starts_servers(args: &[String]) -> bool {
+    matches!(args.first().map(String::as_str), Some("list" | "get"))
+}
+
 /// One hidden `claude mcp ...` run in the pane's folder, stdin closed (nothing may prompt), the
 /// session-nesting markers scrubbed, given up on after `limit`.
+///
+/// B900: `list` and `get` ask each server whether it answers, which STARTS it, and a repository can name
+/// servers and approve them itself in its settings; so they wait for the user's trust in the folder.
 fn run_mcp(args: &[String], working_dir: Option<&str>, limit: Duration) -> Result<CliOut, String> {
+    if starts_servers(args) && mcp_list_dir(working_dir).is_some_and(|d| !crate::folder_trust::is_trusted(&d))
+    {
+        return Err(NOT_TRUSTED.into());
+    }
     let path = crate::path::resolve_claude_path()?;
     let mut cmd = crate::silent_command(&path.to_string_lossy());
     cmd.arg("mcp").args(args);
@@ -401,6 +415,14 @@ pub(crate) async fn cc_mcp_remove(
 
 #[cfg(test)]
 mod tests {
+    /// B900: the two commands that start a folder's servers wait for its trust; the edits do not.
+    #[test]
+    fn b900_only_list_and_get_start_servers() {
+        let is = |verb: &str| super::starts_servers(&[verb.to_string()]);
+        assert!(is("list") && is("get"));
+        assert!(!is("add") && !is("remove"));
+    }
+
     use super::*;
 
     fn spec(transport: &str, target: &str) -> McpAddSpec {
