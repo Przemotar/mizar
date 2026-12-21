@@ -26,7 +26,7 @@ import {
 import { openReportForCurrentPane } from "@/lib/report-events";
 import { listFiles, openAgentConfig } from "@/lib/tauri";
 import { useAgentsStore } from "@/stores/agentsStore";
-import { useTabsStore } from "@/stores/tabsStore";
+import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import { reopenTab } from "@/lib/reopen-tab";
 import { useAttachmentsStore, NO_ATTACHMENTS } from "@/stores/attachmentsStore";
 import { aliasFor } from "@/lib/command-aliases";
@@ -77,6 +77,9 @@ type Item =
   | { kind: "action-pane"; op: PaneOp; sessionId: string; key: string; label: string; subtitle: string };
 
 type PaneOp = "export" | "copy" | "jump-prev" | "jump-next";
+
+/** B897: an open session by its project and its own title, as its pane names it ("notes · notes" said nothing). */
+const tabName = (t: Tab): string => (t.sessionTitle && t.sessionTitle !== t.label ? `${t.label} · ${t.sessionTitle}` : t.label);
 
 export function basename(path: string): string {
   const idx = path.lastIndexOf("/");
@@ -190,13 +193,13 @@ export function CommandPalette({
     }
     // Sessions
     for (const t of tabs) {
-      if (query && !scoreMatch(`${t.agentId} ${t.label}`, query)) continue;
+      if (query && !scoreMatch(`${t.agentId} ${t.label} ${t.sessionTitle ?? ""}`, query)) continue;
       out.push({
         kind: "session",
         tabId: t.tabId,
         key: `session:${t.tabId}`,
-        label: `${t.agentId} · ${t.label}`,
-        subtitle: `tab · ${t.status}${t.tabId === activeTabId ? " · active" : ""}`,
+        label: tabName(t),
+        subtitle: [t.minimized ? "minimized" : "open pane", t.status !== "ready" && t.status, t.tabId === activeTabId && "active"].filter(Boolean).join(" · "),
       });
     }
     // Actions: spawn per unlocked agent
@@ -214,7 +217,7 @@ export function CommandPalette({
     }
     // Close active
     if (activeTab) {
-      const label = `Close active tab (${activeTab.agentId} · ${activeTab.label})`;
+      const label = `Close active tab (${tabName(activeTab)})`;
       if (!query || scoreMatch(aliasFor("close-tab", "close active tab"), query)) {
         out.push({
           kind: "action-close",

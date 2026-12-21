@@ -111,9 +111,9 @@ export function closeTabWithConfirm(tabId: string): boolean {
 
 /** B518: the words of the pane's close ask (pure: the dialog test reads them). */
 export const KEEP_ASK = {
-  title: (name: string) => `Close ${name}?`,
+  title: (name: string) => `Close "${name}"?`,
   message:
-    "The session can keep running without this pane: your phone or claude agents can open it, and Running in background in the sidebar brings it back here.",
+    "The session can keep running without this pane: your phone or claude agents can open it, and its row in the sidebar brings it back here.",
   end: "End session",
   keep: "Keep running in background",
   remember: "Remember my choice (Settings > New sessions changes it)",

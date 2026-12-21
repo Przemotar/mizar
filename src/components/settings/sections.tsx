@@ -242,7 +242,7 @@ function PaneCloseSection() {
     <Section
       title="Closing a pane"
       badge={<ScopeBadge scope="app" />}
-      hint="For a session that can keep running without its pane (in Claude Code's background, or a session host): ask each time, keep it running (it shows under Running in background, and your phone or claude agents can open it), or end it."
+      hint="For a session that can keep running without its pane (in Claude Code's background, or a session host): ask each time, keep it running (its row stays in the sidebar, and your phone or claude agents can open it), or end it."
     >
       <Segmented
         ariaLabel="When a pane closes"
@@ -305,7 +305,7 @@ function IdleBackgroundSection() {
     <Section
       title="Idle background sessions"
       badge={<ScopeBadge scope="app" />}
-      hint={`A session that keeps running with no pane (under Running in background) and has had no input and no output for this long gets /exit typed into it, as you would end it yourself. Only onto an idle, empty prompt: a question, a draft or a running turn is left alone. A pinned session is never ended this way.`}
+      hint={`A session that keeps running with no pane ("in background" in the sidebar) and has had no input and no output for this long gets /exit typed into it, as you would end it yourself. Only onto an idle, empty prompt: a question, a draft or a running turn is left alone. A pinned session is never ended this way.`}
     >
       <Segmented
         ariaLabel="End idle background sessions after"

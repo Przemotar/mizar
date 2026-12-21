@@ -37,7 +37,7 @@ export function windowClosePlan(
       message:
         `${n} ${liveSessions === 1 ? "is" : "are"} open. End ${liveSessions === 1 ? "it" : "them"}, or keep ` +
         `${liveSessions === 1 ? "it" : "them"} running in the background after the window closes?${busy} ` +
-        `Kept sessions show under "Running in background" when ${PRODUCT} opens again.`,
+        `Kept sessions stand in the sidebar, marked "in background", when ${PRODUCT} opens again.`,
       endLabel: `End ${liveSessions} session${liveSessions === 1 ? "" : "s"}`,
       keepLabel: "Keep running in background",
     };

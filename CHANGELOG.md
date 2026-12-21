@@ -18,6 +18,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **A question arrives without a blank pane.** In a small pane the conversation was gone before the question's card could be seen. The first sound of a run no longer holds up the app at that moment either.
 
+- **Open sessions by their title in Ctrl+K.** The palette listed them as "notes · notes"; it names the project and the session's title and finds them by either. The close question and two settings no longer point at a sidebar section that is gone.
+
 - **No pause at the first code block.** The first highlighted code after a start froze the app for a moment while some 300 languages loaded at once.
 
 - **New rows no longer twitch.** While an agent worked, each new row was drawn once below the bottom edge and jumped into place a moment later. It appears in place now.

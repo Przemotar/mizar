@@ -20,7 +20,7 @@ describe("windowClosePlan (T1819 L2 — the close dialog says what really happen
       if (plan.kind !== "keep-or-end") continue;
       expect(plan.endLabel).toBe("End 1 session");
       expect(plan.keepLabel).toBe("Keep running in background");
-      expect(plan.message).toMatch(/Running in background/);
+      expect(plan.message).toMatch(/in the sidebar, marked "in background"/);
       expect(plan.message).not.toMatch(/kill|interrupt/i);
     }
     expect(windowClosePlan(2, busy, true)).toMatchObject({
