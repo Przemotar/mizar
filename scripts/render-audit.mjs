@@ -208,6 +208,7 @@ const STATE_AREAS = [
   "92-b892-new-rows-stand",
   "92-b893-answer-on-its-way",
   "92-b895-question-arrives",
+  "93-b904-narrow-and-hover",
   "94-b691-profiler",
   "89-b430-changes",
   "89-b395-group-header",

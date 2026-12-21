@@ -255,7 +255,6 @@ export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] }
 
         <div className="lc-empty-hints">
           <span><Kbd keys="Mod+K" /> all commands</span>
-          <span><Kbd keys="Mod+B" /> hide the sidebar</span>
           <span><Kbd keys="Mod+1-9" /> switch pane</span>
           <span><Kbd keys="Mod+M" /> one pane, full size</span>
           <span><Kbd keys="?" /> all shortcuts</span>

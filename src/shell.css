@@ -893,6 +893,7 @@ button[data-copied] { transition: background-color var(--motion-move) var(--ease
    of its width to the sidebar corner or the window's buttons, which the header's width hides. */
 .lc-pane-header-row1 { container: pane-row / inline-size; }
 @container pane-row (max-width: 480px) { .lc-wakeup-chip .lc-wk-time { display: none; } }
+@container pane-row (max-width: 190px) { .lc-pane-header .lc-pane-header-row1 :is(.ctrl.ctrl-target[data-testid="pane-minimize"], .drag-grip, .lc-attn.is-quiet) { display: none; } } /* B904: the smallest window, the panel hidden, on a Mac: the corner pane pushed its close x out; pop out and full window stay (T1837) */
 /* below this the session title has no room to say anything: it goes with its slash and caret
    (each empty item still cost a gap), the gaps tighten, the chip keeps its icon */
 @container pane-row (max-width: 420px) {

@@ -18,6 +18,8 @@
 }
 .lc-inbox-row:hover .lc-inbox-hacts,
 .lc-inbox-row:focus-within .lc-inbox-hacts { display: inline-flex; }
+/* B904: the buttons stand where the state does; half of it showed beside them ("working 0") */
+.lc-inbox-row:is(:hover, :focus-within) .lc-sb-session-state { visibility: hidden; }
 .lc-icon-btn.is-xs { width: 22px; height: 22px; }
 .lc-inbox-row.is-settled .lc-sb-session { opacity: 0.62; }
 .lc-inbox-empty { margin: 2px 16px 6px; font-size: 12px; color: var(--fg-muted); }

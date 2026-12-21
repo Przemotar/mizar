@@ -201,22 +201,19 @@ export function AuthOnboardingModal({ onAuthenticated }: Props) {
                 Sign in to Claude Code
               </h2>
             </div>
-            <p className="lc-dialog-text">
-              {PRODUCT} runs your installed Claude Code, and it is not signed in yet. Sign in once with your Claude
-              account; the page opens in your browser.
+            <p className="lc-dialog-text" role="status" data-testid={signing ? "auth-signing" : undefined}>
+              {/* B904: once the browser has it, the one thing left to do is said first, and once */}
+              {signing
+                ? "Finish signing in in your browser. This window closes by itself."
+                : `${PRODUCT} runs your installed Claude Code, and it is not signed in yet. Sign in once with your Claude account; the page opens in your browser.`}
             </p>
-            {signing ? (
-              <div className="lc-dialog-row" data-testid="auth-signing" role="status">
-                <span className="lc-dialog-hint" style={{ margin: 0 }}>
-                  Finish signing in in your browser…
-                </span>
-                {signing.url && (
-                  <button type="button" className="btn-ghost" data-testid="auth-sign-in-copy" onClick={() => void copyLink(signing.url!)}>
-                    <CopySwap copied={linkCopied.copied} swapClass={linkCopied.swapClass} idle="Browser did not open? Copy the link" />
-                  </button>
-                )}
+            {signing?.url && (
+              <div className="lc-dialog-row">
+                <button type="button" className="btn-ghost" data-testid="auth-sign-in-copy" onClick={() => void copyLink(signing.url!)}>
+                  <CopySwap copied={linkCopied.copied} swapClass={linkCopied.swapClass} idle="Browser did not open? Copy the link" />
+                </button>
               </div>
-            ) : null}
+            )}
             {signInError && (
               <p data-testid="auth-sign-in-error" className="lc-dialog-error" role="alert" style={{ fontSize: 13 }}>
                 {signInError}
@@ -239,7 +236,7 @@ export function AuthOnboardingModal({ onAuthenticated }: Props) {
                 <CopySwap copied={copied.copied} swapClass={copied.swapClass} />
               </button>
             </div>
-            <p className="lc-dialog-hint">This window closes by itself once Claude Code is signed in.</p>
+            {!signing && <p className="lc-dialog-hint">This window closes by itself once Claude Code is signed in.</p>}
             <div className="lc-dialog-actions">
               <button
                 type="button"

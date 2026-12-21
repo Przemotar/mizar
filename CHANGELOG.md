@@ -16,6 +16,8 @@ The first public release. Mizar shows several Claude Code sessions in one window
 
 - **Closing a pane loses nothing you wrote.** Messages that still waited, and the files in the box, went when a pane was closed with its session kept running. The files come back with the text, and the messages stand as parked: they go when you send them.
 
+- **Small things on the main screens.** In the smallest window on macOS, with the sidebar hidden, the corner pane keeps its close button. The buttons of a session's row no longer cover half of its state. The sign-in window says one thing while you sign in in the browser, the search says how far back it looks, and a question held back says plainly what to do first.
+
 - **More of what a downloaded folder cannot do.** Before you trust a folder in Claude Code, a new worktree runs none of its hooks and `/mcp` starts none of its servers. A repository whose Git files point at a server gets no Git from Mizar, and neither such a repository nor a file name in a conversation makes Windows sign in there. Mizar started from a terminal in a cloned folder no longer takes that folder's project list for yours, and a click on a folder never opens a program of the same name beside it.
 
 - **Uninstalling leaves Claude Code as it was.** With "Usage from every session" on, the uninstaller left Claude Code's status line pointing at a program that was gone. It takes that step and the `mizar` command out first. A linked `settings.json` stays a link.

@@ -230,7 +230,7 @@ export function CrossPaneSearch({ open, onClose }: Props) {
             )}
             {!error && hits && hits.length === 0 && debouncedQuery.trim().length >= 2 && !loading && (
               <div className="lc-palette-empty">
-                No results for "{debouncedQuery}"
+                No results for "{debouncedQuery}" in the last 30 days
                 {agentFilter ? ` (agent: ${agentFilter})` : ""}.
               </div>
             )}

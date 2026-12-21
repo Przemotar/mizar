@@ -112,8 +112,9 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
           <>
             <div className="lc-auq-question">Your Claude login has ended</div>
             <div className="lc-auq-note" data-testid="login-expired-text">
-              {signedOut.text}. Claude Code sends nothing until you sign in again; one login signs in every
-              Claude Code session on this computer.
+              {/* B904: its "Please run /login" is what the button does */}
+              {signedOut.text.replace(/\s*·\s*Please run \/login\.?$/i, "")}. Sign in again to go on; it signs in every Claude Code
+              session on this computer.
             </div>
           </>
         )}

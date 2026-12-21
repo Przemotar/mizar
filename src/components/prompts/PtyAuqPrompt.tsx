@@ -401,7 +401,7 @@ export function PtyAuqPrompt({
       )}
       {menu.held && (
         <div className="lc-auq-hint" data-testid="pty-auq-held">
-          To answer, first move the unsent text out of Claude Code's own input line: "{menu.held.length > 120 ? `${menu.held.slice(0, 120)}…` : menu.held}"
+          Claude Code still holds a message you did not send. Move it first, then answer: "{menu.held.length > 120 ? `${menu.held.slice(0, 120)}…` : menu.held}"
           {onFreeInput && (
             <button type="button" className="lc-auq-btn" data-testid="pty-auq-free-input" onClick={onFreeInput} title={heldWhole ? "The text goes to the message box here, to send later; then the choices can be clicked" : "Claude Code keeps the whole text and puts it back in its input line after your next message; then the choices can be clicked"}>
               {heldWhole ? "Move it to my message box" : "Set it aside for now"}
