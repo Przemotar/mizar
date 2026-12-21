@@ -12,6 +12,7 @@
 import type { ComposerCarry } from "@/lib/draft-store";
 import { takeBack } from "@/lib/take-back";
 import { writeSession } from "@/lib/tauri";
+import { trackWrite } from "@/lib/write-in-flight";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 
 /** The start of the backend's LOST_TERMINAL words (sessions/write.rs). */
@@ -41,10 +42,10 @@ export async function reattachAndResend(
 export function sendOrReattach(
   tabId: string,
   sessionId: string,
-  item: { text: string; attachmentPaths?: string[] },
+  item: { id: string; echoId?: string; text: string; attachmentPaths?: string[] },
   failed: (err: unknown) => void,
 ): void {
-  void writeSession(sessionId, item.text).catch(async (err) => {
+  void trackWrite(item.echoId ?? item.id, writeSession(sessionId, item.text)).catch(async (err) => {
     const tab = useTabsStore.getState().tabs.find((t) => t.tabId === tabId);
     const send = { text: item.text, sessionId: null, attachmentPaths: item.attachmentPaths ?? [], first: true };
     if (!(tab && (await reattachAndResend(err, tab, send)))) failed(err);

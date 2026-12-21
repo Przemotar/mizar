@@ -6,7 +6,7 @@ import { memo, useState, useRef, useEffect, useMemo } from "react";
 import { readSendDefault } from "@/lib/send-mode";
 import { invoke } from "@tauri-apps/api/core";
 import { isMacPlatform } from "@/lib/platform-keys";
-import { readDraft, writeDraft, stashCount } from "@/lib/draft-store";
+import { readDraft, writeDraft, pushStash, stashCount } from "@/lib/draft-store";
 import {
   park,
   readWaitingRoom,
@@ -88,6 +88,8 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   useEffect(() => {
     setParked(readWaitingRoom(roomKey));
   }, [roomKey]);
+  /** B902: the box is about to hold another message (Edit): its words go to the stash. */
+  const putAside = () => setStashDepth(pushStash(tab.tabId, draftRef.current));
   // s841 point 8: this pane's live menu state, from its own screen parse.
   const menuOpen = usePaneActivityStore((s) => s.menuOpenByTab[tab.tabId] ?? false);
   // Audit 2026-11-20: the card that replaces the box may be the sign-in, not a question.
@@ -173,6 +175,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   const { editingQueued, setEditingQueued, editingRef, cancelQueuedEdit } = useQueuedEdit({
     tab,
     setText,
+    putAside,
     setCursorPos,
     inputRef,
   });
@@ -391,6 +394,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
       setRoomOpen,
       sendParked,
       setText,
+      putAside,
       inputRef,
       slot: waitSlot,
     });

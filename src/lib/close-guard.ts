@@ -12,12 +12,15 @@ import { useQueueStore } from "@/stores/queueStore";
 import { usePaneActivityStore, writeState, asksDecision } from "@/stores/paneActivityStore";
 import { confirmInApp, useConfirmStore } from "@/stores/confirmStore";
 import { useUiPrefsStore } from "@/stores/uiPrefsStore";
+import { loadHistory } from "@/lib/command-history";
 import { readDraft } from "@/lib/draft-store";
 
 export interface CloseGuardVerdict {
   needsConfirm: boolean;
   message: string;
 }
+
+const KEPT = " (kept for when you open this session again)";
 
 /** Pure decision — unit-testable without stores/DOM. */
 export function closeGuardVerdict(
@@ -32,7 +35,7 @@ export function closeGuardVerdict(
   /** s825-fix2 C7: unsent text in this pane's composer. The sweep closed a session holding
    *  `STASH-s825-draft-persist`; nothing asked, and the draft was gone. */
   draftLen = 0,
-  /** B870 (3): the pane has a session, so the text comes back with it. */
+  /** B870 (3) / B902: the session can be opened again, and what the box and the queue hold comes back with it. */
   draftKept = false,
 ): CloseGuardVerdict {
   // App language = English (user ruling s668: "the app has to be in English").
@@ -47,19 +50,19 @@ export function closeGuardVerdict(
   }
   if (paneState === "busy") parts.push("the session is WORKING (turn in progress)");
   if (menuOpen) parts.push("a question / permission prompt is waiting for your answer");
-  if (draftLen > 0) parts.push(`you have unsent text in the composer${draftKept ? " (it comes back when you open this session again)" : ""}`);
+  if (draftLen > 0) parts.push(`you have unsent text in the composer${draftKept ? KEPT : ""}`);
   if (queueLen > 0) {
     parts.push(
       queueLen === 1
-        ? "1 queued message is waiting"
-        : `${queueLen} queued messages are waiting`,
+        ? `1 queued message is waiting${draftKept ? KEPT : ""}`
+        : `${queueLen} queued messages are waiting${draftKept ? KEPT : ""}`,
     );
   }
   if (parts.length === 0 || tabStatus === "ended" || tabStatus === "error") {
     // Nothing to lose (or the process is already gone — closing just clears the pane;
     // a dead session's queue can't be sent anyway, but DO warn about it so the user
     // can copy the queued text first).
-    if ((queueLen > 0 || (draftLen > 0 && !draftKept)) && (tabStatus === "ended" || tabStatus === "error")) {
+    if (!draftKept && (queueLen > 0 || draftLen > 0) && (tabStatus === "ended" || tabStatus === "error")) {
       return {
         needsConfirm: true,
         message: `"${label}": ${parts[parts.length - 1]} — closing will discard it. Close anyway?`,
@@ -70,7 +73,7 @@ export function closeGuardVerdict(
   return {
     needsConfirm: true,
     message: `Close "${label}"? ${parts.join(" and ")} — closing kills the process${
-      queueLen > 0 ? " and discards the queue" : ""
+      queueLen > 0 && !draftKept ? " and discards the queue" : ""
     }.`,
   };
 }
@@ -97,7 +100,8 @@ export function closeTabWithConfirm(tabId: string): boolean {
     tab.sessionTitle ?? tab.label,
     menuOpen,
     readDraft(tabId).trim().length,
-    Boolean(tab.session),
+    // B902: a session that ended before its first message has no conversation to open again
+    Boolean(tab.session) && (tab.status === "ready" || Boolean(tab.overrides?.resume_uuid) || loadHistory(tabId).length > 0),
   );
   // B518 (the maintainer's pick 2026-11-17): a session that can keep running without the pane (Claude Code's
   // background, a session host) is asked about first: Cancel / End session / Keep running in

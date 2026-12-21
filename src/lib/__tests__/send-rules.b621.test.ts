@@ -3,7 +3,8 @@
 // before his Stop comes back into the box as one draft.
 import { describe, it, expect } from "vitest";
 import { slashWaitsForTurnEnd } from "@/lib/send-mode";
-import { draftOf, justStopped, stoppedTurn, unreadAtStop } from "@/lib/stop-draft";
+import { draftOf } from "@/lib/draft-of";
+import { justStopped, stoppedTurn, unreadAtStop } from "@/lib/stop-draft";
 
 const STOP_DRAFT_WINDOW_MS = 15_000; // the window the rule names
 import type { RenderedMessage } from "@/lib/claude-session";

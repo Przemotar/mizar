@@ -19,6 +19,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
 
 import { useStreamListeners, type UseStreamListenersArgs } from "../use-stream-listeners";
+import type { RenderedMessage } from "@/lib/claude-session";
 import type { Tab } from "@/stores/tabsStore";
 
 afterEach(cleanup);
@@ -58,5 +59,16 @@ describe("B408 the stream listener reduces with the latest render's handler", ()
     h.stream!({ payload: { type: "stderr", line: "flush" } });
     expect(first).not.toHaveBeenCalled();
     expect(latest).toHaveBeenCalledWith({ type: "system", subtype: "alpha" });
+  });
+});
+
+describe("B902 a message the backend gave back", () => {
+  it("leaves the tray: it waits nowhere any more", () => {
+    let messages = ["a", "b"].map((n) => ({ id: `user-local-${n}`, midTurn: "queued" })) as unknown as RenderedMessage[];
+    renderHook(() =>
+      useStreamListeners({ ...args(vi.fn()), setMessages: (next) => (messages = typeof next === "function" ? next(messages) : next) }),
+    );
+    window.dispatchEvent(new CustomEvent("lc-local-send-failed", { detail: { sessionId: "s-alpha", error: "stopped before it was sent", msgId: "b" } }));
+    expect(messages.map((m) => m.midTurn)).toEqual(["queued", undefined]);
   });
 });

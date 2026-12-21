@@ -18,7 +18,8 @@ import {
   strandedQueuedIndex,
 } from "@/lib/mid-turn-queue";
 import { STRANDED_ENTER_WAIT_MS } from "@/lib/stranded-send";
-import { UNREAD_SETTLE_MS, draftOf, draftToBox, justStopped, stoppedTurn, unreadAtStop } from "@/lib/stop-draft";
+import { draftOf } from "@/lib/draft-of";
+import { UNREAD_SETTLE_MS, draftToBox, justStopped, stoppedTurn, unreadAtStop } from "@/lib/stop-draft";
 import { useMessageDeliveryStore } from "@/stores/messageDeliveryStore";
 import { useQueueStore } from "@/stores/queueStore";
 import { flushStreamRecordsFor } from "./stream-record-batch";

@@ -14,9 +14,13 @@ export function titleIsForPane(recordSessionId: unknown, paneSessionId: string |
  *  `session_cleared` / `session_branched` / `session_continued`), by the pane's spawn session id. */
 const followed = new Map<string, Set<string>>();
 
+/** The conversation the pane writes now: the last one it went on to, else its own session. */
+export const conversationOf = (paneSessionId: string): string => [...(followed.get(paneSessionId) ?? [])].at(-1) ?? paneSessionId;
+
 export function noteConversationFollowed(paneSessionId: string, conversationId: string): void {
   if (!paneSessionId || !conversationId) return;
   const set = followed.get(paneSessionId) ?? new Set<string>();
+  set.delete(conversationId); // the last one stands last
   set.add(conversationId);
   followed.set(paneSessionId, set);
 }

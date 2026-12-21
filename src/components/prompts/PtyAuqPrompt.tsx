@@ -113,7 +113,9 @@ export function PtyAuqPrompt({
   // B893: the answer he gave stays marked until Claude Code's screen moves on (about half a second):
   // the card looked untouched again a moment after the click. A stop (`notice`) or ANSWER_WAIT_MS
   // with no change gives the choices back.
-  const menuKey = JSON.stringify([menu.header, menu.tabIndex, menu.permission?.command, menu.preamble, menu.options.map((o) => o.label)]);
+  // B902: two subagents may ask for the same command, one after the other: who asks and "1 of 2" tell them apart
+  const asks = menu.permission;
+  const menuKey = JSON.stringify([menu.header, menu.tabIndex, asks?.command, asks?.agent, asks?.description, asks?.stack, menu.preamble, menu.options.map((o) => o.label)]);
   const [answered, setAnswered] = useState<{ index: number; menuKey: string } | null>(null);
   const answering = answered !== null && answered.menuKey === menuKey && !notice;
   useEffect(() => {

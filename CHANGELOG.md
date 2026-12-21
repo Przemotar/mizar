@@ -10,6 +10,10 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **The file preview saves what you see.** An edit to a file opened from a session in a worktree was written over the project's main copy. It goes into the file you see now. A file Claude changed after you opened it is not written over without asking, edits you have not saved are there when you open the file again, and Windows line ends are kept.
 
+- **Your words go once, and where you meant them.** "Send now" on a waiting message is off while a question is open: its Enter would have answered the question. A second Enter while a command or a message to a subagent is on its way sends nothing more, and what you type meanwhile stays in the box. A message already on its way cannot be edited or removed as if it were not (Esc stops it). Edit on a waiting message moves what you were typing to the stash. Two subagents asking for the same command can be answered one right after the other.
+
+- **Closing a pane loses nothing you wrote.** Messages that still waited, and the files in the box, went when a pane was closed with its session kept running. The files come back with the text, and the messages stand as parked: they go when you send them.
+
 - **More of what a downloaded folder cannot do.** Before you trust a folder in Claude Code, a new worktree runs none of its hooks and `/mcp` starts none of its servers. A repository whose Git files point at a server gets no Git from Mizar, and neither such a repository nor a file name in a conversation makes Windows sign in there. Mizar started from a terminal in a cloned folder no longer takes that folder's project list for yours, and a click on a folder never opens a program of the same name beside it.
 
 - **Uninstalling leaves Claude Code as it was.** With "Usage from every session" on, the uninstaller left Claude Code's status line pointing at a program that was gone. It takes that step and the `mizar` command out first. A linked `settings.json` stays a link.

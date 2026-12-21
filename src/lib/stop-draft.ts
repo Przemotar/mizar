@@ -14,6 +14,7 @@
 
 import type { RenderedMessage } from "@/lib/claude-session";
 import { messageText } from "@/lib/mid-turn-queue";
+import type { Draft } from "@/lib/draft-of";
 import { isTaskNotificationText } from "@/lib/task-notification";
 import { turnSignal } from "@/components/stream-view/pane-machine";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
@@ -66,27 +67,6 @@ export function stoppedToBox(tabId: string, sessionId: string, item: { id: strin
   draftToBox(tabId, { text: item.text, attachmentPaths: item.attachmentPaths ?? [] }, "refused-send");
   window.dispatchEvent(new CustomEvent("lc-local-send-failed", { detail: { sessionId, error: String(err), msgId } }));
   return true;
-}
-
-/** The words of a payload whose last line is its attached paths (the send appends them). */
-function wordsOf(text: string, paths: string[] = []): string {
-  if (paths.length === 0) return text.trim();
-  const line = paths.join(" ");
-  const t = text.trim();
-  if (t === line) return "";
-  return t.endsWith(`\n\n${line}`) ? t.slice(0, -line.length - 2).trim() : t;
-}
-
-export interface Draft {
-  text: string;
-  attachmentPaths: string[];
-}
-
-/** One draft from several messages, oldest first: their words a blank line apart, their files once. */
-export function draftOf(items: { text: string; attachmentPaths?: string[] }[]): Draft {
-  const words = items.map((i) => wordsOf(i.text, i.attachmentPaths)).filter(Boolean);
-  const paths = [...new Set(items.flatMap((i) => i.attachmentPaths ?? []))];
-  return { text: words.join("\n\n"), attachmentPaths: paths };
 }
 
 /** The draft into the pane's box: its words (merged with what he is typing) and its files. `name`

@@ -12,15 +12,20 @@ vi.mock("@/lib/tauri", () => ({
 }));
 vi.mock("@/lib/agent-extras", () => ({ readAgentExtras: async () => [] }));
 
-import { clearDrafts, readDraft, stashCount, pushStash, takeClosedDraft, writeDraft } from "@/lib/draft-store";
+import { keepForSession, readDraft, stashCount, pushStash, takeClosedDraft, writeDraft } from "@/lib/draft-store";
 import { reopenTab } from "@/lib/reopen-tab";
 import "@/lib/mid-turn-queue"; // closeTab loads it on demand: loaded here, it does not outlive the test
+import { noteConversationFollowed } from "@/lib/ai-title";
+import { readWaitingRoom } from "@/lib/waiting-room";
+import { useAttachmentsStore } from "@/stores/attachmentsStore";
+import { useQueueStore } from "@/stores/queueStore";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 
 const session = (id: string) => ({ session_id: id, agent_id: "alpha", working_dir: "/repo", spawned_at: "2026-12-20T10:00:00Z" });
 const tab = (id: string): Tab => ({ tabId: id, agentId: "alpha", label: id, session: session(`s-${id}`), status: "ready", overrides: {} }) as Tab;
 const store = () => useTabsStore.getState();
 const last = () => store().tabs.at(-1)!;
+const holding = (id: string) => store().tabs.find((t) => t.session?.session_id === id)!.tabId;
 
 describe("B870: a closed pane's unsent text comes back with its session", () => {
   beforeEach(() => {
@@ -39,6 +44,48 @@ describe("B870: a closed pane's unsent text comes back with its session", () => 
     expect(readDraft(last().tabId)).toBe("half a thought");
     expect(stashCount(last().tabId)).toBe(1);
     expect(takeClosedDraft("s-a")).toBeUndefined();
+  });
+
+  // B902: "Keep running in background" cleared the queue without a word, and the box's pictures
+  it("what the queue held is parked with the session, and the box's files come back", async () => {
+    useQueueStore.getState().push("a", "after this turn\n\n/mock/one.png", "s-a", undefined, ["/mock/one.png"]);
+    useQueueStore.getState().push("a", "and then this", "s-a");
+    useAttachmentsStore.getState().add("a", ["/mock/two.png"]);
+    await store().closeTab("a", { keep: true });
+    expect(useQueueStore.getState().get("a")).toEqual([]);
+    expect(readWaitingRoom("s-a").map((m) => [m.text, m.attachments?.map((f) => f.path)])).toEqual([
+      ["and then this", []],
+      ["after this turn", ["/mock/one.png"]],
+    ]);
+    const id = store().adoptSession(session("s-a") as never, "a");
+    expect(useAttachmentsStore.getState().forTab(id).map((f) => f.path)).toEqual(["/mock/two.png"]);
+    expect(useQueueStore.getState().get(id)).toEqual([]); // nothing goes by itself
+  });
+
+  it("a restart carries the queue itself: nothing is parked", async () => {
+    useQueueStore.getState().push("a", "after this turn", "s-a");
+    await reopenTab(tab("a"), { resume_uuid: "s-a" });
+    expect(readWaitingRoom("s-a")).toEqual([]);
+    expect(useQueueStore.getState().get(holding("s-a")).map((q) => q.text)).toEqual(["after this turn"]);
+  });
+
+  it("after /clear the text comes back in the conversation it was typed in", async () => {
+    noteConversationFollowed("s-a", "s-after-clear");
+    writeDraft("a", "half a thought");
+    await store().closeTab("a");
+    await store().openTab("alpha", "n", { resume_uuid: "s-after-clear" });
+    expect(readDraft(last().tabId)).toBe("half a thought");
+    expect(takeClosedDraft("s-a")).toBeUndefined();
+  });
+
+  // B902: a parked message sent into a session another window holds emptied the box
+  it("a reopen takes the box's words only when the message is made of them", async () => {
+    writeDraft("a", "still typing");
+    await reopenTab(tab("a"), { resume_uuid: "s-a" }, { keep: true, send: { text: "parked", sessionId: null } });
+    expect(readDraft(holding("s-a"))).toBe("still typing");
+    writeDraft("b", "send this");
+    await reopenTab(tab("b"), { resume_uuid: "s-b" }, { keep: true, send: { text: "send this", sessionId: null, box: "send this" } });
+    expect(readDraft(holding("s-b"))).toBe("");
   });
 
   it("another session, or a new one, opens empty", async () => {
@@ -67,15 +114,15 @@ describe("B870: a closed pane's unsent text comes back with its session", () => 
 
   it("a pane closed empty forgets the older text; thirty sessions are kept", () => {
     writeDraft("t", "old");
-    clearDrafts("t", "s-x");
+    keepForSession("t", "s-x");
     writeDraft("t", "");
-    clearDrafts("t", "s-x");
+    keepForSession("t", "s-x");
     expect(takeClosedDraft("s-x")).toBeUndefined();
     vi.useFakeTimers();
     for (let i = 0; i < 31; i++) {
       vi.setSystemTime(1_000 + i);
       writeDraft("t", "text");
-      clearDrafts("t", `s-${i}`);
+      keepForSession("t", `s-${i}`);
     }
     vi.useRealTimers();
     expect(takeClosedDraft("s-0")).toBeUndefined();

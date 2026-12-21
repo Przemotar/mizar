@@ -15,8 +15,12 @@ export async function reopenTab(
 ): Promise<void> {
   const store = useTabsStore.getState();
   let carry = captureComposer(tab.tabId);
-  // the message his send carried is the box's own words; a held one leaves what he is typing there
-  if (o.send) carry = { ...carry, ...(o.send.first ? {} : { draft: "" }), queued: o.send };
+  // a message made of the box's own words takes them along; a held or parked one leaves what he is
+  // typing there, and so do words typed since (B902)
+  if (o.send) {
+    const { box, ...queued } = o.send;
+    carry = { ...carry, ...(box !== undefined && box === carry.draft.trim() ? { draft: "" } : {}), queued };
+  }
   // B815 (report 2026-12-03-1634: his send took back a pane in the top-right slot and it came back
   // bottom-right): the new pane takes the old one's slot, placed in the same step the old one goes
   // (closeTab removes it before its first await), so the grid never reflows to one pane fewer and

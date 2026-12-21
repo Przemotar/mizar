@@ -15,7 +15,10 @@
 
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
 import { useQueueStore, type QueueItem } from "@/stores/queueStore";
+import { conversationOf } from "@/lib/ai-title";
 import { readLocalJson, removeLocal, writeLocalJson } from "@/lib/local-store";
+import { draftOf } from "@/lib/draft-of";
+import { park, waitingRoomKey } from "@/lib/waiting-room";
 
 const DRAFT_PREFIX = "lc-draft:";
 const STASH_PREFIX = "lc-stash:";
@@ -91,6 +94,10 @@ interface ClosedDraft {
   draft: string;
   stash: string[];
   at: number;
+  /** B902: the files in the box */
+  attachments?: ComposerCarry["attachments"];
+  /** B902: the conversation the pane went on to (/clear, /branch), when it is not the pane's session */
+  also?: string;
 }
 const CLOSED_KEY = "lc-closed-drafts";
 /** How many closed sessions keep their text; the oldest goes first. */
@@ -103,7 +110,10 @@ function keepClosedDraft(tabId: string, sessionId: string): void {
   const { [sessionId]: _old, ...others } = readClosed();
   const draft = readDraft(tabId);
   const stash = readStash(tabId);
-  const mine = draft.trim() || stash.length ? { [sessionId]: { draft, stash, at: Date.now() } } : {};
+  const { attachments } = captureComposer(tabId);
+  const also = conversationOf(sessionId);
+  const kept: ClosedDraft = { draft, stash, at: Date.now(), ...(attachments.length ? { attachments } : {}), ...(also !== sessionId ? { also } : {}) };
+  const mine = draft.trim() || stash.length || attachments.length ? { [sessionId]: kept } : {};
   if (!_old && Object.keys(mine).length === 0) return;
   const newest = Object.entries({ ...others, ...mine }).sort(([, a], [, b]) => b.at - a.at);
   writeLocalJson(CLOSED_KEY, Object.fromEntries(newest.slice(0, CLOSED_MAX)));
@@ -112,16 +122,30 @@ function keepClosedDraft(tabId: string, sessionId: string): void {
 /** What the session's last pane left unsent, taken out of the store. */
 export function takeClosedDraft(sessionId: string | null | undefined): ComposerCarry | undefined {
   if (!sessionId) return undefined;
-  const { [sessionId]: kept, ...others } = readClosed();
-  if (!kept) return undefined;
+  const all = readClosed();
+  const under = all[sessionId] ? sessionId : Object.keys(all).find((id) => all[id]!.also === sessionId);
+  if (!under) return undefined;
+  const { [under]: kept, ...others } = all;
   writeLocalJson(CLOSED_KEY, others);
-  return { draft: kept.draft, stash: kept.stash, attachments: [] };
+  return { draft: kept!.draft, stash: kept!.stash, attachments: kept!.attachments ?? [] };
 }
 
-/** Drop everything this pane kept (called when its tab is closed for good); `sessionId`: that session
- *  keeps the text and the stash for its next pane. */
-export function clearDrafts(tabId: string, sessionId?: string): void {
-  if (sessionId) keepClosedDraft(tabId, sessionId);
+/** B902: a pane closes: the text, the stash and the files in its box stay with its session, and the
+ *  messages it still held are parked there: they go when the user sends them, never by themselves. Before
+ *  the pane's stores are cleared. */
+export function keepForSession(tabId: string, sessionId: string | null | undefined): void {
+  if (!sessionId) return;
+  keepClosedDraft(tabId, sessionId);
+  const now = Date.now();
+  useQueueStore.getState().get(tabId).forEach((q, i) => {
+    const { text, attachmentPaths } = draftOf([q]);
+    const files = attachmentPaths.map((path) => ({ path, name: path.split(/[\\/]/).pop() ?? path }));
+    park(waitingRoomKey(sessionId, tabId), text, files, now + i);
+  });
+}
+
+/** Drop everything this pane kept (called when its tab is closed for good). */
+export function clearDrafts(tabId: string): void {
   try {
     window.localStorage.removeItem(DRAFT_PREFIX + tabId);
     window.localStorage.removeItem(STASH_PREFIX + tabId);
@@ -179,7 +203,7 @@ export interface ComposerCarry {
   attachments: { path: string; name: string; label?: string }[];
   /** B610 part 2: a message sent while another window held the session - it waits in the new pane's
    *  tray and goes by itself once the pane holds the session (the same drain as a start-up send). */
-  queued?: { text: string; sessionId: string | null; attachmentPaths?: string[]; /** B837: it was the head of the queue: before the rest of it */ first?: boolean };
+  queued?: { text: string; sessionId: string | null; attachmentPaths?: string[]; /** B837: it was the head of the queue: before the rest of it */ first?: boolean; /** B902: the box's words it was made of, still in the draft */ box?: string };
   /** The pane's queue, oldest first: the previous run's (B810), or a live pane's with how each
    *  message waits (B862). */
   queue?: CarriedQueueItem[];

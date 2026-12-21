@@ -28,6 +28,7 @@ import { handleLocalSlashCommand } from "./local-slash-command";
 import { useReviewStore } from "@/stores/reviewStore";
 import { takeBack } from "@/lib/take-back";
 import { reattachAndResend } from "@/lib/lost-terminal";
+import { trackWrite } from "@/lib/write-in-flight";
 
 /** The refusals a send can meet, each tied to the cause it names (B202: one outlived its cause). */
 export const MENU_REFUSAL = "A question is open - answer it first. Your text is still here.";
@@ -84,7 +85,7 @@ export function makeSend({
 }: SendContext) {
   // R01: the result says whether the message was TAKEN (written, queued, a local command, delivered
   // to a subagent); a parked message leaves the room only on `true`.
-  return async (
+  const send = async (
     overrideText?: string,
     overrideAttachments?: ParkedAttachment[],
     opts: { altHeld?: boolean } = {},
@@ -92,7 +93,7 @@ export function makeSend({
     const source = typeof overrideText === "string" ? overrideText : text;
     const fromRoom = typeof overrideText === "string";
     const clearComposer = () => {
-      if (!fromRoom) setText("");
+      if (!fromRoom) setText((now) => leftInBox(now, source));
     };
     const trimmed = source.trim();
     if (!tab.session) return false;
@@ -172,7 +173,7 @@ export function makeSend({
     // session. Not taken back (he cancelled the risk question): nothing is sent, his text stays.
     if (tab.sharedSince !== undefined) {
       // the tray item belongs to the new pane's first session, the one it takes back (T1419 #20)
-      const taken = await takeBack(tab, () => {}, { text: payload, sessionId: null, attachmentPaths });
+      const taken = await takeBack(tab, () => {}, { text: payload, sessionId: null, attachmentPaths, ...(fromRoom ? {} : { box: trimmed }) });
       if (taken !== "resumed") {
         if (queued.length > 0 && !overrideAttachments) useAttachmentsStore.getState().restore(tab.tabId, queued as { path: string; name: string; label?: string }[]);
         setSendRefusal(SHARED_REFUSAL);
@@ -282,7 +283,7 @@ ${attachmentPaths.join(" ")}` : trimmed;
     // witnessed (stores/ptyWitnessStore).
     usePtyWitnessStore.getState().note(sessionId, payload);
     noteSentPrompt(); // B631: the star line's count (local only)
-    void writeSession(sessionId, payload).catch(async (err) => {
+    void trackWrite(echoId, writeSession(sessionId, payload)).catch(async (err) => {
       // s841 point 8: the backend refuses only for a physical reason (no PTY) or a start-up question
       // on screen; nothing was written. B250 B14: the bubble says "not sent" and the words go back
       // into the box (attachments too), so nothing has to be copied by hand.
@@ -302,7 +303,7 @@ ${attachmentPaths.join(" ")}` : trimmed;
         return;
       }
       // B637 / E3: the pane's terminal end is gone while the session lives - attach again, send again.
-      if (await reattachAndResend(err, tab, { text: payload, sessionId: null, attachmentPaths })) return;
+      if (await reattachAndResend(err, tab, { text: payload, sessionId: null, attachmentPaths, ...(fromRoom ? {} : { box: trimmed }) })) return;
       draftToBox(tab.tabId, { text: body, attachmentPaths }, "refused-send");
       window.dispatchEvent(new CustomEvent("lc-local-send-failed", {
         detail: { sessionId, error: String(err), msgId: echoId },
@@ -315,6 +316,26 @@ ${attachmentPaths.join(" ")}` : trimmed;
     setHistoryOffset(-1); // Reset history navigation after send.
     return true;
   };
+  // B902: a send that waits (a subagent's view, a command written to the terminal) leaves its words in the
+  // box until it is through; a second Enter meanwhile sent them again.
+  return (...args: Parameters<typeof send>): Promise<boolean> => {
+    const words = args[0] ?? text;
+    if (sending.get(tab.tabId) === words) return Promise.resolve(false);
+    sending.set(tab.tabId, words);
+    const sent = send(...args);
+    const over = () => void sending.delete(tab.tabId);
+    sent.then(over, over);
+    return sent;
+  };
+}
+
+/** The words each pane is sending now, by tab. */
+const sending = new Map<string, string>();
+
+/** B902: the box once `sent` went out: empty, or what was typed since. */
+export function leftInBox(now: string, sent: string): string {
+  if (now === sent) return "";
+  return now.startsWith(sent) && /^\s/.test(now.slice(sent.length)) ? now.slice(sent.length).trimStart() : now;
 }
 
 function directIo(sessionId: string): DirectIo {
@@ -342,7 +363,7 @@ export interface BroadcastContext {
 export function makeBroadcastSend({ tab, text, setText, setHistoryOffset }: BroadcastContext) {
   return async () => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || sending.get(tab.tabId) === text) return;
     const allTabs = useTabsStore.getState().tabs;
     const live = allTabs.filter((t) => t.status === "ready" && t.session);
     // R07: the broadcast skips panes with an open question (its CR would pick an option) and busy
@@ -367,6 +388,7 @@ export function makeBroadcastSend({ tab, text, setText, setHistoryOffset }: Broa
     const pathsLine = sourceAttachments.map((a) => a.path).join(" ");
     const payload = pathsLine ? `${trimmed}\n\n${pathsLine}` : trimmed;
     let sent = 0;
+    sending.set(tab.tabId, text);
     for (const t of readyTabs) {
       if (!t.session) continue;
       try {
@@ -376,6 +398,7 @@ export function makeBroadcastSend({ tab, text, setText, setHistoryOffset }: Broa
         console.warn(`PaneInput.broadcast failed for ${t.tabId}`, err);
       }
     }
+    sending.delete(tab.tabId);
     // Push into the current tab's history (re-send candidate).
     pushCommand(tab.tabId, trimmed);
     if (sourceAttachments.length > 0) useAttachmentsStore.getState().clear(tab.tabId);
@@ -384,7 +407,7 @@ export function makeBroadcastSend({ tab, text, setText, setHistoryOffset }: Broa
     window.dispatchEvent(
       new CustomEvent("lc-broadcast-confirm", { detail: { count: sent, total: live.length, skipped } }),
     );
-    setText("");
+    setText((now) => leftInBox(now, text));
     setHistoryOffset(-1);
   };
 }

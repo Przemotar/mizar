@@ -137,17 +137,17 @@ describe("E3: the tray's Send now and the queue's drain on a lost terminal", () 
   it("the drain's write: a lost terminal re-attaches; another error goes back to the drain's own handling", async () => {
     const failed = vi.fn();
     writeSession.mockRejectedValueOnce(LOST);
-    sendOrReattach("alpha", "s-alpha", { text: "queued note", attachmentPaths: ["/mock/a.png"] }, failed);
+    sendOrReattach("alpha", "s-alpha", { id: "q1", text: "queued note", attachmentPaths: ["/mock/a.png"] }, failed);
     await vi.waitFor(() => expect(openTab).toHaveBeenCalledTimes(1));
     expect(openTab.mock.calls[0]![3].queued).toEqual({ text: "queued note", sessionId: null, attachmentPaths: ["/mock/a.png"], first: true });
     expect(failed).not.toHaveBeenCalled();
     // the new pane's drain meets a lost terminal again within the minute: no second re-attach, no loop
     writeSession.mockRejectedValueOnce(LOST);
-    sendOrReattach("alpha", "s-alpha", { text: "queued note" }, failed);
+    sendOrReattach("alpha", "s-alpha", { id: "q1", text: "queued note" }, failed);
     await vi.waitFor(() => expect(failed).toHaveBeenCalledTimes(1));
     expect(openTab).toHaveBeenCalledTimes(1);
     writeSession.mockRejectedValueOnce("session not found: s-alpha");
-    sendOrReattach("alpha", "s-alpha", { text: "queued note" }, failed);
+    sendOrReattach("alpha", "s-alpha", { id: "q1", text: "queued note" }, failed);
     await vi.waitFor(() => expect(failed).toHaveBeenCalledTimes(2));
   });
 });

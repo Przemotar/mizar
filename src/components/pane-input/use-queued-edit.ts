@@ -12,11 +12,13 @@ import { useAttachmentsStore } from "@/stores/attachmentsStore";
 export interface QueuedEditArgs {
   tab: Tab;
   setText: Dispatch<SetStateAction<string>>;
+  /** Moves what is typed in the box to the stash. */
+  putAside: () => void;
   setCursorPos: Dispatch<SetStateAction<number>>;
   inputRef: RefObject<HTMLTextAreaElement | null>;
 }
 
-export function useQueuedEdit({ tab, setText, setCursorPos, inputRef }: QueuedEditArgs) {
+export function useQueuedEdit({ tab, setText, putAside, setCursorPos, inputRef }: QueuedEditArgs) {
   // s836 point T (owner): a queued message is not sent yet, so it stays his to change. Clicking
   // its chip lifts it OUT of the queue and into this field; Enter puts it back at the SAME
   // position (or sends it, when the session is ready to take it); Esc restores it untouched.
@@ -25,6 +27,8 @@ export function useQueuedEdit({ tab, setText, setCursorPos, inputRef }: QueuedEd
   );
   const editingRef = useRef<{ item: QueueItem; index: number } | null>(null);
   editingRef.current = editingQueued;
+  const putAsideRef = useRef(putAside);
+  putAsideRef.current = putAside;
   useEffect(() => {
     const onEdit = (e: Event) => {
       const detail = (e as CustomEvent<{ tabId: string; id: string }>).detail;
@@ -34,6 +38,7 @@ export function useQueuedEdit({ tab, setText, setCursorPos, inputRef }: QueuedEd
       if (current) useQueueStore.getState().insertAt(tab.tabId, current.index, current.item);
       const taken = useQueueStore.getState().takeForEdit(tab.tabId, detail.id);
       if (!taken) return;
+      if (!current) putAsideRef.current(); // B902: his own words, not the ones of the message edited before
       setEditingQueued(taken);
       setText(taken.item.text);
       setCursorPos(taken.item.text.length);

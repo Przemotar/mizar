@@ -59,9 +59,14 @@ describe("closeGuardVerdict", () => {
   // s825-fix2 C7: the sweep closed a session holding `STASH-s825-draft-persist` in the composer.
   // Nothing asked, and the text was gone — the reopened pane's field was `""`.
   it("B870: unsent text of a session is said to come back; an ended one's needs no question", () => {
-    expect(closeGuardVerdict("ready", "idle", 0, "alpha", false, 5, true).message).toContain("it comes back when you open this session again");
+    expect(closeGuardVerdict("ready", "idle", 0, "alpha", false, 5, true).message).toContain("kept for when you open this session again");
     expect(closeGuardVerdict("ended", "ended", 0, "alpha", false, 5, true).needsConfirm).toBe(false);
     expect(closeGuardVerdict("ended", "ended", 0, "alpha", false, 5, false).needsConfirm).toBe(true);
+    // B902: the queue stays with it too
+    const queued = closeGuardVerdict("ready", "idle", 2, "alpha", false, 0, true).message;
+    expect(queued).toContain("2 queued messages are waiting (kept");
+    expect(queued).not.toContain("discards");
+    expect(closeGuardVerdict("ended", "ended", 2, "alpha", false, 0, true).needsConfirm).toBe(false);
   });
 
   it("unsent text in the composer requires confirm", () => {

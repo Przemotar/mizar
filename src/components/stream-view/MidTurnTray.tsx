@@ -9,6 +9,8 @@ import { WaitRow } from "@/components/pane-input/WaitRow";
 import { CC_QUEUED_LABEL, CC_SEND_NOW_TITLE, HELD_LABEL, STARTUP_HELD_LABEL, messageText } from "@/lib/mid-turn-queue";
 import { useComposerStore } from "@/stores/composerStore";
 import { useQueueStore } from "@/stores/queueStore";
+import { usePaneActivityStore } from "@/stores/paneActivityStore";
+import { useWritesInFlight } from "@/lib/write-in-flight";
 import { COMMAND_HELD_LABEL, slashWaitsForTurnEnd } from "@/lib/send-mode";
 import { turnSignal } from "./pane-machine";
 import { sendOrReattach } from "@/lib/lost-terminal";
@@ -30,9 +32,14 @@ interface Props {
   inCcQueue: (m: RenderedMessage) => boolean;
 }
 
+const ON_ITS_WAY = "It is being sent right now - Esc stops it and puts it back into the box";
+
 export function MidTurnTray({ tabId, sessionId, ccItems, ccQueueOnScreen, onCcSendNow, onCcEdit, onCcRemove, inCcQueue }: Props) {
   const held = useQueueStore((s) => s.byTab[tabId]) ?? [];
   const remove = useQueueStore((s) => s.remove);
+  // B902: an open question takes the Enter of whatever is written now, as its answer
+  const menuOpen = usePaneActivityStore((s) => s.menuOpenByTab[tabId] ?? false);
+  const inFlight = useWritesInFlight((s) => s.ids);
   // B183 (5): a send queued just now rises into the tray; what was there when it mounted does not.
   const keys = [...ccItems.map((m) => `cc:${m.id}`), ...held.map((q) => `held:${q.id}`)];
   const arrived = useLiveArrivals(keys);
@@ -51,6 +58,7 @@ export function MidTurnTray({ tabId, sessionId, ccItems, ccQueueOnScreen, onCcSe
           // out with its own keys (Up + clear), so Edit and Remove need the queue drawn.
           const queuedByCc = inCcQueue(m);
           const neverTaken = Boolean(sessionId) && !queuedByCc;
+          const onItsWay = neverTaken && Boolean(inFlight[m.id.replace(/^user-local-/, "")]);
           return (
             <WaitRow key={m.id} kind="cc" text={messageText(m) || "(attachment)"} when="next pause" why={CC_QUEUED_LABEL} testId="tray-cc-item" arrived={arrived(`cc:${m.id}`)}>
               <button
@@ -64,9 +72,11 @@ export function MidTurnTray({ tabId, sessionId, ccItems, ccQueueOnScreen, onCcSe
               <button
                 type="button"
                 data-testid="tray-cc-edit"
-                disabled={!neverTaken && ccKeysOff}
+                disabled={onItsWay || (!neverTaken && ccKeysOff)}
                 title={
-                  neverTaken
+                  onItsWay
+                    ? ON_ITS_WAY
+                    : neverTaken
                     ? "Claude Code never took this message - put it back into the box to edit or resend"
                     : "Take it back out of Claude Code's queue and into the box (Up in Claude Code)"
                 }
@@ -83,9 +93,11 @@ export function MidTurnTray({ tabId, sessionId, ccItems, ccQueueOnScreen, onCcSe
               <button
                 type="button"
                 data-testid="tray-cc-remove"
-                disabled={!sessionId || (queuedByCc && !ccQueueOnScreen)}
+                disabled={!sessionId || onItsWay || (queuedByCc && !ccQueueOnScreen)}
                 title={
-                  queuedByCc
+                  onItsWay
+                    ? ON_ITS_WAY
+                    : queuedByCc
                     ? "Take it out of Claude Code's queue - nothing is sent (other queued messages go back to the box)"
                     : "Claude Code never took this message - remove it (and clear it from Claude Code's input line)"
                 }
@@ -113,10 +125,10 @@ export function MidTurnTray({ tabId, sessionId, ccItems, ccQueueOnScreen, onCcSe
               {!q.waitsForStart && !command && (
                 <button
                   type="button"
-                  disabled={!sessionId}
-                  title="Send it now - it joins Claude Code's queue and goes in at the next pause"
+                  disabled={!sessionId || menuOpen}
+                  title={menuOpen ? "Answer the open question first - then this can be sent" : "Send it now - it joins Claude Code's queue and goes in at the next pause"}
                   onClick={() => {
-                    if (!sessionId) return;
+                    if (!sessionId || usePaneActivityStore.getState().menuOpenByTab[tabId]) return;
                     window.dispatchEvent(
                       new CustomEvent("lc-local-user-msg", {
                         detail: {

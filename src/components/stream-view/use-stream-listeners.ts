@@ -265,7 +265,11 @@ export function useStreamListeners({
         return;
       }
       // B250 B14: the bubble says "not sent" and the words are back in the box (send-message).
-      if (bubbleId) useMessageDeliveryStore.getState().markRefused(bubbleId);
+      if (bubbleId) {
+        useMessageDeliveryStore.getState().markRefused(bubbleId);
+        // B902: it waits nowhere any more: out of the tray, which still promised "next pause"
+        setMessages((prev) => prev.map((m) => (m.id === bubbleId && m.midTurn === "queued" ? { ...m, midTurn: undefined } : m)));
+      }
       appendSystemMsg(`⚠ Message NOT delivered - ${detail.error.replace(/^Error:\s*/, "")}. ${REFUSED_BACK_IN_BOX}`);
     };
     window.addEventListener("lc-local-send-failed", onSendFailed);

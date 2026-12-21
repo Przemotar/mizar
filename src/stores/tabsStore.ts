@@ -10,7 +10,7 @@ import { forgetLogin } from "@/stores/loginStore";
 import { useCcStatusStore } from "@/stores/ccStatusStore";
 import { announceKept, endingDone, markEnding } from "@/lib/background-sessions";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
-import { clearDrafts, restoreComposer, takeClosedDraft, type ComposerCarry } from "@/lib/draft-store";
+import { clearDrafts, keepForSession, restoreComposer, takeClosedDraft, type ComposerCarry } from "@/lib/draft-store";
 import { lastVisible, soloFor } from "@/lib/active-pane";
 import { readFromStorage as readLaunchOptions } from "@/lib/launch-options";
 import { projectPick } from "@/lib/project-pick-memory";
@@ -398,6 +398,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
         cc_state: null,
       });
     }
+    if (!opts?.carried) keepForSession(tabId, tab.session?.session_id ?? tab.overrides?.resume_uuid); // B870 (3) / B878 / B902: its box and queue stay with the session, after a refused start too
     // Release per-tab / per-session caches so memory follows LIVE tabs (s545).
     useQueueStore.getState().clearTab(tabId);
     usePaneActivityStore.getState().clear(tabId);
@@ -406,9 +407,8 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     // B437: the activity line's tool row and ask.
     forgetActivityLine(tabId);
     forgetLogin(tabId); // B517
-    // B2: queued attachments are per-tab too; a restart captured them (`captureComposer`) first.
-    useAttachmentsStore.getState().clear(tabId);
-    clearDrafts(tabId, opts?.carried ? undefined : (tab.session?.session_id ?? tab.overrides?.resume_uuid)); // s825 / B870 (3) / B878: the session keeps them, after a refused start too
+    useAttachmentsStore.getState().clear(tabId); // B2: a restart captured them (`captureComposer`) first
+    clearDrafts(tabId); // s825
     if (tab.session) {
       useObservabilityStore.getState().clearSession(tab.session.session_id);
       // B415 review: the pane's remembered group toggles and its Expand all
