@@ -10,8 +10,26 @@
 // the same block, costs a lookup), and set as the code element's content in one go. The colours are
 // CSS rules on the token classes (styles.css `.lc-hl`), all `--code-*` roles (T1843 H2), so the
 // theme switches with no re-render, as before.
-import type { CSSProperties } from "react";
-import { refractor } from "refractor/all";
+//
+// B894 (seen live 2026-12-21): the first code block after a start stopped the app for 180 ms (363 on a
+// busy PC) - every one of Prism's ~300 languages registered itself at once. The usual ones come with
+// this file; a rare one brings the rest when a block names it, and the block takes its colours then.
+import { useEffect, useState, type CSSProperties } from "react";
+import { refractor } from "refractor";
+import docker from "refractor/docker";
+import jsx from "refractor/jsx";
+import powershell from "refractor/powershell";
+import toml from "refractor/toml";
+import tsx from "refractor/tsx";
+
+for (const grammar of [docker, jsx, powershell, toml, tsx]) refractor.register(grammar);
+
+let rest: Promise<unknown> | null = null;
+/** Every other language, once; true = `language` is known now. A failed load leaves plain text. */
+const loadRest = (language: string): Promise<boolean> =>
+  (rest ??= import("refractor/all").catch((e) => console.warn("the rare languages did not load", e))).then(() => refractor.registered(language));
+/** A block's word for "no language": nothing to look for among the rare ones. */
+const PLAIN = /^(?:text|txt|plain|plaintext|output|console|log)?$/i;
 
 export interface HighlightedCodeProps {
   language: string;
@@ -68,17 +86,30 @@ export function highlightHtml(code: string, language: string): string {
     return hit;
   }
   let html: string;
+  const known = Boolean(language) && refractor.registered(language);
   try {
-    html = language && refractor.registered(language) ? toHtml(refractor.highlight(code, language).children as HastNode[]) : escape(code);
+    html = known ? toHtml(refractor.highlight(code, language).children as HastNode[]) : escape(code);
   } catch {
     html = escape(code);
   }
+  if (!known && !PLAIN.test(language)) return html; // it may be a rare one, still to come
   cache.set(key, html);
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
   return html;
 }
 
 export default function HighlightedCode({ language, code, customStyle, preProps, wrap }: HighlightedCodeProps) {
+  const [, setArrived] = useState(false);
+  useEffect(() => {
+    if (PLAIN.test(language) || refractor.registered(language)) return;
+    let gone = false;
+    void loadRest(language).then((known) => {
+      if (known && !gone) setArrived(true);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [language]);
   return (
     <div className="lc-hl" style={{ ...base, ...customStyle }} {...preProps}>
       <code

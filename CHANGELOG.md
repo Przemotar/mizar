@@ -12,6 +12,12 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **Smoother with several sessions working at once.** Panes you are not in draw what arrived together, about twice a second, instead of one frame per message each. The end of a turn and a question still show at once, and so does everything waiting when you click into the pane.
 
+- **An answer stays marked until it lands.** After a click on "Yes" or on a question's answer the card looked untouched for half a second. The chosen row stays lit now, the others step back and the card says "Sending your answer…".
+
+- **Every choice in view.** With four panes, the card that asks about an edit was taller than its pane and hid "No". It shows fewer unchanged lines there.
+
+- **No pause at the first code block.** The first highlighted code after a start froze the app for a moment while some 300 languages loaded at once.
+
 - **New rows no longer twitch.** While an agent worked, each new row was drawn once below the bottom edge and jumped into place a moment later. It appears in place now.
 
 - **Unsent text of several paragraphs stays whole.** The "Unsent text" row moved only the first paragraph to your message box and cleared the rest. It says now that there is more, and Claude Code can set the whole text aside. Rewinding to such a message, or stopping it before a reply, brings all of it back.

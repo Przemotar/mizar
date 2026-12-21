@@ -1,5 +1,5 @@
 import { wholeOnScreen } from "@/lib/pty-auto-write";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { ChevronDown, Square, SquareCheck } from "lucide-react";
 import { type AuqMenu, isFreeTextOption, isChatExitOption, isFileExcerpt, excerptAbove } from "@/lib/pty-auq";
 import { AutoDenyClock, AutoDenyDrain, autoDenySeconds } from "./AutoDenyDrain";
@@ -61,6 +61,28 @@ interface Props {
   onFreeInput?: () => void;
 }
 
+/** B893: how long an answer may wait for Claude Code's screen before the choices come back. */
+const ANSWER_WAIT_MS = 4000;
+
+const CHANGE_ROW = /^\s*\d+ [-+]/;
+/** B893: an Edit's excerpt with one unchanged row on each side of a change, not three. */
+function nearChanges(rows: string[]): string[] {
+  if (!rows.some((r) => CHANGE_ROW.test(r))) return rows;
+  return rows.filter((_, i) => rows.slice(Math.max(0, i - 1), i + 2).some((r) => CHANGE_ROW.test(r)));
+}
+
+/** B893: is the card taller than the conversation it stands in (four panes)? Its last choice was cut off. */
+function useTallerThanPane(cardRef: RefObject<HTMLDivElement | null>, preamble: string | null | undefined): boolean {
+  const [taller, setTaller] = useState(false);
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    const view = card?.closest("[data-testid='transcript']");
+    setTaller(Boolean(preamble && card && view && view.clientHeight > 0 && card.offsetHeight > view.clientHeight));
+    // measured once per excerpt, at its full height: the shorter card must not switch it back
+  }, [cardRef, preamble]);
+  return taller;
+}
+
 export function PtyAuqPrompt({
   menu,
   onSelect,
@@ -75,6 +97,7 @@ export function PtyAuqPrompt({
   onShowTerminal,
   onFreeInput,
 }: Props) {
+  const cardRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   // B250 A13: a long file opens folded to its first rows; "Show all N lines" unfolds it.
   const [fileOpen, setFileOpen] = useState(false);
@@ -87,8 +110,21 @@ export function PtyAuqPrompt({
     if (multi && menu.header) sent.current.set(menu.header, answer);
   };
 
+  // B893: the answer he gave stays marked until Claude Code's screen moves on (about half a second):
+  // the card looked untouched again a moment after the click. A stop (`notice`) or ANSWER_WAIT_MS
+  // with no change gives the choices back.
+  const menuKey = JSON.stringify([menu.header, menu.tabIndex, menu.permission?.command, menu.preamble, menu.options.map((o) => o.label)]);
+  const [answered, setAnswered] = useState<{ index: number; menuKey: string } | null>(null);
+  const answering = answered !== null && answered.menuKey === menuKey && !notice;
+  useEffect(() => {
+    if (!answered) return;
+    const t = window.setTimeout(() => setAnswered(null), ANSWER_WAIT_MS);
+    return () => window.clearTimeout(t);
+  }, [answered]);
+  const tight = useTallerThanPane(cardRef, menu.preamble);
+
   function clickOption(pos: number, label: string) {
-    if (busy) return;
+    if (busy || answering) return;
     // B37: a multi-select's "Type something" takes text inline too (MEASURED on 2.1.285).
     if (isFreeTextOption(label) && !menu.permission) {
       // T1840: a field typed into must be on screen, so a folded card opens for it.
@@ -103,6 +139,7 @@ export function PtyAuqPrompt({
       if (o && !menu.multiSelect && !isChatExitOption(label)) remember(label);
       // Normal preset OR "Chat about this" exit — both drive via caret-move + Enter. For the exit
       // option claude simply leaves the AUQ (no Submit screen); the 100ms poll clears the menu.
+      if (o && !menu.multiSelect) setAnswered({ index: o.index, menuKey });
       onSelect(pos);
     }
   }
@@ -246,7 +283,6 @@ export function PtyAuqPrompt({
 
   // T1881: the card is at the end of the conversation, which shows its TOP when it appears; it takes
   // the keys (the composer it replaced had them) unless he is busy elsewhere.
-  const cardRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = cardRef.current;
     if (!el) return;
@@ -289,7 +325,8 @@ export function PtyAuqPrompt({
       data-testid="pty-auq-card"
       data-preview={previews ? "1" : "0"}
       data-collapsed={collapsed ? "1" : "0"}
-      aria-busy={busy}
+      aria-busy={busy || answering}
+      data-answering={answering ? "1" : undefined}
       tabIndex={0}
       onKeyDown={onCardKeyDown}
     >
@@ -464,7 +501,7 @@ export function PtyAuqPrompt({
             <pre className="lc-auq-file" data-testid="pty-auq-file">
               {/* B250 A12: an Edit's excerpt marks its change rows (`2 -two` / `2 +TWO`) as CC does. */}
               {perm && /\bedit\b/i.test(perm.tool ?? "")
-                ? menu.preamble.split("\n").map((row, k) => {
+                ? (tight ? nearChanges(menu.preamble.split("\n")) : menu.preamble.split("\n")).map((row, k) => {
                     const mark = /^\s*\d+ ([-+])/.exec(row)?.[1];
                     return (
                       <span
@@ -601,6 +638,7 @@ export function PtyAuqPrompt({
                   data-focus={pos === focus ? "1" : "0"}
                   /* "Chat about this" is the TUI's own last row and reads as one there: separated
                      from the answers, quieter than them. */
+                  data-answered={answering && answered.index === o.index ? "1" : undefined}
                   data-exit={isChatExitOption(o.label) ? "1" : "0"}
                   onClick={() => {
                     // B30: in a preview question the first click LOOKS, the second (or Enter) chooses;
@@ -659,7 +697,9 @@ export function PtyAuqPrompt({
       <div className="lc-auq-foot">
         <span className="lc-auq-keys" data-testid="pty-auq-keys">
           {/* B585 (20): the card sends no keys for a menu it cannot read; its foot says where to answer. */}
-          {menu.held
+          {answering
+            ? "Sending your answer…"
+            : menu.held
             ? "You can choose an answer after that"
             : unreadable
             ? onShowTerminal
