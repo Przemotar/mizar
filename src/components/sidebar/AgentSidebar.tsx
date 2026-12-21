@@ -56,6 +56,8 @@ interface SidebarProps {
 // consumed it was removed (user, s672) - per-pane file access lives in the FileDrawer.
 /** How long the pointer rests on Projects before the sessions above it take their own height. */
 const HOLD_REST_MS = 2500;
+/** Up to this many projects always fit, so the sessions above them need no cap on their height. */
+const FEW_PROJECTS = 5;
 
 export function AgentSidebar({ footer, top }: SidebarProps) {
   const { agents, loading, error } = useAgentsStore();
@@ -320,7 +322,7 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
   );
 
   return (
-    <aside className="lc-sidebar" data-flip="sidebar">
+    <aside className="lc-sidebar" data-flip="sidebar" data-few={agents.length <= FEW_PROJECTS ? "1" : undefined}>
       {top}
       {loading && <div className="lc-sidebar-msg">Loading…</div>}
       {error && <div className="lc-sidebar-msg is-error">Error: {error}</div>}

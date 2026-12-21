@@ -140,7 +140,7 @@ const DETACHED = `(() => {
   const bg = (session_uuid, cwd, title, cc_state, idleMs, startedAgo) => ({ session_uuid, cwd, title, cc_state, started_at: now - startedAgo, claude_pid: 4100, host_pid: 4200, memory_bytes: null, exited: false, last_activity_ms: now - idleMs, in_cc_background: true });
   window.__mockBackgroundSessions = [
     bg("bg-0001-0000-4000-8000-000000000001", "projects/gamma", "site, live session", "needs-you", 4 * m, 2 * h),
-    bg("bg-0002-0000-4000-8000-000000000002", "projects/beta", "engine rebuild deploy", "working", 0, 41 * m),
+    bg("bg-0002-0000-4000-8000-000000000002", "projects/much-longer-project-name", "engine rebuild deploy", "working", 0, 41 * m),
     bg("bg-0003-0000-4000-8000-000000000003", "C:/mock/sandbox", "release notes draft", "idle", 50 * m, 3 * h),
     bg("bg-0004-0000-4000-8000-000000000004", "projects/workspace", "greeting session", "idle", 37 * h, 40 * h),
   ];
@@ -199,11 +199,18 @@ for (const [theme, width] of [["dark", 1512], ["light", 1100]]) {
       if (!got.rows.some((r) => r.name === "repo" && r.kind === "background" && /Close\? 1d/.test(r.close ?? ""))) fail("no Close? on the session quiet 37 h", got);
       if (!got.rows.some((r) => r.last === "Which hero image do you want, A or B?")) fail("no last-message line", got);
       // B889: beta's background session has no last message yet; no row's text may reach the next row
-      if (!got.rows.some((r) => r.name === "beta" && r.kind === "background" && r.last === null)) fail("no background session without a last message", got);
+      if (!got.rows.some((r) => r.name === "much-longer-project-name" && r.kind === "background" && r.last === null)) fail("no background session without a last message", got);
       const over = await p.evaluate(() => {
         const rows = [...document.querySelectorAll("[data-testid='session-inbox'] .lc-sb-session")].map((e) => ({ name: e.querySelector(".lc-sb-session-agent")?.textContent, box: e.getBoundingClientRect(), text: Math.max(...[...e.children].map((c) => c.getBoundingClientRect().bottom)) }));
         return rows.filter((r) => r.text > r.box.bottom + 1).map((r) => r.name);
       });
+      // a detached row's state stands whole, and with few projects no session row is cut by the list's edge
+      const cut = await p.evaluate(() => {
+        const list = document.querySelector("[data-testid='sidebar-open-list']");
+        const states = [...document.querySelectorAll(".is-detached .lc-sb-session-state")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
+        return { states, scrolls: list.scrollHeight > list.clientHeight + 1 };
+      });
+      if (cut.states.length || cut.scrolls) fail("a state is cut, or the list scrolls with room under it", cut);
       if (over.length) fail("a row's second line runs over the row under it", over);
     },
   });

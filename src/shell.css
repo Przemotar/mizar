@@ -1529,12 +1529,11 @@ button.lc-sb-avatar:hover { background: var(--bg-hover); }
 
 /* Open sessions */
 .lc-sb-open { flex: none; padding: 0 0 8px; border-bottom: 1px solid var(--border); }
-/* six rows of 32 px, then it scrolls */
 /* B169: never a sideways scroll - a row that does not fit truncates its project name instead. */
 /* B232 (owner 2026-10-18: "show all open sessions, not a scroll to get where I need"): every open
    session shows; the Projects list under it takes the scroll. A cap stays only for a short window, so
    Projects never shrinks to nothing. */
-.lc-sb-open-list { max-height: 55vh; overflow-y: auto; overflow-x: hidden; }
+.lc-sb-open-list { max-height: 55vh; overflow-y: auto; overflow-x: hidden; } .lc-sidebar[data-few] .lc-sb-open { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; } .lc-sidebar[data-few] .lc-sb-open-list { max-height: none; min-height: 0; } .lc-sidebar[data-few] .lc-sb-proj { flex: 1 0 auto; } /* few projects: no cap, the sessions take the room there is */
 .lc-sidebar .lc-sb-sessions { gap: 0; }
 .lc-sidebar .lc-sb-session {
   position: relative;
@@ -1558,6 +1557,7 @@ button.lc-sb-avatar:hover { background: var(--bg-hover); }
    when the row is short of room the state gives way (with an ellipsis) and the name stays whole up
    to 60 % of the row - a long "subagent 0:04 · you can write" used to take the whole row. */
 .lc-sidebar .lc-sb-session-agent { flex: 0 0 auto; max-width: 60%; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-body); font-size: 13px; font-weight: 510; color: inherit; }
+.lc-sidebar .is-detached .lc-sb-session-agent { flex-shrink: 1; } .lc-sidebar .is-detached .lc-sb-session-state { flex: none; } /* its state is short: the name gives way */
 .lc-sidebar .lc-sb-session-title { flex: 1; min-width: 0; font-size: 12px; font-weight: 400; color: var(--fg-muted); }
 .lc-sidebar .lc-sb-session-state { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--fg-muted); }
 /* B217 (SPEC § 5): a row that waits for him reads the header's words in the row's own text colour -
