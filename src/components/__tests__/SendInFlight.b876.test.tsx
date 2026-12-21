@@ -69,6 +69,26 @@ describe("B876: held messages and a message still being sent", () => {
     expect(drained).toEqual(["after /compact"]);
   });
 
+  it("(c) nor in the moment between Claude Code taking the message and its turn's first beat", () => {
+    vi.useFakeTimers();
+    useQueueStore.getState().push("t1", "the one after", "s1");
+    const h = drain(sending(T0));
+    const taken: PaneActivity = { ...over(T0 - 1_000), lastUserInputTs: T0, sendTakenAt: T0 + 400 };
+    h.rerender({ a: taken, now: T0 + 400 });
+    vi.advanceTimersByTime(1_000);
+    expect(drained).toEqual([]);
+    // the turn runs, then ends: now it goes
+    h.rerender({ a: { ...taken, lastActivityTs: T0 + 900 }, now: T0 + 1_000 });
+    vi.advanceTimersByTime(1_000);
+    expect(drained).toEqual([]);
+    h.rerender({ a: { ...taken, lastActivityTs: T0 + 2_000, lastEndTurnTs: T0 + 2_000 }, now: T0 + 2_100 });
+    vi.advanceTimersByTime(1_000);
+    expect(drained).toEqual(["the one after"]);
+    // one that opens no turn holds the next only for a moment
+    expect(writeState("ready", taken, T0 + 3_500)).toBe("ready");
+    expect(writeState("ready", undefined, T0)).toBe("ready"); // a pane with nothing noted yet
+  });
+
   it("B877: one he stopped before it was written goes back to the box, not into the queue again", () => {
     vi.useFakeTimers();
     const boxed: string[] = [];

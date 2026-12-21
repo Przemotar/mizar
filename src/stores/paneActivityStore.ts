@@ -103,6 +103,8 @@ export interface PaneActivity {
   sendUnconfirmed?: boolean;
   /** B853: when he asked to stop that send (held until Claude Code's first sign; 0 = not). */
   sendStopAt?: number;
+  /** When Claude Code first showed it had taken that send (0 = not yet). */
+  sendTakenAt?: number;
 }
 
 /** B491 review (6): how recent a spinner beat must be for a sub-turn to count as running. */
@@ -124,6 +126,9 @@ export function waitingForAgents(activity: PaneActivity | undefined): boolean {
  * turn keeps busy through its silent gaps (a long foreground shell command, a tool gap; B228).
  */
 export const RESUME_QUIET_MS = 8000;
+
+/** From Claude Code taking a message to the first beat of its turn (0.4 s and less, seen; a slow PC more). */
+const SEND_TAKEN_MS = 3000;
 
 /** A turn with no sign of life this long is no turn any more (a hung one must not hold the pane). */
 const TURN_QUIET_CAP_MS = 10 * 60 * 1000;
@@ -312,6 +317,9 @@ export function busyOrSending(
   now: number,
 ): boolean {
   if (derivePaneState(tabStatus, activity, now) === "busy") return true;
+  // taken, and its turn has shown nothing yet: "ready" for a moment sent the next held message on top
+  const taken = activity?.sendTakenAt ?? 0;
+  if (tabStatus === "ready" && activity && taken > activity.lastEndTurnTs && now - taken < SEND_TAKEN_MS) return true;
   // B882: a message Claude Code never took ends like a turn gone silent, or it held back a close and
   // an update for good
   return tabStatus === "ready" && Boolean(activity?.sendUnconfirmed) && now - activity!.lastUserInputTs < TURN_QUIET_CAP_MS;

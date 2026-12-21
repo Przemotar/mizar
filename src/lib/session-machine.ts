@@ -164,6 +164,9 @@ export interface SessionState {
   ccQueueSeenAt: number;
   /** B853: when he asked to stop that unconfirmed send (0 = not). */
   sendStopAt: number;
+  /** When Claude Code first showed it had taken the last send (0 = not yet): its turn's first beat comes
+   *  a moment later, and in between nothing else may be written. */
+  sendTakenAt: number;
 }
 
 /** B618: turn.complete's reason (the mod API's TurnCompleteReason). */
@@ -276,6 +279,7 @@ export function initialSessionState(): SessionState {
     ccQueueOn: false,
     ccQueueSeenAt: 0,
     sendStopAt: 0,
+    sendTakenAt: 0,
   };
 }
 
@@ -299,6 +303,7 @@ export function turnMarks(s: SessionState) {
     endReason: s.endReason,
     sendUnconfirmed: s.sendUnconfirmed,
     sendStopAt: s.sendStopAt,
+    sendTakenAt: s.sendTakenAt,
   };
 }
 export type TurnMarks = ReturnType<typeof turnMarks>;
@@ -324,6 +329,7 @@ export function withMarks(s: SessionState, m: Partial<TurnMarks> | undefined): S
     endReason: m?.endReason ?? null,
     sendUnconfirmed: m?.sendUnconfirmed ?? false,
     sendStopAt: m?.sendStopAt ?? 0,
+    sendTakenAt: m?.sendTakenAt ?? 0,
   };
 }
 
@@ -731,7 +737,9 @@ function sendUnconfirmedStep(prev: SessionState, s: SessionState, signal: Signal
   }
   const unconfirmed = sendUnconfirmedAfter(prev, s, signal, effects);
   const stopAt = unconfirmed && signal.kind !== "localSend" ? s.sendStopAt : 0;
-  return unconfirmed === s.sendUnconfirmed && stopAt === s.sendStopAt ? s : { ...s, sendUnconfirmed: unconfirmed, sendStopAt: stopAt };
+  if (unconfirmed === s.sendUnconfirmed && stopAt === s.sendStopAt) return s;
+  const takenAt = s.sendUnconfirmed && !unconfirmed && s.inProgress ? signal.now : unconfirmed ? 0 : s.sendTakenAt;
+  return { ...s, sendUnconfirmed: unconfirmed, sendStopAt: stopAt, sendTakenAt: takenAt };
 }
 
 function sendUnconfirmedAfter(prev: SessionState, s: SessionState, signal: Signal, effects: readonly Effect[]): boolean {

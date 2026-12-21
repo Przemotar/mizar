@@ -221,6 +221,7 @@ for (const [theme, platform, height] of [["dark", "win", 1112], ["light", "mac",
     height,
     drive: async (p) => {
       for (const id of ["alpha", "repo", "beta", "sandbox", "alpha", "repo", "beta", "sandbox", "alpha"]) await spawnAgent(p, id);
+      await p.mouse.move(900, 400); // off Projects: the list above it keeps its height under the pointer (B866)
       await settle(p, 900);
       const g = await p.evaluate(() => {
         const list = document.querySelector(".lc-sb-open-list");
@@ -538,6 +539,7 @@ await step("177-b155-2-sidebar-many-dark", {
   drive: async (p) => {
     await spawnAndStream(convo.slice(0, 2), sid)(p);
     for (const a of ["alpha", "alpha", "repo", "repo", "beta", "beta", "sandbox", "sandbox", "alpha"]) await spawnAgent(p, a);
+    await p.mouse.move(900, 400); // off Projects (B866)
     await settle(p, 800);
     const g = await p.evaluate(() => {
       const list = document.querySelector("[data-testid='sidebar-open-list']");
