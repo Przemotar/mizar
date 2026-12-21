@@ -71,6 +71,7 @@ export function renderWaitingRoom({
               <WaitRow
                 key={item.id}
                 kind="parked"
+                noText={!item.text}
                 text={item.text || "(attachment)"} /* B885: a click on it brings the actions in a narrow pane */
                 when="when you send it"
                 why={PARKED_TITLE}

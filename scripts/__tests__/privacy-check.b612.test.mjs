@@ -19,10 +19,10 @@ const README = `# Mizar
 | \`github.com\` | updates | a download |
 | \`api.anthropic.com\` | usage | the token |
 
-**Files Mizar reads.**
+**Files Mizar reads.** Mizar sends none of these files anywhere.
 
-| Path | Why | What leaves |
-|---|---|---|
+| Path | Why |
+|---|---|
 
 ## Status
 `;
@@ -44,6 +44,6 @@ describe("E14 B612: privacy you can check", () => {
     expect(readmeProblems(README, NET)).toEqual({ problems: [], hosts: ["api.anthropic.com", "github.com"] });
     const added = NET.replace("];", '    ("events.example.com", "new"),\n];');
     expect(readmeProblems(README, added).problems).toEqual(["README Privacy section does not name events.example.com (net_allow.rs OUTBOUND)"]);
-    expect(readmeProblems(README.replace("Files Mizar reads", "Files"), NET).problems).toHaveLength(1);
+    expect(readmeProblems(README.replace("Mizar sends none", "Mizar sends some"), NET).problems).toHaveLength(1);
   });
 });

@@ -89,7 +89,7 @@ function themeCard(kept: string[]): AuqMenu | null {
   if (options.length < 2 || options.some((o) => !o.label) || options.filter((o) => o.selected).length !== 1) return null;
   return {
     header: "How should Claude Code's own terminal look?",
-    preamble: `Claude Code asks this once on a new computer. ${PRODUCT} keeps its own look; /theme changes this one later.`,
+    preamble: `Claude Code asks this once on a new computer. It changes Claude Code in a terminal, not ${PRODUCT}. Not sure? Keep the first one; /theme changes it later.`,
     options,
     tabTitles: null,
     multiSelect: false,

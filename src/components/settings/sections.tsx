@@ -571,8 +571,8 @@ function SpendReferenceRow() {
       <div>
         <div className="lc-set-label">Spend reference</div>
         <div className="lc-set-desc">
-          The rate&apos;s card compares the spend rate with this pace and says when the 7-day limit comes at this pace. Empty by
-          default: no reference.
+          What you mean to spend in a week. The spend card compares the current rate with it and says when the 7-day limit
+          would come. Empty: no comparison.
         </div>
       </div>
       <div className="lc-set-inline">

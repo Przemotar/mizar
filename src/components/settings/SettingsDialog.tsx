@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { PRODUCT } from "@/lib/product";
 import {
   AppearanceSection,
   AttentionSection,
@@ -114,8 +113,8 @@ export function SettingsDialog({ open, onClose, initialTab }: Props) {
         </div>
         <footer className="lc-dialog-foot">
           <span>
-            Every change here applies immediately and lives in {PRODUCT} only; Claude Code&apos;s own settings
-            change only while Usage from every session is on.
+            Changes are saved at once; one that needs a restart says so. Claude Code&apos;s own settings change only
+            while Usage from every session is on.
           </span>
         </footer>
       </div>

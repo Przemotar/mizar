@@ -107,7 +107,7 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
           {screen.after.join("\n")}
         </div>
       )}
-      <div className="lc-auq-actions" style={{ display: "flex", justifyContent: "flex-end", padding: "8px 12px 12px" }}>
+      <div className="lc-auq-actions" style={{ display: "flex", justifyContent: "flex-end", alignItems: "stretch", padding: "8px 12px 12px" }}>
         {/* B728: a panel's one Enter action (Copy link, Continue), next to Close */}
         {screen.enterLabel && (
           <button

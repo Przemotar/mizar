@@ -204,7 +204,7 @@ export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] }
                 <span className="n">3</span>
                 <span>
                   <strong>Run more at once</strong> - up to {tabsLimit} side by side; the sidebar shows which one is
-                  waiting for you. <Kbd keys="?" /> lists the shortcuts.
+                  waiting for you.
                 </span>
               </li>
             </ol>
@@ -214,7 +214,7 @@ export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] }
             <h1>Pick a project to start</h1>
             <p className="lead">
               A click opens a Claude Code session in that folder, in its own pane; up to {tabsLimit}{" "}
-              run side by side. Recent sessions in the sidebar resume where you left off.
+              run side by side.
             </p>
           </>
         )}
@@ -254,10 +254,10 @@ export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] }
         )}
 
         <div className="lc-empty-hints">
-          <span><Kbd keys="Mod+K" /> palette</span>
-          <span><Kbd keys="Mod+B" /> sidebar</span>
+          <span><Kbd keys="Mod+K" /> all commands</span>
+          <span><Kbd keys="Mod+B" /> hide the sidebar</span>
           <span><Kbd keys="Mod+1-9" /> switch pane</span>
-          <span><Kbd keys="Mod+M" /> solo pane</span>
+          <span><Kbd keys="Mod+M" /> one pane, full size</span>
           <span><Kbd keys="?" /> all shortcuts</span>
         </div>
       </div>

@@ -54,6 +54,9 @@ interface SidebarProps {
 
 // onOpenFile kept in Props for caller compatibility; the sidebar "Files" section that
 // consumed it was removed (user, s672) - per-pane file access lives in the FileDrawer.
+/** How long the pointer rests on Projects before the sessions above it take their own height. */
+const HOLD_REST_MS = 2500;
+
 export function AgentSidebar({ footer, top }: SidebarProps) {
   const { agents, loading, error } = useAgentsStore();
   const landing = useClonesStore((s) => s.landing);
@@ -66,9 +69,21 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
   const [showAllRecent, setShowAllRecent] = useState(false);
   // B866: the row of a session just opened pushed the Projects list down under the pointer (~60 px for
   // the first, 32 px for each next), so the next click hit another project. While the pointer is on
-  // the list the part above it keeps its height; it takes its new one when the pointer leaves.
+  // the list the part above it keeps its height; it takes its new one when the pointer leaves, or
+  // has rested for HOLD_REST_MS (a newcomer's click leaves it there, over a list cut in half).
   const openRef = useRef<HTMLElement | null>(null);
   const [heldHeight, setHeldHeight] = useState<number | null>(null);
+  const holdTimer = useRef<number | undefined>(undefined);
+  const holdOpenList = () => {
+    window.clearTimeout(holdTimer.current);
+    setHeldHeight((h) => h ?? openRef.current?.offsetHeight ?? 0);
+    holdTimer.current = window.setTimeout(() => setHeldHeight(null), HOLD_REST_MS);
+  };
+  const releaseOpenList = () => {
+    window.clearTimeout(holdTimer.current);
+    setHeldHeight(null);
+  };
+  useEffect(() => () => window.clearTimeout(holdTimer.current), []);
   const [agentsExt, setAgentsExt] = useState<AgentExtended[]>([]);
   const [showAddProject, setShowAddProject] = useState(false); // T223 Add-Project dialog
   const [showNewProject, setShowNewProject] = useState(false); // T1812 New empty project
@@ -353,8 +368,10 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
         <section
           className="lc-sb-proj"
           data-testid="sidebar-projects"
-          onPointerEnter={() => setHeldHeight(openRef.current?.offsetHeight ?? 0)}
-          onPointerLeave={() => setHeldHeight(null)}
+          onPointerEnter={holdOpenList}
+          onPointerMove={holdOpenList}
+          onPointerDown={holdOpenList}
+          onPointerLeave={releaseOpenList}
         >
           {/* B155 (A4): the sliders icon (Project settings, always visible) and "+" (add an existing
               folder or a new empty project, and the launch-options line). The dashed add rows and the

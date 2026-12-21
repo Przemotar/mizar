@@ -3,8 +3,8 @@
 // and screenshots/readme-hero-{theme}.png, so the README never shows an app that is gone.
 //
 // Public material: mock projects only (alpha / beta / gamma / repo / sandbox) and Unix-style mock
-// folders (/mock/projects/<id>) - every state is a Mac (the gate's default platform), so no Windows
-// path shows (CLAUDE.md rule 2). English, plain tasks a stranger recognises.
+// folders (/mock/projects/<id>) - every state is Windows, where the installer is (its keys and window
+// buttons), and no real path shows (CLAUDE.md rule 2). English, plain tasks a stranger recognises.
 //
 //   state-1  the empty window: the project list and a card per project to start
 //   state-2  three sessions: alpha finished (its pane warm, its row "your turn"), beta and gamma working
@@ -92,26 +92,23 @@ const renameRunning = (s) => [
 // ---------- Claude Code's own screens (its terminal, as the pane's hidden terminal receives them) ----------
 const RULE = "─".repeat(100);
 const DASH = "╌".repeat(80);
-const banner = (id, ask) => ["", " ▐▛███▜▌   Claude Code v2.1.303", "▝▜█████▛▘  Opus 5.5 · Claude Max", `  ▘▘ ▝▝    ${DIR(id)}`, "", `❯ ${ask}`, ""];
+const banner = (id, ask) => ["", " ▐▛███▜▌   Claude Code v2.1.353", "▝▜█████▛▘  Opus 5.5 · Claude Max", `  ▘▘ ▝▝    ${DIR(id)}`, "", `❯ ${ask}`, ""];
 const PLAN_ASK = "Plan the settings page";
 const QUESTION_SCREEN = [
   ...banner("gamma", PLAN_ASK),
   "● Two ways to lay it out. One decision before I start:",
   "",
   RULE,
-  " ☐ Layout ",
+  "  Ask · Layout",
   "",
-  "How should the settings be grouped?",
+  "  How should the settings be grouped?",
+  "  ❯ 1. By task",
+  "       what you want to do: appearance, sessions, updates",
+  "    2. By scope",
+  "       this app, this project, this session",
+  "    3. Type something else",
   "",
-  "❯ 1. By task",
-  "     what you want to do: appearance, sessions, updates",
-  "  2. By scope",
-  "     this app, this project, this session",
-  "  3. Type something.",
-  RULE,
-  "  4. Chat about this",
-  "",
-  "Enter to select · ↑/↓ to navigate · Esc to cancel",
+  "  ↑/↓ to navigate · enter to select · esc to cancel",
 ].join("\r\n");
 const DEPLOY_ASK = "Publish the docs site";
 const PERMISSION_SCREEN = [
@@ -130,7 +127,7 @@ const PERMISSION_SCREEN = [
   `   2. Yes, and don't ask again for pnpm docs:publish commands in ${DIR("beta")}`,
   "   3. No",
   "",
-  " Esc to cancel",
+  " tab to amend · ctrl+x r to report unwanted prompt · esc to cancel",
 ].join("\r\n");
 const screen = async (p, s, text) => {
   for (let k = 0; k < 2; k++) {
@@ -153,7 +150,7 @@ const send = async (p, i, text) => {
 const restMouse = async (p) => {
   const h = p.viewportSize()?.height ?? 800;
   await p.mouse.move(130, h - 160);
-  await settle(p, 200);
+  await settle(p, 2800); // past the hold of the sessions' height (AgentSidebar HOLD_REST_MS)
 };
 /** A still picture: every animation held at its start, so a working band's sweep is never caught
  *  mid-pass (a smudge in a still) and two runs draw the same pixels. */
@@ -171,6 +168,18 @@ const openThree = async (p, ids) => {
   const count = await p.locator(".lc-grid > .lc-pane").count();
   if (count !== ids.length) throw new Error(`readme: ${count} panes on screen, want ${ids.length}`);
 };
+/** Four minutes pass: a picture of who waits, and for how long, not of the second it happened. */
+const later = async (p) => {
+  await p.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 4 * 60_000;
+  });
+  await settle(p, 1500);
+  // the leap itself reads as a frozen window: that note goes
+  const note = p.getByRole("button", { name: "Dismiss" }).first();
+  if (await note.isVisible().catch(() => false)) await note.click();
+  await settle(p, 400);
+};
 /** What a sidebar session row says (the status word), by project. */
 const rowSays = (p, id) => p.locator("[data-testid='sidebar-session-row']").filter({ hasText: id }).first().innerText();
 const mustSay = async (p, id, word) => {
@@ -183,13 +192,14 @@ for (const theme of ["dark", "light"]) {
   // state-1: no session yet - the project list and a card per project
   await step(`88-readme-state-1-${theme}`, {
     theme,
+    platform: "win", // the installer is for Windows: Ctrl, not the Mac's keys
     ...SIZE,
     extraInit: PROJECTS,
     drive: async (p) => {
       await settle(p, 400);
       const cards = await p.locator(".lc-empty-card").count();
       if (cards !== 4) throw new Error(`readme: ${cards} project cards, want 4 (the quick picks)`);
-      if ((await p.getByText("C:/mock").count()) > 0) throw new Error("readme: a Windows path in a Mac shot");
+      if ((await p.getByText("C:/mock").count()) > 0) throw new Error("readme: a C:/mock path in a public shot");
       await restMouse(p);
     },
   });
@@ -197,12 +207,14 @@ for (const theme of ["dark", "light"]) {
   // state-2: alpha finished while beta and gamma work - alpha's pane warm, its row "your turn"
   await step(`88-readme-state-2-${theme}`, {
     theme,
+    platform: "win", // the installer is for Windows: Ctrl, not the Mac's keys
     ...SIZE,
     extraInit: PROJECTS,
     drive: async (p) => {
       await openThree(p, ["alpha", "beta", "gamma"]);
       await send(p, 0, ALPHA_ASK);
       await emit(p, S1, alphaDone(S1), 40);
+      await later(p);
       await send(p, 1, TESTS_ASK);
       await emit(p, S2, testsRunning(S2, "rb"), 40);
       await send(p, 2, RENAME_ASK);
@@ -211,13 +223,14 @@ for (const theme of ["dark", "light"]) {
       await settle(p, 1200);
       await hold(p);
       await mustSay(p, "alpha", "your turn");
-      if ((await p.getByText("C:/mock").count()) > 0) throw new Error("readme: a Windows path in a Mac shot");
+      if ((await p.getByText("C:/mock").count()) > 0) throw new Error("readme: a C:/mock path in a public shot");
     },
   });
 
   // state-3: a permission prompt (beta) and a question (alpha), each Claude Code's own, as cards
   await step(`88-readme-state-3-${theme}`, {
     theme,
+    platform: "win", // the installer is for Windows: Ctrl, not the Mac's keys
     ...SIZE,
     extraInit: PROJECTS,
     drive: async (p) => {
@@ -242,6 +255,7 @@ for (const theme of ["dark", "light"]) {
   // hero: alpha finished and waiting for you, beta running the tests, gamma asking a question
   await step(`88-readme-hero-${theme}`, {
     theme,
+    platform: "win",
     width: 1600,
     height: 1000,
     extraInit: PROJECTS,
@@ -249,19 +263,24 @@ for (const theme of ["dark", "light"]) {
       await openThree(p, ["alpha", "beta", "gamma"]);
       await send(p, 0, ALPHA_ASK);
       await emit(p, S1, alphaDone(S1), 40);
-      await send(p, 1, TESTS_ASK);
-      await emit(p, S2, testsRunning(S2, "rh"), 40);
       await send(p, 2, PLAN_ASK);
       await emit(p, S3, [init(S3, ["AskUserQuestion", "Read"]), human(PLAN_ASK), title("Settings page layout"), say("Two ways to lay it out. One decision before I start:")], 40);
       await screen(p, S3, QUESTION_SCREEN);
       await p.waitForSelector("[data-testid='pty-auq-card']", { timeout: 8000 }).catch(() => {});
+      await settle(p, 600);
+      await later(p);
+      await send(p, 1, TESTS_ASK);
+      await emit(p, S2, testsRunning(S2, "rh"), 40);
+      await p.locator("[data-testid='sidebar-session-row']").filter({ hasText: "gamma" }).first().click();
+      await p.evaluate(() => document.activeElement?.blur()); // no row action over its words
       await restMouse(p);
       await settle(p, 1200);
       await hold(p);
       await mustSee(p, "[data-testid='pty-auq-card']", "gamma's question card");
       await mustSay(p, "alpha", "your turn");
       await mustSay(p, "gamma", "question");
-      if ((await p.getByText("C:/mock").count()) > 0) throw new Error("readme: a Windows path in a Mac shot");
+      if ((await p.getByText(/froze|running a long time/).count()) > 0) throw new Error("readme: a warning of the leap in time is in the picture");
+      if ((await p.getByText("C:/mock").count()) > 0) throw new Error("readme: a C:/mock path in a public shot");
     },
   });
 }

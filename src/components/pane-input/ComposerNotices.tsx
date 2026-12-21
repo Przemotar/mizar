@@ -207,7 +207,7 @@ export function renderQuestionLock({
           answer. Hidden by CSS while a /plugin or /usage screen fills the slot above. B250 A19: the
           keys are named once, in the card's own foot. */}
       <div className="lc-question-lock-hint" data-testid="question-lock-hint">
-        <span>{unreadSessionId ? UNREAD_LOCK_HINT : signingIn ? "Finish signing in on the card at the end of the conversation" : "Answer the question at the end of the conversation"}</span>
+        <span>{unreadSessionId ? UNREAD_LOCK_HINT : signingIn ? "Finish signing in on the card above" : "Answer on the card above"}</span>
         {unreadSessionId && (
           <button
             type="button"

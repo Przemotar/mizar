@@ -10,7 +10,7 @@ import clsx from "clsx";
 import { Check, Pin } from "lucide-react";
 import { agentInitials, inkOn } from "@/lib/agent-initials";
 import { isRun, workOwner } from "@/lib/work-owner";
-import { agentForCwd, agentForSessionCwd, BACKGROUND_CHANGED_EVENT, folderName, formatAge, readIdlePins, stateWord, writeIdlePins } from "@/lib/background-sessions";
+import { agentForCwd, agentForSessionCwd, BACKGROUND_CHANGED_EVENT, folderName, readIdlePins, stateWord, writeIdlePins } from "@/lib/background-sessions";
 import { offersClose, type DetachedRow } from "@/lib/detached-rows";
 import { noteSeen } from "@/stores/paneSignalStore";
 import { openSessionInPane } from "@/lib/open-session";
@@ -55,7 +55,7 @@ export function DetachedRowButton({
   const badgeColor = tinted ? color(agent.id) : "var(--fg-muted)";
   const state = stateWord(row.state);
   const idleMs = row.lastActivityMs === null ? null : now - row.lastActivityMs;
-  const time = row.state === "working" || idleMs === null ? formatAge(row.startedAt, now) : compactAge(idleMs);
+  const time = compactAge(row.state === "working" || idleMs === null ? now - row.startedAt : idleMs);
   const where = row.kind === "background" ? "in background" : "other window";
   const pinned = pins.has(row.uuid);
   // a pinned session is never ended for being idle (B378), so it never offers Close?

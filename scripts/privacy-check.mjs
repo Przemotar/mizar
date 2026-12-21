@@ -52,7 +52,7 @@ export function readmeProblems(readme, netAllowRs) {
   const hosts = [...list.matchAll(/\(\s*"([a-z0-9.-]+)",/g)].map((m) => m[1]);
   if (hosts.length === 0) problems.push("net_allow.rs: no host list found");
   for (const h of hosts) if (!section.includes(h)) problems.push(`README Privacy section does not name ${h} (net_allow.rs OUTBOUND)`);
-  if (!/Files Mizar reads/.test(section) || !/\|\s*What leaves/.test(section)) problems.push("README Privacy section: the 'Files Mizar reads' table is missing");
+  if (!/Files Mizar reads\.\*\* Mizar sends none/.test(section)) problems.push("README Privacy section: the 'Files Mizar reads' table is missing");
   return { problems, hosts };
 }
 

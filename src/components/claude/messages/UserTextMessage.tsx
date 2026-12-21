@@ -245,7 +245,7 @@ export function UserTextMessage({ text, addMargin, timestamp, originLabel, deliv
             opacity: 0.9,
           }}
         >
-          unknown - written, not confirmed by the session
+          not confirmed yet
         </div>
       )}
       {deliveryState === "blocked" && (

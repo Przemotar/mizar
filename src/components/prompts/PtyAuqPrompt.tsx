@@ -171,7 +171,9 @@ export function PtyAuqPrompt({
   // R49: "Question 1 of 2 · Scope · pick any".
   const isQuestion = !perm && !unreadable;
   // B585 (2): the review step's own title, as Claude Code heads it.
-  const questionLine = reviewing ? "Review your answers" : [
+  // the first-run notes ask nothing: one button goes on
+  const oneWayOn = menu.source === "first-run" && menu.options.length === 1;
+  const questionLine = reviewing ? "Review your answers" : oneWayOn ? "Before you start" : [
     multi && currentTab >= 0 ? `Question ${currentTab + 1} of ${tabTitles.length}` : "Question",
     // B585 (24a): a single question names its header chip too ("Fruit"), as Claude Code draws it.
     multi && currentTab >= 0 ? tabTitles[currentTab] : !multi ? (menu.topic ?? tabTitles[0] ?? null) : null,
@@ -332,7 +334,7 @@ export function PtyAuqPrompt({
           onClick={() => setCollapsed((c) => !c)}
           title={collapsed ? "Show the question again" : "Fold the question to one line and read the conversation"}
         >
-          {collapsed ? "Show" : <><ChevronDown size={12} aria-hidden style={{ display: "inline-block", verticalAlign: "-2px" }} /> Hide question</>}
+          {collapsed ? "Show" : <><ChevronDown size={12} aria-hidden style={{ display: "inline-block", verticalAlign: "-2px" }} /> {perm || oneWayOn ? "Hide" : "Hide question"}</>}
         </button>
       </div>
       {!collapsed && (
@@ -357,7 +359,7 @@ export function PtyAuqPrompt({
       )}
       {menu.held && (
         <div className="lc-auq-hint" data-testid="pty-auq-held">
-          Claude Code takes no answer while its own input line holds unsent text: "{menu.held.length > 120 ? `${menu.held.slice(0, 120)}…` : menu.held}"
+          To answer, first move the unsent text out of Claude Code's own input line: "{menu.held.length > 120 ? `${menu.held.slice(0, 120)}…` : menu.held}"
           {onFreeInput && (
             <button type="button" className="lc-auq-btn" data-testid="pty-auq-free-input" onClick={onFreeInput} title="The text goes to the message box here, to send later; then the choices can be clicked">
               Move it to my message box
@@ -491,7 +493,7 @@ export function PtyAuqPrompt({
           </ul>
         )}
         {screenExcerpt ? (
-          <div className="lc-auq-screen" data-testid="pty-auq-context">
+          <div className="lc-auq-screen" data-testid="pty-auq-context" data-held={menu.held ? "1" : undefined}>
             {screenExcerpt}
           </div>
         ) : (
@@ -655,7 +657,7 @@ export function PtyAuqPrompt({
         <span className="lc-auq-keys" data-testid="pty-auq-keys">
           {/* B585 (20): the card sends no keys for a menu it cannot read; its foot says where to answer. */}
           {menu.held
-            ? "The choices can be clicked once that line is empty"
+            ? "You can choose an answer after that"
             : unreadable
             ? onShowTerminal
               ? "Answer it in the terminal"
@@ -664,7 +666,7 @@ export function PtyAuqPrompt({
             ? "Click or ↑↓ to look · click again or Enter to choose · Esc to cancel"
             : menu.multiSelect
               ? "Click rows to tick · ↑↓ navigate · Esc to cancel"
-              : "Enter to select · ↑↓ navigate · Esc to cancel"}
+              : oneWayOn ? "Enter to continue" : "Enter to select · ↑↓ navigate · Esc to cancel"}
           {/* B585 (15): no "Tab to amend (in the terminal)" - amending types into Claude Code's own
               field, which the card cannot reach; a hint for a key the card does not take is noise. */}
         </span>

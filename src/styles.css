@@ -2106,6 +2106,8 @@ html[data-motion="off"] .lc-dot-pulse { animation: none; opacity: 0.85; }
   padding: 8px;
   overflow-x: auto;
 }
+/* B890: the choices as drawn, not to click yet */
+.lc-auq-screen[data-held] { color: var(--fg-muted); }
 .lc-auq-options {
   display: flex;
   flex-direction: column;

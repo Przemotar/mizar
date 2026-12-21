@@ -23,6 +23,7 @@ export function WaitRow({
   children,
   testId,
   arrived = false,
+  noText = false,
 }: {
   kind: keyof typeof MARKS;
   text: string;
@@ -36,6 +37,8 @@ export function WaitRow({
   testId: string;
   /** B183 (5): it came just now - it rises in like a sent row does. */
   arrived?: boolean;
+  /** `text` only stands in for a message of pictures alone: there is nothing to copy. */
+  noText?: boolean;
 }) {
   const { Icon, name } = MARKS[kind];
   const [full, setFull] = useState(false);
@@ -78,7 +81,7 @@ export function WaitRow({
       <span className="lc-wait-end">
         <span className="lc-wait-when" title={why}>{when}</span>
         <span className="lc-wait-acts">
-          {full && (
+          {full && !noText && (
             <button type="button" data-testid="tray-copy" title="Copy the message's text" onClick={copy}>
               {copied ? "Copied" : "Copy"}
             </button>

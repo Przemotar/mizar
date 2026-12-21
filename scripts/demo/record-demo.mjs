@@ -100,7 +100,7 @@ const gammaOpen = [init(G), human(GAMMA_ASK), tool("g1", "Bash", { command: "pnp
 const RULE = "╌".repeat(80);
 const PERMISSION_SCREEN = [
   "",
-  " ▐▛███▜▌   Claude Code v2.1.303",
+  " ▐▛███▜▌   Claude Code v2.1.353",
   "▝▜█████▛▘  Opus 5.5 · Claude Max",
   "  ▘▘ ▝▝    /mock/projects/alpha",
   "",
@@ -206,7 +206,7 @@ try {
   await ctx.addInitScript(`if (window.top === window) {
     window.localStorage.setItem("theme", "dark");
     window.localStorage.setItem("claude-launcher:action-groups", "open");
-    Object.defineProperty(navigator, "platform", { get: () => "MacIntel", configurable: true });
+    Object.defineProperty(navigator, "platform", { get: () => "Win32", configurable: true });
     ${PROJECTS}
   }`);
   const page = await ctx.newPage();

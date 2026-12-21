@@ -5,7 +5,7 @@
 // login PTY - Claude Code's sign-in needs arrow keys, Enter and a pasted code, so nobody could
 // follow it. The check now asks `claude auth status` (backend `auth_check`), and a user who is not
 // signed in gets the one step that works: run `claude auth login` in a terminal, then check again.
-// "Continue anyway" stays for setups the status cannot see (an API key in the environment, a cloud
+// "Skip for now" stays for setups the status cannot see (an API key in the environment, a cloud
 // provider), so the gate never locks anyone out.
 //
 // B848 (before 0.2): a stranger was sent to a terminal command first, though Mizar
@@ -111,7 +111,7 @@ export function AuthOnboardingModal({ onAuthenticated }: Props) {
   }, [stage, onAuthenticated]);
 
   // The reviews of 12.12: Mizar's own `claude auth login` must not outlive the window (left running
-  // it held the one sign-in slot for 15 min). Continue anyway (the window goes unsigned) cancels it
+  // it held the one sign-in slot for 15 min). Skip for now (the window goes unsigned) cancels it
   // at once; a sign-in seen by the background check cancels it only after SIGN_IN_FINISH_MS - it may
   // be Mizar's own login, signed in and still finishing (the token stored, the process not ended).
   const signingNow = useRef(false);
@@ -229,9 +229,9 @@ export function AuthOnboardingModal({ onAuthenticated }: Props) {
               </p>
             )}
             <p className="lc-dialog-hint" style={{ marginBottom: 4 }}>
-              Or in a terminal (a Console account, or no browser here):
+              Or sign in from a terminal, for example with an Anthropic Console account:
             </p>
-            <div className="lc-dialog-row is-nowrap">
+            <div className="lc-dialog-row is-nowrap is-copy">
               <code data-testid="auth-login-command" className="lc-dialog-well is-line">
                 {LOGIN_COMMAND}
               </code>
@@ -252,7 +252,7 @@ export function AuthOnboardingModal({ onAuthenticated }: Props) {
                   onAuthenticated();
                 }}
               >
-                Continue anyway
+                Skip for now
               </button>
               <button
                 type="button"
@@ -290,7 +290,7 @@ export function AuthOnboardingModal({ onAuthenticated }: Props) {
                   onAuthenticated();
                 }}
               >
-                Continue anyway
+                Skip for now
               </button>
               <button type="button" className="btn-primary" onClick={() => void recheck()}>
                 Try again

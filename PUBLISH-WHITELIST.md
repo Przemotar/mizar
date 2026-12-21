@@ -56,6 +56,8 @@ allow scripts/**
 allow e2e/**
 allow tests/**
 allow docs/architecture.svg
+allow docs/features.md
+allow docs/comparison.md
 allow docs/PTY_TRANSPORT.md
 allow docs/hook-events-envelope.md
 allow docs/send-and-queue-semantics.md

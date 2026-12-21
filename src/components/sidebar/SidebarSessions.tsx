@@ -18,7 +18,7 @@ import { useCcStatusStore } from "@/stores/ccStatusStore";
 import { useLoginStore } from "@/stores/loginStore";
 import { dockChipState } from "@/lib/pane-dock";
 import type { DockState } from "@/lib/pane-dock";
-import { attentionState, rowLabel, type AttentionState } from "@/lib/attention-state";
+import { attentionState, rowLabel, SENDING, type AttentionState } from "@/lib/attention-state";
 import { lastReplyAt, seenAt, usePaneSignalStore, useSeenVersionStore } from "@/stores/paneSignalStore";
 import { useStatuslineFeedStore } from "@/stores/statuslineFeedStore";
 import { lastRequestAt, useLastRequestStore } from "@/stores/lastRequestStore";
@@ -121,6 +121,7 @@ export function focusSession(tab: Tab): void {
 export function rowStateText(row: SessionRow): string {
   const a = row.attention;
   if (a && (a.why || a.kind === "error" || a.kind === "limit")) return rowLabel(a);
+  if (a?.label === SENDING) return SENDING; // B853: nothing is seen or warm yet
   const quiet = !a || a.kind === "quiet";
   if (quiet && row.cache) return `${cacheLabel(row.cache, row.now ?? Date.now())}${row.minimized ? " ↥" : ""}`;
   if (row.minimized) return "minimized ↥";
@@ -135,7 +136,7 @@ export function canMarkUnread(row: SessionRow): boolean {
 /** B377: which cache tone the row's state words take (only where they are the cache's words). */
 function rowCacheTone(row: SessionRow): SessionCache["kind"] | undefined {
   const a = row.attention;
-  if (a && (a.why || a.kind === "error" || a.kind === "limit")) return undefined;
+  if (a && (a.why || a.kind === "error" || a.kind === "limit" || a.label === SENDING)) return undefined;
   return (!a || a.kind === "quiet") && row.cache ? row.cache.kind : undefined;
 }
 
