@@ -163,6 +163,10 @@ export function toolResultFacts(content: unknown): ToolResultFact[] {
 /** What the question card on screen asks, or null (nothing asks). */
 export function askFromMenu(menu: AuqMenu | null | undefined, unread = false): ActivityAsk | null {
   if (!menu) return unread ? { kind: "question", text: UNREAD_ASK } : null;
+  if (menu.held) {
+    const asked = (menu.header ?? "").split("\n").filter((l) => /\?\s*$/.test(l)).pop();
+    return { kind: "question", text: asked ? oneLine(asked) : "A question waits" };
+  }
   if (menu.source === "unreadable") return { kind: "question", text: UNREAD_ASK };
   if (menu.source === "permission") {
     const p = menu.permission;

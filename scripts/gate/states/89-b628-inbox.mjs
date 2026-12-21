@@ -153,7 +153,6 @@ const DETACHED = `(() => {
     "mock-sess-3": "All consistent with the current sprint.",
     "out-0001-0000-4000-8000-000000000005": "Building the hero section now.",
     "bg-0001-0000-4000-8000-000000000001": "Which hero image do you want, A or B?",
-    "bg-0002-0000-4000-8000-000000000002": "Running the relay tests now.",
     "bg-0003-0000-4000-8000-000000000003": "Done: the notes are in docs/release.md.",
     "bg-0004-0000-4000-8000-000000000004": "Hello! How can I help?",
   };
@@ -199,6 +198,13 @@ for (const [theme, width] of [["dark", 1512], ["light", 1100]]) {
       // I0034: compactAge spells 37 h as 1d
       if (!got.rows.some((r) => r.name === "repo" && r.kind === "background" && /Close\? 1d/.test(r.close ?? ""))) fail("no Close? on the session quiet 37 h", got);
       if (!got.rows.some((r) => r.last === "Which hero image do you want, A or B?")) fail("no last-message line", got);
+      // B889: beta's background session has no last message yet; no row's text may reach the next row
+      if (!got.rows.some((r) => r.name === "beta" && r.kind === "background" && r.last === null)) fail("no background session without a last message", got);
+      const over = await p.evaluate(() => {
+        const rows = [...document.querySelectorAll("[data-testid='session-inbox'] .lc-sb-session")].map((e) => ({ name: e.querySelector(".lc-sb-session-agent")?.textContent, box: e.getBoundingClientRect(), text: Math.max(...[...e.children].map((c) => c.getBoundingClientRect().bottom)) }));
+        return rows.filter((r) => r.text > r.box.bottom + 1).map((r) => r.name);
+      });
+      if (over.length) fail("a row's second line runs over the row under it", over);
     },
   });
 }

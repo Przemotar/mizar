@@ -1,0 +1,46 @@
+# surface: held-permission
+# parser: heldQuestionFromScreen (src/lib/pty-auq/menu-screen.ts)
+# cc-version: 2.1.353
+# captured: 2026-12-21, cc-update drive (drive.mjs --mode default, live PTY 120x40), words typed into Claude Code's own input line without Enter
+# anchors: Send or clear your message to answer
+# expect: a Bash permission held back: the card says why, holds the rows as drawn, takes no answer (B890)
+---
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Haiku 5.5 with medium effort · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ Run exactly this shell command with the Bash tool and nothing else: echo qa > note-a.txt                              
+
+● Bash(echo qa > note-a.txt)
+  ⎿  Waiting…
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command
+ Write qa into note-a.txt
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ echo qa > note-a.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to proceed?
+   1. Yes
+   2. Yes, and always allow access to <work> from this project
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+
+  Send or clear your message to answer · ctrl+s to stash
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ my unsent words
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ctx: 4% | haiku-5-5 @medium
+  ⏸ manual mode on
+
+
+
+
+
+
+
+

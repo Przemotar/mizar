@@ -101,7 +101,8 @@ export function DetachedRowButton({
       <button
         type="button"
         data-testid={row.kind === "background" ? "background-session-open" : "outside-session-open"}
-        className={clsx("lc-sb-session", "is-detached", lit && "att-waits", row.state === "working" && "is-working", lastLine && "has-act")}
+        // B889: the second line (where it runs) is always drawn, so the row always has its height
+        className={clsx("lc-sb-session", "is-detached", lit && "att-waits", row.state === "working" && "is-working", "has-act")}
         disabled={busy}
         onClick={() => void attach()}
         onKeyDown={(e) => {

@@ -56,6 +56,8 @@ interface Props {
   pendingFile?: PendingWriteFile | null;
   /** B425: open the session's terminal (an unreadable menu is answered there). */
   onShowTerminal?: () => void;
+  /** B890: a held question: move the unsent text out of Claude Code's input line. */
+  onFreeInput?: () => void;
 }
 
 export function PtyAuqPrompt({
@@ -70,6 +72,7 @@ export function PtyAuqPrompt({
   onRetry,
   pendingFile = null,
   onShowTerminal,
+  onFreeInput,
 }: Props) {
   const [text, setText] = useState("");
   // B250 A13: a long file opens folded to its first rows; "Show all N lines" unfolds it.
@@ -352,7 +355,17 @@ export function PtyAuqPrompt({
           </span>
         </div>
       )}
-      {unreadable && (
+      {menu.held && (
+        <div className="lc-auq-hint" data-testid="pty-auq-held">
+          Claude Code takes no answer while its own input line holds unsent text: "{menu.held.length > 120 ? `${menu.held.slice(0, 120)}…` : menu.held}"
+          {onFreeInput && (
+            <button type="button" className="lc-auq-btn" data-testid="pty-auq-free-input" onClick={onFreeInput} title="The text goes to the message box here, to send later; then the choices can be clicked">
+              Move it to my message box
+            </button>
+          )}
+        </div>
+      )}
+      {unreadable && !menu.held && (
         <div className="lc-auq-hint" data-testid="pty-auq-unreadable">
           {PRODUCT} cannot read this menu, so it sends no keys it cannot aim. The screen as Claude Code
           drew it is below.
@@ -641,7 +654,9 @@ export function PtyAuqPrompt({
       <div className="lc-auq-foot">
         <span className="lc-auq-keys" data-testid="pty-auq-keys">
           {/* B585 (20): the card sends no keys for a menu it cannot read; its foot says where to answer. */}
-          {unreadable
+          {menu.held
+            ? "The choices can be clicked once that line is empty"
+            : unreadable
             ? onShowTerminal
               ? "Answer it in the terminal"
               : "Answer it in the terminal (the pane's ⋯ menu > Terminal)"

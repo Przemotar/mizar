@@ -40,7 +40,7 @@ import {
 import { parseAgentsStrip, looksLikeBackgroundDialog } from "./pty-agents";
 import { composerContent, extractCompactProgress } from "./pty-activity";
 import { parseCcQueue } from "./pty-queue";
-import { parseAuqMenu, parseMcpServerDialog, parseResumeDialog, parseSubagentScopeConfirm, parseTrustDialog, stripQuoteBar } from "./pty-auq";
+import { heldQuestionFromScreen, parseAuqMenu, parseMcpServerDialog, parseResumeDialog, parseSubagentScopeConfirm, parseTrustDialog, stripQuoteBar } from "./pty-auq";
 // s835: the `statusline` surface left this gate with its parser. That row was drawn by the
 // OPERATOR'S OWN `statusLine` script — its own fixture header said so ("anchors: none — this
 // row is drawn by the USER'S statusLine script, not by Claude Code"), which is exactly why it
@@ -1081,6 +1081,14 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
   "plugin-add-marketplace": (f) => {
     expect(parseDialogTui(f.lines)?.input, "Add marketplace's field").toEqual({ label: "Marketplace source", placeholder: "anthropics/claude-plugins-official" });
     expect(parseDialogTui(f.lines)?.after, "the source shapes under it").toHaveLength(4);
+  },
+  "held-permission": (f) => {
+    expect(parseAuqMenu(f.lines), "no answer goes to a held prompt").toBeNull();
+    expect(heldQuestionFromScreen(f.lines)).toMatchObject({ source: "unreadable", held: "my unsent words", options: [] });
+  },
+  "held-question": (f) => {
+    expect(parseAuqMenu(f.lines), "no answer goes to a held question").toBeNull();
+    expect(heldQuestionFromScreen(f.lines)).toMatchObject({ source: "unreadable", held: "my unsent words", options: [] });
   },
   "add-dir": (f) => {
     const d = parseDialogTui(f.lines);

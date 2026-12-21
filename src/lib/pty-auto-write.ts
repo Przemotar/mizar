@@ -20,6 +20,7 @@
 // The same probe is why the prompt separator is U+00A0 in the composer parser: claude code writes
 // `❯ `, not a plain space.
 
+import { useTabsStore } from "@/stores/tabsStore";
 import { ptySendKeys } from "@/lib/tauri";
 
 /** The measured safe way to clear claude's input line. Ctrl+U. Never \x03. */
@@ -159,4 +160,16 @@ export async function ptyClearInputLine(
   held = "",
 ): Promise<void> {
   return ptyAutoWrite(sessionId, inputClearKeys(held), reason);
+}
+
+/** Move the unsent text of Claude Code's own input line into the message box of the session's pane, then empty the
+ *  line (Ctrl+U: s836 point 13, never an interrupt). The line is emptied only once a box took the
+ *  text, so the words are never lost. */
+export function moveInputLineToBox(sessionId: string, text: string): boolean {
+  const tabId = useTabsStore.getState().tabs.find((t) => t.session?.session_id === sessionId)?.tabId;
+  const detail: { name: string; content: string; tabId?: string; handled?: boolean } = { name: "tui-composer", content: text, tabId };
+  window.dispatchEvent(new CustomEvent("lc-insert-prompt", { detail }));
+  if (!detail.handled) return false;
+  void ptyClearInputLine(sessionId, "composer-move-to-input", text).catch((err) => console.warn("composer clear (move-to-input) failed", err));
+  return true;
 }

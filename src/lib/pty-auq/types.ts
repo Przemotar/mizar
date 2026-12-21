@@ -50,6 +50,9 @@ export interface AuqMenu {
   /** s813: which parser produced this menu — lets the UI treat special dialogs differently and
    *  lets instrumentation name what it captured. Absent = the standard AUQ parser. */
   source?: "resume-dialog" | "trust-dialog" | "mcp-server-dialog" | "scope-confirm" | "first-run" | "unreadable" | "permission" | "login";
+  /** B890: source "unreadable", and Claude Code itself takes no answer yet: its input line holds unsent
+   *  text ("Send or clear your message to answer", 2.1.339+). This is that text; the card offers to move it. */
+  held?: string;
   /** B517: Claude Code's /login screen (source "login"): its step, the sign-in URL, a refused code's reason. */
   login?: LoginScreenData;
   /** T1853 - what a Claude Code PERMISSION prompt is asking to approve (source "permission"). */

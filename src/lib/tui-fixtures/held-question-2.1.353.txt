@@ -1,0 +1,46 @@
+# surface: held-question
+# parser: heldQuestionFromScreen (src/lib/pty-auq/menu-screen.ts)
+# cc-version: 2.1.353
+# captured: 2026-12-21, cc-update drive (drive.mjs --mode default, live PTY 120x40), words typed into Claude Code's own input line without Enter
+# anchors: Send or clear your message to answer
+# expect: a question with choices held back: the same card (B890)
+---
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Haiku 5.5 with medium effort · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ Call the AskUserQuestion tool exactly once with ONE question: question "Which fruit?", header "Fruit", multiSelect    
+  false, options "Apple" and "Pear". After the answer, reply with it.                                                   
+  
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Fruit
+
+  Which fruit?
+    1. Apple
+       Apple
+    2. Pear
+       Pear
+    3. Type something else
+
+
+  Send or clear your message to answer · ctrl+s to stash
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ my unsent words
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ctx: 4% | haiku-5-5 @medium
+  ⏸ manual mode on
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -15,7 +15,7 @@
 // tool-use); this file re-exports what its importers use (B269: the rest is reached through lib/pty-auq/*).
 export type { AuqMenu } from "./pty-auq/types";
 export { STARTUP_DIALOG_SOURCES } from "./pty-auq/types";
-export { unreadableMenuFromScreen, optionRow, splitPreviewPanel, menuFrameKey, parsePendingAssistantText, parseAuqMenu, parseReviewAnswers, AUQ_SCROLLBACK_ROWS, parseAuqMenuWithScrollback, PENDING_TEXT_SCROLLBACK_ROWS, withPendingTextFromScrollback } from "./pty-auq/menu-screen";
+export { heldQuestionFromScreen, unreadableMenuFromScreen, optionRow, splitPreviewPanel, menuFrameKey, parsePendingAssistantText, parseAuqMenu, parseReviewAnswers, AUQ_SCROLLBACK_ROWS, parseAuqMenuWithScrollback, PENDING_TEXT_SCROLLBACK_ROWS, withPendingTextFromScrollback } from "./pty-auq/menu-screen";
 export { excerptAbove, isFileExcerpt, stripQuoteBar } from "./pty-auq/screen-text";
 export { parseResumeDialog, parseTrustDialog, parseMcpServerDialog, parseSubagentScopeConfirm } from "./pty-auq/dialogs";
 export { auqSelectKeys, isFreeTextOption, withChatExitRow, isChatExitOption, runAuqPlan, MENU_REFRESH_MS, menuScreenKey, shouldHandOnMenu } from "./pty-auq/driving";

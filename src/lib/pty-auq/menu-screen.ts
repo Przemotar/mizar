@@ -3,6 +3,7 @@
 
 import { QUOTE_BAR_RE, isFileExcerpt, stripQuoteBar, DIVIDER_RE } from "./screen-text";
 import { hintFor, isHintRow, keyHints, movesInList, offers } from "@/lib/cc-key-hints";
+import { findComposerBlock } from "@/lib/pty-activity";
 import { isCcStatusText, isToolSummaryText } from "@/lib/pty-reply";
 import type { AuqOption, AuqMenu, AuqReviewAnswer } from "./types";
 import { isChatExitOption } from "./driving";
@@ -53,6 +54,26 @@ export function unreadableMenuFromScreen(lines: string[]): AuqMenu | null {
     multiSelect: false,
     source: "unreadable",
   };
+}
+
+/**
+ * B890 (measured on 2.1.353): a prompt that comes while Claude Code's own input line holds unsent
+ * text is drawn without a caret, its key row says `Send or clear your message to answer · ctrl+s to
+ * stash`, and the prompt box stays under it. No key answers it until that line is empty. Its rows as
+ * drawn, for a card that says so; null unless the prompt box stands right under the row (a reply
+ * quoting the words has none there).
+ */
+const HELD_RE = /^\s*Send or clear your message/i;
+export function heldQuestionFromScreen(lines: string[]): AuqMenu | null {
+  const box = findComposerBlock(lines);
+  if (!box?.text) return null;
+  let at = box.row - 2; // the row above the box's opening rule
+  // a narrow pane wraps the row; a blank may stand under it
+  const lowest = Math.max(0, at - 3);
+  while (at >= lowest && !HELD_RE.test(lines[at] ?? "")) at--;
+  if (at < lowest) return null;
+  const menu = unreadableMenuFromScreen(lines.slice(0, at).filter((l) => !DASH_RULE_RE.test(l)));
+  return menu ? { ...menu, held: box.text } : null;
 }
 
 // s825: the PERMISSION prompt (CC 2.1.263) ends with `Esc to cancel · Tab to amend`; outside the

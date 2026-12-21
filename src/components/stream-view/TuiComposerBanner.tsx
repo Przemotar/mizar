@@ -1,7 +1,7 @@
 // T1825: the pinned row that shows unsent text sitting in claude's OWN terminal input (s813,
 // T1813), with its Send / To input / Copy / Clear actions. Moved out of StreamView.tsx unchanged.
 
-import { ptyAutoWrite, ptyClearInputLine } from "@/lib/pty-auto-write";
+import { moveInputLineToBox, ptyAutoWrite, ptyClearInputLine } from "@/lib/pty-auto-write";
 import { useCopied } from "@/lib/use-copied";
 import { CopySwap } from "../ui/CopySwap";
 import { PRODUCT } from "@/lib/product";
@@ -79,17 +79,7 @@ export function TuiComposerBanner({
           data-testid="tui-composer-move"
           title={`Move this text into ${PRODUCT}'s input box and clear Claude Code's input line (${formatShortcut("Control+U")} - it never interrupts a turn)`}
           onClick={() => {
-            window.dispatchEvent(
-              new CustomEvent("lc-insert-prompt", {
-                detail: { name: "tui-composer", content: tuiComposer },
-              }),
-            );
-            // s836 point 13: moving the text NEVER interrupts — Ctrl+U only (the old \x03 here
-            // killed the operator's turn and two running subagents).
-            void ptyClearInputLine(sessionId, "composer-move-to-input", tuiComposer).catch((err) =>
-              console.warn("composer clear (move-to-input) failed", err),
-            );
-            onDismiss();
+            if (moveInputLineToBox(sessionId, tuiComposer)) onDismiss();
           }}
           style={{ flexShrink: 0, padding: "2px 8px", borderRadius: 4, border: "1px solid var(--accent-hover)", background: "transparent", color: "var(--fg-primary)", cursor: "pointer", fontSize: 11 }}
         >

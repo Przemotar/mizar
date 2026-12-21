@@ -24,6 +24,7 @@ import {
   menuScreenKey,
   shouldHandOnMenu,
   MENU_REFRESH_MS,
+  heldQuestionFromScreen,
   unreadableMenuFromScreen,
   optionRow,
   type AuqMenu,
@@ -657,6 +658,8 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
             // E1: /clear, /compact or /rewind typed in a subagent's view asks (unnumbered rows).
             parseSubagentScopeConfirm(lines) ??
             parseResumeDialog(lines) ??
+            // B890: a prompt Claude Code holds back while its input line has unsent text.
+            heldQuestionFromScreen(lines) ??
             (looksLikeMenuButUnparsed(lines) ? unreadableMenuFromScreen(lines) : null));
         // B40: a reply longer than the pane starts in the scrollback; the card's copy of it is
         // completed from the rows above.
