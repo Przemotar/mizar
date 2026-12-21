@@ -9,19 +9,19 @@ const file = (name: string, size = 10) => {
   Object.defineProperty(f, "size", { value: size });
   return f;
 };
-const copyOf = (f: File) => `/Users/p/.claude-launcher/drops/20261202-120000-${f.name}`;
+const copyOf = (f: File) => `/Users/1/.claude-launcher/drops/20261202-120000-${f.name}`;
 
 describe("B772: a dropped file from a guarded folder goes in as Mizar's copy", () => {
   it("the folders macOS guards are copied, the others keep their path", async () => {
     const guarded = [
-      "/Users/p/Downloads/a.pdf",
-      "/Users/p/Desktop/x/b.png",
-      "/Users/p/Documents/c.txt",
-      "/Users/p/Library/Mobile Documents/com~apple~CloudDocs/d.pdf",
-      "/Users/p/Library/CloudStorage/Dropbox/e.pdf",
+      "/Users/1/Downloads/a.pdf",
+      "/Users/1/Desktop/x/b.png",
+      "/Users/1/Documents/c.txt",
+      "/Users/1/Library/Mobile Documents/com~apple~CloudDocs/d.pdf",
+      "/Users/1/Library/CloudStorage/Dropbox/e.pdf",
       "/Volumes/USB/f.zip",
     ];
-    const free = ["/Users/p/claude-projects/app/src/g.ts", "/Users/p/DownloadsOld/h.pdf", "/tmp/i.pdf", "/Users/p/Library/Caches/j"];
+    const free = ["/Users/1/claude-projects/app/src/g.ts", "/Users/1/DownloadsOld/h.pdf", "/tmp/i.pdf", "/Users/1/Library/Caches/j"];
     const all = [...guarded, ...free];
     const files = all.map((p) => file(p.slice(p.lastIndexOf("/") + 1)));
     const stage = vi.fn(async (f: File) => copyOf(f));
@@ -33,11 +33,11 @@ describe("B772: a dropped file from a guarded folder goes in as Mizar's copy", (
   it("THE CASE: the Downloads PDF is copied, the project file keeps its path", async () => {
     const stage = vi.fn(async (f: File) => copyOf(f));
     const out = await stageDropped(
-      ["/Users/p/Downloads/project.pdf", "/Users/p/claude-projects/project-arcade/README.md"],
+      ["/Users/1/Downloads/project.pdf", "/Users/1/claude-projects/project-arcade/README.md"],
       [file("project.pdf"), file("README.md")],
       stage,
     );
-    expect(out).toEqual([copyOf(file("project.pdf")), "/Users/p/claude-projects/project-arcade/README.md"]);
+    expect(out).toEqual([copyOf(file("project.pdf")), "/Users/1/claude-projects/project-arcade/README.md"]);
     expect(stage).toHaveBeenCalledTimes(1);
   });
 
@@ -46,10 +46,10 @@ describe("B772: a dropped file from a guarded folder goes in as Mizar's copy", (
       throw new Error("disk full");
     });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(await stageDropped(["/Users/p/Downloads/a.pdf"], [], failing)).toEqual(["/Users/p/Downloads/a.pdf"]);
-    expect(await stageDropped(["/Users/p/Downloads/big.mov"], [file("big.mov", 200 * 1024 * 1024 + 1)], failing)).toEqual(["/Users/p/Downloads/big.mov"]);
+    expect(await stageDropped(["/Users/1/Downloads/a.pdf"], [], failing)).toEqual(["/Users/1/Downloads/a.pdf"]);
+    expect(await stageDropped(["/Users/1/Downloads/big.mov"], [file("big.mov", 200 * 1024 * 1024 + 1)], failing)).toEqual(["/Users/1/Downloads/big.mov"]);
     expect(failing).not.toHaveBeenCalled();
-    expect(await stageDropped(["/Users/p/Downloads/a.pdf"], [file("a.pdf")], failing)).toEqual(["/Users/p/Downloads/a.pdf"]);
+    expect(await stageDropped(["/Users/1/Downloads/a.pdf"], [file("a.pdf")], failing)).toEqual(["/Users/1/Downloads/a.pdf"]);
     warn.mockRestore();
   });
 
@@ -57,7 +57,7 @@ describe("B772: a dropped file from a guarded folder goes in as Mizar's copy", (
     const a = file("a.png");
     const b = file("a.png");
     const seen: File[] = [];
-    await stageDropped(["/Users/p/Desktop/a.png", "/Users/p/Downloads/a.png"], [a, b], async (f) => {
+    await stageDropped(["/Users/1/Desktop/a.png", "/Users/1/Downloads/a.png"], [a, b], async (f) => {
       seen.push(f);
       return copyOf(f);
     });
