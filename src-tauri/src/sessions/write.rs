@@ -446,10 +446,14 @@ pub(crate) fn ring_start_since(ring_len: usize, total_then: u64, total_now: u64)
 /// message with the same start ("Reply with exactly one word: pineapple" before "...: mango") read
 /// as the echo of a paste the attach had dropped.
 pub(crate) fn echo_needle(data: &str) -> String {
-    let line = data.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
+    let line = first_line(data);
     // B656 (review): a leading `!` turns Claude Code's input to bash mode, drawn as a mode, not text
     let line = line.trim_start_matches('!').trim_start();
     pty_transcript::squash_ws(line).chars().take(40).collect()
+}
+
+fn first_line(data: &str) -> &str {
+    data.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("")
 }
 
 /// B541: does the screen drawn since the paste show it? The needle, or Claude Code's
@@ -457,6 +461,33 @@ pub(crate) fn echo_needle(data: &str) -> String {
 pub(crate) fn echo_seen(drawn_since: &str, needle: &str) -> bool {
     let drawn = pty_transcript::squash_ws(drawn_since);
     (!needle.is_empty() && drawn.contains(needle)) || drawn.contains("[Pastedtext")
+}
+
+/// B899: `echo_seen`, or the picture `data` starts with. Claude Code draws a pasted picture's path
+/// as `[Image #N]`, so the needle never shows. Read from the whole line: the needle's 40
+/// characters end before a real path's extension.
+pub(crate) fn paste_seen(drawn_since: &str, data: &str) -> bool {
+    echo_seen(drawn_since, &echo_needle(data))
+        || (names_a_picture(first_line(data))
+            && picture_waits_in_input(&pty_transcript::squash_ws(drawn_since)))
+}
+
+fn names_a_picture(line: &str) -> bool {
+    let line = line.to_ascii_lowercase();
+    [".png", ".jpg", ".jpeg", ".gif", ".webp"]
+        .iter()
+        .any(|ext| line.contains(ext))
+}
+
+/// B899: a picture sits in the input line: an `[Image #N]` with no `⎿ [Image #N]` row. MEASURED on
+/// 2.1.354: every picture of a message already sent has that row under it, so a history repainted by
+/// an attach or a resize is not taken for the echo.
+fn picture_waits_in_input(drawn: &str) -> bool {
+    drawn.match_indices("[Image#").any(|(at, _)| {
+        let mark = &drawn[at..];
+        mark.find(']')
+            .is_some_and(|end| !drawn.contains(&format!("⎿{}", &mark[..=end])))
+    })
 }
 
 /// B541 (report 2026-11-19-1029, MEASURED on 2.1.328): input sent to a session just started with
@@ -469,10 +500,13 @@ pub(crate) fn echo_seen(drawn_since: &str, needle: &str) -> bool {
 /// `repaste_after` (12 s, past the latest late draw measured); the Enter waits for it to show (or
 /// the deadline); then the Enter itself is confirmed - a turn starts or the message is queued -
 /// and only the Enter is sent again (`retry_enter`: never for a slash command, where a second
-/// Enter picks a menu row). Returns the Enters sent and whether the text showed.
+/// Enter picks a menu row). B899: `taken` = a turn began since the paste, so another Enter (the
+/// page's own, for a message left in the input line) sent it: it is not pasted again. Returns the
+/// Enters sent and whether the text showed.
 pub(super) fn submit_until_echoed(
     write_text: &mut dyn FnMut() -> Result<(), String>,
     echoed: &mut dyn FnMut() -> bool,
+    taken: &mut dyn FnMut() -> bool,
     enter: &mut dyn FnMut() -> Result<(), String>,
     started: &mut dyn FnMut() -> bool,
     retry_enter: bool,
@@ -490,6 +524,9 @@ pub(super) fn submit_until_echoed(
             break;
         }
         if !repasted && t0.elapsed() >= timing.repaste_after {
+            if taken() {
+                break;
+            }
             repasted = true;
             write_text()?;
         }
@@ -531,11 +568,13 @@ pub(super) fn submit_echo_confirmed(
     out_bytes: &Arc<std::sync::atomic::AtomicU64>,
     data: &str,
 ) -> Result<EchoOutcome, String> {
-    let needle = echo_needle(data);
     // B655: the byte total, read under the ring's lock (the reader appends and counts under it)
-    let total_at_paste = {
-        let _b = backlog.lock();
-        out_bytes.load(std::sync::atomic::Ordering::Relaxed)
+    let (total_at_paste, busy_at_paste) = {
+        let b = backlog.lock();
+        (
+            out_bytes.load(std::sync::atomic::Ordering::Relaxed),
+            submit_started(&pty_transcript::screen_text(&b, RECENT_SCREEN_BYTES)),
+        )
     };
     let paste = crate::pty::build_pty_submit(data, true);
     let mut write_text = || -> Result<(), String> {
@@ -550,7 +589,16 @@ pub(super) fn submit_echo_confirmed(
             total_at_paste,
             out_bytes.load(std::sync::atomic::Ordering::Relaxed),
         );
-        echo_seen(&pty_transcript::screen_text(&b[start..], usize::MAX), &needle)
+        paste_seen(&pty_transcript::screen_text(&b[start..], usize::MAX), data)
+    };
+    // B899: a turn that ran at the paste proves nothing about this message
+    let mut taken = || {
+        !busy_at_paste
+            && busy_since(
+                &backlog.lock(),
+                total_at_paste,
+                out_bytes.load(std::sync::atomic::Ordering::Relaxed),
+            )
     };
     // B656: the byte total at the last Enter, for "did that Enter start the turn"
     let total_at_enter = std::cell::Cell::new(total_at_paste);
@@ -587,6 +635,7 @@ pub(super) fn submit_echo_confirmed(
     submit_until_echoed(
         &mut write_text,
         &mut echoed,
+        &mut taken,
         &mut enter,
         &mut started,
         retry_enter,
@@ -669,6 +718,7 @@ mod echo_tests {
                 }
                 echo_seen(&crate::pty_transcript::strip_ansi(&screen.borrow()), &needle)
             },
+            &mut || false,
             &mut || {
                 log.borrow_mut().push("enter");
                 Ok(())
@@ -700,6 +750,7 @@ mod echo_tests {
                 Ok(())
             },
             &mut || true,
+            &mut || false,
             &mut || {
                 log.borrow_mut().push("enter");
                 Ok(())
@@ -722,6 +773,7 @@ mod echo_tests {
                 pastes += 1;
                 Ok(())
             },
+            &mut || false,
             &mut || false,
             &mut || {
                 enters += 1;
@@ -750,6 +802,7 @@ mod echo_tests {
                 Ok(())
             },
             &mut || log.borrow().iter().filter(|e| **e == "paste").count() == 2,
+            &mut || false,
             &mut || {
                 log.borrow_mut().push("enter");
                 Ok(())
@@ -770,6 +823,7 @@ mod echo_tests {
         let r = submit_until_echoed(
             &mut || Ok(()),
             &mut || true,
+            &mut || false,
             &mut || {
                 enters += 1;
                 Ok(())
@@ -780,6 +834,46 @@ mod echo_tests {
         )
         .unwrap();
         assert_eq!((enters, r.enters, r.shown), (1, 1, true));
+    }
+
+    // B899 (report 2026-12-20-1415, his log: 'echo NOT seen ... after 2 paste(s)'): a picture sent
+    // alone to a session just attached is drawn as `[Image #N]`, never as its path.
+    #[test]
+    fn b899_a_picture_is_seen_by_its_mark_and_an_earlier_one_is_not() {
+        let data = "C:\\mock\\alpha\\AppData\\Local\\Temp\\claude-launcher-images\\clipboard-1.png \
+                    C:\\mock\\alpha\\clip two.png";
+        assert!(!echo_needle(data).contains(".png")); // a real path outruns the needle
+        let history =
+            "❯ [Image #6] what is this?\n  ⎿  [Image #6]\n● a chart\n❯ [Image #7]\n  ⎿  [Image #7]\n";
+        assert!(!paste_seen(history, data));
+        assert!(paste_seen(
+            &format!("{history}❯ [Image #8] [Image #9]\n────"),
+            data
+        ));
+        assert!(paste_seen("[Image #1]", data));
+        // words are still looked for as words
+        assert!(!paste_seen("❯ [Image #8]", "what is new?"));
+        assert!(paste_seen("❯ what is new?", "what is new?"));
+    }
+
+    // B899: the page's own Enter sent it while the echo was awaited: never pasted a second time.
+    #[test]
+    fn b899_a_message_already_taken_is_not_pasted_again() {
+        let mut pastes = 0;
+        let r = submit_until_echoed(
+            &mut || {
+                pastes += 1;
+                Ok(())
+            },
+            &mut || false,
+            &mut || true,
+            &mut || Ok(()),
+            &mut || true,
+            true,
+            &FAST,
+        )
+        .unwrap();
+        assert_eq!((pastes, r.pastes, r.enters, r.shown), (1, 1, 1, false));
     }
 
     // E3 (B637), the re-attach's send: the attach repaints the history, and an earlier message with
