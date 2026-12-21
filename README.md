@@ -140,25 +140,19 @@ documentation and code, November 2026 ("-" = not in its documentation; correctio
 | Telemetry of its own | none (checked by a test, see [Privacy](#privacy-and-security)) | - | Claude Code's own, opt-out | on by default (PostHog), opt-out | - | - | - | - |
 | Open source | MIT | no | no | MIT | - | MIT | Apache 2.0 | GPL-3.0 |
 
-**Measured, not claimed.** On Windows 11 (2026-11-26) a fresh Claude model (Opus 5.5), a runner that
-knows Claude Code's commands, drove each product through 13 everyday multi-session scenarios written by
-Mizar's maintainer, using only a UI Automation tool; a second model judged the logs with the products'
-names replaced by letters (window classes and a console's own text stayed, so a console could be told
-apart). One run per product per scenario; every verdict decided on time is a gap of 65 % or more, and
-the times are a model's (screenshots and turns), not a person's. Mizar passed 13, T3 Code 0.1.11 passed
-7, bare Claude Code in a console 10. Against T3 Code, Mizar won 10 and lost 3 (four sessions side by
-side, a mid-turn send and stop, Claude Code's own commands); six of the wins are scenarios T3 Code could
-not do, three of them for one reason (it cannot open a conversation started outside it). Against bare
-Claude Code it won 4 (a new file in the diff, scrolling back through a long conversation, closing the
-window while sessions work, a problem report) and lost 9: 5 on time and 4 on more stumbles (continuing
-yesterday's session, taking a session back from another terminal, the usage figures, Claude Code's own
-commands). Over the 10 scenarios both passed Mizar took 841 s and the console 485 s; by our own estimate
-168 s of Mizar's were text that keys posted by UI Automation could not type into its web view, and
-without them Mizar still took about 40 % longer, most in continuing a past session (92 of the 188 s), then
-in four sessions side by side and in adding a project; a fix for the first is in, re-measured once. The
-console runner knew the transcript view and the agents list but did not start sessions with `claude --bg`
-or run `git status`, so its three failures are partly its own choices. Not measured yet: the Claude
-desktop app, a clean install, a weaker machine, macOS. Method, every run and the rerun recipe:
+**Measured, not claimed.** On Windows 11 (2026-11-26) a Claude model drove Mizar, T3 Code 0.1.11 and bare
+Claude Code in a console through 13 everyday multi-session scenarios written by Mizar's maintainer, one run
+each; a second model judged the logs with the names hidden.
+
+| 13 scenarios | Mizar | T3 Code | Claude Code in a console |
+|---|---|---|---|
+| Passed | 13 | 7 | 10 |
+| Against Mizar, scenario by scenario | - | won 3, lost 10 | won 9, lost 4 |
+
+The console beat Mizar mostly on speed: over the 10 scenarios both passed it needed 485 s and Mizar 841 s
+(about 40 % more without the text the test could not type into its page), half of the rest in continuing a past
+session. These are a model's times, not a person's, and one run is one run. Not measured: the Claude desktop
+app, a clean install, a weaker machine, macOS. Method, every run and how to repeat it:
 [docs/scorecard/](docs/scorecard/SCORECARD.md).
 
 **Why not just tmux?** tmux keeps sessions alive and lets you switch between them, and if that is
@@ -246,7 +240,7 @@ project, never a session's title, id or content), and refuses any request made b
 
 ## Status
 
-0.2 is the first public release, with an installer for Windows, where its author uses it daily.
+0.2 is the first public release, with an installer for Windows, where it was built and is tested most.
 macOS works, built from source, and is tested less; Linux is **experimental**: it builds from source
 and is not tested before each release yet. Problems and ideas: the app's **Report a problem** button, or an
 issue here.

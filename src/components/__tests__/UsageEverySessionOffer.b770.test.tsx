@@ -15,6 +15,7 @@ vi.mock("@/lib/tauri", async (orig) => ({
 }));
 
 import { UsageEverySessionOffer } from "../top-bar/UsageEverySessionOffer";
+import { useDetachedSessionsStore } from "@/stores/detachedSessionsStore";
 
 beforeEach(() => window.localStorage.clear());
 afterEach(() => {
@@ -24,6 +25,18 @@ afterEach(() => {
 });
 
 describe("B770: the offer under the gauges", () => {
+  // a session in Claude Code's background, which reports usage only to the user's own status line
+  beforeEach(() => useDetachedSessionsStore.setState({ hosted: [{}], machine: [] } as never));
+
+  it("a first start (no session outside Mizar's panes): not a word of it", () => {
+    useDetachedSessionsStore.setState({ hosted: [], machine: [] });
+    get.mockResolvedValue(false);
+    get.mockClear();
+    render(<UsageEverySessionOffer figureMissing />);
+    expect(screen.queryByTestId("usage-offer")).toBeNull();
+    expect(get).not.toHaveBeenCalled();
+  });
+
   it("THE CASE: switch off, no 7-day figure: the chip, and Turn on asks Rust", async () => {
     get.mockResolvedValue(false);
     set.mockResolvedValue(undefined);

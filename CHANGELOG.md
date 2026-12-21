@@ -6,6 +6,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 ## [Unreleased] - fold into the next release's notes at `pnpm release:cut` (this section is not a release)
 
+- **A quieter first start.** The window for a computer without Claude Code says what happens in two sentences, and the note about background sessions' usage comes only once such a session runs. Claude Code's answer to `/buddy` outside its fullscreen view shows in the pane.
+
 - **A message on its way is left alone.** While Claude Code had not yet taken a message, a held one could go out on top of it, a stop could be forgotten when the session was still starting, and Remote control or a message to a subagent could type into it. They wait for it now, and one Claude Code never takes no longer holds back closing and updates for good. Esc on a message that has not gone out yet stops it for good and puts the words back in the box.
 
 - **Confirm answers only the question you see.** On a slow computer, Confirm on a several-choice question could also pick the first answer of the next one. And the card no longer offers "Chat about this" where Claude Code has no such choice.

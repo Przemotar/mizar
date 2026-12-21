@@ -28,4 +28,9 @@ describe("extractScreenNotice", () => {
     expect(extractScreenNotice(screen(GATED, "and that is what the notice says."))).toBeNull();
     expect(extractScreenNotice(screen("✻ Baked for 3s · done 9:00"))).toBeNull();
   });
+
+  it("B871: /buddy's answer (2.1.352), without the mark that folds it away", () => {
+    const read = extractScreenNotice(screen(`Buddies need fullscreen. Run /tui fullscreen.${" ".repeat(30)}[-]`));
+    expect(read).toEqual({ key: "Buddies need fullscreen.", text: "Buddies need fullscreen. Run /tui fullscreen." });
+  });
 });

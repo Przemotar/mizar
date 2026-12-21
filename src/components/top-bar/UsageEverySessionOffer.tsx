@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { statuslineGlobalGet, statuslineGlobalSet } from "@/lib/tauri";
 import { PRODUCT } from "@/lib/product";
+import { useDetachedSessionsStore } from "@/stores/detachedSessionsStore";
 import { readLocalJson, writeLocalJson } from "@/lib/local-store";
 
 /** B770: "No thanks" is for good on this machine (Settings > Interface still has the switch). */
@@ -13,9 +14,10 @@ function dismissedForGood(): boolean {
 /**
  * B770 (his pick 2.12, after D0081): "Usage from every session" changes Claude Code's own
  * settings.json, so it is never turned on silently - but a switch buried in Settings is found by
- * nobody. The offer sits under the gauges, and only when it would help: the switch is off and the
- * 7-day figure is unknown or old (sessions in Claude Code's background report usage only to the
- * user's statusLine). One click turns it on; "No thanks" hides it for good.
+ * nobody. The offer sits under the gauges, and only when it would help: the switch is off, the 7-day
+ * figure is unknown or old, and a session outside Mizar's panes runs (such a one reports usage only to
+ * the user's statusLine; on a first start there is none, and the words mean nothing yet). One click
+ * turns it on; "No thanks" hides it for good.
  */
 export function UsageEverySessionOffer({ figureMissing }: { figureMissing: boolean }) {
   const [on, setOn] = useState<boolean | null>(null);
@@ -23,8 +25,10 @@ export function UsageEverySessionOffer({ figureMissing }: { figureMissing: boole
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
 
+  const outside = useDetachedSessionsStore((s) => s.hosted.length + s.machine.length > 0);
+  const helps = figureMissing && outside;
   useEffect(() => {
-    if (!figureMissing || dismissed) return;
+    if (!helps || dismissed) return;
     let alive = true;
     statuslineGlobalGet()
       .then((v) => alive && setOn(v))
@@ -32,9 +36,9 @@ export function UsageEverySessionOffer({ figureMissing }: { figureMissing: boole
     return () => {
       alive = false;
     };
-  }, [figureMissing, dismissed]);
+  }, [helps, dismissed]);
 
-  if (!figureMissing || dismissed || on !== false) return null;
+  if (!helps || dismissed || on !== false) return null;
 
   const turnOn = async () => {
     try {

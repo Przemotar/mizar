@@ -23,6 +23,8 @@ const KNOWN: KnownNotice[] = [
     head: "your MCP server choices apply to this session only",
     tail: { from: "· to persist", whole: "· to persist, add them to enabledMcpjsonServers in ~/.claude/settings.json" },
   },
+  // B871 (2.1.352): `/buddy` outside its fullscreen view answers only with this row, for a few seconds
+  { head: "Buddies need fullscreen." },
 ];
 
 /** How many rows above the prompt box's top rule a notice may sit (stacked notices). */
@@ -37,7 +39,7 @@ export interface ScreenNotice {
 
 /** The notice's words made whole: a row cut by the screen ("…") gets its known tail back. */
 function wholeNotice(row: string, known: KnownNotice): string {
-  let text = row.trim();
+  let text = row.trim().replace(/\s*\[-\]$/, ""); // the mark that folds the notice away
   const cut = text.endsWith("…");
   if (cut) text = text.slice(0, -1).trimEnd();
   if (known.tail) {

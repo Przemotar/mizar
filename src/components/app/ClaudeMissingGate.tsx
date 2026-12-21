@@ -21,6 +21,7 @@ import { Z } from "@/lib/z-layers";
 import { useCopied } from "@/lib/use-copied";
 import { CopySwap } from "../ui/CopySwap";
 import { isWindowsPlatform } from "@/lib/platform-keys";
+import { PRODUCT } from "@/lib/product";
 
 // B561: the native installer leads - on Windows npm installs a .cmd shim, which a pseudo-console
 // can stall (src-tauri/src/path.rs); npm stays as the second way.
@@ -76,9 +77,9 @@ export function ClaudeMissingGate() {
       <div className="lc-dialog is-card" style={{ width: 560 }}>
         <h2 className="lc-dialog-card-title">Claude Code not found</h2>
         <p className="lc-dialog-text">
-          This launcher runs Claude Code — without it, no session can start. Install opens {TERMINAL} with
-          Anthropic's installer (the command below); this screen closes by itself once Claude Code is there,
-          and Mizar then asks you to sign in.
+          {PRODUCT} runs the Claude Code on your computer, and there is none yet. Install opens {TERMINAL} with
+          Anthropic's installer (the command below). This window closes by itself once Claude Code is there,
+          and {PRODUCT} then helps you sign in.
         </p>
 
         {/* The verbatim reason, not a paraphrase: "found but won't run" needs a different fix from
@@ -115,7 +116,7 @@ export function ClaudeMissingGate() {
 
         {install.state === "running" && (
           <p className="lc-dialog-hint" data-testid="claude-install-running" role="status">
-            Installing in {TERMINAL}. Sign in there when it asks; this screen closes once Claude Code is found.
+            Installing in {TERMINAL}. This window closes by itself once Claude Code is found.
           </p>
         )}
         {install.state === "failed" && (
