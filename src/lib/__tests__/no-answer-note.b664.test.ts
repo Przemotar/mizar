@@ -27,6 +27,6 @@ describe("B664: refusals a background session gets, said in the pane", () => {
 
   it("the README's Known limits names it", () => {
     const readme = readFileSync("README.md", "utf8");
-    expect(readme).toMatch(/Claude Code\s+does not let such a session ask for the Artifact tool's consents/);
+    expect(readme).toMatch(/Claude Code\s+does not let a background session ask for the Artifact tool's consents/);
   });
 });
