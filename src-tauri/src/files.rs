@@ -253,13 +253,16 @@ pub(crate) async fn write_file(
     agent_id: String,
     sub_path: String,
     contents: String,
+    expected: Option<String>,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
     // Taken BEFORE the hop to a worker, so it follows the order the calls arrived in.
     let seq = WRITE_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-    tauri::async_runtime::spawn_blocking(move || write_file_blocking(agent_id, sub_path, contents, app, seq))
-        .await
-        .map_err(|e| format!("write_file: task join failed: {e}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        write_file_blocking(agent_id, sub_path, contents, expected, app, seq)
+    })
+    .await
+    .map_err(|e| format!("write_file: task join failed: {e}"))?
 }
 
 /// B407 review: `write_file` runs on blocking workers now, so two saves of one file fired without
@@ -293,6 +296,7 @@ fn write_file_blocking(
     agent_id: String,
     sub_path: String,
     contents: String,
+    expected: Option<String>,
     app: tauri::AppHandle,
     seq: u64,
 ) -> Result<(), String> {
@@ -314,13 +318,14 @@ fn write_file_blocking(
         .canonicalize()
         .map_err(|e| format!("canonicalize parent {parent:?}: {e}"))?;
     if !canon_parent.starts_with(&canon_root) {
-        return Err("path escapes agent root".into());
+        return Err("this file is outside the project's folder, so it is not saved from here".into());
     }
     let key = match target.file_name() {
         Some(name) => canon_parent.join(name),
         None => target.clone(),
     };
     write_in_order(&WRITTEN, key, seq, || {
+        unchanged::check(&target, expected.as_deref())?;
         crate::atomic_write::write_atomic(&target, contents).map_err(|e| format!("write {target:?}: {e}"))
     })?;
     // B373 review: the in-app editor can save the live agents-config.yaml (a project rooted at its
@@ -374,6 +379,7 @@ pub(crate) fn write_clipboard_image(bytes: Vec<u8>, mime: String) -> Result<Stri
 
 // B772: a dropped file from a guarded folder is copied before the session reads it.
 pub(crate) mod drop_stage;
+mod unchanged;
 
 /// s839 - the ABSOLUTE paths of the files on a macOS pasteboard.
 ///

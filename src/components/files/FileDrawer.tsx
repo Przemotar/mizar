@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { openFilePreview } from "@/lib/file-preview-origin";
 import { X, Save, Pencil, GitCompare, Eye, ExternalLink, FolderOpen } from "lucide-react";
-import { readFilePreview, readFileBase64, writeFile, openInDefaultApp, revealInFileManager } from "@/lib/tauri";
+import { readFilePreview, readFileBase64, writeFile, CHANGED_ON_DISK, openInDefaultApp, revealInFileManager } from "@/lib/tauri";
 import { isMacPlatform } from "@/lib/platform-keys";
 import { isImagePath } from "@/lib/image-record";
 import { formatBytes } from "@/lib/perf-counters";
@@ -125,6 +125,10 @@ export function ambiguousCandidates(error: string): string[] | null {
   return paths.length > 1 ? paths : null;
 }
 
+/** B901: edits not saved yet, by file, for as long as Mizar runs: Esc, "Close file" or a click on another
+ *  file dropped them without a word. They stand in the editor when the file is opened again. */
+const unsaved = new Map<string, { contents: string; original: string }>();
+
 export function FileDrawer({ agentId, subPath, cwd, onClose, closeLabel }: Props) {
   // B183 (17): a file he opens fades in (120 ms); the drawer remounted with a file open shows at once.
   const byHand = useOpenedByHand();
@@ -133,6 +137,10 @@ export function FileDrawer({ agentId, subPath, cwd, onClose, closeLabel }: Props
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  /** B901: why the last save did not happen; the editor and its text stay. */
+  const [saveError, setSaveError] = useState<string | null>(null);
+  /** bumped when the text is replaced from outside the editor, which then starts anew */
+  const [textKey, setTextKey] = useState(0);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [view, setView] = useState<ViewMode>("edit");
   /** Which root answered — printed in the header so a file opened from the "wrong" tree is visible. */
@@ -168,25 +176,13 @@ export function FileDrawer({ agentId, subPath, cwd, onClose, closeLabel }: Props
       } else if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) {
         if (contents !== originalContents && !saving) {
           e.preventDefault();
-          void (async () => {
-            setSaving(true);
-            setError(null);
-            try {
-              await writeFile(agentId, subPath, contents);
-              setOriginalContents(contents);
-              setSavedAt(new Date().toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
-            } catch (err) {
-              setError(err instanceof Error ? err.message : String(err));
-            } finally {
-              setSaving(false);
-            }
-          })();
+          void saveRef.current();
         }
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [onClose, contents, originalContents, saving, agentId, subPath]);
+  }, [onClose, contents, originalContents, saving]);
 
   useEffect(() => {
     // `cancelled` guards a fast file switch: a slow readFilePreview for file A could resolve
@@ -196,6 +192,7 @@ export function FileDrawer({ agentId, subPath, cwd, onClose, closeLabel }: Props
     setLoading(true);
     setError(null);
     setSavedAt(null);
+    setSaveError(null);
     setView("edit");
     // T569 #3: preview resolves absolute + outside-project paths (was readFile, which
     // sandboxed to agent root → os error 2 for files the agent references elsewhere).
@@ -226,8 +223,9 @@ export function FileDrawer({ agentId, subPath, cwd, onClose, closeLabel }: Props
     readFilePreview(subPath, agentId, cwd)
       .then(async (payload) => {
         if (cancelled) return;
-        setContents(payload.contents);
-        setOriginalContents(payload.contents);
+        const kept = payload.binary ? undefined : unsaved.get(payload.path);
+        setContents(kept?.contents ?? payload.contents);
+        setOriginalContents(kept?.original ?? payload.contents);
         setRoot(payload.root);
         setAbsPath(payload.path);
         const bin = payload.binary ?? null;
@@ -259,6 +257,8 @@ export function FileDrawer({ agentId, subPath, cwd, onClose, closeLabel }: Props
   // keyboard shortcuts from the other panes.
   useEffect(() => {
     if (loading || error || noText || view !== "edit" || !editorHostRef.current) return;
+    // B901: the editor holds lines, not their ends; a file with Windows line ends keeps them
+    const eol = contents.includes("\r\n") ? "\r\n" : "\n";
     const startState = EditorState.create({
       doc: contents,
       extensions: [
@@ -274,7 +274,7 @@ export function FileDrawer({ agentId, subPath, cwd, onClose, closeLabel }: Props
         EditorView.lineWrapping,
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
-            setContents(update.state.doc.toString());
+            setContents(update.state.doc.sliceString(0, undefined, eol));
           }
         }),
         ...langFor(subPath),
@@ -293,21 +293,47 @@ export function FileDrawer({ agentId, subPath, cwd, onClose, closeLabel }: Props
     // would otherwise rebuild the whole editor on every Ctrl+S, wiping undo history + cursor (s545).
     // subPath rebuilds on file switch; loading covers the initial-load completion.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, error, noText, subPath, view]);
+  }, [loading, error, noText, subPath, view, textKey]);
 
   const dirty = contents !== originalContents;
 
-  const save = async () => {
+  useEffect(() => {
+    if (!absPath || loading || noText) return;
+    if (dirty) unsaved.set(absPath, { contents, original: originalContents });
+    else unsaved.delete(absPath);
+  }, [absPath, loading, noText, dirty, contents, originalContents]);
+
+  // B901: into the file that was READ (`absPath`): the path as it was clicked is looked up in the
+  // session's folder first, and a save resolved it against the project's, so an edit made in a worktree
+  // was written over the main copy.
+  const save = async (over = false) => {
+    if (!absPath) return;
     setSaving(true);
-    setError(null);
+    setSaveError(null);
     try {
-      await writeFile(agentId, subPath, contents);
+      await writeFile(agentId, absPath, contents, over ? undefined : originalContents);
       setOriginalContents(contents);
       setSavedAt(new Date().toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setSaveError(err instanceof Error ? err.message : String(err));
     } finally {
       setSaving(false);
+    }
+  };
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  /** The file as it is on disk now, in place of the edits. */
+  const reload = async () => {
+    if (!absPath) return;
+    try {
+      const now = await readFilePreview(absPath, agentId, cwd);
+      setContents(now.contents);
+      setOriginalContents(now.contents);
+      setSaveError(null);
+      setTextKey((k) => k + 1);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -330,11 +356,11 @@ export function FileDrawer({ agentId, subPath, cwd, onClose, closeLabel }: Props
             <MiddleTruncatedPath path={subPath} />
           </div>
           {closeLabel ? (
-            <button type="button" onClick={onClose} className="btn-ghost is-sm lc-fd-close" data-testid="file-drawer-close" title="Close the file (no save)">
+            <button type="button" onClick={onClose} className="btn-ghost is-sm lc-fd-close" data-testid="file-drawer-close" title="Close the file (unsaved edits are kept until Mizar closes)">
               {closeLabel}
             </button>
           ) : (
-            <button type="button" onClick={onClose} className="lc-icon-btn is-sm" data-testid="file-drawer-close" title="Close (no save)" aria-label="Close the file">
+            <button type="button" onClick={onClose} className="lc-icon-btn is-sm" data-testid="file-drawer-close" title="Close (unsaved edits are kept until Mizar closes)" aria-label="Close the file">
               <X size={14} aria-hidden />
             </button>
           )}
@@ -502,6 +528,23 @@ export function FileDrawer({ agentId, subPath, cwd, onClose, closeLabel }: Props
           {!noText && view === "preview" && preview && (
             <PreviewPane kind={preview} body={contents} />
           )}
+          {!noText && saveError && (
+            <div role="alert" data-testid="file-save-error" className="lc-fd-alert">
+              {saveError === CHANGED_ON_DISK ? (
+                <>
+                  <span className="text">Not saved: this file changed on disk after you opened it.</span>
+                  <button type="button" className="btn-ghost is-sm" disabled={saving} onClick={() => void save(true)} title="Replace the file on disk with your version">
+                    Save mine
+                  </button>
+                  <button type="button" className="btn-ghost is-sm" disabled={saving} onClick={() => void reload()} title="Load the file from disk; your edits go">
+                    Load the new one
+                  </button>
+                </>
+              ) : (
+                <span className="text">Not saved: {saveError}</span>
+              )}
+            </div>
+          )}
           {!noText && (
           <footer className="lc-fd-foot">
             {/* B171 3a: an unsaved buffer is not "needs you" - "modified" reads in the primary
@@ -514,8 +557,12 @@ export function FileDrawer({ agentId, subPath, cwd, onClose, closeLabel }: Props
               ) : (
                 <span>clean</span>
               )}
-              {error && <span className="is-error">error: {error}</span>}
             </div>
+            {dirty && (
+              <button type="button" onClick={() => void reload()} disabled={saving} className="btn-ghost is-sm" title="Drop your edits and load the file from disk">
+                Discard
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void save()}

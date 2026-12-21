@@ -2902,10 +2902,9 @@ html[data-motion="off"] .lc-sb-clone-check, html[data-motion="off"] .lc-sb-clone
 .lc-fd-empty .label-eyebrow { margin-bottom: 8px; }
 .lc-fd-diff { flex: 1; min-height: 0; overflow: auto; font: 11px var(--font-mono); }
 .lc-fd-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px 0 16px; border-top: 1px solid var(--border); }
-.lc-fd-state { font: 11px var(--font-mono); color: var(--fg-muted); }
+.lc-fd-state { flex: 1; font: 11px var(--font-mono); color: var(--fg-muted); }
 .lc-fd-state > .is-dirty { color: var(--fg-primary); }
 .lc-fd-state > .is-ok { color: var(--lc-success); }
-.lc-fd-state > .is-error { margin-left: 8px; color: var(--lc-error); }
 .lc-fd-foot > .btn-primary { display: inline-flex; align-items: center; gap: 6px; }
 
 /* The skill and debug-document readers (SkillPreview): the side panel's header on the surface step,

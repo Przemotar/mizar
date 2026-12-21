@@ -8,6 +8,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **A picture is sent once.** A picture with no words, sent to a session Mizar had just attached to, went twice: Claude Code shows it as "[Image #1]", Mizar waited for its file name, took it for lost and pasted it again.
 
+- **The file preview saves what you see.** An edit to a file opened from a session in a worktree was written over the project's main copy. It goes into the file you see now. A file Claude changed after you opened it is not written over without asking, edits you have not saved are there when you open the file again, and Windows line ends are kept.
+
 - **More of what a downloaded folder cannot do.** Before you trust a folder in Claude Code, a new worktree runs none of its hooks and `/mcp` starts none of its servers. A repository whose Git files point at a server gets no Git from Mizar, and neither such a repository nor a file name in a conversation makes Windows sign in there. Mizar started from a terminal in a cloned folder no longer takes that folder's project list for yours, and a click on a folder never opens a program of the same name beside it.
 
 - **Uninstalling leaves Claude Code as it was.** With "Usage from every session" on, the uninstaller left Claude Code's status line pointing at a program that was gone. It takes that step and the `mizar` command out first. A linked `settings.json` stays a link.

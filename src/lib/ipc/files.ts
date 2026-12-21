@@ -104,9 +104,12 @@ export async function readFileTail(path: string, maxBytes?: number): Promise<Fil
   return invoke<FileTailPayload>("read_file_tail", { path, maxBytes: maxBytes ?? null });
 }
 
-export async function writeFile(agentId: string, subPath: string, contents: string): Promise<void> {
-  return invoke("write_file", { agentId, subPath, contents });
+/** B901: with `expected` (the text the editor started from) a file that holds something else by now is
+ *  not written; the call rejects with CHANGED_ON_DISK. */
+export async function writeFile(agentId: string, subPath: string, contents: string, expected?: string): Promise<void> {
+  return invoke("write_file", { agentId, subPath, contents, expected: expected ?? null });
 }
+export const CHANGED_ON_DISK = "changed-on-disk";
 
 /** B772: copy a dropped file's bytes into Mizar's drops folder; resolves to the copy's path. */
 export async function stageDroppedFile(bytes: Uint8Array, name: string): Promise<string> {

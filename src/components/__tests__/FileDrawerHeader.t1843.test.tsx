@@ -33,7 +33,7 @@ describe("T1843 H4 - the file drawer header", () => {
     const row1 = await screen.findByTestId("file-drawer-head-row1");
     const row2 = screen.getByTestId("file-drawer-head-row2");
     expect(row1.contains(screen.getByTestId("file-drawer-path"))).toBe(true);
-    expect(row1.querySelector("[title='Close (no save)']")).toBeTruthy();
+    expect(row1.querySelector("[title^='Close (']")).toBeTruthy();
     expect(row2.contains(screen.getByTestId("file-open-default"))).toBe(true);
     expect(row2.querySelector("[aria-label='File view']")).toBeTruthy();
     // The eyebrow never wraps.
