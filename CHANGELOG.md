@@ -12,6 +12,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **Smoother with several sessions working at once.** Panes you are not in draw what arrived together, about twice a second, instead of one frame per message each. The end of a turn and a question still show at once, and so does everything waiting when you click into the pane.
 
+- **New rows no longer twitch.** While an agent worked, each new row was drawn once below the bottom edge and jumped into place a moment later. It appears in place now.
+
 - **Unsent text of several paragraphs stays whole.** The "Unsent text" row moved only the first paragraph to your message box and cleared the rest. It says now that there is more, and Claude Code can set the whole text aside. Rewinding to such a message, or stopping it before a reply, brings all of it back.
 
 - **A shorter README.** The long lists have their own pages: docs/features.md and docs/comparison.md.

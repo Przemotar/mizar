@@ -57,7 +57,7 @@ vi.mock("react-virtuoso", () => ({
 
 import { StreamView } from "../stream-view/StreamView";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
-import { UNFOCUSED_BEAT_MS } from "../stream-view/stream-record-batch";
+
 import { __resetDeliveryStoreForTests } from "@/stores/messageDeliveryStore";
 import { __resetQueueLedgerForTests } from "@/lib/mid-turn-queue";
 
@@ -101,6 +101,9 @@ const mount = async (isActive: boolean) => {
 };
 const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
+/** The beat of a pane he is not in (stream-record-batch.ts). */
+const UNFOCUSED_BEAT_MS = 400;
+
 describe("B693: a pane he is not in draws on a slower beat", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -120,7 +123,7 @@ describe("B693: a pane he is not in draws on a slower beat", () => {
     await pass(UNFOCUSED_BEAT_MS / 2);
     act(() => pushRaw(assistant("b", "beta")));
     expect(transcriptText()).not.toContain("alpha");
-    await pass(UNFOCUSED_BEAT_MS / 2 + 1);
+    await pass(UNFOCUSED_BEAT_MS / 2 + 20); // the beat, then its frame
     expect(transcriptText()).toMatch(/alpha[\s\S]*beta/);
   });
 

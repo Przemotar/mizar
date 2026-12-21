@@ -149,6 +149,9 @@ describe("B373: stream records per frame", () => {
 
   it("B443: minimized, every pane's records wait for ONE shared tick and land in one task", () => {
     vi.useFakeTimers();
+    const frames: (() => void)[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: () => void) => frames.push(cb));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
     try {
       const order: string[] = [];
       const mk = (pane: string) => {
@@ -166,8 +169,15 @@ describe("B373: stream records per frame", () => {
       vi.advanceTimersByTime(HIDDEN_COALESCE_MS - 1);
       expect(order).toEqual([]);
       vi.advanceTimersByTime(1);
+      expect(order).toEqual([]); // B693: in the next frame's own task, never from the timer
+      frames.forEach((cb) => cb());
       expect(order).toEqual(["A:a1", "A:a2", "B:b1"]);
+      expect(vi.getTimerCount()).toBe(0);
+      a.push(assistant("a3"));
+      vi.advanceTimersByTime(HIDDEN_COALESCE_MS + FRAME_FALLBACK_MS); // no frame came: the backup timer
+      expect(order.at(-1)).toBe("A:a3");
     } finally {
+      vi.unstubAllGlobals();
       vi.useRealTimers();
     }
   });

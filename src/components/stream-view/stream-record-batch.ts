@@ -53,7 +53,7 @@ export const FRAME_FALLBACK_MS = 100;
 /** B443: how long the high-volume records gather while the window is minimized (frames still run). */
 export const HIDDEN_COALESCE_MS = 1000;
 /** B693: how long they gather in a visible pane that is not the active one. */
-export const UNFOCUSED_BEAT_MS = 400;
+const UNFOCUSED_BEAT_MS = 400;
 
 export interface FrameScheduler {
   requestFrame: (cb: () => void) => number;
@@ -70,24 +70,35 @@ export interface FrameScheduler {
 }
 
 const coalesced = new Set<() => number>();
-let sharedTick: ReturnType<typeof setTimeout> | null = null;
-/** B443: every pane's gathered records on one tick, in one task, so React renders them together. */
+/** Stops the wait (the beat's timer, then its frame); null = no beat is running. */
+let stopTick: (() => void) | null = null;
+/** B443: every pane's gathered records on one tick, in one task, so React renders them together. B693:
+ *  the task is a frame's own, as the active pane's is: applied from the timer, the list was read a row
+ *  short of its end before it was pinned again. */
 export function coalesceOnSharedTick(flush: () => number, ms: number): void {
   coalesced.add(flush);
-  if (sharedTick !== null) return;
-  sharedTick = setTimeout(() => {
-    sharedTick = null;
+  if (stopTick) return;
+  const run = () => {
+    stopTick?.();
     const due = [...coalesced];
     coalesced.clear();
     for (const f of due) f();
+  };
+  let frame = 0;
+  let timer = setTimeout(() => {
+    timer = setTimeout(run, FRAME_FALLBACK_MS);
+    frame = requestAnimationFrame(run);
   }, ms);
+  stopTick = () => {
+    clearTimeout(timer);
+    if (frame) cancelAnimationFrame(frame);
+    stopTick = null;
+  };
 }
 /** A batch that applied its queue on its own (a turn's end, the restore) leaves the tick; the last
  *  one out stops it. */
 function leaveSharedTick(flush: () => number): void {
-  if (!coalesced.delete(flush) || coalesced.size || sharedTick === null) return;
-  clearTimeout(sharedTick);
-  sharedTick = null;
+  if (coalesced.delete(flush) && !coalesced.size) stopTick?.();
 }
 
 const browserScheduler = (isActive: () => boolean): FrameScheduler => ({

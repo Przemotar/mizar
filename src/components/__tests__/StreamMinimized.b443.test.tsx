@@ -140,14 +140,14 @@ describe("B443 - a minimized window", () => {
     expect(t.indexOf("first gathered")).toBeLessThan(t.indexOf("second gathered"));
   });
 
-  it("while minimized the slow timer still applies the records within a second", async () => {
+  it("while minimized the slow timer still applies the records after about a second", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       await mount();
       act(() => setWindowMinimized(true));
       act(() => pushRaw(assistant("s1", "slow but sure")));
       expect(transcriptText()).not.toContain("slow but sure");
-      act(() => void vi.advanceTimersByTime(1000));
+      act(() => void vi.advanceTimersByTime(1100)); // the beat, then a frame or its 100 ms backup (B693)
       expect(transcriptText()).toContain("slow but sure");
     } finally {
       vi.useRealTimers();

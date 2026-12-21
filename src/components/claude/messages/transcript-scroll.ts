@@ -360,6 +360,33 @@ function useFollowEnd({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollParent]);
 
+  // B892: rows that come with a commit are pinned before the frame that draws them. A pin from the observer
+  // above moved the view only for the NEXT frame, so every new row was drawn once below the view's edge.
+  // Twice: in a microtask, as the list renders its rows in a commit of its own right after this one, and
+  // when it then sets its whole height (the space under the last row comes with it).
+  const heightWatchRef = useRef<{ box: Element; mo: MutationObserver } | null>(null);
+  useLayoutEffect(() => {
+    if (!scrollParent || unitCount === 0) return;
+    const pin = () => {
+      if (!atBottomRef.current) return;
+      settleScrollReadRef.current();
+      if (!atBottomRef.current || Date.now() - lastUpScrollTs.current < UP_GESTURE_MS || isAtEnd(scrollParent)) return;
+      transcriptScroll(scrollParent).request({ kind: "end" }, "follow: new rows");
+    };
+    queueMicrotask(pin);
+    const box = listRef?.current?.querySelector("[data-virtuoso-scroller]");
+    if (!box || box === heightWatchRef.current?.box) return;
+    heightWatchRef.current?.mo.disconnect();
+    const mo = new MutationObserver(pin);
+    mo.observe(box, { attributes: true, attributeFilter: ["style"] });
+    heightWatchRef.current = { box, mo };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, scrollParent]);
+  useLayoutEffect(() => () => {
+    heightWatchRef.current?.mo.disconnect();
+    heightWatchRef.current = null;
+  }, [scrollParent]);
+
   // Stick to bottom on every messages change while following (Virtuoso's followOutput covers new items
   // only). B456: a follower is pinned by the observer above; this stays for the post-resume anchor while
   // the view is NOT at the end, and where there is no ResizeObserver.
