@@ -47,6 +47,8 @@ export const PTY_AUTO_WRITE_REASONS = [
   "composer-clear",
   "composer-move-to-input",
   "composer-clear-after-interrupt",
+  // B890: Ctrl+S, Claude Code's own stash: text it holds that the screen shows only in part
+  "input-stash",
   // B48: Claude Code answered `Unknown command` and put the text back in its input line; the text
   // goes to the launcher's input box instead, so the line is cleared (Ctrl+U, never an interrupt).
   "unknown-command-to-input",
@@ -104,6 +106,7 @@ export type PtyAutoWriteReason =
   | "composer-clear"
   | "interrupt-to-input"
   | "composer-move-to-input"
+  | "input-stash"
   | "composer-clear-after-interrupt"
   | "unknown-command-to-input"
   | "composer-send"
@@ -162,10 +165,23 @@ export async function ptyClearInputLine(
   return ptyAutoWrite(sessionId, inputClearKeys(held), reason);
 }
 
+/** A folded paste or a picture stands in the line as its label (`[Pasted text #1 +66 lines]`): the
+ *  screen's text is not what would be sent. */
+const LABEL_RE = /\[(?:Pasted text|Image|File) #\d+/i;
+/** Is the text on screen the whole of what Claude Code's input line holds? */
+export const wholeOnScreen = (text: string, cut = false): boolean => !cut && !LABEL_RE.test(text);
+
+/** Claude Code's own stash (Ctrl+S, measured on 2.1.353): the line empties, whatever it holds, and comes
+ *  back by itself after the next message. */
+export async function stashInputLine(sessionId: string): Promise<void> {
+  return ptyAutoWrite(sessionId, "\x13", "input-stash");
+}
+
 /** Move the unsent text of Claude Code's own input line into the message box of the session's pane, then empty the
- *  line (Ctrl+U: s836 point 13, never an interrupt). The line is emptied only once a box took the
- *  text, so the words are never lost. */
+ *  line (s836 point 13: never an interrupt). The line is emptied only once a box took the text, and never
+ *  when the screen shows only a part of it: words are never lost. */
 export function moveInputLineToBox(sessionId: string, text: string): boolean {
+  if (!wholeOnScreen(text)) return false;
   const tabId = useTabsStore.getState().tabs.find((t) => t.session?.session_id === sessionId)?.tabId;
   const detail: { name: string; content: string; tabId?: string; handled?: boolean } = { name: "tui-composer", content: text, tabId };
   window.dispatchEvent(new CustomEvent("lc-insert-prompt", { detail }));

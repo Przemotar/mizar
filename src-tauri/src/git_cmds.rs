@@ -20,27 +20,61 @@ pub(crate) const GIT_CEILING: Duration = Duration::from_secs(10);
 /// named in a folder's `.git/config`, which a zip or a shared drive carries and a clone does not).
 const GIT_DIFF_COMMANDS: [&str; 6] = ["diff", "show", "log", "diff-tree", "diff-index", "whatchanged"];
 
-/// `args` with `--no-ext-diff --no-textconv` right after the subcommand when it is one of
-/// [`GIT_DIFF_COMMANDS`] (leading `-c <key=value>` / `-C <dir>` pairs skipped); any other command
-/// unchanged. Applied only by [`git_in_dir`]. Pure.
-fn no_diff_programs<'a>(args: &[&'a str]) -> Vec<&'a str> {
+/// A submodule is a repository of its own, and Git drops every `-c` before it enters one, so its
+/// config's programs would run. No read looks inside: a changed commit still shows, and its files do not.
+const SUBMODULES_SHUT: &str = "--ignore-submodules=dirty";
+
+/// Where the subcommand stands in `args` (leading `-c <key=value>` / `-C <dir>` pairs skipped).
+fn subcommand_at(args: &[&str]) -> usize {
     let mut at = 0;
     while at + 1 < args.len() && matches!(args[at], "-c" | "-C") {
         at += 2;
     }
+    at
+}
+
+/// `args` with the flags that keep a repository's own programs off right after the subcommand: a
+/// diff-printing one ([`GIT_DIFF_COMMANDS`]) runs no external diff or textconv and enters no submodule,
+/// and `status` enters none; any other command unchanged. Applied only by [`git_in_dir`]. Pure.
+fn no_diff_programs<'a>(args: &[&'a str]) -> Vec<&'a str> {
+    let at = subcommand_at(args);
+    let flags: &[&str] = match args.get(at) {
+        Some(&"status") => &[SUBMODULES_SHUT],
+        Some(sub) if GIT_DIFF_COMMANDS.contains(sub) => &[
+            "--no-ext-diff",
+            "--no-textconv",
+            "--submodule=short",
+            SUBMODULES_SHUT,
+        ],
+        _ => &[],
+    };
     let mut out = args.to_vec();
-    if args.get(at).is_some_and(|sub| GIT_DIFF_COMMANDS.contains(sub)) {
-        out.splice(at + 1..at + 1, ["--no-ext-diff", "--no-textconv"]);
+    if !flags.is_empty() {
+        out.splice(at + 1..at + 1, flags.iter().copied());
     }
     out
 }
 
+/// `git worktree add`, the one command here that a click asks for and that changes the project: the
+/// project's own `post-checkout` hook runs, and a partial clone may fetch the files it lacks.
+fn makes_a_worktree(args: &[&str]) -> bool {
+    let at = subcommand_at(args);
+    args.get(at) == Some(&"worktree") && args.get(at + 1) == Some(&"add")
+}
+
 /// I0036: the one runner of a git command with arguments - `git <args>` in `dir`, windowless, with
 /// the safe config first, a diff-printing command's own programs off and (B696) the repository's own
-/// filter programs off. Every wrapper builds here.
+/// filter programs off. Every wrapper builds here. The release review of 2026-12-21: a read also runs no
+/// hook (`post-index-change` ran on a status), checks no signature (`gpg.program`), and talks to no
+/// remote: a missing object of a planted partial clone was fetched by the config's own program.
 pub(crate) fn git_in_dir(dir: &std::path::Path, args: &[&str]) -> std::process::Command {
     let mut cmd = git_command();
     crate::git_filters::turn_off(&mut cmd, dir);
+    cmd.args(["-c", "log.showSignature=false"]);
+    if !makes_a_worktree(args) {
+        cmd.args(["-c", "core.hooksPath=/dev/null"])
+            .env("GIT_ALLOW_PROTOCOL", "");
+    }
     cmd.args(no_diff_programs(args)).current_dir(dir);
     cmd
 }
@@ -868,6 +902,11 @@ A  new.rs
     }
 }
 
+// a hostile project folder: no program of its own runs on a read
+#[cfg(test)]
+#[path = "git_hostile_tests.rs"]
+mod git_hostile_tests;
+
 #[cfg(test)]
 mod b273_git_safety_tests {
     /// B273: every launcher git call starts with `-c core.fsmonitor=false`, so a downloaded repo's
@@ -915,7 +954,14 @@ mod b273_git_safety_tests {
         use super::no_diff_programs as f;
         assert_eq!(
             f(&["diff", "HEAD"]),
-            ["diff", "--no-ext-diff", "--no-textconv", "HEAD"]
+            [
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--submodule=short",
+                "--ignore-submodules=dirty",
+                "HEAD"
+            ]
         );
         assert_eq!(
             f(&["-c", "core.quotepath=off", "show", "abc"]),
@@ -925,11 +971,16 @@ mod b273_git_safety_tests {
                 "show",
                 "--no-ext-diff",
                 "--no-textconv",
+                "--submodule=short",
+                "--ignore-submodules=dirty",
                 "abc"
             ]
         );
         assert_eq!(f(&["log", "-n", "5"])[1..3], ["--no-ext-diff", "--no-textconv"]);
-        assert_eq!(f(&["status", "--porcelain"]), ["status", "--porcelain"]);
+        assert_eq!(
+            f(&["status", "--porcelain"]),
+            ["status", "--ignore-submodules=dirty", "--porcelain"]
+        );
         assert_eq!(f(&["rev-parse", "HEAD"]), ["rev-parse", "HEAD"]);
         assert!(f(&[]).is_empty());
     }

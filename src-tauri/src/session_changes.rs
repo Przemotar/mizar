@@ -327,10 +327,8 @@ fn git_sides(cwd: &Path, base: Option<&str>, rels: &[String]) -> HashMap<String,
     let Some(base) = base.filter(|_| !rels.is_empty()) else {
         return out;
     };
-    let mut cmd = crate::git_command();
-    cmd.args(["cat-file", "--batch"])
-        .current_dir(cwd)
-        .stdin(std::process::Stdio::piped())
+    let mut cmd = crate::git_cmds::git_in_dir(cwd, &["cat-file", "--batch"]);
+    cmd.stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null());
     let Ok(mut child) = cmd.spawn() else {

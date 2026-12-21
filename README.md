@@ -177,9 +177,10 @@ until a session has reported a window, its gauge says `?` and why.
 
 **Files Mizar keeps.** Besides its settings and logs, Mizar's data folder (`~/.claude-launcher/`, the app's name before it was Mizar)
 holds `mod/out/<session id>.jsonl`: each session's last 40 permission prompts and turn ends, the
-prompt's tool input included (a command, a file's text, up to 200,000 characters a field). Images
-you paste into a pane are saved in the system's temp folder (`claude-launcher-images`). Neither is
-deleted by Mizar; delete them when you like.
+prompt's tool input included (a command, a file's text, up to 200,000 characters a field). When a
+menu cannot be read or a turn looks stuck, the terminal screen is saved in `captures/` there, to find out
+why. Images you paste into a pane are saved in the system's temp folder (`claude-launcher-images`). Mizar
+deletes all three after a week.
 
 Sessions, transcripts and settings stay on your machine. A small local control server on `127.0.0.1` accepts control requests only with this
 launch's token, answers the read-only status API without one (what each pane is doing and its

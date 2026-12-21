@@ -537,7 +537,7 @@ function stripBorders(line: string): string {
  * drawn DIM (`composerContent`). The composer is the LAST rule-delimited block whose first line
  * starts with the prompt char. null = no composer on screen; text "" = present and empty.
  */
-export function findComposerBlock(lines: string[]): { row: number; rows: number; text: string } | null {
+export function findComposerBlock(lines: string[]): { row: number; rows: number; text: string; cut?: boolean } | null {
   // B530: a named session's top rule carries its name (`\u2500\u2500\u2500\u2500 greeting bash session \u2500`)
   const isRule = (l: string) => isPromptRule(l);
   for (let i = lines.length - 1; i >= 1; i--) {
@@ -556,6 +556,9 @@ export function findComposerBlock(lines: string[]): { row: number; rows: number;
     // s836 point 13: only the prompt line and its wrapped continuation; other rows in the box
     // (chrome, a leaked statusline, a redraw's second prompt row) stop the scan.
     const parts = [head];
+    // rows of text after a blank one: a second paragraph, or something drawn there - `text` is not all
+    const blank = content.findIndex((l) => !stripBorders(l).trim());
+    const cut = blank > 0 && content.slice(blank).some((l) => stripBorders(l).trim() && !isDecorationOnly(stripBorders(l)));
     for (const raw of content.slice(1)) {
       const line = stripBorders(raw);
       if (!line.trim()) break; // a blank row ends the wrapped continuation
@@ -563,7 +566,7 @@ export function findComposerBlock(lines: string[]): { row: number; rows: number;
       if (PROMPT_LINE.test(line)) break; // a second prompt row = another box frame
       parts.push(line);
     }
-    return { row, rows: parts.length, text: parts.join("\n").trim() };
+    return { row, rows: parts.length, text: parts.join("\n").trim(), ...(cut ? { cut } : {}) };
   }
   return null;
 }

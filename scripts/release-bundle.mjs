@@ -21,7 +21,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { changelogNotes, downloadBase, mergeFeed, platformKey } from "./updater-feed.mjs";
-import { HOST_BIN, namesVcRuntimeDll, releaseConfigs, sidecarPath } from "./bundle-config.mjs";
+import { HOST_BIN, namesHome, namesVcRuntimeDll, releaseConfigs, rustflagsWithoutHome, sidecarPath } from "./bundle-config.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const arg = (name) => {
@@ -48,6 +48,9 @@ const env = { ...process.env };
 // Its own target folder: `tauri build` into src-tauri/target/release would replace the exe the
 // running launcher was started from (a dev build of this checkout).
 env.CARGO_TARGET_DIR ??= join(ROOT, "src-tauri", "target", "installer");
+// a home folder may hold a space: cargo splits CARGO_ENCODED_RUSTFLAGS only at \x1f
+env.CARGO_ENCODED_RUSTFLAGS = rustflagsWithoutHome(ROOT, homedir(), (env.RUSTFLAGS ?? "").split(/\s+/).filter(Boolean).join("\x1f"));
+delete env.RUSTFLAGS;
 if (!env.TAURI_SIGNING_PRIVATE_KEY) {
   const keyFile = join(homedir(), ".tauri", "claude-launcher-updater.key");
   if (!existsSync(keyFile)) throw new Error(`no updater key: set TAURI_SIGNING_PRIVATE_KEY or put it at ${keyFile}`);
@@ -80,6 +83,7 @@ if (process.platform === "win32") {
   for (const bin of ["claude-launcher", HOST_BIN]) {
     const exe = join(env.CARGO_TARGET_DIR, "release", `${bin}.exe`);
     if (namesVcRuntimeDll(readFileSync(exe))) throw new Error(`${exe} imports VCRUNTIME140.dll - the VC runtime must be linked statically (src-tauri/build.rs, B595)`);
+    if (namesHome(readFileSync(exe), homedir())) throw new Error(`${exe} names the home folder it was built in (scripts/bundle-config.mjs, rustflagsWithoutHome)`);
   }
 }
 

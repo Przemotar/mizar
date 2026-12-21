@@ -8,11 +8,15 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **The first session on a new computer starts with cards, not a terminal.** Claude Code asks a newcomer for its text style and shows its security notes before the first session; both are cards to click now, instead of a raw screen Mizar "cannot read". The first window fits a small screen, and the row about a newer Claude Code comes only when it is about a month ahead of what Mizar was tested with.
 
-- **Clearer first minutes and main screens.** Two outside readers went through them. The list of sessions no longer stays cut in half under a resting pointer; a session whose first message is on its way says "sending", not "0s · warm"; how long a background session works is never cut off; a project just added scrolls fully into view; Claude Code's security notes are headed "Before you start"; the sign-in window, the start page, the settings and a waiting question use plainer words. A picture parked without words offers no Copy.
+- **Clearer first minutes and main screens.** Two outside readers went through them. The list of sessions uses the free room and is no longer cut in half; a session whose first message is on its way says "sending", not "0s · warm"; how long a background session works is never cut off; a project just added scrolls fully into view; Claude Code's security notes are headed "Before you start"; the sign-in window, the start page, the settings and a waiting question use plainer words. A picture parked without words offers no Copy.
 
 - **A shorter README.** The long lists have their own pages: docs/features.md and docs/comparison.md.
 
-- **A question held back is shown.** When its own input line holds unsent text, Claude Code takes no answer to a question or a permission. The pane says so now, and one click moves the text to your message box and frees the question.
+- **A downloaded folder cannot start a program through Git.** Mizar asks Git about a project's folder by itself. A folder from a zip or a shared drive carries its own Git settings, and through a submodule, a hook, a signature check or a missing object they could start a program of its own, before you had trusted the folder. None of these runs on Mizar's own reads now, and such a read never goes online. A new worktree, which you ask for, still runs the project's checkout hook. A submodule shows as changed when its commit moved, no longer for edits inside it.
+
+- **Saved terminal screens go after a week.** When a menu cannot be read, Mizar saves the screen to find out why; those files stayed for good.
+
+- **A question held back is shown.** When its own input line holds unsent text, Claude Code takes no answer to a question or a permission. The pane says so now, and one click moves the text to your message box and frees the question; a folded paste, which the screen shows only as a label, is set aside by Claude Code and comes back after your next message.
 
 - **Sidebar rows no longer overlap.** A background session with no message yet drew its second line over the row under it.
 

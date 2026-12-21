@@ -219,6 +219,8 @@ fn save_pty_capture_blocking(label: &str, content: &str) -> Result<String, Strin
         .ok_or_else(|| "no home dir".to_string())?
         .join("captures");
     let path = write_capture_to_dir(&dir, label, content)?;
+    // a saved screen can hold a conversation: a week, as the pasted pictures
+    crate::file_prune::prune_older_than(&dir, crate::file_prune::KEEP_PASTED_FOR);
     log::info!("save_pty_capture: wrote {} ({} bytes)", path, content.len());
     Ok(path)
 }

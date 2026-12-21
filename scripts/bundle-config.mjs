@@ -31,3 +31,18 @@ export function sidecarPath(triple) {
 export function namesVcRuntimeDll(bytes) {
   return /vcruntime140/i.test(Buffer.from(bytes).toString("latin1"));
 }
+
+/** The compiler writes source paths into the program (panic messages, the log's targets): the builder's
+ *  home folder, account name included, stood in it a thousand times. Every such path starts with a mock
+ *  folder instead. Added to the caller's own RUSTFLAGS. */
+export function rustflagsWithoutHome(root, home, existing = "") {
+  const pairs = [[home, "/build"], [root, "/build/mizar"]]; // the later one wins where both fit
+  return [existing.trim(), ...pairs.map(([from, to]) => `--remap-path-prefix=${from}=${to}`)].filter(Boolean).join("\x1f");
+}
+
+/** Where a built file still names the builder's home folder (either slash), as text or as UTF-16. */
+export function namesHome(bytes, home) {
+  const text = bytes.toString("latin1").toLowerCase();
+  const wide = (s) => [...s].join("\0");
+  return [home, home.replaceAll("\\", "/")].map((s) => s.toLowerCase()).some((s) => text.includes(s) || text.includes(wide(s)));
+}

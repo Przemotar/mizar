@@ -53,6 +53,8 @@ export interface AuqMenu {
   /** B890: source "unreadable", and Claude Code itself takes no answer yet: its input line holds unsent
    *  text ("Send or clear your message to answer", 2.1.339+). This is that text; the card offers to move it. */
   held?: string;
+  /** B890: more is in that line than the screen's text says (rows after a blank one). */
+  heldCut?: boolean;
   /** B517: Claude Code's /login screen (source "login"): its step, the sign-in URL, a refused code's reason. */
   login?: LoginScreenData;
   /** T1853 - what a Claude Code PERMISSION prompt is asking to approve (source "permission"). */

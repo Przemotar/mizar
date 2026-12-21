@@ -1,7 +1,7 @@
 // T1825: the pinned row that shows unsent text sitting in claude's OWN terminal input (s813,
 // T1813), with its Send / To input / Copy / Clear actions. Moved out of StreamView.tsx unchanged.
 
-import { moveInputLineToBox, ptyAutoWrite, ptyClearInputLine } from "@/lib/pty-auto-write";
+import { moveInputLineToBox, ptyAutoWrite, ptyClearInputLine, wholeOnScreen } from "@/lib/pty-auto-write";
 import { useCopied } from "@/lib/use-copied";
 import { CopySwap } from "../ui/CopySwap";
 import { PRODUCT } from "@/lib/product";
@@ -73,7 +73,7 @@ export function TuiComposerBanner({
           the stranded text INTO the launcher's own input box AND clears claude's TUI composer
           (one Ctrl+C) so the same text can't get typed twice. This is the seam that reconciles
           the two composers the user was hitting. */}
-      {sessionId && (
+      {sessionId && wholeOnScreen(tuiComposer) && (
         <button
           type="button"
           data-testid="tui-composer-move"

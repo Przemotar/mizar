@@ -31,7 +31,7 @@ import { runAuqPlan, isChatExitOption, type AuqMenu } from "@/lib/pty-auq";
 import { driveAuqAction, type AuqAction } from "@/lib/auq-driver";
 import { PICK_HOLD_MS, pickScope, popPickedMark } from "@/lib/answer-lands";
 import type { AuqLifecycleState } from "@/lib/auq-lifecycle";
-import { moveInputLineToBox, ptyAutoWrite, type PtyAutoWriteReason } from "@/lib/pty-auto-write";
+import { moveInputLineToBox, ptyAutoWrite, stashInputLine, wholeOnScreen, type PtyAutoWriteReason } from "@/lib/pty-auto-write";
 import { pendingTextAlreadyShown } from "@/lib/pending-text-shown";
 import type { PendingWriteFile } from "../conversation/pending-approval";
 import { openSessionTerminal } from "@/lib/open-session-terminal";
@@ -245,7 +245,14 @@ export function buildTuiCards({
           ? () => void openSessionTerminal(sessionId).catch((e) => console.warn("open terminal window failed", e))
           : undefined
       }
-      onFreeInput={sessionId && ptyMenu?.held ? () => void moveInputLineToBox(sessionId, ptyMenu.held!) : undefined}
+      onFreeInput={
+        sessionId && ptyMenu?.held
+          ? () => {
+              if (wholeOnScreen(ptyMenu.held!, ptyMenu.heldCut)) moveInputLineToBox(sessionId, ptyMenu.held!);
+              else void stashInputLine(sessionId).catch((err) => console.warn("input stash failed", err));
+            }
+          : undefined
+      }
     />
     </div>
     </>

@@ -366,9 +366,12 @@ mod agent_path_tests {
         let _ = std::fs::remove_dir_all(&root);
         let src = root.join("src");
         std::fs::create_dir_all(&src).unwrap();
-        // through the bounded helper (B702), as Mizar runs git
+        // through Mizar's runner, bounded (B702); the clone may read the repository beside it
         let git = |dir: &std::path::Path, args: &[&str]| {
-            super::git_exec(dir, args).unwrap_or_else(|e| panic!("{e}"));
+            let mut cmd = crate::git_cmds::git_in_dir(dir, args);
+            cmd.env("GIT_ALLOW_PROTOCOL", "file");
+            let out = crate::git_diff::output_bounded(cmd, super::WORKTREE_CEILING).unwrap();
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
         };
         git(&src, &["init", "-q", "-b", "main"]);
         std::fs::write(src.join("a.txt"), "a").unwrap();

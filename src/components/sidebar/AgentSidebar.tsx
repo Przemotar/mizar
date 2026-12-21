@@ -54,7 +54,7 @@ interface SidebarProps {
 
 // onOpenFile kept in Props for caller compatibility; the sidebar "Files" section that
 // consumed it was removed (user, s672) - per-pane file access lives in the FileDrawer.
-/** How long the pointer rests on Projects before the sessions above it take their own height. */
+/** A pointer that rested this long on Projects and moves on aims anew: the sessions take their height. */
 const HOLD_REST_MS = 2500;
 /** Up to this many projects always fit, so the sessions above them need no cap on their height. */
 const FEW_PROJECTS = 5;
@@ -72,20 +72,16 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
   // B866: the row of a session just opened pushed the Projects list down under the pointer (~60 px for
   // the first, 32 px for each next), so the next click hit another project. While the pointer is on
   // the list the part above it keeps its height; it takes its new one when the pointer leaves, or
-  // has rested for HOLD_REST_MS (a newcomer's click leaves it there, over a list cut in half).
+  // sets off again after a rest of HOLD_REST_MS - never under a pointer that rests, about to click.
   const openRef = useRef<HTMLElement | null>(null);
   const [heldHeight, setHeldHeight] = useState<number | null>(null);
-  const holdTimer = useRef<number | undefined>(undefined);
+  const lastMove = useRef(0);
   const holdOpenList = () => {
-    window.clearTimeout(holdTimer.current);
-    setHeldHeight((h) => h ?? openRef.current?.offsetHeight ?? 0);
-    holdTimer.current = window.setTimeout(() => setHeldHeight(null), HOLD_REST_MS);
+    const rested = Date.now() - lastMove.current > HOLD_REST_MS;
+    lastMove.current = Date.now();
+    setHeldHeight((h) => (h !== null && rested ? null : (h ?? openRef.current?.offsetHeight ?? 0)));
   };
-  const releaseOpenList = () => {
-    window.clearTimeout(holdTimer.current);
-    setHeldHeight(null);
-  };
-  useEffect(() => () => window.clearTimeout(holdTimer.current), []);
+  const releaseOpenList = () => setHeldHeight(null);
   const [agentsExt, setAgentsExt] = useState<AgentExtended[]>([]);
   const [showAddProject, setShowAddProject] = useState(false); // T223 Add-Project dialog
   const [showNewProject, setShowNewProject] = useState(false); // T1812 New empty project
@@ -328,7 +324,7 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
       {error && <div className="lc-sidebar-msg is-error">Error: {error}</div>}
       {/* B129 / B155: every open session, in grid order, always at the top; scrolls from the 7th. */}
       {sessionRows.length + detached.length > 0 && (
-        <section className="lc-sb-open" data-testid="sidebar-open-sessions" ref={openRef} style={heldHeight === null ? undefined : heldHeight > 0 ? { height: heldHeight, overflow: "hidden" } : { display: "none" }}>
+        <section className="lc-sb-open" data-testid="sidebar-open-sessions" ref={openRef} style={heldHeight === null ? undefined : heldHeight > 0 ? { height: heldHeight, overflow: "hidden", maskImage: "linear-gradient(currentColor calc(100% - 24px), transparent)" } : { display: "none" }}>
           {/* B628 (his pick 2026-11-24, variant 2): the open sessions as an inbox - came back to
               you, working (folded), seen, then settled (D0033: only Settle). */}
           <div className="lc-sb-open-list" data-testid="sidebar-open-list">
@@ -372,7 +368,6 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
           data-testid="sidebar-projects"
           onPointerEnter={holdOpenList}
           onPointerMove={holdOpenList}
-          onPointerDown={holdOpenList}
           onPointerLeave={releaseOpenList}
         >
           {/* B155 (A4): the sliders icon (Project settings, always visible) and "+" (add an existing

@@ -1,3 +1,4 @@
+import { wholeOnScreen } from "@/lib/pty-auto-write";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ChevronDown, Square, SquareCheck } from "lucide-react";
 import { type AuqMenu, isFreeTextOption, isChatExitOption, isFileExcerpt, excerptAbove } from "@/lib/pty-auq";
@@ -172,6 +173,8 @@ export function PtyAuqPrompt({
   const isQuestion = !perm && !unreadable;
   // B585 (2): the review step's own title, as Claude Code heads it.
   // the first-run notes ask nothing: one button goes on
+  // B890: a folded paste or a second paragraph is not all on screen: Claude Code sets it aside itself
+  const heldWhole = wholeOnScreen(menu.held ?? "", menu.heldCut);
   const oneWayOn = menu.source === "first-run" && menu.options.length === 1;
   const questionLine = reviewing ? "Review your answers" : oneWayOn ? "Before you start" : [
     multi && currentTab >= 0 ? `Question ${currentTab + 1} of ${tabTitles.length}` : "Question",
@@ -361,8 +364,8 @@ export function PtyAuqPrompt({
         <div className="lc-auq-hint" data-testid="pty-auq-held">
           To answer, first move the unsent text out of Claude Code's own input line: "{menu.held.length > 120 ? `${menu.held.slice(0, 120)}…` : menu.held}"
           {onFreeInput && (
-            <button type="button" className="lc-auq-btn" data-testid="pty-auq-free-input" onClick={onFreeInput} title="The text goes to the message box here, to send later; then the choices can be clicked">
-              Move it to my message box
+            <button type="button" className="lc-auq-btn" data-testid="pty-auq-free-input" onClick={onFreeInput} title={heldWhole ? "The text goes to the message box here, to send later; then the choices can be clicked" : "Claude Code keeps the whole text and puts it back in its input line after your next message; then the choices can be clicked"}>
+              {heldWhole ? "Move it to my message box" : "Set it aside for now"}
             </button>
           )}
         </div>

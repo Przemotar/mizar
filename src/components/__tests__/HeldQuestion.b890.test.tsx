@@ -16,8 +16,7 @@ import { useTabsStore } from "@/stores/tabsStore";
 import { PtyAuqPrompt } from "@/components/prompts/PtyAuqPrompt";
 import { askFromMenu } from "@/lib/activity-line";
 import { heldQuestionFromScreen } from "@/lib/pty-auq";
-import { moveInputLineToBox } from "@/lib/pty-auto-write";
-import { inputClearKeys } from "@/lib/pty-auto-write";
+import { inputClearKeys, moveInputLineToBox, stashInputLine, wholeOnScreen } from "@/lib/pty-auto-write";
 
 const fixture = (name: string) =>
   fs.readFileSync(path.join(process.cwd(), "src/lib/tui-fixtures", `${name}-2.1.353.txt`), "utf8").split("\n---\n")[1]!.split("\n");
@@ -43,6 +42,31 @@ describe("B890: a question Claude Code holds back", () => {
     const rule = "─".repeat(60);
     expect(heldQuestionFromScreen(["● Claude Code then says:", "  1. Yes", "  Send or clear your message to answer", "", "  and waits.", "", "", "", rule, "❯ ", rule])).toBeNull();
     expect(heldQuestionFromScreen([])).toBeNull();
+  });
+
+  it("a numbered list in the reply above it is not the question", () => {
+    const lines = fixture("held-permission");
+    const at = lines.findIndex((l) => l.includes("Bash(echo qa"));
+    const menu = heldQuestionFromScreen([...lines.slice(0, at), "● The plan:", "  1. Read the file", "  2. Change it", "  3. Run the tests", ...lines.slice(at)]);
+    expect(menu!.header).not.toContain("Read the file");
+    expect(menu!.header).toContain("echo qa > note-a.txt");
+    expect(askFromMenu(menu)).toEqual({ kind: "question", text: "Do you want to proceed?" });
+  });
+
+  it("text the screen shows only in part is set aside by Claude Code, never moved and cleared", () => {
+    const lines = fixture("held-permission");
+    const at = lines.findIndex((l) => l.includes("my unsent words"));
+    const folded = heldQuestionFromScreen(lines.map((l) => l.replace("my unsent words", "[Pasted text #1 +66 lines]")))!;
+    const twoParagraphs = heldQuestionFromScreen([...lines.slice(0, at + 1), "", "  a second paragraph", ...lines.slice(at + 1)])!;
+    expect(wholeOnScreen(folded.held!, folded.heldCut)).toBe(false);
+    expect(twoParagraphs.heldCut).toBe(true);
+    expect(wholeOnScreen(twoParagraphs.held!, twoParagraphs.heldCut)).toBe(false);
+    expect(moveInputLineToBox("s1", folded.held!)).toBe(false);
+    expect(sendKeys).not.toHaveBeenCalled();
+    render(<PtyAuqPrompt menu={folded} onSelect={vi.fn()} onSubmitText={vi.fn()} onSubmit={vi.fn()} onFreeInput={vi.fn()} />);
+    expect(screen.getByTestId("pty-auq-free-input").textContent).toBe("Set it aside for now");
+    void stashInputLine("s1");
+    expect(sendKeys).toHaveBeenCalledWith("s1", "\x13", "input-stash");
   });
 
   it("the card says why, offers one way on and no choice to click", () => {
