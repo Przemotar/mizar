@@ -1108,7 +1108,7 @@ input[type="radio"] {
   bottom: 0;
   left: 0;
   width: 45%;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--fg-primary) 20%, transparent) 50%, transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sweep-ink) 20%, transparent) 50%, transparent);
   transform: translateX(-103.89%);
   animation: lc-b217-sweep 5s ease-in-out infinite;
   will-change: transform;
@@ -1598,7 +1598,7 @@ button.lc-sb-avatar:hover { background: var(--bg-hover); }
   z-index: -1;
   pointer-events: none;
   --lc-sweep-a: 24%;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--fg-primary) var(--lc-sweep-a), transparent) 50%, transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sweep-ink) var(--lc-sweep-a), transparent) 50%, transparent);
   transform: translateX(-103.89%);
   will-change: transform;
   animation: lc-b217-sweep 3.5s ease-in-out infinite;
@@ -1974,7 +1974,7 @@ html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: non
   width: 45%;
   pointer-events: none;
   --lc-sweep-a: 30%;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--fg-primary) var(--lc-sweep-a), transparent) 50%, transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sweep-ink) var(--lc-sweep-a), transparent) 50%, transparent);
   transform: translateX(-103.89%);
   will-change: transform;
 }
@@ -3238,7 +3238,7 @@ html[data-motion="off"] .lc-file-drop-target { animation: none; }
   left: 0;
   width: 45%;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--fg-primary) 30%, transparent) 50%, transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sweep-ink) 30%, transparent) 50%, transparent);
   transform: translateX(-103.89%);
   animation: lc-b217-sweep 3.5s ease-in-out infinite;
   opacity: 0;

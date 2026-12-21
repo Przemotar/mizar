@@ -20,6 +20,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **Open sessions by their title in Ctrl+K.** The palette listed them as "notes · notes"; it names the project and the session's title and finds them by either. The close question and two settings no longer point at a sidebar section that is gone.
 
+- **A softer working sweep on the light theme.** The light that runs across a working session drew a grey smear there; it is as faint as on the dark theme now.
+
 - **No pause at the first code block.** The first highlighted code after a start froze the app for a moment while some 300 languages loaded at once.
 
 - **New rows no longer twitch.** While an agent worked, each new row was drawn once below the bottom edge and jumped into place a moment later. It appears in place now.

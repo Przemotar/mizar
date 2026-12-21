@@ -131,6 +131,8 @@ html.dark,
   --code-fg: var(--fg-primary);
   --code-comment: var(--fg-muted);
   --code-punct: var(--fg-secondary);
+  /* B898: the working sweep's ink: the text colour is light here, a soft glow */
+  --sweep-ink: var(--fg-primary);
   --code-keyword: oklch(0.78 0.11 300);
   --code-string: oklch(0.80 0.11 150);
   --code-number: oklch(0.82 0.10 70);
@@ -187,6 +189,8 @@ html:not(.dark),
   --code-fg: var(--fg-primary);
   --code-comment: var(--fg-muted);
   --code-punct: var(--fg-secondary);
+  /* B898: on light paper the text colour is near black, and the sweep read as a grey smear (seen live 21.12) */
+  --sweep-ink: color-mix(in srgb, var(--fg-primary) 40%, transparent);
   --code-keyword: oklch(0.45 0.15 300);
   --code-string: oklch(0.45 0.12 150);
   --code-number: oklch(0.48 0.12 60);
