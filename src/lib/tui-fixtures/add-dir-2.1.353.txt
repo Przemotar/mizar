@@ -1,0 +1,47 @@
+# surface: add-dir
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.353
+# captured: 2026-12-21, cc-update drive (drive.mjs, live PTY 120x40): /add-dir
+# anchors: Directory path
+# expect: the dialog card's text field: title Add directory to workspace, label Directory path, the example ../other-project
+---
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Haiku 5.5 with medium effort · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /add-dir                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Add directory to workspace
+
+  Claude Code will be able to read files in this directory and make edits when auto-accept edits is on.
+
+  Directory path
+  > ../other-project
+
+  enter to add · esc to cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

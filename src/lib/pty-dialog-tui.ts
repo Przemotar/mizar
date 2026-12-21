@@ -78,6 +78,8 @@ const isListFooter = (l: string) => movesInList(l) && hintFor(l, "enter") !== nu
 /** B728 (2.1.332): "Enter to copy link · Esc to close", "Enter to confirm · Esc to cancel" - no arrows. */
 const enterOnly = (l: string): string | null => (isHintRow(l, 2) && /^\w+$/.test(hintFor(l, "esc") ?? "") ? hintFor(l, "enter") : null);
 const CARET_RE = /^(\s*)[>❯]\s+(\S.*)$/;
+/** B851: a text field's row from 2.1.353 on: `  > ` and its example or what was typed. */
+const FIELD_RE = /^\s*>(?:\s|$)/;
 // B797 (qa-run C57, 2.1.334): in a Mizar pane Claude Code draws the rule above a panel as `▔` (the
 // probe's classic renderer drew `─`): /access, and the tabbed /sandbox, measured.
 const RULE_RE = /^[\s─━▔—_=–-]+$/;
@@ -134,6 +136,10 @@ export function parseDialogTui(screen: string[], above?: () => string[]): Dialog
   const enterVerb = enterOnly(lines[foot]!);
   // B729: a text field (/add-dir's path box) - the card's own field types into it
   if (enterVerb && block.some((l) => /^\s*[╭│╰]/.test(l))) return textPanel(block, lines[foot]!.trim(), enterVerb);
+  // B851: the same field without its frame (2.1.353: "  > ../other-project" under its label)
+  if (enterVerb && block.filter((l) => FIELD_RE.test(l)).length === 1 && !block.some((l) => /^\s*❯/.test(l))) {
+    return textPanel(block, lines[foot]!.trim(), enterVerb);
+  }
   if (caretAt < 0) return enterVerb ? enterPanel(block, lines[foot]!.trim(), enterVerb) : null;
   const m = CARET_RE.exec(block[caretAt]!)!;
   // B732: /theme marks the current row "❯ ✔ Dark mode" - its siblings' labels sit under the text after
@@ -180,10 +186,23 @@ function lastContentRow(lines: string[]): number {
   return i;
 }
 
-/** B729 (2.1.332): /add-dir - a title, a line about it, the field's label, the box with a hint. */
+/** B729 (2.1.332): /add-dir - a title, a line about it, the field's label, the box with a hint; from
+ *  2.1.353 the field is one `> hint` row with no box (B851). */
 function textPanel(block: string[], footer: string, verb: string): DialogTuiScreen | null {
   const rows = block.filter((l) => l.trim() !== "");
+  const lineAt = rows.findIndex((l) => FIELD_RE.test(l));
   const boxAt = rows.findIndex((l) => /^\s*╭/.test(l));
+  if (boxAt < 0 && lineAt >= 2) {
+    return {
+      title: rows[0]!.trim(),
+      body: rows.slice(1, lineAt - 1).map((l) => l.trim()),
+      after: rows.slice(lineAt + 1).map((l) => l.trim()),
+      options: [],
+      footer,
+      enterLabel: verb.trim().replace(/^./, (c) => c.toUpperCase()),
+      input: { label: rows[lineAt - 1]!.trim(), placeholder: rows[lineAt]!.replace(FIELD_RE, "").trim() },
+    };
+  }
   if (boxAt < 2) return null;
   // the row under the box's top (its left bar may already be gone: stripQuoteBar takes a leading "│")
   const inside = rows[boxAt + 1] && !/^\s*╰/.test(rows[boxAt + 1]!) ? rows[boxAt + 1]! : "";

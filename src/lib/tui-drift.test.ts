@@ -1068,7 +1068,9 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
     expect(parsePluginTui(f.lines)?.rows[0]?.label).toBe("Disable plugin");
   },
   "plugin-builtin-details": (f) => {
-    expect(parsePluginTui(f.lines)?.heading).toBe("Easel");
+    const heading = parsePluginTui(f.lines)?.heading;
+    // the page of the list's first built-in plugin: Easel on 2.1.334, Buddy on 2.1.353
+    expect(["Easel", "Buddy"], `a built-in plugin's page, read as ${heading}`).toContain(heading);
   },
   "plugin-builtin-configure": (f) => {
     expect(parsePluginTui(f.lines)?.rows[0]?.value).toBe("true");
@@ -1077,7 +1079,13 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
     expect(parsePluginTui(f.lines)?.view).toBe("details");
   },
   "plugin-add-marketplace": (f) => {
-    expect(parseDialogTui(f.lines)?.input?.label, "Add marketplace's field").toBe("Marketplace source");
+    expect(parseDialogTui(f.lines)?.input, "Add marketplace's field").toEqual({ label: "Marketplace source", placeholder: "anthropics/claude-plugins-official" });
+    expect(parseDialogTui(f.lines)?.after, "the source shapes under it").toHaveLength(4);
+  },
+  "add-dir": (f) => {
+    const d = parseDialogTui(f.lines);
+    expect(d?.input, "/add-dir's field").toEqual({ label: "Directory path", placeholder: "../other-project" });
+    expect(d?.options, "no choices: Enter on them would add an empty path").toEqual([]);
   },
   "plugin-discover-search": (f) => {
     expect(parsePluginTui(f.lines)?.keys?.inSearch, "Discover in search mode").toBe(true);

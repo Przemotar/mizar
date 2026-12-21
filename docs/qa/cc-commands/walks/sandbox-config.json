@@ -1,5 +1,6 @@
 {
   "command": "/sandbox",
+  "platforms": ["darwin", "linux"],
   "why": "B797: /sandbox's Config with the sandbox on: a tall read-only list (a 160-row terminal shows it whole).",
   "rows": 160,
   "steps": [

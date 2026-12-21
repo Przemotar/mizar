@@ -1,0 +1,47 @@
+# surface: plugin-add-marketplace
+# parser: parseDialogTui (src/lib/pty-dialog-tui.ts)
+# cc-version: 2.1.353
+# captured: 2026-12-21, the recorded walk plugin.json (drive.mjs, live PTY 120x40)
+# anchors: Marketplace source
+# expect: the field is one `> example` row with no frame (B851): title Add marketplace, label Marketplace source, Add and Close
+---
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Haiku 5.5 with medium effort · Claude Ultra
+ ▝▝   ▝▝   /tmp/demo
+
+
+❯ /plugins                                                                                                              
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Add marketplace
+
+  Marketplace source
+  > anthropics/claude-plugins-official
+  GitHub:  owner/repo
+  SSH:     git@github.com:owner/repo.git
+  URL:     https://example.com/marketplace.json
+  Folder:  ./path/to/marketplace
+      
+  enter to add · esc to cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

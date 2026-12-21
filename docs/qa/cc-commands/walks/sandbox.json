@@ -1,5 +1,6 @@
 {
   "command": "/sandbox",
+  "platforms": ["darwin", "linux"],
   "why": "B797: /sandbox's three tabs with the sandbox off, a mode chosen, the Mode list focused, Overrides with it on. Writes only the throwaway folder's project settings.",
   "steps": [
     "send:/sandbox",

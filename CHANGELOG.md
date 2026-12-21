@@ -8,7 +8,7 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **The first session on a new computer starts with cards, not a terminal.** Claude Code asks a newcomer for its text style and shows its security notes before the first session; both are cards to click now, instead of a raw screen Mizar "cannot read". The first window fits a small screen, and the row about a newer Claude Code comes only when it is about a month ahead of what Mizar was tested with.
 
-- **Adapted to Claude Code 2.1.353.** Its questions, permissions, folder trust and first-run setup are read as before.
+- **Adapted to Claude Code 2.1.353.** Its questions, permissions, folder trust and first-run setup are read as before. Adding a folder (`/add-dir`) and a plugin marketplace has its text field in the card again: Claude Code stopped drawing a frame around it, and Mizar offered the example as if it were a choice.
 
 - **A quieter first start.** The window for a computer without Claude Code says what happens in two sentences, and the note about background sessions' usage comes only once such a session runs. Claude Code's answer to `/buddy` outside its fullscreen view shows in the pane.
 

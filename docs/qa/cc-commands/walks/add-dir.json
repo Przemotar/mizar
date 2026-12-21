@@ -1,0 +1,13 @@
+{
+  "command": "/add-dir",
+  "why": "B851: /add-dir's path field, one `> example` row with no frame since 2.1.353. Esc adds nothing.",
+  "steps": [
+    "send:/add-dir",
+    "until:[Ee]nter to add",
+    "wait:500",
+    "shot:add-dir",
+    "until:[Ee]sc to cancel",
+    "key:esc",
+    "until:❯"
+  ]
+}
