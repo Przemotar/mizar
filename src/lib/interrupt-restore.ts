@@ -41,14 +41,15 @@ const squash = (s: string) => s.replace(/\s+/g, "");
 /**
  * The text to hand back to the launcher's box, or null. `typed` is what Claude Code's input line
  * holds now (the screen's composer, wrapped rows joined), `lastSent` the launcher's last message to
- * this session. Whitespace is ignored for the match because the screen re-wraps the text.
+ * this session; `cut`: `typed` is only its first paragraph (B891). Whitespace is ignored for the match because the screen re-wraps the text.
  */
-export function restoredAfterInterrupt(typed: string | null, lastSent: string | null): string | null {
+export function restoredAfterInterrupt(typed: string | null, lastSent: string | null, cut = false): string | null {
   if (!typed || !lastSent) return null;
   const t = squash(typed);
   const s = squash(lastSent);
   if (!t || !s) return null;
   if (t === s) return lastSent;
+  if (cut && s.startsWith(t)) return lastSent;
   // more than the message came back (an earlier line he typed, a queue): hand back what is there
   if (t.includes(s)) return typed;
   return null;

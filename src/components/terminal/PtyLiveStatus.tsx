@@ -95,7 +95,7 @@ interface Props {
   onUsageTui?: (screen: UsageTuiScreen | null) => void;
   /** s813: the TUI composer's content on CHANGE ("" = empty, null = no composer block); text can
    *  sit there unseen by the launcher (typed in ▦, restored by CC). */
-  onComposer?: (text: string | null) => void;
+  onComposer?: (text: string | null, cut?: boolean) => void;
   /** T1764: the assistant text CC is PRINTING now, on CHANGE, or null. The transcript records a
    *  text block only once complete, so the screen is the only source. */
   /** B492: `aboveEvent` - the reply sits above a Monitor event row (see `extractLiveReply`). */
@@ -524,10 +524,11 @@ export function PtyLiveStatus({ sessionId, ready, onStatus, onActive, onMenu, on
           read.typed && read.typed.trim()
             ? usePtyWitnessStore.getState().isWitnessed(sessionId, read.typed)
             : true;
-        const { typed, suggestion } = attributeComposer(read, witnessed);
-        if (typed !== lastComposerRef.current) {
-          lastComposerRef.current = typed;
-          onComposerRef.current?.(typed);
+        const { typed, suggestion, cut } = attributeComposer(read, witnessed);
+        const composerKey = typed && cut ? `${typed}\n\n` : typed;
+        if (composerKey !== lastComposerRef.current) {
+          lastComposerRef.current = composerKey;
+          onComposerRef.current?.(typed, cut);
         }
         // s836 point O: a suggestion is an OFFER: its own store and the composer chip, never the bar.
         if (suggestion !== lastSuggestionRef.current) {

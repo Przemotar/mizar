@@ -59,9 +59,9 @@ export function useInterruptRestore(a: Args): void {
         if (flushStreamRecordsFor(sessionId) > 0) return;
         const screen = readScreen(sessionId);
         if (!screen) return;
-        const typed = composerContent(screen.lines, screen.dimRows).typed;
+        const { typed, cut } = composerContent(screen.lines, screen.dimRows);
         if (!typed || !typed.trim()) sawEmptyAfterEsc = true;
-        const back = restoredAfterInterrupt(typed, sentText);
+        const back = restoredAfterInterrupt(typed, sentText, cut);
         if (!back) return;
         // B621: the tray's Stop rule already put this message back into the box (use-stop-draft.ts)
         if (!latest.current.messages.some((m) => m.id === sent.id)) return stop();

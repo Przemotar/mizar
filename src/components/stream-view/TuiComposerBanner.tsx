@@ -1,7 +1,7 @@
 // T1825: the pinned row that shows unsent text sitting in claude's OWN terminal input (s813,
 // T1813), with its Send / To input / Copy / Clear actions. Moved out of StreamView.tsx unchanged.
 
-import { moveInputLineToBox, ptyAutoWrite, ptyClearInputLine, wholeOnScreen } from "@/lib/pty-auto-write";
+import { moveInputLineToBox, ptyAutoWrite, ptyClearInputLine, stashInputLine, wholeOnScreen } from "@/lib/pty-auto-write";
 import { useCopied } from "@/lib/use-copied";
 import { CopySwap } from "../ui/CopySwap";
 import { PRODUCT } from "@/lib/product";
@@ -9,17 +9,21 @@ import { formatShortcut } from "@/lib/platform-keys";
 
 export function TuiComposerBanner({
   tuiComposer,
+  cut,
   sessionId,
   unsentInInput,
   onDismiss,
 }: {
   tuiComposer: string;
+  /** B891: `tuiComposer` is only the first paragraph of what the line holds. */
+  cut: boolean;
   sessionId: string | undefined;
   unsentInInput: boolean;
   /** The text left claude's input line (sent, moved or cleared). */
   onDismiss: () => void;
 }) {
   const composerCopy = useCopied(); // B183 (12): its Copy says "Copied" (the B103 morph)
+  const whole = wholeOnScreen(tuiComposer, cut);
   return (
     <div
       data-testid="tui-composer-banner"
@@ -47,9 +51,9 @@ export function TuiComposerBanner({
           fontFamily: "var(--font-mono)",
           color: "var(--fg-primary)",
         }}
-        title={tuiComposer}
+        title={cut ? `${tuiComposer} … (more paragraphs in Claude Code's input line)` : tuiComposer}
       >
-        {tuiComposer}
+        {cut ? `${tuiComposer} …` : tuiComposer}
       </code>
       {/* T1813: the text is HIS message that never got submitted - one click sends it (one
           Enter; with the backslash gone the CR submits what is already in the line). */}
@@ -73,7 +77,7 @@ export function TuiComposerBanner({
           the stranded text INTO the launcher's own input box AND clears claude's TUI composer
           (one Ctrl+C) so the same text can't get typed twice. This is the seam that reconciles
           the two composers the user was hitting. */}
-      {sessionId && wholeOnScreen(tuiComposer) && (
+      {sessionId && whole && (
         <button
           type="button"
           data-testid="tui-composer-move"
@@ -86,8 +90,23 @@ export function TuiComposerBanner({
           To input →
         </button>
       )}
-      <button
+      {sessionId && !whole && (
+        <button
+          type="button"
+          data-testid="tui-composer-stash"
+          title="Claude Code keeps the whole text and puts it back in its input line after your next message"
+          onClick={() => {
+            void stashInputLine(sessionId).catch((err) => console.warn("input stash failed", err));
+            onDismiss();
+          }}
+          style={{ flexShrink: 0, padding: "2px 8px", borderRadius: 4, border: "1px solid var(--accent-hover)", background: "transparent", color: "var(--fg-primary)", cursor: "pointer", fontSize: 11 }}
+        >
+          Set it aside for now
+        </button>
+      )}
+      {!cut && <button
         type="button"
+        data-testid="tui-composer-copy"
         onClick={() => {
           void navigator.clipboard
             .writeText(tuiComposer)
@@ -97,14 +116,14 @@ export function TuiComposerBanner({
         style={{ flexShrink: 0, padding: "2px 8px", borderRadius: 4, border: "1px solid var(--border)", background: "transparent", color: "var(--fg-primary)", cursor: "pointer", fontSize: 11 }}
       >
         <CopySwap copied={composerCopy.copied} swapClass={composerCopy.swapClass} />
-      </button>
+      </button>}
       {sessionId && (
         <button
           type="button"
           data-testid="tui-composer-clear"
           title={`Clear Claude Code's input line (${formatShortcut("Control+U")} - clears the line, never interrupts a running turn)`}
           onClick={() => {
-            void ptyClearInputLine(sessionId, "composer-clear", tuiComposer).catch((err) =>
+            void ptyClearInputLine(sessionId, "composer-clear", cut ? tuiComposer.padEnd(4096) : tuiComposer).catch((err) =>
               console.warn("composer clear failed", err),
             );
             onDismiss();

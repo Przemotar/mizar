@@ -703,10 +703,13 @@ export function sweepRowAttrs(
   mutedRows[i] = text > 0 && muted / text >= DIM_ROW_RATIO;
 }
 
+/** `cut` (B891): more text stands under a blank row, so `typed` is only its first paragraph. */
+export interface ComposerRead { typed: string | null; suggestion: string | null; cut?: boolean }
+
 export function composerContent(
   lines: string[],
   dimRows?: boolean[],
-): { typed: string | null; suggestion: string | null } {
+): ComposerRead {
   const block = findComposerBlock(lines);
   if (!block) return { typed: null, suggestion: null };
   const text = block.text;
@@ -720,7 +723,7 @@ export function composerContent(
   );
   // s825 F2: the placeholder list is the fallback for callers with no attributes (a replay, a fixture).
   if (dim || isInputPlaceholder(text)) return { typed: "", suggestion: text };
-  return { typed: text, suggestion: null };
+  return { typed: text, suggestion: null, ...(block.cut ? { cut: true } : {}) };
 }
 
 /**
@@ -733,9 +736,9 @@ export function composerContent(
  * composer's ghost suggestion, which Tab takes.
  */
 export function attributeComposer(
-  read: { typed: string | null; suggestion: string | null },
+  read: ComposerRead,
   witnessed: boolean | null,
-): { typed: string | null; suggestion: string | null } {
+): ComposerRead {
   if (!read.typed || !read.typed.trim()) return read;
   if (witnessed === true) return read;
   return { typed: "", suggestion: read.suggestion ?? read.typed };

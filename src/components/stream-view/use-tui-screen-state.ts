@@ -132,8 +132,9 @@ export function useTuiScreenState({ tab }: { tab: Tab }) {
   // RESTORED by claude code (the interrupted-auto-compact "/compact " case). Debounced 1.2s: our
   // own submit path parks text there for ~350ms before the CR, and that flash is not news.
   const [tuiComposer, setTuiComposer] = useState<string | null>(null);
+  const [tuiComposerCut, setTuiComposerCut] = useState(false); // B891: only its first paragraph is read
   const composerTimerRef = useRef<number | null>(null);
-  const handleComposer = useCallback((text: string | null) => {
+  const handleComposer = useCallback((text: string | null, cut = false) => {
     if (composerTimerRef.current) {
       window.clearTimeout(composerTimerRef.current);
       composerTimerRef.current = null;
@@ -142,7 +143,10 @@ export function useTuiScreenState({ tab }: { tab: Tab }) {
       setTuiComposer(null);
       return;
     }
-    composerTimerRef.current = window.setTimeout(() => setTuiComposer(text), 1200);
+    composerTimerRef.current = window.setTimeout(() => {
+      setTuiComposer(text);
+      setTuiComposerCut(cut);
+    }, 1200);
   }, []);
   useEffect(() => () => {
     if (composerTimerRef.current) window.clearTimeout(composerTimerRef.current);
@@ -167,6 +171,7 @@ export function useTuiScreenState({ tab }: { tab: Tab }) {
     setAuqNotice,
     auqSlot,
     tuiComposer,
+    tuiComposerCut,
     setTuiComposer,
     handleComposer,
   };

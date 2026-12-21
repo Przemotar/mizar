@@ -174,7 +174,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
     auqNotice,
     setAuqNotice,
     auqSlot,
-    tuiComposer,
+    tuiComposer, tuiComposerCut,
     setTuiComposer,
     handleComposer,
   } = useTuiScreenState({ tab });
@@ -705,7 +705,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
       {/* s813: unsent text in claude's OWN terminal composer; the next send would APPEND to it. */}
       {tuiComposer && !ptyMenu && (
         <TuiComposerBanner
-          tuiComposer={tuiComposer}
+          tuiComposer={tuiComposer} cut={tuiComposerCut}
           sessionId={sessionId}
           unsentInInput={unsentInInput}
           onDismiss={() => setTuiComposer(null)}

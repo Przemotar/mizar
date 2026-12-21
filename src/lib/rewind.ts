@@ -23,6 +23,7 @@
 import type { RenderedMessage } from "@/lib/claude-session";
 import { offers } from "@/lib/cc-key-hints";
 import { composerContent } from "@/lib/pty-activity";
+import { restoredAfterInterrupt } from "@/lib/interrupt-restore";
 import { messageText } from "@/lib/mid-turn-queue";
 import { optionRow } from "@/lib/pty-auq";
 import type { ScreenRead } from "@/lib/pty-screen-registry";
@@ -283,8 +284,8 @@ export async function driveRewind(io: RewindIo, target: RewindTarget, choice: Re
   if (choice === "code") return { ok: true, back: null };
   // the message comes back into its input line
   const back = await until(io, (s) => {
-    const typed = composerContent(s.lines, s.dimRows).typed;
-    return typed && typed.trim() ? typed : null;
+    const { typed, cut } = composerContent(s.lines, s.dimRows);
+    return typed && typed.trim() ? (restoredAfterInterrupt(typed, target.words, cut) ?? typed) : null;
   }, 3000);
   return { ok: true, back };
 }
