@@ -2538,6 +2538,10 @@ html[data-motion="off"] .lc-spin-enter { animation-delay: 0s; }
   pointer-events: none;
   animation: lc-fade var(--motion-fast) var(--ease-out) backwards;
 }
+/* B895: the card fills a short pane and the conversation is out of view by then: entering from nothing
+   (`lc-card-in`) left the pane blank for ~100 ms. It comes in half seen. */
+@keyframes lc-ask-in { from { opacity: 0.55; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+div[data-testid="pty-auq-card"] { animation-name: lc-ask-in; }
 /* B893: his answer is on its way - the others step back until Claude Code's screen moves on. */
 .lc-auq-option[data-answered] { background: var(--bg-hover); }
 [data-answering] .lc-auq-option:not([data-answered]) { opacity: 0.45; cursor: default; transition: opacity var(--motion-fast) var(--ease-out); }

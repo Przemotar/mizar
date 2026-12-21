@@ -155,8 +155,10 @@ export const SOUND_FOR_EVENT: Record<AttentionEvent, SoundEvent> = {
   quota: "quotaWarning",
 };
 
-/** Synthetic small-room impulse: stereo decaying noise, softened by a one-pole lowpass. */
-function makeImpulse(ctx: BaseAudioContext, seconds: number): AudioBuffer {
+/** Synthetic small-room impulse: stereo decaying noise, softened by a one-pole lowpass. A generator that
+ *  stops every IMPULSE_SLICE samples. */
+const IMPULSE_SLICE = 2400;
+function* impulseSlices(ctx: BaseAudioContext, seconds: number): Generator<undefined, AudioBuffer> {
   const len = Math.floor(ctx.sampleRate * seconds);
   const ir = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
@@ -169,14 +171,23 @@ function makeImpulse(ctx: BaseAudioContext, seconds: number): AudioBuffer {
       lp += 0.35 * (n - lp);
       const tt = i / ctx.sampleRate;
       d[i] = lp * Math.exp(-tt / 0.14) * Math.min(1, tt / 0.004);
+      if (i % IMPULSE_SLICE === IMPULSE_SLICE - 1) yield;
     }
   }
   return ir;
 }
 
+/** B896: the first sound of a run made the room in one go and stopped the app for ~130 ms, right as a
+ *  question came up. The room comes a slice at a time after the first note (it is a 10 % send). */
+function fillRoom(verb: ConvolverNode, slices: Generator<undefined, AudioBuffer>): void {
+  const step = slices.next();
+  if (step.done) verb.buffer = step.value;
+  else setTimeout(() => fillRoom(verb, slices), 8);
+}
+
 /** Master chain as measured on the listening page: volume 0.7 -> gentle compressor -> limiter ->
  *  out, plus a 10 % send into a short synthetic room. Returns the input the voices play into. */
-export function buildChain(ctx: BaseAudioContext): AudioNode {
+function buildChain(ctx: BaseAudioContext): AudioNode {
   const volume = ctx.createGain();
   volume.gain.value = 0.7;
   const comp = ctx.createDynamicsCompressor();
@@ -195,7 +206,7 @@ export function buildChain(ctx: BaseAudioContext): AudioNode {
   comp.connect(lim);
   lim.connect(ctx.destination);
   const verb = ctx.createConvolver();
-  verb.buffer = makeImpulse(ctx, 0.6);
+  fillRoom(verb, impulseSlices(ctx, 0.6));
   verb.connect(volume);
   const input = ctx.createGain();
   input.gain.value = 1;

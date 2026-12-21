@@ -16,6 +16,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **Every choice in view.** With four panes, the card that asks about an edit was taller than its pane and hid "No". It shows fewer unchanged lines there.
 
+- **A question arrives without a blank pane.** In a small pane the conversation was gone before the question's card could be seen. The first sound of a run no longer holds up the app at that moment either.
+
 - **No pause at the first code block.** The first highlighted code after a start froze the app for a moment while some 300 languages loaded at once.
 
 - **New rows no longer twitch.** While an agent worked, each new row was drawn once below the bottom edge and jumped into place a moment later. It appears in place now.
