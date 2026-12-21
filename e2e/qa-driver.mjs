@@ -35,8 +35,14 @@ import { AUDIT_IDENTIFIER, AUDIT_PRODUCT } from "./audit-instance.mjs";
 
 // ---------------------------------------------------------------- arguments and choices (pure)
 
-/** qa-run's command line. `env.TEMP` first keeps the Windows default exactly as it was. */
+/** Every flag qa-run reads (`--count-sends` and `--real-settings` in qa-run.mjs itself). */
+const QA_FLAGS = ["port", "cdp", "out", "catalog", "only", "budget-usd", "keep", "dry", "show", "app", "fresh-root", "driver", "count-sends", "real-settings"];
+
+/** qa-run's command line. An unknown flag is refused: `--help` once ran the whole catalogue on real
+ *  sessions. `env.TEMP` first keeps the Windows default exactly as it was. */
 export function parseQaArgs(argv, { env = process.env, platform = process.platform, now = Date.now() } = {}) {
+  const unknown = argv.find((a) => a.startsWith("--") && !QA_FLAGS.includes(a.slice(2)));
+  if (unknown) throw new Error(`no flag ${unknown}; it reads ${QA_FLAGS.map((f) => `--${f}`).join(" ")}`);
   const value = (name, fallback) => {
     const i = argv.indexOf(`--${name}`);
     return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;

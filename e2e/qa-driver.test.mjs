@@ -39,6 +39,10 @@ describe("parseQaArgs", () => {
   it("falls back to TMPDIR on macOS, where TEMP is not set", () => {
     expect(parseQaArgs([], { env: { TMPDIR: "/opt/tmp" }, platform: "darwin", now: 1 }).out).toBe("/opt/tmp/qa-run-1");
   });
+  it("refuses a flag it does not know, instead of driving the whole catalogue", () => {
+    expect(() => parseQaArgs(["--help"], { env: {}, platform: "win32" })).toThrow(/no flag --help/);
+    expect(parseQaArgs(["--count-sends", "--real-settings"], { env: {}, platform: "win32" }).only).toBe(null);
+  });
   it("reads every flag", () => {
     const a = parseQaArgs(["--port", "1447", "--only", "C01, C02", "--dry", "--keep", "--app", "/opt/A.app", "--budget-usd", "1"], { env: {}, platform: "darwin" });
     expect(a).toMatchObject({ port: 1447, only: ["C01", "C02"], dry: true, keep: true, app: "/opt/A.app", budgetUsd: 1, driver: "ui" });

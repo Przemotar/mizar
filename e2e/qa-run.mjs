@@ -79,7 +79,7 @@ import {
   backgroundWindowEnv,
   backgroundWindowHide,
   mainLauncherPids,
-  stopByPid, scratchRoot } from "./audit-instance.mjs";
+  stopByPid, scratchRoot, sweepScratch } from "./audit-instance.mjs";
 import { ccProjectSlug } from "./cc-project-slug.mjs";
 import { countCase, sendRight, userRowsIn } from "./send-count.mjs";
 import { tinyPngBase64 } from "./image-send.mjs";
@@ -145,6 +145,7 @@ for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => process.exit(130)
 
 const cases = CATALOG.filter((c) => !ONLY || ONLY.includes(c.id));
 mkdirSync(OUT, { recursive: true });
+sweepScratch(); // what an interrupted run left
 mkdirSync(SCRATCH, { recursive: true });
 const log = (s) => {
   console.log(s);

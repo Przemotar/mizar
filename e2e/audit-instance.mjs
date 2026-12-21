@@ -18,6 +18,7 @@
 //      binary name, its own port.
 
 import { spawnSync } from "node:child_process";
+import { readdirSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { appConfigDir } from "./control-token.mjs";
@@ -89,6 +90,41 @@ export function auditStateDir(home = homedir()) {
  */
 export function scratchRoot(home = homedir()) {
   return join(auditStateDir(home), "scratch");
+}
+
+const running = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM"; // someone else's process: alive
+  }
+};
+
+/**
+ * Removes the project folders of runs that ended without cleaning up: a session still held the folder
+ * then (EPERM, 2026-12-12), and nobody came back for it. Only folders a run named after its own pid
+ * (`qa-run-<pid>`, `accept-project-<pid>`), that pid gone, and three days old - `--keep` leaves one on
+ * purpose, to look at. One still held is left for the next run. Answers the names it removed.
+ */
+export function sweepScratch(root = scratchRoot(), { now = Date.now(), alive = running, days = 3 } = {}) {
+  let names = [];
+  try {
+    names = readdirSync(root);
+  } catch {
+    return []; // no run yet
+  }
+  return names.filter((name) => {
+    const pid = Number(/^(?:qa-run|accept-project)-(\d+)$/.exec(name)?.[1]);
+    const dir = join(root, name);
+    try {
+      if (!pid || alive(pid) || now - statSync(dir).mtimeMs < days * 86_400_000) return false;
+      rmSync(dir, { recursive: true, force: true });
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
 /** B340: the tmux socket the audit twin hosts its sessions on: `claude-launcher-audit`. */
