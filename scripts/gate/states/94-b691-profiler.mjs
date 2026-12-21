@@ -23,7 +23,11 @@ const FIXTURE = (scenario) => {
   ];
   const at = (now, s) => new Date(now - s * 1000).toISOString();
   const line = (now, s, k, f) => ({ t: at(now, s - 2), k, at: at(now, s), ...f });
-  const ring = (now) => {
+  // the recorder's lines happened once: a later poll reads them with the times they had (a poll that
+  // dated them anew read them as new ones, ×6 for ×3 when two polls came before the read on a busy PC)
+  let first = null;
+  const ring = (polled) => {
+    const now = (first ??= polled);
     const base = [line(now, 50, "main-slow", { ms: 260 }), line(now, 40, "proc", { spawns: 2, every_s: 30 }), line(now, 10, "proc", { spawns: 1, every_s: 30 })];
     if (scenario === "flags")
       return [

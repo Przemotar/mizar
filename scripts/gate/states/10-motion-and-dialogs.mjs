@@ -78,7 +78,7 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
       g.card = await animOf(p, ".lc-auq");
       await settle(p, 600);
       console.log(`    b103: ${JSON.stringify(g)}`);
-      const want = { historyFades: 0, reply: "lc-msg-in", landedFades: 0, copied: "lc-swap-in", reveal: "lc-reveal", menu: "lc-pop-in", panelIn: "lc-slide-in", panelOut: "lc-slide-out", panelGone: true, subagent: "lc-sig-sweep", card: "lc-card-in" };
+      const want = { historyFades: 0, reply: "lc-msg-in", landedFades: 0, copied: "lc-swap-in", reveal: "lc-reveal", menu: "lc-pop-in", panelIn: "lc-slide-in", panelOut: "lc-slide-out", panelGone: true, subagent: "lc-sig-sweep", card: "lc-ask-in" };
       const off = Object.entries(want).filter(([k, v]) => g[k] !== v);
       if (off.length) throw new Error(`b103: ${off.map(([k, v]) => `${k}=${g[k]} (want ${v})`).join(", ")}`);
     },
