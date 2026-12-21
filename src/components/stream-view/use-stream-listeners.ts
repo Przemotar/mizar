@@ -85,7 +85,7 @@ export function useStreamListeners({
     // B373: the records are applied once per animation frame, in arrival order (one commit for what
     // a frame brought); which ones are applied at once, and why: stream-record-batch.ts. Every other
     // event of this pane flushes the queue first, so it never overtakes a record that came before it.
-    const batch = createStreamRecordBatch((evt) => handleEventRef.current(evt));
+    const batch = createStreamRecordBatch((evt) => handleEventRef.current(evt), () => isActiveRef.current);
     const unregisterBatch = registerStreamRecordBatch(batch.flush, sessionId);
     // no frame comes while the window is hidden: what waits is applied as it hides
     const onVisibility = () => {
@@ -94,6 +94,10 @@ export function useStreamListeners({
     document.addEventListener("visibilitychange", onVisibility);
     // B443: minimized, the records gathered on a slow timer; hiding or showing applies what waits
     const offAppHidden = subscribeAppHidden(() => batch.flush());
+    // B693: he goes into this pane - what waited for the slower beat is drawn with the switch
+    const offActive = useTabsStore.subscribe((s, prev) => {
+      if (s.activeTabId === tab.tabId && prev.activeTabId !== tab.tabId) batch.flush();
+    });
     // B417: the session has a transcript - a record came through the tail, or (B417 review) a resume
     // read one from disk. A resume_uuid alone proves nothing: "No conversation found" dies at start.
     let sawRecord = false;
@@ -355,6 +359,7 @@ export function useStreamListeners({
       void unfollowShared(sessionId).catch(() => {}); // B610: a followed session stops with its pane
       document.removeEventListener("visibilitychange", onVisibility);
       offAppHidden();
+      offActive();
       unregisterBatch();
       // B373: a closed pane (its tab is gone from the store, which already cleared its activity and
       // signals) drops what is queued, as a record after the close was dropped before; a session

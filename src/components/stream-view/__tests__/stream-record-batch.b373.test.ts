@@ -129,7 +129,7 @@ describe("B373: stream records per frame", () => {
   it("B443: minimized (frames still run, nobody sees them) the bulk records gather on the slow timer; a turn's end lands at once", () => {
     const s = fakeScheduler();
     let coalescing = true;
-    s.isCoalescing = () => coalescing;
+    s.beatMs = () => (coalescing ? HIDDEN_COALESCE_MS : 0);
     const applied: string[] = [];
     const b = createStreamRecordBatch((e) => applied.push(idOf(e)), s);
     b.push(assistant("a1"));
@@ -153,7 +153,7 @@ describe("B373: stream records per frame", () => {
       const order: string[] = [];
       const mk = (pane: string) => {
         const s = fakeScheduler();
-        s.isCoalescing = () => true;
+        s.beatMs = () => HIDDEN_COALESCE_MS;
         s.coalesce = coalesceOnSharedTick;
         return createStreamRecordBatch((e) => order.push(`${pane}:${idOf(e)}`), s);
       };

@@ -10,6 +10,10 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **Clearer first minutes and main screens.** Two outside readers went through them. The list of sessions uses the free room and is no longer cut in half; a session whose first message is on its way says "sending", not "0s · warm"; how long a background session works is never cut off; a project just added scrolls fully into view; Claude Code's security notes are headed "Before you start"; the sign-in window, the start page, the settings and a waiting question use plainer words. A picture parked without words offers no Copy.
 
+- **Smoother with several sessions working at once.** Panes you are not in draw what arrived together, about twice a second, instead of one frame per message each. The end of a turn and a question still show at once, and so does everything waiting when you click into the pane.
+
+- **Unsent text of several paragraphs stays whole.** The "Unsent text" row moved only the first paragraph to your message box and cleared the rest. It says now that there is more, and Claude Code can set the whole text aside. Rewinding to such a message, or stopping it before a reply, brings all of it back.
+
 - **A shorter README.** The long lists have their own pages: docs/features.md and docs/comparison.md.
 
 - **A downloaded folder cannot start a program through Git.** Mizar asks Git about a project's folder by itself. A folder from a zip or a shared drive carries its own Git settings, and through a submodule, a hook, a signature check or a missing object they could start a program of its own, before you had trusted the folder. None of these runs on Mizar's own reads now, and such a read never goes online. A new worktree, which you ask for, still runs the project's checkout hook. A submodule shows as changed when its commit moved, no longer for edits inside it.

@@ -21,6 +21,10 @@
 // instead of the next frame: one commit a second for all panes rather than one a frame (a timer per
 // pane would be a commit per pane), and the restore applies what waits at once (use-stream-listeners.ts).
 // The records that end a turn or ask him something still apply at once.
+// B693: a pane he is not in uses the same shared tick at a shorter beat (UNFOCUSED_BEAT_MS): several
+// working panes, each with records at its own moment, are drawn together, not one frame each. Going
+// into the pane applies what waits at once, and so does the end of the reply on Claude Code's screen
+// (use-live-reply.ts), so its text never goes before its record is drawn.
 
 import type { StreamJsonEvent } from "@/lib/stream-json";
 import { isWindowMinimized } from "@/lib/app-hidden";
@@ -48,6 +52,8 @@ export function appliesImmediately(evt: StreamJsonEvent): boolean {
 export const FRAME_FALLBACK_MS = 100;
 /** B443: how long the high-volume records gather while the window is minimized (frames still run). */
 export const HIDDEN_COALESCE_MS = 1000;
+/** B693: how long they gather in a visible pane that is not the active one. */
+export const UNFOCUSED_BEAT_MS = 400;
 
 export interface FrameScheduler {
   requestFrame: (cb: () => void) => number;
@@ -56,16 +62,17 @@ export interface FrameScheduler {
   clearTimer: (id: number) => void;
   /** No frames come while this is true: records are applied at once. */
   isHidden: () => boolean;
-  /** B443: nobody sees the frames (a minimized window): gather for the slow tick instead. */
-  isCoalescing?: () => boolean;
+  /** How long bulk records gather for the shared tick (B443 a minimized window, B693 a pane he is
+   *  not in); 0 or absent = the next frame. */
+  beatMs?: () => number;
   /** B443: apply this flush on the slow tick every pane shares (absent: a slow timer of its own). */
-  coalesce?: (flush: () => number) => void;
+  coalesce?: (flush: () => number, ms: number) => void;
 }
 
 const coalesced = new Set<() => number>();
 let sharedTick: ReturnType<typeof setTimeout> | null = null;
 /** B443: every pane's gathered records on one tick, in one task, so React renders them together. */
-export function coalesceOnSharedTick(flush: () => number): void {
+export function coalesceOnSharedTick(flush: () => number, ms: number): void {
   coalesced.add(flush);
   if (sharedTick !== null) return;
   sharedTick = setTimeout(() => {
@@ -73,7 +80,7 @@ export function coalesceOnSharedTick(flush: () => number): void {
     const due = [...coalesced];
     coalesced.clear();
     for (const f of due) f();
-  }, HIDDEN_COALESCE_MS);
+  }, ms);
 }
 /** A batch that applied its queue on its own (a turn's end, the restore) leaves the tick; the last
  *  one out stops it. */
@@ -83,13 +90,13 @@ function leaveSharedTick(flush: () => number): void {
   sharedTick = null;
 }
 
-const browserScheduler = (): FrameScheduler => ({
+const browserScheduler = (isActive: () => boolean): FrameScheduler => ({
   requestFrame: (cb) => requestAnimationFrame(cb),
   cancelFrame: (id) => cancelAnimationFrame(id),
   setTimer: (cb, ms) => window.setTimeout(cb, ms),
   clearTimer: (id) => window.clearTimeout(id),
   isHidden: () => typeof document !== "undefined" && document.visibilityState === "hidden",
-  isCoalescing: isWindowMinimized,
+  beatMs: () => (isWindowMinimized() ? HIDDEN_COALESCE_MS : isActive() ? 0 : UNFOCUSED_BEAT_MS),
   coalesce: coalesceOnSharedTick,
 });
 
@@ -106,8 +113,10 @@ export interface StreamRecordBatch {
 
 export function createStreamRecordBatch(
   apply: (evt: StreamJsonEvent) => void,
-  scheduler: FrameScheduler = browserScheduler(),
+  /** Whether the pane is the active one, or (tests) a whole scheduler. */
+  pace: FrameScheduler | (() => boolean) = () => true,
 ): StreamRecordBatch {
+  const scheduler = typeof pace === "function" ? browserScheduler(pace) : pace;
   let queue: StreamJsonEvent[] = [];
   let frame = 0;
   let timer = 0;
@@ -149,9 +158,10 @@ export function createStreamRecordBatch(
       flush();
       return;
     }
-    if (scheduler.isCoalescing?.()) {
-      if (scheduler.coalesce) scheduler.coalesce(flush);
-      else if (!timer) timer = scheduler.setTimer(flush, HIDDEN_COALESCE_MS);
+    const beat = scheduler.beatMs?.() ?? 0;
+    if (beat > 0) {
+      if (scheduler.coalesce) scheduler.coalesce(flush, beat);
+      else if (!timer) timer = scheduler.setTimer(flush, beat);
       return;
     }
     if (!frame) frame = scheduler.requestFrame(flush);

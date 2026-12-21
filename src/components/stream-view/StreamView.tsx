@@ -141,7 +141,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
   const [stuckTurn, setStuckTurn] = useState(false);
   // T611: the live PTY activity (CC's spinner status) between batched transcript flushes.
   const [ptyActivity, setPtyActivity] = useState<PtyStatus | null>(null);
-  const { liveReply, setLiveReply, onScreenReply, showLiveReply } = useLiveReply({ messages, turnState });
+  const { liveReply, setLiveReply, onScreenReply, showLiveReply } = useLiveReply({ messages, turnState, sessionId: tab.session?.session_id });
   /** B125: Claude Code's one-key session rating while it is on screen. */
   const [survey, setSurvey] = useState<SessionSurvey | null>(null);
   // B135: background jobs still running - a finished turn with any of them is not his turn.

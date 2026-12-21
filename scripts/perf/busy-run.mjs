@@ -87,7 +87,7 @@ const SUBAGENTS = `window.__mockSubagentsBySession = { "mock-sess-1": Array.from
 const metrics = async (cdp) => {
   const { metrics: m } = await cdp.send("Performance.getMetrics");
   const g = (k) => m.find((x) => x.name === k)?.value ?? 0;
-  return { script: g("ScriptDuration"), layout: g("LayoutDuration"), style: g("RecalcStyleDuration"), task: g("TaskDuration"), heap: g("JSHeapUsedSize"), nodes: g("Nodes"), listeners: g("JSEventListeners"), t: g("Timestamp") };
+  return { script: g("ScriptDuration"), layout: g("LayoutDuration"), style: g("RecalcStyleDuration"), task: g("TaskDuration"), layouts: g("LayoutCount"), styles: g("RecalcStyleCount"), heap: g("JSHeapUsedSize"), nodes: g("Nodes"), listeners: g("JSEventListeners"), t: g("Timestamp") };
 };
 const perSec = (a, b, k) => Math.round(((b[k] - a[k]) / (b.t - a.t)) * 1000 * 10) / 10;
 const window_ = async (p, cdp, ms) => {
@@ -98,6 +98,7 @@ const window_ = async (p, cdp, ms) => {
   const longs = await p.evaluate(() => window.__longs);
   return {
     taskMsPerSec: perSec(a, b, "task"), scriptMsPerSec: perSec(a, b, "script"), styleMsPerSec: perSec(a, b, "style"), layoutMsPerSec: perSec(a, b, "layout"),
+    layoutsPerSec: Math.round((b.layouts - a.layouts) / (b.t - a.t)), stylesPerSec: Math.round((b.styles - a.styles) / (b.t - a.t)),
     longTasksPerMin: Math.round((longs.length / (b.t - a.t)) * 60 * 10) / 10, longMax: longs.length ? Math.max(...longs) : 0,
   };
 };
@@ -141,14 +142,16 @@ const animsNow = (p) =>
     return by;
   });
 
-/** A tool row in every pane every `every` ms, from a page interval (no round trip per row). */
+/** A tool row in every pane every `every` ms, from a page interval (no round trip per row). BUSY_STAGGER=1:
+ *  each pane at its own moment, as real sessions run (B693), not all in one frame. */
 const startRows = (p, every) =>
-  p.evaluate(([ids, ms, model]) => {
-    let n = 0;
+  p.evaluate(([ids, ms, model, stagger]) => {
+    let tick = 0;
     window.__busyRows = 0;
     window.__busyTimer = window.setInterval(() => {
-      n += 1;
+      const turn = tick++, n = stagger ? Math.floor(turn / ids) + 1 : turn + 1;
       for (let i = 1; i <= ids; i++) {
+        if (stagger && turn % ids !== i - 1) continue;
         const s2 = "mock-sess-" + i;
         const id = `tu_live_${i}_${n}`;
         const out = (ev) => window.__mockEmit("claude-stream:" + s2, { type: "stdout", line: JSON.stringify(ev) });
@@ -156,8 +159,8 @@ const startRows = (p, every) =>
         out({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: `case ${n}: ok\n`.repeat(3) }] } });
         window.__busyRows += 1;
       }
-    }, ms);
-  }, [IDS.length, every, M]);
+    }, stagger ? ms / ids : ms);
+  }, [IDS.length, every, M, process.env.BUSY_STAGGER === "1"]);
 const stopRows = (p) => p.evaluate(() => window.clearInterval(window.__busyTimer));
 
 await step(`busy-run-${PHASE}-dark`, {
