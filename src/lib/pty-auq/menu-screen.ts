@@ -718,6 +718,7 @@ function parseMenuAt(screenLines: string[], opts: { mutedRows?: boolean[] }, bar
     };
   }
   if (bareRoute) return null;
+  const hasChatRow = options.some((o) => isChatExitOption(o.label));
   return {
     header,
     options,
@@ -728,7 +729,9 @@ function parseMenuAt(screenLines: string[], opts: { mutedRows?: boolean[] }, bar
     multiSelect,
     // with no chat row under it (2.1.339+) the button is the one way out of a multi-select: the driver
     // goes to it from the last option
-    ...(multiSelect && buttonRow && !options.some((o) => isChatExitOption(o.label)) ? { buttonRow: true } : {}),
+    ...(multiSelect && buttonRow && !hasChatRow ? { buttonRow: true } : {}),
+    // B883: the key row in lower case (2.1.341+) with no chat row above it: there is none
+    ...(!hasChatRow && /\besc to cancel\b/.test(lines[anchor] ?? "") ? { noChatRow: true } : {}),
     ...(review.answers.length ? { review: review.answers } : {}),
   };
 }

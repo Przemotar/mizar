@@ -558,6 +558,7 @@ pub fn run() {
             report::write_report,
             sessions::spawn_session,
             sessions::write_session,
+            sessions::write::stop_held_sends,
             pty::pty_send_keys,
             pty::pty_resize,
             screen_model::screen_model_mode,

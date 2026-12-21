@@ -4,7 +4,7 @@
 // a mid-turn one and Esc reached an idle Claude Code. Until Claude Code shows its first sign, the
 // turn a send opened is `sendUnconfirmed` and the store's marks do not derive "busy".
 import { describe, it, expect } from "vitest";
-import { initialSessionState, reduce, SEND_STOP_MS, turnMarks, type Effect, type SessionState, type Signal } from "@/lib/session-machine";
+import { initialSessionState, reduce, SEND_STOP_KEPT_MS, SEND_STOP_MS, turnMarks, type Effect, type SessionState, type Signal } from "@/lib/session-machine";
 import { busyOrSending, derivePaneState, type PaneActivity } from "@/stores/paneActivityStore";
 import { attentionState } from "@/lib/attention-state";
 import type { PtyStatus } from "@/lib/pty-activity";
@@ -119,13 +119,22 @@ describe("B853 review - a stop while the send is unconfirmed", () => {
     const held = run([...send(1000), { kind: "sendStop", now: 1500 }]);
     expect(reduce(held, { kind: "tick", now: 1500 + SEND_STOP_MS - 1 }).state.inProgress).toBe(true);
     const step = reduce(held, { kind: "tick", now: 1500 + SEND_STOP_MS });
-    expect(step.state).toMatchObject({ inProgress: false, sendUnconfirmed: false, sendStopAt: 0 });
+    expect(step.state).toMatchObject({ inProgress: false, sendUnconfirmed: false, sendStopAt: 1500 }); // B877: kept for a late turn
     expect(step.effects).toEqual<Effect[]>([{ kind: "turnEnded", how: "sendStopped" }, { kind: "announceEnd", quiet: true }]);
     const now = 1500 + SEND_STOP_MS + 100;
     expect(pane(step.state, now)).toBe("ready");
     const a = attentionState({ status: "ready", activity: turnMarks(step.state) as PaneActivity, menuOpen: false, seenAt: 0, now });
     expect(a.kind).toBe("quiet");
     expect(a.label).toBe("idle");
+  });
+
+  it("B877: the stop outlives the quiet end - a late turn takes it, a new send, a failed one and time drop it", () => {
+    const ended = run([...send(1000), { kind: "sendStop", now: 1500 }, { kind: "tick", now: 1500 + SEND_STOP_MS }]);
+    expect(run([{ kind: "screenStatus", status: crunching(1), now: 11_500 }], ended)).toMatchObject({ inProgress: true, sendUnconfirmed: false, sendStopAt: 0 });
+    expect(run([{ kind: "heartbeat", now: 9_000 }, { kind: "tick", now: 10_000 }], ended).sendStopAt).toBe(1500);
+    expect(run(send(9_000), ended)).toMatchObject({ inProgress: true, sendUnconfirmed: true, sendStopAt: 0 });
+    expect(run([{ kind: "sendFailed", now: 9_000 }], ended).sendStopAt).toBe(0);
+    expect(run([{ kind: "tick", now: 1500 + SEND_STOP_KEPT_MS }], ended)).toMatchObject({ inProgress: false, sendStopAt: 0 });
   });
 
   it("a stop with no send in flight is not held", () => {

@@ -12,6 +12,7 @@ import { useQueueStore } from "@/stores/queueStore";
 import { COMMAND_HELD_LABEL, slashWaitsForTurnEnd } from "@/lib/send-mode";
 import { turnSignal } from "./pane-machine";
 import { sendOrReattach } from "@/lib/lost-terminal";
+import { stoppedToBox } from "@/lib/stop-draft";
 import { useLiveArrivals } from "@/lib/use-live-arrivals";
 
 interface Props {
@@ -130,6 +131,7 @@ export function MidTurnTray({ tabId, sessionId, ccItems, ccQueueOnScreen, onCcSe
                     // E3: a lost terminal re-attaches and sends it from the new pane; else it is held again
                     sendOrReattach(tabId, sessionId, q, (e) => {
                       console.error("tray send-now failed", e);
+                      if (stoppedToBox(tabId, sessionId, q, e)) return; // B877
                       useQueueStore.getState().unshift(tabId, q);
                     });
                     turnSignal(tabId, { kind: "userInput", now: Date.now(), midTurn: true });

@@ -78,7 +78,8 @@
 //                                   bubble's delivery evidence); only clears sendUnconfirmed
 // sendStop                       -> B853: a stop (Esc) while the send is unconfirmed is held
 //                                   (sendStopAt); a tick SEND_STOP_MS later with no sign ends the
-//                                   turn quietly (see the B853 block)
+//                                   turn quietly (see the B853 block); B877: the stop is kept for the
+//                                   turn that message may still open
 //
 // Inputs decided outside, from what only the pane sees: `armsTurn` (the full-screen view state),
 // `compacting` on a done row (the store's /compact flag), the rewind, stranding and agents-gone
@@ -704,11 +705,17 @@ export function reduce(prev: SessionState, signal: Signal): Step {
 // A stop while it is set (sendStop) is held, not sent: the pane sends the interrupt once a sign
 // clears the flag with the turn running. Every new send drops a held stop (it was for the message
 // before). With no sign SEND_STOP_MS after the stop, the next tick ends the turn quietly - nothing
-// of Claude Code's runs, so there is nothing to interrupt and no turn to announce.
+// of Claude Code's runs, so there is nothing to interrupt and no turn to announce. B877: the message
+// may be written and only slow to show (a busy computer: 6-9 s), so the stop is kept a while past the
+// quiet end: a turn Claude Code opens meanwhile takes it. One not written yet (the backend holds it up
+// to 30 s for Claude Code's first prompt) is stopped there: `stop_held_sends`, then sendFailed.
 // ---------------------------------------------------------------------------
 
 /** B853: how long a held stop waits for Claude Code's first sign before the turn ends locally. */
 export const SEND_STOP_MS = 3_000;
+/** B877: how long a stop waits for the turn of a message Claude Code is slow to show. Short: a turn
+ *  something else opens in that time would take the stop too. */
+export const SEND_STOP_KEPT_MS = 12_000;
 
 function sendUnconfirmedStep(prev: SessionState, s: SessionState, signal: Signal, effects: Effect[]): SessionState {
   if (signal.kind === "sendStop") {
@@ -716,7 +723,11 @@ function sendUnconfirmedStep(prev: SessionState, s: SessionState, signal: Signal
   }
   if (signal.kind === "tick" && s.inProgress && s.sendUnconfirmed && s.sendStopAt > 0 && signal.now - s.sendStopAt >= SEND_STOP_MS) {
     effects.push({ kind: "turnEnded", how: "sendStopped" }, { kind: "announceEnd", quiet: true });
-    return { ...quietEnded(ended(s)), parserArmed: false, interruptPending: false, sendUnconfirmed: false, sendStopAt: 0 };
+    return { ...quietEnded(ended(s)), parserArmed: false, interruptPending: false, sendUnconfirmed: false };
+  }
+  if (!prev.inProgress && !s.inProgress && s.sendStopAt > 0) {
+    const over = signal.kind === "sendFailed" || signal.kind === "sessionEnd" || (signal.kind === "tick" && signal.now - s.sendStopAt >= SEND_STOP_KEPT_MS);
+    return over ? { ...s, sendStopAt: 0 } : s;
   }
   const unconfirmed = sendUnconfirmedAfter(prev, s, signal, effects);
   const stopAt = unconfirmed && signal.kind !== "localSend" ? s.sendStopAt : 0;

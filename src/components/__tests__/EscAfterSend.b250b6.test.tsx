@@ -43,7 +43,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { StreamView } from "../stream-view/StreamView";
 import { paneTurnState, turnSignal } from "../stream-view/pane-machine";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
-import { SEND_STOP_MS } from "@/lib/session-machine";
+import { SEND_STOP_KEPT_MS, SEND_STOP_MS } from "@/lib/session-machine";
 import type { Tab } from "@/stores/tabsStore";
 
 class NoopResizeObserver {
@@ -174,7 +174,22 @@ describe("B250 B6 Esc right after a send interrupts", () => {
     });
     expect(paneTurnState(T.tabId)).toMatchObject({ inProgress: false, sendUnconfirmed: false });
     expect(usePaneActivityStore.getState().byTab[T.tabId]?.sendUnconfirmed).toBe(false);
-    crunching(); // a spinner afterwards opens its own turn; the dropped stop does not fire
+    expect(interrupts()).toBe(0); // nothing runs: nothing to interrupt
+    // B877: the message was only waiting for Claude Code's first prompt - its turn gets the stop, once
+    crunching();
+    expect(interrupts()).toBe(1);
+  });
+
+  it("B877: a stop whose message never ran expires; a later turn is not interrupted", async () => {
+    await mountPane();
+    localSend("c1", "never drawn");
+    vi.mocked(invoke).mockClear();
+    esc();
+    act(() => {
+      turnSignal(T.tabId, { kind: "tick", now: Date.now() + SEND_STOP_MS });
+      turnSignal(T.tabId, { kind: "tick", now: Date.now() + SEND_STOP_KEPT_MS });
+    });
+    crunching();
     expect(interrupts()).toBe(0);
   });
 });

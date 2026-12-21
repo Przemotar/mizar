@@ -6,13 +6,17 @@ back to: install that release's installer from the repository's Releases page. R
 
 ## [Unreleased] - fold into the next release's notes at `pnpm release:cut` (this section is not a release)
 
+- **A message on its way is left alone.** While Claude Code had not yet taken a message, a held one could go out on top of it, a stop could be forgotten when the session was still starting, and Remote control or a message to a subagent could type into it. They wait for it now, and one Claude Code never takes no longer holds back closing and updates for good. Esc on a message that has not gone out yet stops it for good and puts the words back in the box.
+
+- **Confirm answers only the question you see.** On a slow computer, Confirm on a several-choice question could also pick the first answer of the next one. And the card no longer offers "Chat about this" where Claude Code has no such choice.
+
 - **Claude Code's questions and permissions are read again on its newest versions.** Claude Code 2.1.337 to 2.1.352 reworded the rows under its dialogs and redrew its questions. A permission prompt had lost its tool and command in Mizar, and several-choice questions, the answers' review, Rewind and the feedback and sign-in screens could stay unread. All of them are cards again, and the next change of wording is handled in one place.
 
 - **Artifacts shows every page, and the project's earlier ones.** Pages Claude publishes with its newer artifact tools were missing from a pane's Artifacts panel. They are listed now, and below them the artifacts of the project's earlier sessions, so a new session can open them too.
 
 - **No leftover Mizar processes from the status line.** With "Usage from every session" on, Windows could keep a few status line steps a day that were created and never ran. Mizar ends its own ones.
 
-- **Unsent text comes back with its session.** Closing a pane dropped what you had typed and not sent. It is kept now, and stands in the box when you open that session again.
+- **Unsent text comes back with its session.** Closing a pane dropped what you had typed and not sent. It is kept now, and stands in the box when you open that session again. That holds when its first try to open is refused, too.
 
 - **What you click stays where it is.** A row of work opened at the end of a conversation no longer jumps up from under the pointer: its steps open below it. A pane minimized at the end of its conversation comes back at the end.
 
@@ -22,7 +26,7 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **A message held for after the turn stays held.** Reopening its pane (Take back, a restart with other settings) no longer sends it into the turn that is running.
 
-- **A folder you open cannot start a program through its git settings.** Mizar turns off the filter programs a folder's own git configuration names; some ways of writing one slipped past it.
+- **A folder you open cannot start a program through its git settings.** Mizar turns off the filter programs a folder's own git configuration names. It asks Git itself for them now, so no way of writing one slips past it.
 
 - **Restore down gives back a normal window.** After an update or a first start with the window maximised at once, it could keep the size of the whole screen for good.
 

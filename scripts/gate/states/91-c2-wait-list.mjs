@@ -71,3 +71,25 @@ for (const [name, width, hover] of [["wide", 1512, true], ["narrow", 660, false]
       if (g.height > 170) throw new Error(`c2: five rows take ${g.height} px`);
     },
   });
+
+// B885: a parked picture without words had no text to click, and in a narrow pane only that click brings
+// its actions - it could be neither sent nor removed with the mouse.
+await step("91-c2-wait-list-narrow-picture-dark", {
+  theme: "dark",
+  width: 1512,
+  height: 854,
+  drive: async (p) => {
+    await p.evaluate((s) => window.localStorage.setItem(`lc-waiting-room:${s}`, JSON.stringify([{ id: "pic", text: "", parkedAt: 1, attachments: [{ path: "/mock/alpha/shot.png", name: "shot.png" }] }])), sid);
+    await spawnAndStream(convo.slice(0, 4), sid)(p);
+    await spawnAgent(p, "beta");
+    await p.setViewportSize({ width: 660, height: 854 });
+    await settle(p, 500);
+    const row = p.locator(".lc-wait-row[data-kind='parked']");
+    const width = await p.evaluate(() => Math.round(document.querySelector(".lc-wait").getBoundingClientRect().width));
+    if (width > 380) throw new Error(`b885: the list is ${width} px wide, not a narrow pane`);
+    await row.locator("[data-testid='tray-item-text']").click();
+    await settle(p, 250);
+    const acts = await row.locator(".lc-wait-acts button").evaluateAll((bs) => bs.filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.textContent));
+    if (!["Send now", "Edit", "Remove"].every((a) => acts.includes(a))) throw new Error(`b885: the opened row's actions: ${acts}`);
+  },
+});

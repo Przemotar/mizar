@@ -484,6 +484,16 @@ mod b696_tests {
         (dir, marker)
     }
 
+    /// An empty repository (Git itself lists the drivers, B874: a bare `.git` folder is none to it).
+    fn init(dir: &std::path::Path) {
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        let run = crate::silent_command("git")
+            .args(["init", "-q"])
+            .current_dir(dir)
+            .status();
+        assert!(run.unwrap().success());
+    }
+
     fn touch(p: &std::path::Path) {
         std::thread::sleep(std::time::Duration::from_millis(1100));
         let body = std::fs::read(p).unwrap();
@@ -536,7 +546,7 @@ mod b696_tests {
     #[test]
     fn b821_git_lfs_own_local_driver_is_left_on() {
         let dir = std::env::temp_dir().join(format!("lc-b821-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(dir.join(".git")).unwrap();
+        init(&dir);
         let cfg = dir.join(".git").join("config");
         std::fs::write(
             &cfg,
@@ -573,7 +583,7 @@ mod b696_tests {
     #[test]
     fn filter_names_come_from_the_repo_config_and_its_includes() {
         let dir = std::env::temp_dir().join(format!("lc-b696n-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(dir.join(".git")).unwrap();
+        init(&dir);
         std::fs::write(
             dir.join(".git").join("config"),
             "[core]\n\tbare = false\n[filter \"lfsx\"]\n\tclean = x\n[include]\n\tpath = more.cfg\n",

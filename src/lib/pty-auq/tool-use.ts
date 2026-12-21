@@ -219,5 +219,7 @@ export function mergeAuqMenus(menus: AuqMenu[], buffer: AuqMenu): AuqMenu | null
     // assistant record for the turn at all.
     ...(buffer.pendingText ? { pendingText: buffer.pendingText } : {}),
     multiSelect: picked.multiSelect,
+    ...(buffer.buttonRow ? { buttonRow: true } : {}),
+    ...(buffer.noChatRow ? { noChatRow: true } : {}), // B883
   };
 }

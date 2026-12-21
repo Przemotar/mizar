@@ -47,7 +47,7 @@ import { useTabsStore } from "@/stores/tabsStore";
 import type { Tab } from "@/stores/tabsStore";
 import type { AgentExtended } from "@/lib/agent-extras";
 import type { ClaudeCliOptions } from "@/lib/claude-cli-help";
-import { usePaneActivityStore, derivePaneState, asksDecision } from "@/stores/paneActivityStore";
+import { usePaneActivityStore, derivePaneState, writeState, asksDecision } from "@/stores/paneActivityStore";
 import { owedResultsAt } from "@/lib/session-machine";
 import { detachTabToWindow, listenEvent, removeProject, updateProject } from "@/lib/tauri";
 import { useHeldDrain } from "./use-held-drain";
@@ -104,7 +104,6 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
     });
   };
   const closeTab = useTabsStore((s) => s.closeTab);
-  const openTab = useTabsStore((s) => s.openTab);
   const sidePanelsCount = tab.sidePanels?.length ?? 0;
   const sidePanelOpen = sidePanelsCount > 0;
   // T350: the recovery toast, shown when the session errors or ends until dismissed or acted on.
@@ -217,7 +216,7 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
   // drained now would sit above them (A's answer read as the reply to B). `now` ticks, so an owed
   // result that never comes expires here too.
   const resultsOwed = owedResultsAt(activity, now).length;
-  useHeldDrain({ tab, paneState, menuOpen, resultsOwed, setOrphanedQueue }); // T302b + B621: use-held-drain.ts
+  useHeldDrain({ tab, paneState: writeState(tab.status, activity, now), menuOpen, resultsOwed, setOrphanedQueue }); // T302b + B621: use-held-drain.ts
 
   const onManualRestart = () => void reopenTab(tab, { ...tab.overrides }, { title: false });
 
@@ -232,7 +231,7 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
     tab.status === "error" && (tab.errorMessage ?? "").startsWith("OCCUPIED:");
   const onSpawnAnyway = () => {
     const overrides = { ...tab.overrides, allow_occupied: true };
-    void closeTab(tab.tabId).then(() => openTab(tab.agentId, tab.label, overrides));
+    void reopenTab(tab, overrides); // B878: with what he typed here
   };
 
   // B25: the project's folder is gone (`MISSING_DIR:`): offer to take the project off the list, or
@@ -253,9 +252,7 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
     try {
       await updateProject(tab.agentId, { working_dir: picked });
       await useAgentsStore.getState().refresh();
-      const overrides = { ...tab.overrides };
-      await closeTab(tab.tabId);
-      await openTab(tab.agentId, tab.label, overrides);
+      await reopenTab(tab, { ...tab.overrides });
     } catch (e) {
       window.alert(e instanceof Error ? e.message : String(e));
     }

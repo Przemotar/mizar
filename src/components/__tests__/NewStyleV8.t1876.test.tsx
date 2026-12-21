@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { PaneHeader } from "@/components/pane/PaneHeader";
-import { usePaneExpandStore } from "@/stores/paneExpandStore";
+import { __clearHandMemoryForTests, usePaneExpandStore } from "@/stores/paneExpandStore";
 import type { Tab } from "@/stores/tabsStore";
 
 vi.mock("@/lib/tauri", async (orig) => ({
@@ -52,6 +52,7 @@ function imageRead(): ToolBlock {
 }
 
 beforeEach(() => {
+  __clearHandMemoryForTests(); // a row remembers its toggle by its call id (B879)
   cleanup();
   __resetConversationStyleStoreForTests();
   useObservabilityStore.setState({ eventsBySession: { [S]: [] } });

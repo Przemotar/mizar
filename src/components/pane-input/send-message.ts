@@ -3,7 +3,7 @@
 // render with that render's values.
 
 import { coldSendGate, coldSendInputsFor } from "@/lib/cold-send";
-import { draftToBox } from "@/lib/stop-draft";
+import { draftToBox, stoppedBeforeSent } from "@/lib/stop-draft";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { writeSession } from "@/lib/tauri";
 import { noteSentPrompt } from "@/lib/star-nudge";
@@ -141,7 +141,12 @@ export function makeSend({
     // T328: local slash commands (stream-json claude does not run TUI commands).
     if (!relayTo && trimmed.startsWith("/")) {
       const firstWord = trimmed.split(/\s+/)[0]!.slice(1); // without the "/" prefix
-      const handled = await handleLocalSlashCommand(firstWord, trimmed, tab, allCommands);
+      const handled = await handleLocalSlashCommand(firstWord, trimmed, tab, allCommands).catch((err: unknown) => {
+        if (!stoppedBeforeSent(err)) throw err;
+        turnSignal(tab.tabId, { kind: "sendFailed", now: Date.now() });
+        return null; // B877: he stopped it before it was written - the command stays in the box
+      });
+      if (handled === null) return false;
       if (handled) {
         clearComposer();
         return true;
@@ -208,7 +213,8 @@ export function makeSend({
     // B71: text starting with `/` never takes the drive (since 2.1.286 `/compact`, `/clear` and
     // `/rewind` open dialogs there); it goes through the relay, labelled, never a command.
     // B491 (coordinator's decision): the wait for background agents does not block it.
-    if (relayTo && trimmed && !trimmed.startsWith("/") && (paneState !== "busy" || waitingForAgents(activity))) {
+    // B880: a message to the main session still being sent does - the drive's keys would mix with it.
+    if (relayTo && trimmed && !trimmed.startsWith("/") && !activity?.sendUnconfirmed && (paneState !== "busy" || waitingForAgents(activity))) {
       const direct = attachmentPaths.length > 0 ? `${trimmed}
 
 ${attachmentPaths.join(" ")}` : trimmed;

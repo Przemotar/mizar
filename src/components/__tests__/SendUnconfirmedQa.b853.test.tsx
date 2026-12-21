@@ -167,14 +167,21 @@ describe("B853 QA re-run C34 - an Esc right after a send keeps the bubble of a m
     await mount();
     localSend("Write the numbers 1 to 200, one per line.", "c34b");
     esc();
+    // B877: what the backend has not written yet is stopped there, before it is sent
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith("stop_held_sends", { sessionId: SESSION_ID });
     act(() => {
       turnSignal(TAB.tabId, { kind: "tick", now: Date.now() + SEND_STOP_MS });
     });
     expect(paneTurnState(TAB.tabId).inProgress).toBe(false);
     expect(transcriptText()).toContain("Write the numbers 1 to 200");
-    // Claude Code answering after all: still one bubble, above its reply
+    // Claude Code answering after all: still one bubble, above its reply - and B877: his stop reaches it, once
+    vi.mocked(invoke).mockClear();
     push(user("Write the numbers 1 to 200, one per line."));
     push(assistant("n2", "Here they are."));
+    await act(async () => {
+      turnSignal(TAB.tabId, { kind: "screenStatus", now: Date.now(), status: { verb: "Crunching", detail: "1s · esc to interrupt", activity: null, activityDetail: null, tip: null } });
+    });
+    expect(interrupts()).toBe(1);
     const t = transcriptText();
     expect(t.match(/Write the numbers 1 to 200/g)).toHaveLength(1);
     expect(t.indexOf("Write the numbers 1 to 200")).toBeLessThan(t.indexOf("Here they are."));

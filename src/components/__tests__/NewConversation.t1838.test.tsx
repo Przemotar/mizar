@@ -23,6 +23,7 @@ import { PaneSessionContext } from "@/components/claude/pane-session-context";
 import { useObservabilityStore } from "@/stores/observabilityStore";
 import { useTabsStore } from "@/stores/tabsStore";
 import { __resetConversationStyleStoreForTests } from "@/stores/conversationStyleStore";
+import { __clearHandMemoryForTests } from "@/stores/paneExpandStore";
 import type { GroupItem } from "@/lib/action-grouping";
 import type { RenderedMessage } from "@/lib/claude-session";
 import type { ObservabilityEvent } from "@/lib/tauri";
@@ -89,6 +90,7 @@ const read = (id: string, isError = false): GroupItem => ({
 const inPane = (node: React.ReactNode) => <PaneSessionContext.Provider value={S}>{node}</PaneSessionContext.Provider>;
 
 beforeEach(() => {
+  __clearHandMemoryForTests(); // a row remembers its toggle by its call id (B879)
   cleanup();
   __resetConversationStyleStoreForTests();
   useObservabilityStore.setState({ eventsBySession: { [S]: EVENTS } });

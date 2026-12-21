@@ -11,7 +11,7 @@
 import { closeSession } from "@/lib/ipc/sessions";
 import { reopenTab } from "@/lib/reopen-tab";
 import { subscribeClock } from "@/lib/shared-clock";
-import { derivePaneState, waitingForAgents, type PaneActivity } from "@/stores/paneActivityStore";
+import { busyOrSending, waitingForAgents, type PaneActivity } from "@/stores/paneActivityStore";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { useQueueStore } from "@/stores/queueStore";
 import { isSessionTab, useTabsStore, type Tab } from "@/stores/tabsStore";
@@ -41,7 +41,7 @@ export function shouldSleep(tab: Tab, f: SleepFacts, after = IDLE_DETACH_MS): bo
   if (f.menuOpen || f.queued > 0) return false;
   const a = f.activity;
   if (waitingForAgents(a) || (a?.backgroundRunning ?? 0) > 0) return false;
-  if (derivePaneState(tab.status, a, f.now) === "busy") return false;
+  if (busyOrSending(tab.status, a, f.now)) return false;
   const last = Math.max(a?.lastActivityTs ?? 0, a?.lastEndTurnTs ?? 0, a?.lastUserInputTs ?? 0);
   return f.now - last >= after;
 }

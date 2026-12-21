@@ -49,7 +49,7 @@ mod guard;
 use guard::*;
 mod pty_io;
 use pty_io::*;
-mod write;
+pub(crate) mod write;
 use write::*;
 
 /// The interactive session's transcript JSONL path (`<home>/.claude/projects/<sanitized>/<uuid>.jsonl`).
@@ -825,16 +825,19 @@ pub async fn write_session(
             // 20-110+ s unconfirmed otherwise) - never refuse, at most `CC_READY_WAIT_MS`. The flag is
             // sticky; the composer shows the wait via `cc-starting:<id>`.
             let cc_ready = handle.lock().cc_ready.clone();
+            // B877: from here until its first byte he can still stop it
+            let held = (!protocol).then(|| write::HeldSend::enter(&session_id));
             // B783: user sends in order, one at a time (held to the end of this write)
             let _turn = if protocol {
                 None
             } else {
                 Some(write::send_turn(&session_id).await)
             };
-            if !protocol {
+            if let Some(send) = held {
                 write::lost_before_write(&app, &handle, &session_id)?;
                 let backlog = handle.lock().out_backlog.clone();
-                hold_until_cc_ready(&app, &session_id, &cc_ready, &backlog).await;
+                hold_until_cc_ready(&app, &session_id, &send, &cc_ready, &backlog).await;
+                send.commit()?;
             }
             let (bracketed, markers_reach_child, spawned_at, query_ledger) = {
                 let h = handle.lock();

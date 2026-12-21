@@ -125,6 +125,9 @@ export function waitingForAgents(activity: PaneActivity | undefined): boolean {
  */
 export const RESUME_QUIET_MS = 8000;
 
+/** A turn with no sign of life this long is no turn any more (a hung one must not hold the pane). */
+const TURN_QUIET_CAP_MS = 10 * 60 * 1000;
+
 interface PaneActivityState {
   byTab: Record<string, PaneActivity>;
   /** s813: a TUI menu (AUQ / resume dialog) is on this pane's screen — any launcher-sent CR would
@@ -276,7 +279,7 @@ export function derivePaneState(
   if (activity.sendUnconfirmed) return "ready";
   const turnInProgress = activity.lastActivityTs > activity.lastEndTurnTs;
   const quietOk = (activity.backgroundRunning ?? 0) > 0 || Boolean(activity.quietExpected);
-  const quietCap = activity.resumeUnconfirmed && !quietOk ? RESUME_QUIET_MS : 10 * 60 * 1000;
+  const quietCap = activity.resumeUnconfirmed && !quietOk ? RESUME_QUIET_MS : TURN_QUIET_CAP_MS;
   // B317: no "recent chunk" grace on its own: activity newer than the last end IS a turn in
   // progress (above), and a turn that just ended (a turn end writes both stamps equal) read busy
   // for 500 ms more - the header said "working" past Claude Code's done line until the next tick.
@@ -309,5 +312,17 @@ export function busyOrSending(
   now: number,
 ): boolean {
   if (derivePaneState(tabStatus, activity, now) === "busy") return true;
-  return tabStatus === "ready" && Boolean(activity?.sendUnconfirmed);
+  // B882: a message Claude Code never took ends like a turn gone silent, or it held back a close and
+  // an update for good
+  return tabStatus === "ready" && Boolean(activity?.sendUnconfirmed) && now - activity!.lastUserInputTs < TURN_QUIET_CAP_MS;
+}
+
+/** The pane's state for whoever writes into the session or ends it: a message still being sent is
+ *  "busy" (B876 B881). `derivePaneState` is for what is shown. */
+export function writeState(
+  tabStatus: "spawning" | "ready" | "ended" | "error",
+  activity: PaneActivity | undefined,
+  now: number,
+): PaneStateKind {
+  return busyOrSending(tabStatus, activity, now) ? "busy" : derivePaneState(tabStatus, activity, now);
 }

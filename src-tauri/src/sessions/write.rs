@@ -13,9 +13,11 @@ use crate::pty::WriteDisposition;
 ///
 /// B847: the wait ends at once when Claude Code shows its first-run setup instead (nothing answers
 /// it by itself); the refusal after it (`trust_dialog_refusal_in`) keeps the message in the tray.
+/// B877: and at once when he stopped the message (`HeldSend`).
 pub(super) async fn hold_until_cc_ready(
     app: &tauri::AppHandle,
     session_id: &str,
+    send: &HeldSend,
     cc_ready: &std::sync::atomic::AtomicBool,
     backlog: &parking_lot::Mutex<Vec<u8>>,
 ) {
@@ -28,7 +30,7 @@ pub(super) async fn hold_until_cc_ready(
     let t0 = std::time::Instant::now();
     let limit = std::time::Duration::from_millis(crate::pty::CC_READY_WAIT_MS);
     let mut looked = std::time::Instant::now();
-    while !cc_ready.load(Relaxed) && t0.elapsed() < limit {
+    while !cc_ready.load(Relaxed) && !send.stopped() && t0.elapsed() < limit {
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         if looked.elapsed() >= std::time::Duration::from_millis(500) {
             looked = std::time::Instant::now();
@@ -38,6 +40,9 @@ pub(super) async fn hold_until_cc_ready(
         }
     }
     let _ = app.emit(&event, serde_json::json!({ "held": false }));
+    if send.stopped() {
+        return;
+    }
     if cc_ready.load(Relaxed) {
         log::info!(
             "write_session held (session={session_id}) {} ms until Claude Code drew its prompt",
@@ -62,6 +67,91 @@ pub(super) async fn hold_until_cc_ready(
 
 /// B783: the pause after Claude Code's first prompt before a held send is written.
 pub(super) const AFTER_PROMPT_SETTLE_MS: u64 = 400;
+
+/// B877: what the composer gets back for a message he stopped before a byte of it was written.
+pub(super) const STOPPED_BEFORE_SENT: &str = "stopped before it was sent";
+
+/// B877 (code review 21.12): a message still waiting here for Claude Code's first prompt, or for the send
+/// before it, ran up to 30 s after he had pressed Esc on it. Each waiting send is counted per session with
+/// the number of stops it has seen; `stop_held_sends` adds one, and `commit` - the last step before the
+/// first byte - refuses a send that was stopped, under the same lock.
+pub(super) struct HeldSend {
+    session: String,
+    stops_seen: u64,
+}
+
+#[derive(Default)]
+struct Held {
+    waiting: usize,
+    stops: u64,
+}
+
+fn held_sends() -> &'static parking_lot::Mutex<std::collections::HashMap<String, Held>> {
+    static HELD: std::sync::OnceLock<parking_lot::Mutex<std::collections::HashMap<String, Held>>> =
+        std::sync::OnceLock::new();
+    HELD.get_or_init(Default::default)
+}
+
+impl HeldSend {
+    pub(super) fn enter(session: &str) -> Self {
+        let mut all = held_sends().lock();
+        let held = all.entry(session.to_string()).or_default();
+        held.waiting += 1;
+        Self {
+            session: session.to_string(),
+            stops_seen: held.stops,
+        }
+    }
+
+    pub(super) fn stopped(&self) -> bool {
+        held_sends()
+            .lock()
+            .get(&self.session)
+            .is_some_and(|h| h.stops != self.stops_seen)
+    }
+
+    /// The message is written now: a stop from here on is an interrupt (`stop_held_sends` no longer
+    /// counts it). Asked and taken off the count under one lock.
+    pub(super) fn commit(mut self) -> Result<(), String> {
+        let session = std::mem::take(&mut self.session); // the drop has nothing left to take off
+        match leave(&session, Some(self.stops_seen)) {
+            true => Err(STOPPED_BEFORE_SENT.to_string()),
+            false => Ok(()),
+        }
+    }
+}
+
+impl Drop for HeldSend {
+    fn drop(&mut self) {
+        leave(&self.session, None);
+    }
+}
+
+/// One send fewer waits; was it stopped (when asked with the stops it had seen)?
+fn leave(session: &str, seen: Option<u64>) -> bool {
+    let mut all = held_sends().lock();
+    let Some(h) = all.get_mut(session) else {
+        return false;
+    };
+    let stopped = seen.is_some_and(|s| s != h.stops);
+    h.waiting -= 1;
+    if h.waiting == 0 {
+        all.remove(session);
+    }
+    stopped
+}
+
+/// Stops every message of the session that has not been written yet; false = none was waiting.
+#[tauri::command(async)]
+pub fn stop_held_sends(session_id: String) -> bool {
+    match held_sends().lock().get_mut(&session_id) {
+        Some(h) => {
+            h.stops += 1;
+            true
+        }
+        None => false,
+    }
+}
 
 /// B783 (the Mac QA run 2.12, C35): a session's user sends go out one at a time, in the order they
 /// were made. Each send used to wait for Claude Code's prompt on its own; when the prompt came
@@ -851,6 +941,31 @@ mod submit_bytes_tests {
         let theme = include_bytes!("../../../src/lib/tui-fixtures/first-run-theme-2.1.332.bytes");
         assert!(trust_dialog_refusal_in(theme, false).is_some());
         assert!(trust_dialog_refusal_in(theme, true).is_none());
+    }
+}
+
+#[cfg(test)]
+mod held_send_tests {
+    use super::*;
+
+    // B877: a stop reaches every send of the session still waiting, and none after its first byte
+    #[test]
+    fn b877_a_stop_reaches_only_what_is_not_written_yet() {
+        let id = format!("s-{}", uuid::Uuid::new_v4());
+        assert!(!stop_held_sends(id.clone()), "nothing waits");
+        let (a, b) = (HeldSend::enter(&id), HeldSend::enter(&id));
+        let other = HeldSend::enter("another session");
+        assert!(!a.stopped());
+        assert!(stop_held_sends(id.clone()));
+        assert!(a.stopped() && b.stopped() && !other.stopped());
+        let later = HeldSend::enter(&id); // sent after the stop: it goes
+        assert_eq!(a.commit(), Err(STOPPED_BEFORE_SENT.to_string()));
+        assert_eq!(b.commit(), Err(STOPPED_BEFORE_SENT.to_string()));
+        assert_eq!(later.commit(), Ok(()));
+        assert!(!stop_held_sends(id.clone()), "a written one is no longer held");
+        drop(HeldSend::enter(&id)); // refused on the way (a lost terminal)
+        assert!(!stop_held_sends(id), "a refused one neither");
+        assert_eq!(other.commit(), Ok(()));
     }
 }
 

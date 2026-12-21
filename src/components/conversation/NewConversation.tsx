@@ -88,15 +88,14 @@ export const NewActionRow = memo(function NewActionRow({
   block,
   forceOpen = false,
   live = false,
-  memoryId,
 }: {
   block: ToolBlock;
   forceOpen?: boolean;
   live?: boolean;
-  /** B858a review: a one-step group's row keeps his toggle across a scroll away and back (the list
-   *  is virtualized), as a group's header does (B415 `rememberHand`), under the group's id. */
-  memoryId?: string;
 }) {
+  // B858a review / B879: a row keeps his toggle under its call's id across a mount - a scroll away and
+  // back (the list is virtualized), and a second step joining its group (a bare row becomes a listed one)
+  const memoryId = `row:${block.toolUseId}`;
   const sessionId = usePaneSessionId();
   // T1876 item 4: the pane header's "Expand all / Collapse all" opens the row bodies too (mock v8's
   // "expanded" state); a row toggled by hand afterwards keeps its own state.
@@ -395,7 +394,7 @@ export function NewActionGroup({ items, groupId, settled = false }: { items: Gro
   if (single && single.kind === "tool") {
     return (
       <div className="lc-nc-grp is-single" ref={ref} data-testid="nc-group" data-single="true">
-        <NewActionRow block={single.block} live={header.running} memoryId={groupId} />
+        <NewActionRow block={single.block} live={header.running} />
       </div>
     );
   }

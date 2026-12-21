@@ -19,6 +19,9 @@ export interface AuqOption {
 export interface AuqMenu {
   /** B851 (2.1.339+): a multi-select with its Next / Submit row under the last option (no chat row). */
   buttonRow?: boolean;
+  /** B883: the screen is of a Claude Code that draws no "Chat about this" (2.1.339+): the card must not
+   *  offer it. Read off the screen, as a typed answer takes the place of every other mark. */
+  noChatRow?: boolean;
   header: string;
   options: AuqOption[];
   /** multi-question tab titles (e.g. ["Session start","Outreach","Training"]) or null if single. */

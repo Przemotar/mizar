@@ -17,6 +17,7 @@ import type { SlashCommandItem } from "./SlashCommandPopover";
 import { PRODUCT } from "@/lib/product";
 import { formatShortcut } from "@/lib/platform-keys";
 import { LOCAL_CLEAR_NOTICE, markLocalClear } from "@/lib/conversation-cleared";
+import { writeDraft } from "@/lib/draft-store";
 
 
 /** B621: what Mizar answers by itself, in its own window, without writing to the session (they run at
@@ -89,6 +90,7 @@ export async function handleLocalSlashCommand(
         return true;
       }
       case "exit": {
+        writeDraft(tab.tabId, ""); // B884: the command is no unsent text for the session's next pane
         await useTabsStore.getState().closeTab(tab.tabId);
         return true;
       }

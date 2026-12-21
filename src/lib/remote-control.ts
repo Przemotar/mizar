@@ -8,7 +8,7 @@
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { writeSession } from "@/lib/tauri";
-import { derivePaneState, usePaneActivityStore, type PaneStateKind } from "@/stores/paneActivityStore";
+import { writeState, usePaneActivityStore, type PaneStateKind } from "@/stores/paneActivityStore";
 import { isDriving } from "@/lib/subagent-direct";
 
 /** The switch's position: the maintainer's choice, or (never moved) the config key's value. */
@@ -102,7 +102,7 @@ export function remoteControlGuardNow(tab: { tabId: string; status: RemoteContro
   return {
     status: tab.status,
     menuOpen: Boolean(a.menuOpenByTab[tab.tabId]),
-    paneState: derivePaneState(tab.status, a.byTab[tab.tabId], Date.now()),
+    paneState: writeState(tab.status, a.byTab[tab.tabId], Date.now()),
     driving: tab.session ? isDriving(tab.session.session_id) : false,
   };
 }

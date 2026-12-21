@@ -15,6 +15,7 @@
 import type { RenderedMessage } from "@/lib/claude-session";
 import { messageText } from "@/lib/mid-turn-queue";
 import { isTaskNotificationText } from "@/lib/task-notification";
+import { turnSignal } from "@/components/stream-view/pane-machine";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
 
 /** How long after his Stop what Claude Code hands back (popAll, a stranded send) still counts as his
@@ -51,6 +52,20 @@ export function unreadAtStop(messages: RenderedMessage[], since: number): Render
     out.unshift(m);
   }
   return out;
+}
+
+/** B877: the backend's word for a message he stopped before it was written (write.rs STOPPED_BEFORE_SENT). */
+export const stoppedBeforeSent = (err: unknown): boolean => String(err).includes("stopped before it was sent");
+
+/** B877: a waiting message (held, or Send now in the tray) he stopped before it was written goes into the
+ *  box with its bubble marked - back in the queue it would go out again. True = done here. */
+export function stoppedToBox(tabId: string, sessionId: string, item: { id: string; text: string; echoId?: string; attachmentPaths?: string[] }, err: unknown): boolean {
+  if (!stoppedBeforeSent(err)) return false;
+  const msgId = item.echoId ?? item.id;
+  turnSignal(tabId, { kind: "sendFailed", now: Date.now(), msgId });
+  draftToBox(tabId, { text: item.text, attachmentPaths: item.attachmentPaths ?? [] }, "refused-send");
+  window.dispatchEvent(new CustomEvent("lc-local-send-failed", { detail: { sessionId, error: String(err), msgId } }));
+  return true;
 }
 
 /** The words of a payload whose last line is its attached paths (the send appends them). */

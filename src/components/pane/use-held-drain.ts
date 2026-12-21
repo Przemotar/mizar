@@ -7,6 +7,7 @@ import { useQueueStore } from "@/stores/queueStore";
 import { sendThroughComposer } from "@/lib/composer-send";
 import { sendOrReattach } from "@/lib/lost-terminal";
 import { slashWaitsForTurnEnd } from "@/lib/send-mode";
+import { stoppedToBox } from "@/lib/stop-draft";
 import { turnSignal } from "@/components/stream-view/pane-machine";
 
 export function useHeldDrain({
@@ -78,6 +79,7 @@ export function useHeldDrain({
         // s813: on another failed write the words go BACK to the queue head and the failure reaches
         // the SCREEN (the bubble already looks sent).
         console.warn("[auto-send queue] writeSession failed", err);
+        if (stoppedToBox(tab.tabId, sessionId, head, err)) return; // B877
         useQueueStore.getState().unshift(tab.tabId, head);
         window.dispatchEvent(
           new CustomEvent("lc-system-msg", {

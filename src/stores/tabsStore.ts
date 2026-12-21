@@ -408,7 +408,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     forgetLogin(tabId); // B517
     // B2: queued attachments are per-tab too; a restart captured them (`captureComposer`) first.
     useAttachmentsStore.getState().clear(tabId);
-    clearDrafts(tabId, opts?.carried ? undefined : tab.session?.session_id); // s825 / B870 (3): the session keeps them
+    clearDrafts(tabId, opts?.carried ? undefined : (tab.session?.session_id ?? tab.overrides?.resume_uuid)); // s825 / B870 (3) / B878: the session keeps them, after a refused start too
     if (tab.session) {
       useObservabilityStore.getState().clearSession(tab.session.session_id);
       // B415 review: the pane's remembered group toggles and its Expand all

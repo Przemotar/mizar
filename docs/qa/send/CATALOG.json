@@ -116,7 +116,7 @@
         }
       },
       {
-        "wait_for": "a command - runs when this turn ends",
+        "wait_for": "after this turn",
         "timeout_s": 10,
         "must": true
       },
