@@ -19,7 +19,7 @@ import { turnSignal } from "./pane-machine";
 import { COMPACTING_LABEL } from "@/lib/compact-card";
 import type { TurnState } from "./event-context";
 
-export interface TurnFooterArgs {
+interface TurnFooterArgs {
   tab: Tab;
   sessionId: string | undefined;
   turnState: TurnState;

@@ -9,7 +9,9 @@ import { render, cleanup } from "@testing-library/react";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn().mockResolvedValue(null) }));
 
-import { renderTurnFooter, type TurnFooterArgs } from "../TurnFooter";
+import { renderTurnFooter } from "../TurnFooter";
+
+type TurnFooterArgs = Parameters<typeof renderTurnFooter>[0];
 import type { Tab } from "@/stores/tabsStore";
 
 afterEach(cleanup);
