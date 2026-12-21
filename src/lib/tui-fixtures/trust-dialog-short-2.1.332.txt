@@ -4,6 +4,7 @@
 # captured: 2026-11-25, run task 55 (E1): a live claude in a ConPTY of 120x18 (the short terminal O0004 named), in a fresh git repository under the audit scratch root, which asks for trust; Esc after the capture, so no trust was recorded; the folder neutralised to C:\mock\trust-probe
 # anchors: Accessing workspace: | Quick safety check: Is this a project you created or one you trust? | Yes, I trust this folder
 # expect: the trust screen in a short terminal, both labels whole, caret on "No, exit"; recognised as Claude Code's trust question and driven to "Yes, I trust this folder"
+# superseded-by: trust-dialog-2-1-353
 ---
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────

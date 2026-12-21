@@ -6,6 +6,10 @@ back to: install that release's installer from the repository's Releases page. R
 
 ## [Unreleased] - fold into the next release's notes at `pnpm release:cut` (this section is not a release)
 
+- **The first session on a new computer starts with cards, not a terminal.** Claude Code asks a newcomer for its text style and shows its security notes before the first session; both are cards to click now, instead of a raw screen Mizar "cannot read". The first window fits a small screen, and the row about a newer Claude Code comes only when it is about a month ahead of what Mizar was tested with.
+
+- **Adapted to Claude Code 2.1.353.** Its questions, permissions, folder trust and first-run setup are read as before.
+
 - **A quieter first start.** The window for a computer without Claude Code says what happens in two sentences, and the note about background sessions' usage comes only once such a session runs. Claude Code's answer to `/buddy` outside its fullscreen view shows in the pane.
 
 - **A message on its way is left alone.** While Claude Code had not yet taken a message, a held one could go out on top of it, a stop could be forgotten when the session was still starting, and Remote control or a message to a subagent could type into it. They wait for it now, and one Claude Code never takes no longer holds back closing and updates for good. Esc on a message that has not gone out yet stops it for good and puts the words back in the box.

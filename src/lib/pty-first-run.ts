@@ -11,6 +11,12 @@
 // method:" over three numbered rows (no "Login" title and no key row, so the /login card's reader
 // does not take it). The security notes ("Security notes:") and "Use Claude Code's terminal setup?"
 // come after a sign-in and are read from 2.1.332's strings.
+//
+// B887 (the stranger test of 2026-12-21, Claude Code 2.1.353 in a clean Windows): somebody who had just
+// installed both met "Mizar cannot read this menu" over Claude Code's raw screen in their very first
+// session. The two screens everybody meets there - the theme picker and the security notes - are
+// cards to click now (fixtures `first-run-*-2.1.353.txt`); the login method and the terminal-setup
+// question stay as drawn.
 
 // THE GUARDS (an independent review, 12.12): its words can appear in a conversation and in Claude
 // Code's /login screen, and a card that takes a permission prompt's place locks the user out of
@@ -21,6 +27,8 @@
 
 import type { AuqMenu } from "@/lib/pty-auq/types";
 import { findComposerBlock } from "@/lib/pty-activity";
+import { offers } from "@/lib/cc-key-hints";
+import { PRODUCT } from "@/lib/product";
 
 // The second review (12.12): a pane under ~58 columns wraps a marker row, so rows are matched with
 // their whitespace squashed and up to three rows joined (as the backend reads them); the security
@@ -64,12 +72,58 @@ function startsAt(rows: string[], i: number, what: string): boolean {
   return rows.slice(i, i + 3).join("").startsWith(what);
 }
 
-/** Claude Code's first-run setup on screen, as the rows-as-drawn card, or null. */
+const THEME = SCREENS[0]!;
+const NOTES = SCREENS[2]!;
+
+/** The theme picker's card: its unnumbered rows (`❯ ✔ Auto (match terminal)`, `> √` in an older console)
+ *  between the "/theme" row and the preview's rule. Null when they do not read as one list. */
+function themeCard(kept: string[]): AuqMenu | null {
+  const from = kept.findIndex((l) => /run \/theme\s*$/.test(l)) + 1;
+  const to = kept.findIndex((l, i) => i >= from && /^\s*[╌─]{8,}/.test(l));
+  const rows = from > 0 && to > from ? kept.slice(from, to) : [];
+  const options = rows.map((l, i) => ({
+    index: i + 1,
+    label: l.replace(/^\s*[>❯▶]?\s*[✔✓√]?\s*/, "").trim(),
+    selected: /^\s*[>❯▶]/.test(l),
+  }));
+  if (options.length < 2 || options.some((o) => !o.label) || options.filter((o) => o.selected).length !== 1) return null;
+  return {
+    header: "How should Claude Code's own terminal look?",
+    preamble: `Claude Code asks this once on a new computer. ${PRODUCT} keeps its own look; /theme changes this one later.`,
+    options,
+    tabTitles: null,
+    multiSelect: false,
+    source: "first-run",
+  };
+}
+
+/** The security notes' card: Claude Code's own words, and the one thing it takes, Enter. */
+function notesCard(kept: string[]): AuqMenu | null {
+  const end = kept.findIndex((l) => offers(l.trim(), { enter: "continue" }));
+  if (end < 2) return null;
+  const notes: string[] = [];
+  for (const l of kept.slice(1, end)) {
+    const t = l.trim();
+    if (/^(?:\d+\.\s|[•·*-]\s|Learn more:)/.test(t) || !notes.length) notes.push(t);
+    else notes[notes.length - 1] += ` ${t}`;
+  }
+  return {
+    header: "Claude Code's security notes",
+    preamble: notes.join("\n"),
+    options: [{ index: 1, label: "Continue", selected: true }],
+    tabTitles: null,
+    multiSelect: false,
+    source: "first-run",
+  };
+}
+
+/** Claude Code's first-run setup on screen, as a card to answer or as the rows as drawn; null when none. */
 export function parseFirstRunScreen(screen: string[]): AuqMenu | null {
   const lines = screen.map((l) => (l ?? "").replace(/\s+$/, ""));
   if (findComposerBlock(lines)) return null;
   const rows = lines.map(squash);
   let start = -1;
+  let found: Screen | null = null;
   for (let i = rows.length - 1; i >= 0 && start < 0; i--) {
     for (const s of SCREENS) {
       if (!startsAt(rows, i, s.marker)) continue;
@@ -81,11 +135,14 @@ export function parseFirstRunScreen(screen: string[]): AuqMenu | null {
       if (p < 0) continue;
       if (lines.slice(Math.max(0, i - 6), i).some((l) => LOGIN_TITLE_RE.test(l))) continue;
       start = Math.min(i, p);
+      found = s;
       break;
     }
   }
   if (start < 0) return null;
   const kept = lines.slice(start).filter((l) => l.trim());
+  const card = found === THEME ? themeCard(kept) : found === NOTES ? notesCard(kept) : null;
+  if (card) return card;
   const indent = Math.min(...kept.map((l) => l.length - l.trimStart().length));
   return {
     header: kept.map((l) => l.slice(indent)).join(String.fromCharCode(10)),

@@ -25,11 +25,16 @@ describe("ccVersionNotice (verdict)", () => {
     expect(ccVersionNotice({ ccVersion: "2.1.280", error: null }, "2.1.280", null)).toBeNull();
   });
 
-  it("names both versions when they differ", () => {
-    const n = ccVersionNotice({ ccVersion: "2.1.290", error: null }, "2.1.280", null);
-    expect(n?.key).toBe("2.1.290");
+  it("a few releases newer, as everybody's is most of the time: nothing; from about a month on, or another minor, the row", () => {
+    const at = (ccVersion: string) => ccVersionNotice({ ccVersion, error: null }, "2.1.280", null)?.key ?? null;
+    expect([at("2.1.281"), at("2.1.294"), at("2.1.295"), at("2.2.0"), at("3.0.0")]).toEqual([null, null, "2.1.295", "2.2.0", "3.0.0"]);
+  });
+
+  it("names both versions when they are far apart", () => {
+    const n = ccVersionNotice({ ccVersion: "2.1.300", error: null }, "2.1.280", null);
+    expect(n?.key).toBe("2.1.300");
     expect(n?.text).toBe(
-      "Tested with Claude Code 2.1.280; you have 2.1.290. A newer Claude Code may show some screens only in the terminal view.",
+      "Tested with Claude Code 2.1.280; you have 2.1.300. A newer Claude Code may show some screens only in the terminal view.",
     );
   });
 
@@ -46,8 +51,8 @@ describe("ccVersionNotice (verdict)", () => {
   });
 
   it("a dismissal holds for that version only", () => {
-    expect(ccVersionNotice({ ccVersion: "2.1.290", error: null }, "2.1.280", "2.1.290")).toBeNull();
-    expect(ccVersionNotice({ ccVersion: "2.1.291", error: null }, "2.1.280", "2.1.290")?.key).toBe("2.1.291");
+    expect(ccVersionNotice({ ccVersion: "2.1.300", error: null }, "2.1.280", "2.1.300")).toBeNull();
+    expect(ccVersionNotice({ ccVersion: "2.1.301", error: null }, "2.1.280", "2.1.300")?.key).toBe("2.1.301");
   });
 });
 

@@ -164,7 +164,7 @@ export function PtyAuqPrompt({
   const showPendingText = Boolean(menu.pendingText) && !unreadable && !streamHasText;
   // B585 (24a) (QA C43): the MCP start-up dialog reads title, then its explanation at full width;
   // E1: so does the scope question asked in a subagent's view (Claude Code's own title).
-  const titleFirst = (menu.source === "mcp-server-dialog" || menu.source === "scope-confirm") && Boolean(menu.header);
+  const titleFirst = (menu.source === "mcp-server-dialog" || menu.source === "scope-confirm" || menu.source === "first-run") && Boolean(menu.header);
   // R49: "Question 1 of 2 · Scope · pick any".
   const isQuestion = !perm && !unreadable;
   // B585 (2): the review step's own title, as Claude Code heads it.

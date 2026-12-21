@@ -19,7 +19,9 @@ const screen = (file) =>
 for (const [name, file, title] of [
   ["form", "mcp-elicitation-form-2.1.332.txt", "MCP server “probe” requests your input"],
   ["url", "mcp-elicitation-url-2.1.332.txt", "MCP server “probe” wants to open a URL"],
-  ["first-run-theme", "first-run-theme-2.1.332.txt", "Choose the text style that looks best with your terminal"],
+  // B887: a newcomer's first two questions are cards to click (Claude Code 2.1.353)
+  ["first-run-theme", "first-run-theme-2.1.353.txt", "How should Claude Code's own terminal look?"],
+  ["first-run-notes", "first-run-notes-2.1.353.txt", "Claude Code's security notes"],
 ]) {
   await step(name.startsWith("first-run") ? `847-${name}-dark` : `850-mcp-question-${name}-dark`, {
     drive: async (p) => {
@@ -33,7 +35,10 @@ for (const [name, file, title] of [
       await mustSee(p, "[data-testid='pty-auq-card']", "the question card");
       const card = await p.locator("[data-testid='pty-auq-card']").first().innerText();
       if (!card.includes(title)) throw new Error(`b850: the card does not show "${title}": ${card}`);
-      await mustSee(p, "[data-testid='pty-auq-show-terminal']", "Show terminal on the card");
+      if (name.startsWith("first-run")) {
+        if (/cannot read this menu/.test(card)) throw new Error("b887: the first-run card says it cannot be read");
+        if (!/Dark mode|Continue/.test(card)) throw new Error(`b887: nothing to click on the first-run card: ${card}`);
+      } else await mustSee(p, "[data-testid='pty-auq-show-terminal']", "Show terminal on the card");
       await mustSee(p, "[data-testid='question-lock-hint']", "the composer locked while Claude Code waits");
       await settle(p, 300);
     },

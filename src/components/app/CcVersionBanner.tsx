@@ -18,6 +18,16 @@ import { useClaudeMissing } from "@/stores/claudeInstallStore";
 const DISMISS_KEY = "lc.ccVersionBanner.dismissed";
 const FALLBACK = "Some screens may show only in the terminal view.";
 const NEWER = "A newer Claude Code may show some screens only in the terminal view.";
+/** Claude Code ships several releases a week, so everybody runs a newer one most of the time: a row under
+ *  the title bar on each of them said nothing to act on (the stranger test of 2026-12-21). It comes from
+ *  about a month's distance; a prompt Mizar cannot read is said in its pane at any distance. */
+const FAR = 15;
+
+/** Newer by another minor version, or by `FAR` releases and more. Pure. */
+function farNewer(installed: string, tested: string): boolean {
+  const [a, b] = [installed, tested].map((v) => v.split(".").map((n) => Number.parseInt(n, 10) || 0));
+  return a![0] !== b![0] || a![1] !== b![1] || (a![2] ?? 0) - (b![2] ?? 0) >= FAR;
+}
 
 /** What to say, keyed by the installed version (or `unknown`), or null when there is nothing to say. */
 export function ccVersionNotice(
@@ -31,6 +41,7 @@ export function ccVersionNotice(
   if (installed === tested) return null;
   const key = installed ?? "unknown";
   if (dismissed === key) return null;
+  if (installed && compareCcVersions(installed, tested) > 0 && !farNewer(installed, tested)) return null;
   const text = installed
     ? `Tested with Claude Code ${tested}; you have ${installed}. ${compareCcVersions(installed, tested) > 0 ? NEWER : FALLBACK}`
     : `Tested with Claude Code ${tested}; your version is unknown` +

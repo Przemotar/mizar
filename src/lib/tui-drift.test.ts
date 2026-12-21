@@ -204,8 +204,20 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
     expect(m.preamble).toMatch(/^Files here can run code without asking\. Learn more: https:\/\/code\.claude\.com\//);
     expect(m.options.map((o) => [o.label, o.selected])).toEqual([["No, exit", true], ["Yes, I trust this folder", false]]);
   },
+  "first-run-notes-2-1-353": (f) => {
+    const m = parseFirstRunScreen(f.lines)!;
+    expect(m).toMatchObject({ source: "first-run", options: [{ label: "Continue", selected: true }] });
+    expect(m.preamble!.split("\n")).toEqual([
+      "1. Claude can make mistakes. You're responsible for Claude's actions and should always review them, especially when running code.",
+      "2. Due to prompt injection risks, only use it with code you trust",
+      "Learn more: https://code.claude.com/docs/en/security",
+    ]);
+  },
   "first-run-theme-2-1-353": (f) => {
-    expect(parseFirstRunScreen(f.lines)?.header).toMatch(/Choose the text style/);
+    const m = parseFirstRunScreen(f.lines)!;
+    expect(m).toMatchObject({ source: "first-run", header: "How should Claude Code's own terminal look?" });
+    expect(m.options.map((o) => o.label).slice(0, 3)).toEqual(["Auto (match terminal)", "Dark mode", "Light mode"]);
+    expect(m.options.map((o) => o.selected)).toEqual([true, false, false, false, false, false, false]);
     expect(parseDialogTui(f.lines)).toBeNull();
   },
   "first-run-login-2-1-353": (f) => {
@@ -885,15 +897,10 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
   // B847: Claude Code's first-run setup is an open question in the pane (rows as drawn, Show
   // terminal); the login method is not the /login card's (no Login title, no key row).
   "first-run-theme-2-1-332": (f) => {
-    const m = parseFirstRunScreen(f.lines);
-    expect(m, "the 2.1.332 theme picker is no longer recognised").not.toBeNull();
-    expect(m!.source).toBe("unreadable");
-    expect(m!.header.split(String.fromCharCode(10)).slice(0, 3)).toEqual([
-      "Let's get started.",
-      "Choose the text style that looks best with your terminal",
-      "To change this later, run /theme",
-    ]);
-    expect(m!.header).toMatch(/Dark mode \(colorblind-friendly\)/);
+    const m = parseFirstRunScreen(f.lines)!;
+    expect(m).toMatchObject({ source: "first-run", multiSelect: false });
+    expect(m.options.filter((o) => o.selected)).toHaveLength(1);
+    expect(m.options.map((o) => o.label)).toContain("Dark mode");
     expect(parseLoginScreen(f.lines)).toBeNull();
     expect(parseDialogTui(f.lines)).toBeNull();
   },
@@ -1473,6 +1480,14 @@ describe("findInBinary — the instrument, planted both ways", () => {
     writeFileSync(f, "x".repeat(8 * 1024 * 1024 - half) + needle + "x".repeat(1024));
     expect(findInBinary(f, [needle]).get(needle)).toBe(true);
   });
+
+  it("finds a string the compiled program keeps as UTF-16, and a key hint in either case", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tui-drift-"));
+    const f = join(dir, "compiled.bin");
+    writeFileSync(f, Buffer.concat([Buffer.from("esc to cancel"), Buffer.from("\u201d requests your input", "utf16le")]));
+    const hits = findInBinary(f, ["requests your input", "Esc to cancel", "Enter to confirm"]);
+    expect([...hits.values()]).toEqual([true, true, false]);
+  });
 });
 
 const BIN_OPT_IN = process.env.CC_TUI_DRIFT_BIN === "1";
@@ -1494,14 +1509,27 @@ describe("anchors against the INSTALLED claude binary", () => {
 
       const drifted: string[] = [];
       const report: string[] = [];
+      // one read of each program for all the fixtures (a read per fixture took two minutes)
+      const inInstalled = findInBinary(installedBin!, [...new Set(FIXTURES.flatMap((f) => f.anchors))]);
+      const captures = new Map<string, Map<string, boolean> | null>();
+      const captureHas = (version: string) => {
+        if (!captures.has(version)) {
+          const bin = binaryForVersion(version);
+          const anchors = [...new Set(FIXTURES.filter((f) => f.ccVersion === version).flatMap((f) => f.anchors))];
+          captures.set(version, bin ? findInBinary(bin, anchors) : null);
+        }
+        return captures.get(version)!;
+      };
       for (const f of FIXTURES) {
+        if (f.supersededBy) {
+          report.push(`  ${f.surface.padEnd(22)} - superseded by ${f.supersededBy}`);
+          continue;
+        }
         if (f.anchors.length === 0) {
           report.push(`  ${f.surface.padEnd(22)} — no anchor claimed (${f.ccVersion ?? "unknown"})`);
           continue;
         }
-        const inInstalled = findInBinary(installedBin!, f.anchors);
-        const captureBin = f.ccVersion ? binaryForVersion(f.ccVersion) : null;
-        const inCapture = captureBin ? findInBinary(captureBin, f.anchors) : null;
+        const inCapture = f.ccVersion ? captureHas(f.ccVersion) : null;
         for (const a of f.anchors) {
           const verdict = classifyAnchor(
             inInstalled.get(a) === true,

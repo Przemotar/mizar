@@ -49,7 +49,7 @@ export interface AuqMenu {
   multiSelect: boolean;
   /** s813: which parser produced this menu — lets the UI treat special dialogs differently and
    *  lets instrumentation name what it captured. Absent = the standard AUQ parser. */
-  source?: "resume-dialog" | "trust-dialog" | "mcp-server-dialog" | "scope-confirm" | "unreadable" | "permission" | "login";
+  source?: "resume-dialog" | "trust-dialog" | "mcp-server-dialog" | "scope-confirm" | "first-run" | "unreadable" | "permission" | "login";
   /** B517: Claude Code's /login screen (source "login"): its step, the sign-in URL, a refused code's reason. */
   login?: LoginScreenData;
   /** T1853 - what a Claude Code PERMISSION prompt is asking to approve (source "permission"). */
@@ -84,6 +84,7 @@ export interface DialogWarning {
 /** The start-up dialogs Claude Code shows before a session runs (the session waits on them). */
 export const STARTUP_DIALOG_SOURCES: ReadonlySet<NonNullable<AuqMenu["source"]>> = new Set([
   "trust-dialog",
+  "first-run",
   "mcp-server-dialog",
   "resume-dialog",
 ]);

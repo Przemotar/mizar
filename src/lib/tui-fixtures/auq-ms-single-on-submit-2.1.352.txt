@@ -2,7 +2,7 @@
 # parser: parseAuqMenu (src/lib/pty-auq.ts)
 # cc-version: 2.1.352
 # captured: 2026-12-20, cc-update (.claude/skills/cc-update/drive.mjs): a live Haiku session at 120x40, classic renderer; the rows from the rule above the prompt
-# anchors: enter to confirm
+# anchors: (none: 2.1.353 draws the same row, checked live 2026-12-21, but builds "enter to confirm" from parts)
 # expect: the caret on the Submit row
 ---
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────

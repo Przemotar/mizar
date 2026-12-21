@@ -165,9 +165,39 @@ pub fn save<R: tauri::Runtime>(window: &tauri::Window<R>) {
     }
 }
 
-/// At launch, before the window shows: the saved frame, or maximised.
+/// The first start's frame on a screen smaller than the config's window: nine tenths of the work area
+/// (physical pixels, without the taskbar) in each direction that does not fit, centred. `None`: the
+/// config's frame fits. The stranger test of 2026-12-21: 1440 x 900 on a 1624 x 834 work area hung over
+/// the right and the bottom edge, its close button off the screen; a laptop at 125 % is that small. Pure.
+pub fn frame_that_fits(size: (u32, u32), work: Rect) -> Option<Rect> {
+    let (x, y, w, h) = work;
+    if w == 0 || h == 0 || (size.0 <= w && size.1 <= h) {
+        return None;
+    }
+    let fit = |want: u32, room: u32| if want > room { room / 10 * 9 } else { want };
+    let (fw, fh) = (fit(size.0, w), fit(size.1, h));
+    Some((x + (w - fw) as i32 / 2, y + (h - fh) as i32 / 2, fw, fh))
+}
+
+fn fit_first_frame(win: &tauri::WebviewWindow) {
+    let (Ok(size), Ok(Some(m))) = (win.outer_size(), win.primary_monitor()) else {
+        return;
+    };
+    let a = m.work_area();
+    let work = (a.position.x, a.position.y, a.size.width, a.size.height);
+    if let Some((x, y, w, h)) = frame_that_fits((size.width, size.height), work) {
+        log::info!(
+            "[window-state] the default window does not fit the screen's {work:?}: {w} x {h} at {x}, {y}"
+        );
+        let _ = win.set_size(tauri::PhysicalSize::new(w, h));
+        let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+}
+
+/// At launch, before the window shows: the saved frame, or maximised; with none, a frame that fits.
 pub fn apply_at_launch(app: &tauri::AppHandle, win: &tauri::WebviewWindow) {
     let Some(state) = path(app).and_then(|p| read_at(&p)) else {
+        fit_first_frame(win);
         return;
     };
     let monitors: Vec<Rect> = win
@@ -178,6 +208,7 @@ pub fn apply_at_launch(app: &tauri::AppHandle, win: &tauri::WebviewWindow) {
         .collect();
     if !on_a_monitor(&state, &monitors) {
         log::info!("[window-state] the saved frame is on no connected monitor; the default frame stays");
+        fit_first_frame(win);
         return;
     }
     // B827: an older file's maximised frame is no normal frame: the config's frame stays the one
@@ -249,6 +280,24 @@ mod tests {
         assert_eq!(parse(&serde_json::to_string(&s).unwrap()), Some(s));
         assert_eq!(parse("not json"), None);
         assert_eq!(parse(""), None);
+    }
+
+    // the stranger test of 2026-12-21: the first window hung over a small screen's edges
+    #[test]
+    fn b886_the_first_window_fits_a_small_screen() {
+        // a Full HD laptop at 125 %: 1800 x 1125 wanted, 1920 x 1020 there
+        assert_eq!(
+            frame_that_fits((1800, 1125), (0, 0, 1920, 1020)),
+            Some((60, 51, 1800, 918))
+        );
+        // both ways, and a work area that starts beside a taskbar on the left
+        let (x, y, w, h) = frame_that_fits((1440, 900), (60, 0, 1306, 768)).unwrap();
+        assert!(
+            x >= 60 && y >= 0 && x + w as i32 <= 60 + 1306 && y + h as i32 <= 768,
+            "{x} {y} {w} {h}"
+        );
+        assert_eq!(frame_that_fits((1440, 900), (0, 0, 2560, 1392)), None);
+        assert_eq!(frame_that_fits((1440, 900), (0, 0, 0, 0)), None);
     }
 
     #[test]

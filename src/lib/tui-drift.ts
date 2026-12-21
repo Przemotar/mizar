@@ -64,6 +64,8 @@ export interface TuiFixture {
   anchors: string[];
   /** one sentence: what recognising this screen means. */
   expect: string;
+  /** a newer screen took this one's place: older Claude Codes still draw it, the installed one need not. */
+  supersededBy: string | null;
   /** the screen, verbatim, trailing spaces included. */
   lines: string[];
 }
@@ -109,6 +111,7 @@ export function parseFixtureFile(text: string, filename = "<fixture>"): TuiFixtu
     captured: fields.get("captured")!,
     anchors,
     expect: fields.get("expect")!,
+    supersededBy: fields.get("superseded-by") ?? null,
     lines: body.split("\n"),
   };
 }
@@ -165,15 +168,24 @@ export interface NeedleScanner {
   result(): Map<string, boolean>;
 }
 
+/** How an anchor can stand in the binary. The compiled program (2.1.339+) keeps a string with any
+ *  non-ASCII character in it as UTF-16, so its ASCII part is found with a zero byte after each letter;
+ *  a key hint is read without its case (cc-key-hints), as Claude Code changed it (2.1.341). */
+function anchorForms(anchor: string): string[] {
+  const words = /^(?:Esc|Enter|Tab|Space) to /.test(anchor) ? [anchor, anchor.toLowerCase()] : [anchor];
+  return words.flatMap((w) => [w, [...w].map((c) => `${c}\0`).join("")]);
+}
+
 export function createNeedleScanner(needles: readonly string[]): NeedleScanner {
   const found = new Map<string, boolean>(needles.map((n) => [n, false]));
-  const overlap = needles.length === 0 ? 0 : Math.max(...needles.map((n) => n.length)) - 1;
+  const forms = new Map(needles.map((n) => [n, anchorForms(n)]));
+  const overlap = needles.length === 0 ? 0 : Math.max(...[...forms.values()].flat().map((n) => n.length)) - 1;
   let tail = ""; // the last `overlap` chars of the previous chunk, so boundary matches survive
   return {
     feed(chunk: string): boolean {
       const text = tail + chunk;
       for (const n of needles) {
-        if (!found.get(n) && text.includes(n)) found.set(n, true);
+        if (!found.get(n) && forms.get(n)!.some((f) => text.includes(f))) found.set(n, true);
       }
       tail = overlap > 0 ? text.slice(-overlap) : "";
       return [...found.values()].every(Boolean);

@@ -1,0 +1,47 @@
+# surface: first-run-notes-2-1-353
+# parser: parseFirstRunScreen (src/lib/pty-first-run.ts)
+# cc-version: 2.1.353
+# captured: 2026-12-21, the stranger test: the first run at 120x40 in a clean Windows Sandbox after a sign-in, Enter on the theme picker
+# anchors: Security notes: | Claude can make mistakes.
+# expect: the security notes, answered with Enter
+---
+Welcome to Claude Code v2.1.353
+..........................................................
+
+     *                                       █████▓▓░
+                                 *         ███▓░     ░░
+            ░░░░░░                        ███▓░
+    ░░░   ░░░░░░░░░░                      ███▓░
+   ░░░░░░░░░░░░░░░░░░░    *                ██▓░░      ▓
+                                             ░▓▓███▓▓░
+ *                                 ░░░░
+                                 ░░░░░░░░
+                               ░░░░░░░░░░░░░░░░
+       █████████                                        *
+      ██▄█████▄██                        *
+       █████████      *
+.......█ █   █ █..........................................
+
+ Security notes:
+
+ 1. Claude can make mistakes.
+    You're responsible for Claude's actions and should always
+    review them, especially when running code.
+
+ 2. Due to prompt injection risks, only use it with code you trust
+    Learn more: https://code.claude.com/docs/en/security
+
+ Press Enter to continue
+
+
+
+
+
+
+
+
+
+
+
+
+
