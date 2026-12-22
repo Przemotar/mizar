@@ -87,8 +87,8 @@
       "in": [
         "src/**"
       ],
-      "owners": [],
-      "use": "one shortcut registry",
+      "owners": ["src/lib/use-dismiss.ts"],
+      "use": "useDismiss (src/lib/use-dismiss.ts) for what Esc closes; one shortcut registry for the rest",
       "probe": {
         "file": "src/components/pane/NewThing.tsx",
         "line": "window.addEventListener(\"keydown\", onKey);"

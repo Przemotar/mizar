@@ -1,5 +1,6 @@
 import { useFileDropOverStore } from "@/lib/app-shell/file-drop-over";
 import { useColdSendStore } from "@/lib/cold-send";
+import { useDismiss } from "@/lib/use-dismiss";
 import { EscConfirmCard } from "./EscConfirmCard";
 import { Plus } from "lucide-react";
 import { memo, useState, useRef, useEffect, useMemo } from "react";
@@ -246,6 +247,8 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
 
   // T1782: the `+` menu; its picker result goes down the same path as a drop or a pasted file (T1781).
   const [plusOpen, setPlusOpen] = useState(false);
+  const plusRef = useRef<HTMLSpanElement | null>(null);
+  useDismiss(plusOpen, plusRef, () => setPlusOpen(false));
   const { attachViaPicker, onPaste } = makePasteHandlers({ tab, text, setText, setCursorPos, inputRef });
   // T1825: the ranking is pane-input/slash-filter.ts.
   const filteredCommands = useMemo(
@@ -471,6 +474,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
       <div className="lc-input-line">
         {/* T1782: the `+` button (MEASURED: it called a prop no caller passed, so it did nothing) opens
             the two things the composer can do. */}
+        <span ref={plusRef} style={{ display: "contents" }}>
         <button
           className="lc-tools-popover-btn"
           data-testid="composer-plus"
@@ -484,6 +488,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
           <Plus size={16} aria-hidden />
         </button>
         {renderPlusMenu({ plusOpen, setPlusOpen, attachViaPicker, setText, inputRef })}
+        </span>
         <div className="lc-input-field">
         {/* T1718: the ghost sits UNDER the transparent textarea, after the invisibly rendered typed
             prefix, so it starts at the caret. */}

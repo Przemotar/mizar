@@ -7,7 +7,8 @@
 // It is mounted in the header row as an anchor with no visible control of its own: the ⋯ menu
 // opens it.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useDismiss } from "@/lib/use-dismiss";
 
 interface ViewSettingsProps {
   open: boolean;
@@ -38,21 +39,7 @@ export function ViewSettings({ open, onOpenChange, paneSounds }: ViewSettingsPro
   }, [open]);
 
   // Escape and an outside click both close it.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (boxRef.current && !boxRef.current.contains(e.target as Node)) onOpenChange(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onOpenChange(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, onOpenChange]);
+  useDismiss(open, boxRef, () => onOpenChange(false));
 
   return (
     <div ref={boxRef} data-testid="view-settings" style={{ position: "relative", display: "flex", alignItems: "center" }}>
