@@ -12,10 +12,9 @@ function shown(row: HTMLElement, root: HTMLElement): boolean {
   return true;
 }
 
-/** Inside the scroll parent's visible area (at least one pixel of it). */
-function inside(row: HTMLElement, viewport: HTMLElement): boolean {
+/** Inside the scroll parent's visible area `v` (at least one pixel of it). */
+function inside(row: HTMLElement, v: DOMRect): boolean {
   const r = row.getBoundingClientRect();
-  const v = viewport.getBoundingClientRect();
   return r.height > 0 && r.bottom > v.top && r.top < v.bottom;
 }
 
@@ -24,6 +23,9 @@ function inside(row: HTMLElement, viewport: HTMLElement): boolean {
 export function listRowsInView(root: HTMLElement | null, viewport: HTMLElement | null, lastIndex?: number): boolean {
   if (!root || !viewport) return false;
   const rows = root.querySelectorAll<HTMLElement>(lastIndex === undefined ? ROWS : `${ROWS}[data-index='${lastIndex}']`);
-  for (const row of rows) if (shown(row, root) && inside(row, viewport)) return true;
+  if (!rows.length) return false;
+  const v = viewport.getBoundingClientRect();
+  // from the end: a pane mostly stands there, so the first row asked is the answer (B905)
+  for (let i = rows.length - 1; i >= 0; i--) if (shown(rows[i]!, root) && inside(rows[i]!, v)) return true;
   return false;
 }

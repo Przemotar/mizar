@@ -3,21 +3,28 @@
 // seconds after the window opens, every animation frame reads what each pane shows - its starting
 // overlay, 'loading history', the restored last screen (B640), the bridge over the list (B749), list
 // rows a person can see, or nothing - and the app log gets one line per CHANGE, with the time since
-// start. After the window it stops; nothing samples later.
+// start. After the window it stops; nothing samples later. Only where the flight recorder is (dev and a
+// build:exe copy): a public build measured its panes every frame of its first 12 s for nobody (B905).
 
+import { FLIGHT_RECORDER } from "@/lib/flight-recorder";
 import { listRowsInView } from "@/lib/list-in-view";
 
-/** What a pane shows in one frame. Pure over the pane's element. */
+const LIST = "virtuoso-item-list";
+const NAMES: [testid: string, name: string][] = [
+  ["spawning-overlay", "starting"],
+  ["spawning-quiet", "connecting"],
+  ["resume-loading", "loading"],
+  ["transcript-last-screen", "last-screen"],
+  ["transcript-last-screen-bridge", "bridge"],
+];
+const ANY = [...NAMES.map(([id]) => id), LIST].map((id) => `[data-testid='${id}']`).join(",");
+
+/** What a pane shows in one frame. Pure over the pane's element; one walk of it, not one per name. */
 export function paneShows(pane: Element): string {
-  const has = (sel: string) => pane.querySelector(sel) !== null;
-  const parts: string[] = [];
-  if (has("[data-testid='spawning-overlay']")) parts.push("starting");
-  if (has("[data-testid='spawning-quiet']")) parts.push("connecting");
-  if (has("[data-testid='resume-loading']")) parts.push("loading");
-  if (has("[data-testid='transcript-last-screen']")) parts.push("last-screen");
-  if (has("[data-testid='transcript-last-screen-bridge']")) parts.push("bridge");
+  const there = new Map([...pane.querySelectorAll<HTMLElement>(ANY)].map((el) => [el.dataset.testid, el]));
+  const parts = NAMES.filter(([id]) => there.has(id)).map(([, name]) => name);
   // B762 (verified 3.12): a drawn row is not a seen one - "list" only with a row in the view
-  if (has("[data-testid='virtuoso-item-list'] > [data-index]")) {
+  if (there.get(LIST)?.querySelector(":scope > [data-index]")) {
     const view = pane.querySelector<HTMLElement>("[data-testid='transcript']");
     parts.push(listRowsInView(pane as HTMLElement, view) ? "list" : "list-hidden");
   }
@@ -34,7 +41,8 @@ export function changesOf(before: readonly string[], now: readonly string[]): st
 }
 
 /** Trace the first `ms` after start into the app log (one line per frame that changed something). */
-export function startStartupTrace(write: (line: string) => void, ms = 12_000): void {
+export function startStartupTrace(write: (line: string) => void, ms = 12_000, on = FLIGHT_RECORDER): void {
+  if (!on) return;
   const t0 = performance.now();
   let last: string[] = [];
   const frame = () => {

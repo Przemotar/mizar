@@ -26,6 +26,8 @@ The first public release. Mizar shows several Claude Code sessions in one window
 
 - **Clearer first minutes and main screens.** Two outside readers went through them. The list of sessions uses the free room and is no longer cut in half; a session whose first message is on its way says "sending", not "0s · warm"; how long a background session works is never cut off; a project just added scrolls fully into view; Claude Code's security notes are headed "Before you start"; the sign-in window, the start page, the settings and a waiting question use plainer words. A picture parked without words offers no Copy.
 
+- **A lighter start.** For the first 12 seconds after the window opened, Mizar measured every pane in every frame for its own log, up to a third of the time the page has with nine panes. A released build no longer does.
+
 - **Smoother with several sessions working at once.** Panes you are not in draw what arrived together, about twice a second, instead of one frame per message each. The end of a turn and a question still show at once, and so does everything waiting when you click into the pane.
 
 - **An answer stays marked until it lands.** After a click on "Yes" or on a question's answer the card looked untouched for half a second. The chosen row stays lit now, the others step back and the card says "Sending your answer…".
