@@ -435,6 +435,39 @@ mod tests {
         assert_eq!(effort_of(&docs, "opus-5-5"), Some(("low".into(), None, false)));
     }
 
+    /// CC 2.1.354 docs: the USER file's top-level key is ignored from Opus / Sonnet / Haiku 5.5 and
+    /// Fable 5.2 on. A list of ids had only Opus 5.5, so a new model read the user's old level.
+    #[test]
+    fn the_user_top_level_key_is_ignored_by_every_newer_model() {
+        for id in [
+            "opus-5-5",
+            "opus-5-6",
+            "sonnet-5-5",
+            "sonnet-5-6",
+            "haiku-5-5",
+            "fable-5-2",
+            "opus-6",
+        ] {
+            assert!(user_top_level_effort_ignored(id), "{id}");
+        }
+        for id in [
+            "opus-5",
+            "opus-4-8",
+            "sonnet-5",
+            "haiku-4-5",
+            "3-5-haiku",
+            "fable-5-1",
+            "opus",
+        ] {
+            assert!(!user_top_level_effort_ignored(id), "{id}");
+        }
+        let docs = [(serde_json::json!({ "effortLevel": "high" }), true)];
+        assert_eq!(
+            effort_of(&docs, "claude-opus-5-6[1m]").map(|e| (e.0, e.2)),
+            Some(("medium".into(), true))
+        );
+    }
+
     #[test]
     fn per_model_entry_is_found_by_the_short_id_too() {
         // CC keys `modelSettings` by the full id; a pane that knows `opus-5-5[1m]` still finds it.
@@ -967,10 +1000,22 @@ pub(crate) struct CcEffort {
     pub model_default: bool,
 }
 
-/// Models a top-level `effortLevel` in the USER settings file does not reach (CC 2.1.280 docs:
-/// "doesn't count for Opus 5.5"; project, local and managed settings still apply). The registry
-/// carries no flag for it, so the list is spelled here.
-const USER_TOP_LEVEL_EFFORT_IGNORED: &[&str] = &["opus-5-5"];
+/// Whether a top-level `effortLevel` in the USER settings file does not reach this model (short id).
+/// CC docs, 2.1.354: ignored "for Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2, and newer models";
+/// project, local and managed settings still apply. The registry carries no flag for it, so the rule
+/// is spelled here by version: a list of ids missed every model after the one it was written for.
+fn user_top_level_effort_ignored(short: &str) -> bool {
+    let since = if short.contains("fable") || short.contains("mythos") {
+        (5, 2)
+    } else {
+        (5, 5)
+    };
+    let mut version = short.split('-').filter_map(|part| part.parse::<u32>().ok());
+    match version.next() {
+        Some(major) => (major, version.next().unwrap_or(0)) >= since,
+        None => false,
+    }
+}
 
 /// Pure core of `cc_default_effort`: `docs` most specific first, each flagged `true` for a
 /// USER-level file. Per file: the model's `modelSettings` entry, then the top-level `effortLevel`
@@ -983,9 +1028,7 @@ pub(crate) fn effort_from_settings_docs(
     let short = model.and_then(normalize_model_id);
     // CC keys `modelSettings` by the full id (`claude-opus-5`); the pane may know the short one.
     let full = short.as_deref().map(|s| format!("claude-{s}"));
-    let user_top_level_ignored = short
-        .as_deref()
-        .is_some_and(|s| USER_TOP_LEVEL_EFFORT_IGNORED.contains(&s));
+    let user_top_level_ignored = short.as_deref().is_some_and(user_top_level_effort_ignored);
     for (doc, is_user) in docs {
         if let Some(m) = model {
             let hit = effort_for_model_from_settings_doc(doc, m).or_else(|| {

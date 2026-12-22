@@ -1,7 +1,7 @@
 {
   "$comment": "B722 (run task 6, 2026-12-01): every command of Claude Code's / menu against what Mizar shows for it. how: mizar | card | dialog-card | question-card | transcript | line | model-turn | gap | unverified; a gap or an unverified row names its B line. Measured live on Claude Code 2.1.332 (cc-update drive, haiku, a throwaway folder); the menu itself is the 2.1.331 capture until cc-update records 2.1.332. scripts/__tests__/cc-command-coverage.b722.test.mjs holds it to the newest capture and to the code.",
-  "ccVersion": "2.1.352",
-  "menuCapture": "2.1.352",
+  "ccVersion": "2.1.354",
+  "menuCapture": "2.1.354",
   "commands": {
     "access": {
       "how": "dialog-card",
@@ -57,9 +57,8 @@
       "note": "a usage or status line the pane draws (B732, measured 2.1.332)"
     },
     "buddy": {
-      "how": "gap",
-      "b": "B871",
-      "note": "needs the fullscreen renderer: Claude Code answers with a notice above the prompt, which the pane does not draw (measured 2.1.352)"
+      "how": "line",
+      "note": "needs the fullscreen renderer: Claude Code answers with a notice above the prompt, which the pane's notice reader shows (B871, measured 2.1.352)"
     },
     "bug": {
       "how": "card",
@@ -232,6 +231,11 @@
       "how": "unverified",
       "b": "B735",
       "note": "side effects (account, install, browser, remote, billing): to open with the user present (B735)"
+    },
+    "letter": {
+      "how": "unverified",
+      "b": "B735",
+      "note": "new in 2.1.354, shown while an account has a letter from the Claude Code team; opening it may mark it read, so it is opened with the account's owner present (B735)"
     },
     "list-agents": {
       "how": "transcript",

@@ -65,8 +65,8 @@ describe("T1842 - the newest model of each family", () => {
   });
 
   it("the launch chip's label resolves an alias to its versioned name", () => {
-    // the committed catalog (2.1.280) resolves `opus` to Opus 5.5
-    expect(resolvedModelName("opus")).toBe("Opus 5.5");
+    // the committed catalog (2.1.354) resolves `opus` to Opus 5.6
+    expect(resolvedModelName("opus")).toBe("Opus 5.6");
     expect(resolvedModelName("opus-5-5")).toBe("Opus 5.5");
     expect(resolvedModelName("some-unknown-model")).toBe("some-unknown-model");
   });

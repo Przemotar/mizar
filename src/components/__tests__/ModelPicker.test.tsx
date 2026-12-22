@@ -39,10 +39,10 @@ describe("ModelPicker", () => {
     // on an Opus 5.5 pane (the pane's own model stays on the short list even when it is older)
     renderPicker({ currentModel: "opus-5-5" });
     expect(screen.getByText("Claude Code default")).toBeTruthy();
-    // CC 2.1.284 added Sonnet 5.5 (the `sonnet` alias moved to it), so it is the newest Sonnet now.
+    // CC 2.1.354: the `opus` and `sonnet` aliases moved to 5.6.
     // B92: CC 2.1.293 made Haiku 5.5 the family's newest (alias `haiku`).
     // CC 2.1.321 added Fable 5.2 (the `fable` alias moved to it), so Fable 5.1 went behind All models.
-    for (const newest of ["Opus 5.5", "Fable 5.2", "Sonnet 5.5", "Haiku 5.5"]) expect(screen.getByText(newest)).toBeTruthy();
+    for (const newest of ["Opus 5.6", "Opus 5.5", "Fable 5.2", "Sonnet 5.6", "Haiku 5.5"]) expect(screen.getByText(newest)).toBeTruthy();
     expect(screen.queryByText("Fable 5.1")).toBeNull();
     expect(screen.queryByText("Opus 4.8")).toBeNull();
     expect(screen.queryByText("Sonnet 5")).toBeNull();

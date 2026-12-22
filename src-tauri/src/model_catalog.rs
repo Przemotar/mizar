@@ -651,12 +651,14 @@ mod tests {
             "a dated id is its base model's row"
         );
         let alias = |a: &str| c.aliases.iter().find(|x| x.alias == a).map(|x| x.target.as_str());
+        let sonnet = base.aliases.iter().find(|x| x.alias == "sonnet");
+        assert!(sonnet.is_some());
         assert_eq!(
             (alias("nova"), alias("opus"), alias("sonnet")),
             (
                 Some("claude-nova-1"),
                 Some("claude-opus-6"),
-                Some("claude-sonnet-5-5")
+                sonnet.map(|x| x.target.as_str())
             )
         );
         assert_eq!(with_cached_list(base.clone(), "{}"), None);
