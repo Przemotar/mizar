@@ -2,7 +2,7 @@
 // installed copy reads. A wrong shape is not caught by anything until a stranger's copy fails to
 // update, so it is pinned here.
 import { describe, expect, it } from "vitest";
-import { changelogNotes, downloadBase, mergeFeed, platformKey } from "../updater-feed.mjs";
+import { changelogNotes, downloadBase, isOfVersion, mergeFeed, platformKey } from "../updater-feed.mjs";
 
 // A minisign signature file as the Tauri CLI writes it (base64); since CLI 2.12 its trusted comment
 // names the version (B574).
@@ -19,6 +19,10 @@ describe("updater feed (B109)", () => {
     expect(platformKey("darwin", "x64")).toBe("darwin-x86_64");
     expect(platformKey("linux", "x64")).toBe("linux-x86_64");
     expect(() => platformKey("aix", "ppc64")).toThrow();
+  });
+
+  it("a release candidate left in the build folder is not the release's installer", () => {
+    expect(["Mizar_0.2.0-rc.3_x64-setup.exe", "Mizar_0.2.0_x64-setup.exe", "Mizar_0.2.0_x64-setup.exe.sig", "Mizar_0.2.01_x64-setup.exe"].filter((f) => isOfVersion(f, "0.2.0"))).toEqual(["Mizar_0.2.0_x64-setup.exe", "Mizar_0.2.0_x64-setup.exe.sig"]);
   });
 
   it("a second platform's build of the same version joins the feed; a newer version starts it over", () => {

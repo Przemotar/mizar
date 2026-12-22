@@ -1,6 +1,6 @@
 # Mizar CI - the CONTRIBUTING.md commands, on machines that are not the author's.
 #
-# Runs (once the repository is public: on every push to main and every pull request) on Windows (the daily-driver platform) and
+# Runs on every push to main and every pull request, on Windows (the daily-driver platform) and
 # macOS. This repository is the product itself: every file here
 # is on the publish whitelist (PUBLISH-WHITELIST.md), so export-check scores it in `--exported` mode
 # (a deferred file that came along is the defect).
@@ -9,9 +9,11 @@
 
 name: ci
 
-# Run by hand until the repository is public: nothing runs on GitHub on its own before then (the
-# owner's rule). Going public turns `push` and `pull_request` on main back on.
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

@@ -20,7 +20,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { changelogNotes, downloadBase, mergeFeed, platformKey } from "./updater-feed.mjs";
+import { changelogNotes, downloadBase, isOfVersion, mergeFeed, platformKey } from "./updater-feed.mjs";
 import { HOST_BIN, namesHome, namesVcRuntimeDll, releaseConfigs, rustflagsWithoutHome, sidecarPath } from "./bundle-config.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -90,7 +90,7 @@ if (process.platform === "win32") {
 mkdirSync(out, { recursive: true });
 const bundleRoot = join(env.CARGO_TARGET_DIR, "release", "bundle");
 const files = KINDS.dirs.flatMap((d) => (existsSync(join(bundleRoot, d)) ? readdirSync(join(bundleRoot, d)).map((f) => join(bundleRoot, d, f)) : []))
-  .filter((f) => basename(f).includes(version) || /\.app\.tar\.gz(\.sig)?$/.test(f));
+  .filter((f) => isOfVersion(basename(f), version) || /\.app\.tar\.gz(\.sig)?$/.test(f));
 for (const f of files) copyFileSync(f, join(out, basename(f)));
 const update = files.find((f) => KINDS.update.test(f));
 if (!update || !existsSync(`${update}.sig`)) throw new Error(`no signed update artifact among: ${files.map((f) => basename(f)).join(", ")}`);

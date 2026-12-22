@@ -58,6 +58,10 @@ export function mergeFeed(existing, { version, notes, pubDate, platform, signatu
   };
 }
 
+/** Whether an installer or its signature is this very version's (`Mizar_0.2.0_x64-setup.exe`): the build
+ *  folder keeps older ones, and "0.2.0" is also in "0.2.0-rc.3" (0.2.0's feed was refused for that). */
+export const isOfVersion = (name, version) => name.split("_").includes(version);
+
 /** Where a release's files are downloaded from: the given base, else the public repo's release tag. */
 export function downloadBase({ baseUrl, repo, version }) {
   if (baseUrl) return baseUrl.replace(/\/+$/, "");
