@@ -291,5 +291,40 @@
       }
     ],
     "cost": "S"
+  },
+  {
+    "id": "S8",
+    "area": "send",
+    "title": "A click on a project, the words and Enter at once, while the session starts",
+    "why": "B906: the new pane's box has the keyboard from its first frame (B866), but an Enter before the session was there did nothing and said nothing. The message waits in the tray and goes once.",
+    "setup": "base",
+    "steps": [
+      {
+        "click": ".lc-grid > .lc-pane [aria-label=\"Close session\"]"
+      },
+      {
+        "wait_ms": 1500
+      },
+      {
+        "click": "[data-testid=confirm-choice-end], [data-testid=confirm-confirm]"
+      },
+      {
+        "wait_ms": 6000
+      },
+      {
+        "click": "[data-testid=project-row]:has-text(\"S8\")"
+      },
+      {
+        "send": "Reply with exactly one word: plum",
+        "no_click": true
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "wait_ms": 5000
+      }
+    ],
+    "cost": "S"
   }
 ]

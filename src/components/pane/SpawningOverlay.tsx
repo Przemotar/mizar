@@ -6,7 +6,8 @@
 // that anything was happening was a "⎇ creating…" suffix in the tab label. A window that looks
 // ready but silently swallows what you type is worse than one that says it is busy.
 //
-// So: cover the pane, name the step, count the seconds, and say plainly that input is blocked.
+// So: cover the pane, name the step and count the seconds. The box under it has the keyboard (B866); what
+// is typed stays there, and an Enter goes out by itself once the session is up (B906).
 //
 // B183 (22): a step that finishes while the overlay shows pops its check (240 ms); when the session
 // is up the overlay fades out (120 ms, `usePresence` in PaneShell) and lets every click and key
@@ -105,7 +106,7 @@ export function SpawningOverlay({ phase: livePhase, startedAt: liveStart, now, l
           {title}
         </div>
         <div style={{ fontSize: 12, color: "var(--fg-muted)", marginTop: 4 }}>
-          {failed ?? "This pane is locked until it is ready — anything typed now would be lost."}
+          {failed ?? "You can type already: your message is kept, and Enter sends it once the session is ready."}
           {!failed && elapsed !== null && ` · ${elapsed}s`}
         </div>
       </div>

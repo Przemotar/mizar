@@ -758,7 +758,9 @@ for (const c of cases) {
       n++;
       const tag = String(n).padStart(2, "0");
       if (s.send !== undefined) {
-        await composer.click({ timeout: 5000 }).catch(() => {});
+        // B906: `no_click` = the box takes the keyboard under the cover of a starting session (a click would
+        // wait for the cover to go)
+        if (!s.no_click) await composer.click({ timeout: 5000 }).catch(() => {});
         if (s.picture) {
           // B899: a picture with no words, pasted; `send` is what its row in the transcript holds
           await composer.evaluate((box, b64) => {
@@ -768,7 +770,7 @@ for (const c of cases) {
           }, tinyPngBase64(64, [220, 40, 40]));
           await sleep(2000);
         } else await composer.fill(s.send);
-        await page.keyboard.press("Enter");
+        await (s.no_click ? composer.press("Enter") : page.keyboard.press("Enter"));
         sent.push(s.send);
         typed = null;
         turns++;
@@ -1030,6 +1032,9 @@ for (const c of cases) {
       .catch(() => {});
         res.steps.push(`resume_copy ${oldId.slice(0, 8)} as ${newId.slice(0, 8)} (${Math.round(text.length / 1024)} KB): ${ok ? "resumed from the picker" : "ROW NOT FOUND"}`);
         await sleep(s.settle_ms ?? 8000);
+        // B906: on a busy PC the start outlasts that; the list stays open over the pane until it is over, and
+        // a send then went to the list's own button (S3 red, 22.12)
+        for (let i = 0; i < 60 && (await page.locator("[data-testid=resume-modal], [data-testid=spawning-quiet], [data-testid=spawning-overlay]").count()); i++) await sleep(1000);
         // B855: a resume that opened its own pane - the case follows it (and closes both at its end)
         const opened = newPaneIds(panesBefore, await gridPaneIds());
         const newest = opened[opened.length - 1];

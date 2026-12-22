@@ -210,6 +210,7 @@ const STATE_AREAS = [
   "92-b895-question-arrives",
   "93-b904-narrow-and-hover",
   "94-b691-profiler",
+  "94-b906-send-while-starting",
   "89-b430-changes",
   "89-b395-group-header",
   "40-b250-cards-3",

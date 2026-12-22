@@ -363,7 +363,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   // any put back (`restored`), do not.
   const attachmentLanded = useLiveArrivals(attachments.map((a) => a.id));
   const removeAttachment = useAttachmentsStore((s) => s.remove);
-  const disabled = (!text.trim() && attachments.length === 0) || !tab.session;
+  const disabled = (!text.trim() && attachments.length === 0) || (!tab.session && tab.status !== "spawning");
   /** L16: something to park = words OR files. */
   const canPark = Boolean(text.trim()) || attachments.length > 0;
 

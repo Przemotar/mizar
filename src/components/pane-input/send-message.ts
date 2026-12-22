@@ -84,6 +84,23 @@ export function makeSend({
   setEditingQueued,
   setHistoryOffset,
 }: SendContext) {
+  // B906: Enter while the session still starts (4 s; 9 s and more on a busy machine) did nothing and said
+  // nothing. The message waits in the tray and goes by itself once the session is there. A resumed session may
+  // be in a turn: its message goes then too (B811). A command leaves the files in the box, as mid-turn.
+  const holdForStart = (words: string, parked: ParkedAttachment[] | undefined, clearComposer: () => void): boolean => {
+    const command = slashWaitsForTurnEnd(words);
+    const files: { path: string }[] = command ? [] : (parked ?? useAttachmentsStore.getState().forTab(tab.tabId));
+    if (!words && files.length === 0) return false;
+    const paths = files.map((f) => f.path);
+    const payload = [words, paths.join(" ")].filter(Boolean).join("\n\n");
+    useQueueStore.getState().push(tab.tabId, payload, null, undefined, paths, true, !!tab.overrides.resume_uuid);
+    if (paths.length > 0 && !parked) useAttachmentsStore.getState().clear(tab.tabId);
+    useReviewStore.getState().forgetSend(tab.tabId); // B430: the review left the box with it
+    if (words) pushCommand(tab.tabId, words);
+    clearComposer();
+    setHistoryOffset(-1);
+    return true;
+  };
   // R01: the result says whether the message was TAKEN (written, queued, a local command, delivered
   // to a subagent); a parked message leaves the room only on `true`.
   const send = async (
@@ -97,7 +114,7 @@ export function makeSend({
       if (!fromRoom) setText((now) => leftInBox(now, source));
     };
     const trimmed = source.trim();
-    if (!tab.session) return false;
+    if (!tab.session) return tab.status === "spawning" && holdForStart(trimmed, overrideAttachments, clearComposer);
     // Attachments alone allow a send. s836 point 20: THIS pane's queue only. L16: a message from the
     // waiting room carries the files parked with it, never what the composer holds now.
     const queued: { path: string }[] =
