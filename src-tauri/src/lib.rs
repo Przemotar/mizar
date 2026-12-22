@@ -112,6 +112,7 @@ mod statusline_shim; // T1775 (s847): the 5h/7d figures come from Claude Code's 
 pub mod subagent;
 pub mod subagent_context; // T1888 (s852): Debug usage + Context panel for a subagent.
 mod system_prompts; // owner 2026-10-01: the system prompt chip's files - prompts/system-prompts/** + saved ones.
+mod system_terminal; // B909: the user's own terminal, opened with one command (the installer, a session)
 mod tmux_host; // T1753 (s839): the detached tmux PTY host — sessions survive the launcher closing. // s813-batch: live token usage for dispatched subagents (Active-subagents strip)
 mod traffic_lights; // B154 / B155: the macOS traffic lights, re-applied after the events that reset them.
 mod transcript_follow; // B483: a pane follows the conversation its Claude Code process holds (/clear = new id).
@@ -588,6 +589,7 @@ pub fn run() {
             diagnostics::session_cc_version,
             diagnostics::claude_install_status,
             claude_install::install_claude_code,
+            system_terminal::open_session_in_terminal,
             cc_recent_folders::cc_recent_folders,
             cc_update::cc_update_check,
             cc_update::cc_update_run,

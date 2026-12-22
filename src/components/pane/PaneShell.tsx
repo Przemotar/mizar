@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { focusReportTarget, paneWatched, useCcFocusReport } from "@/lib/cc-focus";
 import { useAppHidden } from "@/lib/app-hidden";
-import { openSessionTerminal } from "@/lib/open-session-terminal";
+import { openInTerminal } from "@/lib/open-session-terminal";
 import { paneEnterProps } from "@/lib/pane-enter";
 import { paneCornerFlags, useShellFlags } from "@/lib/shell-flags";
 import { useActivityLineStore } from "@/stores/activityLineStore";
@@ -460,10 +460,10 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
         onToggleSolo={() => useTabsStore.getState().toggleSolo(tab.tabId)}
         onMinimize={() => minimizeToDock(tab.tabId)}
         onToggleNotify={() => setNotifyEnabled((v) => !v)}
-        // B124: the terminal opens in its own window; that window's dock button puts it in the grid.
+        // B909: the user's own terminal, attached to the session; else (B124) Mizar's window of it.
         onDockRawTerminal={
           tab.session
-            ? () => void openSessionTerminal(tab.session!.session_id).catch((e) => console.warn("open terminal window failed", e))
+            ? () => void openInTerminal(tab.session!.session_id, tab.session!.working_dir).catch((e) => console.warn("open terminal failed", e))
             : undefined
         }
         onChipClick={onChipClick}

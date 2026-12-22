@@ -121,6 +121,12 @@ export async function attachTmuxSession(socket: string, session: string): Promis
   return invoke<string>("attach_tmux_session", { socket, session });
 }
 
+/** B909: open the session in the user's own terminal (`claude attach`; the pane then follows it, B610).
+ *  `false`: Claude Code does not run it in its background, so no terminal can attach to it. */
+export async function openSessionInTerminal(uuid: string, workingDir: string): Promise<boolean> {
+  return invoke<boolean>("open_session_in_terminal", { uuid, workingDir });
+}
+
 /** T350 session 123: cross-pane search hit (Ctrl+Shift+F). */
 export interface SearchHit {
   agent_id: string;

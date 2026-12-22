@@ -139,3 +139,32 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
     },
   });
 }
+
+// B909 (report 2026-12-22-1527, D0091): Terminal in the pane's menu opens the user's own terminal on the
+// session; the pane lets it go, stays, follows it, and says so - no dead terminal window, no ended card.
+await step("85-b909-terminal-takes-the-session", {
+  theme: "dark",
+  platform: "win",
+  width: 1440,
+  drive: async (p) => {
+    await spawnAndStream(convo.slice(0, 4), sid)(p);
+    await settle(p, 400);
+    const alpha = p.locator(".lc-grid > .lc-pane").first();
+    await alpha.getByRole("button", { name: "More actions" }).click();
+    await p.getByRole("menuitem", { name: "Terminal" }).click();
+    await settle(p, 800);
+    const g = await p.evaluate(() => {
+      const el = document.querySelector(".lc-grid > .lc-pane");
+      return {
+        asked: window.__openedInTerminal ?? null,
+        chip: Boolean(el?.querySelector("[data-testid='pane-shared-chip']")),
+        ended: Boolean(el?.querySelector("[data-testid='refusal-banner']")),
+        note: /\[session shared\].*a terminal, your phone/.test(el?.textContent ?? ""),
+        box: Boolean(el?.querySelector("[data-testid='composer']")),
+      };
+    });
+    console.log(`    b909: ${JSON.stringify(g)}`);
+    if (g.asked?.uuid !== sid || !g.asked?.workingDir) throw new Error(`b909: the terminal was not asked for this session: ${JSON.stringify(g.asked)}`);
+    if (!g.chip || g.ended || !g.note || !g.box) throw new Error(`b909: the pane does not follow the session it let go: ${JSON.stringify(g)}`);
+  },
+});

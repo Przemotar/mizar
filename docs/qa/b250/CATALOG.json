@@ -1674,5 +1674,6 @@
     ],
     "expect": "The session reads the copy and answers zebra-word, with no permission card about a path outside the project.",
     "cost": "S"
-  }
+  },
+ {"id": "C60", "real_settings": true, "area": "session", "title": "Terminal opens the session in the user's own terminal; the pane follows it, a send takes it back", "why": "B909 (D0091): the pane menu's Terminal runs `claude attach` in the user's terminal; Claude Code then lets the pane go (B610) and a message sent in the pane takes the session back. On Windows the session is one in Claude Code's background from its first start (the audit log: attach). It opens a VISIBLE terminal window: run it alone, and close that window (its own pid) afterwards.", "setup": "base", "steps": [{"send": "Reply with exactly one word: warm"}, {"wait_for": "· done \\d"}, {"click": "$PANE [aria-label=\"More actions\"]"}, {"wait_ms": 600}, {"click": "[role=menuitem]:has-text(\"Terminal\")"}, {"wait_ms": 10000, "shot": "in-the-terminal"}, {"send": "Reply with exactly one word: mango"}, {"wait_for": "· done \\d"}, {"wait_ms": 3000, "shot": "taken-back"}], "expect": "A terminal window with Claude Code itself on this session. The pane stays, says '[session shared]' once and wears the 'Also open elsewhere' chip, no ended card. The send goes once, its reply shows in the pane, the chip is gone; the terminal says the session opened in another window and stays open at a prompt.", "cost": "S"}
 ]

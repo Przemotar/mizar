@@ -223,7 +223,6 @@
     "src-tauri/src/agents.rs": 2,
     "src-tauri/src/auth.rs": 3,
     "src-tauri/src/bin/claude-session-host.rs": 1,
-    "src-tauri/src/claude_install.rs": 3,
     "src-tauri/src/death_capture.rs": 1,
     "src-tauri/src/diagnostics.rs": 3,
     "src-tauri/src/files.rs": 1,
@@ -241,6 +240,7 @@
     "src-tauri/src/self_update.rs": 1,
     "src-tauri/src/session_liveness.rs": 7,
     "src-tauri/src/sessions/background.rs": 2,
+    "src-tauri/src/system_terminal.rs": 3,
     "src-tauri/src/tmux_host.rs": 1,
     "src-tauri/src/ui_driver.rs": 1
   },

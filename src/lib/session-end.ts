@@ -87,7 +87,7 @@ export function openedElsewhere(end: PtyEnd): boolean {
 
 /** B610: the row in the conversation when another window took the background session: it goes on
  *  here live (the header's chip holds Take back). */
-export const SHARED_NOTE = "[session shared] Another window opened this session (your phone, claude agents or another app). It goes on here live; a message you send here takes it back.";
+export const SHARED_NOTE = "[session shared] Another window opened this session (a terminal, your phone or another app). It goes on here live; a message you send here takes it back.";
 
 /** B747 (the user 2026-12-01: six '[session shared]' rows while another app held the
  *  session): the row is said once per shared spell - not again while the pane is already shared. */

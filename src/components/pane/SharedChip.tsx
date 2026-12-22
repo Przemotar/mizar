@@ -39,7 +39,7 @@ export function SharedChip({ since, onTakeBack }: { since: number; onTakeBack: (
             </div>
           </div>
           <p className="lc-upd-status">
-            Your phone, claude agents or another app opened it. You see it live here. Sending a message here takes it back:
+            A terminal, your phone or another app opened it. You see it live here. Sending a message here takes it back:
             that window lets go, and it can open the session again later.
           </p>
           <div className="lc-upd-foot">

@@ -209,6 +209,12 @@ export const MOCK = `
     backfill_observability_from_transcript: () => 0,
     probe_session_liveness: () => window.__mockLiveness ?? { live: false, kind: "none", detail: "No process on this machine holds this session id.", pid: null, tmux_socket: null, tmux_session: null },
     attach_tmux_session: () => "tmux -L claude-successor attach-session -t succ-1",
+    // B909: the user's terminal attaches, so the pane's own attach is let go (MEASURED 2.1.326, B518)
+    open_session_in_terminal: (args) => {
+      window.__openedInTerminal = args;
+      setTimeout(() => window.__mockEmit("claude-stream:" + args.uuid, { type: "end", exit_code: 0, tail: ["❯ ", "Session opened in another window"] }), 50);
+      return true;
+    },
     // B3: the pane statusline's branch half. Null by default, so every older state renders as it did.
     git_status_dir: () => window.__mockGitStatus ?? null,
     // R32: a first-run / failure surface can be asked for per state; unset = the old unhandled null.

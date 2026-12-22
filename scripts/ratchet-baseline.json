@@ -13,7 +13,7 @@
     "src/styles.css": 2911,
     "src-tauri/src/files.rs": 1089,
     "src-tauri/src/host_client.rs": 621,
-    "src-tauri/src/lib.rs": 698,
+    "src-tauri/src/lib.rs": 725,
     "src-tauri/src/pty.rs": 1624,
     "src-tauri/src/pty_transcript.rs": 708,
     "src-tauri/src/sessions.rs": 968,
@@ -56,6 +56,11 @@
       "date": "2026-12-02",
       "metric": "test-only-exports",
       "reason": "B762 / B714 (1.12, the Windows session): paneShows / changesOf (startup trace) and pinSweepStart (sweep phase) are pure helpers whose only caller is a module-level effect a unit test cannot reach; tested at that seam. Found when release-check first ran whole on the Mac (2.12); B772 / B768 / B770 add none."
+    },
+    {
+      "date": "2026-12-22",
+      "metric": "src-tauri/src/lib.rs",
+      "reason": "B909: the module and the command of the user's own terminal (system_terminal.rs), two registrations; the earlier slack went to the modules and commands registered since 2026-11-27"
     }
   ]
 }
