@@ -1019,7 +1019,7 @@ await step("177-b155-5-artifacts-below-light", {
 await step("177-b155-5-files-tab-dark", {
   width: 1512,
   height: 900,
-  extraInit: B158_ART + B158_ONLY_ALPHA + `window.__mockFilePreview = { "src/notes.md": { path: "src/notes.md", content: "# Notes\\n\\nA file previewed inside its pane.", size: 40, truncated: false, root: "C:/mock/alpha" } };`,
+  extraInit: B158_ART + B158_ONLY_ALPHA + `window.__mockFilePreview = { "src/notes.md": { path: "src/notes.md", contents: "# Notes\\n\\nA file previewed inside its pane.", size: 40, truncated: false, root: "C:/mock/alpha" } };`,
   drive: async (p) => {
     await b155ThreePanes(p, convo);
     const tabId = await p.locator(".lc-grid > .lc-pane:not([data-minimized])").first().getAttribute("data-pane-tab");

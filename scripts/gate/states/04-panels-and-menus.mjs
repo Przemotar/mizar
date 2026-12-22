@@ -225,7 +225,8 @@ for (const [theme, width] of [["dark", 2048], ["light", 1100]]) {
       }
       await settle(p, 600);
       for (let i = 0; i < 6; i++) {
-        await p.locator(".lc-grid > .lc-pane:not([data-minimized]) [data-testid='pane-minimize']").first().click({ force: true });
+        // B904: eight panes at 1100 px leave the corner pane no room for its own (the shortcut stays)
+        await p.locator(".lc-grid > .lc-pane:not([data-minimized]) [data-testid='pane-minimize']:visible").first().click({ force: true });
         await settle(p, 250);
       }
       await settle(p, 600);

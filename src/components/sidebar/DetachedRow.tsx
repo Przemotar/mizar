@@ -97,7 +97,7 @@ export function DetachedRowButton({
   };
 
   return (
-    <div className={clsx("lc-inbox-row is-detached", close && "has-close", settled && "is-settled")} data-testid={row.kind === "background" ? "background-session-row" : "outside-session-row"} data-detached="1" data-kind={row.kind} data-session-id={row.uuid} data-state={row.state ?? undefined}>
+    <div className={clsx("lc-inbox-row is-detached", close && "has-close", settled && "is-settled")} data-testid={row.kind === "background" ? "background-session-row" : "outside-session-row"} data-detached="1" data-kind={row.kind} data-session-id={row.uuid} data-state={row.state ?? undefined} data-armed={armed ? "1" : undefined}>
       <button
         type="button"
         data-testid={row.kind === "background" ? "background-session-open" : "outside-session-open"}
