@@ -30,7 +30,7 @@ pull request reviewable:
   they were measured. A fix with no evidence waits.
 - **Run the checks yourself.** `pnpm verify` and `pnpm build && pnpm gate --changed` on your machine,
   and say in the pull request what you ran and on which OS. CI (`.github/workflows/ci.yml`) runs the
-  same checks on Windows and macOS on every push to `main` and every pull request. Mizar runs on Windows and macOS: a change that is platform-specific says
+  same checks on Windows on every push to `main` and every pull request, and on macOS every night `main` has changed. Mizar runs on Windows and macOS: a change that is platform-specific says
   how it behaves on the other one.
 - **At most two open pull requests per person.** More are closed with a note; reopen one when an
   earlier one is merged or closed.
@@ -515,8 +515,8 @@ on a fresh export of the tree with a cold `target/`. The tree grew since the tab
 The two tables above are historical measurements (September 2026); `pnpm release-check` prints
 the current figures.
 
-CI (`.github/workflows/ci.yml`) runs these on every push to `main` and every pull request, on Windows
-and macOS, the same commands in three jobs side by side; `export:check` scores this repository in
+CI (`.github/workflows/ci.yml`) runs these on Windows on every push to `main` and every pull request,
+and on macOS every night `main` has changed, the same commands in three jobs side by side; `export:check` scores this repository in
 `--exported` mode. The steps are: `export:check`, `identity:check` (each preceded by its own `--self-test`), `pnpm lint`,
 `tsc`, the frontend suite, `cargo fmt --check`, `cargo test`, `cargo clippy -- -D warnings`,
 `pnpm build`, `pnpm gate` (preceded by `pnpm gate --self-test`). Three things are deliberately
