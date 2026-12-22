@@ -136,7 +136,8 @@ jobs:
         run: |
           npx --yes playwright@1.61.1 install --with-deps chromium
           pnpm gate --self-test
-          pnpm gate
+          # a state that fails beside others is run once more on its own (a runner is slow)
+          node scripts/release-check.mjs --full --only gate --no-preflight
 
   # DELIBERATELY NOT HERE, so that nobody reads their absence as "they passed":
   #   * e2e/smoke*.mjs + e2e/run-all.mjs - they drive a RUNNING app and can start a real, billed

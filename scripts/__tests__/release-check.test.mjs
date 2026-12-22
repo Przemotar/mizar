@@ -40,6 +40,7 @@ describe("release-check (B222)", () => {
     expect(plan(["node", "x", "--no-perf"]).map((s) => s.id)).toEqual(["verify", "knip", "cargo", "build", "gate", "sends"]);
     expect(plan(["node", "x", "--from", "gate"]).map((s) => s.id)).toEqual(["gate", "sends", "perf"]);
     expect(plan(["node", "x", "--from", "gate", "--no-perf"]).map((s) => s.id)).toEqual(["gate", "sends"]);
+    expect(plan(["node", "x", "--only", "gate"]).map((s) => s.id)).toEqual(["gate"]); // CI: no sends, no perf there
   });
   it("reads the perf step's verdict (B233)", () => {
     expect(summarize("perf", "  table\nperf-check: pass, 6 figure(s) within budget (baseline from 2026-10-18, +30 % and at least +20 ms)\n")).toEqual({ note: "6 figures within budget", bad: null });

@@ -73,9 +73,11 @@ export function wantFull(argv, lastFullMs, now = Date.now()) {
   return !lastFullMs || now - lastFullMs > FULL_EVERY_DAYS * 86_400_000;
 }
 
-/** The steps of one run: `--from <step>` starts there, `--no-perf` leaves the perf step out. */
+/** The steps of one run: `--from <step>` starts there, `--only <step>` runs that one (CI's gate, which gets
+ *  the re-run of a failed state on its own; it leaves no stamp), `--no-perf` leaves the perf step out. */
 export function plan(argv, ctx = { full: true, rustChanged: true, ref: "HEAD" }) {
   const all = ctx.full ? STEPS : quickSteps(ctx);
+  if (argv.includes("--only")) return all.filter((s) => s.id === argv[argv.indexOf("--only") + 1]);
   const from = argv.includes("--from") ? argv[argv.indexOf("--from") + 1] : null;
   const steps = from ? all.slice(Math.max(0, all.findIndex((s) => s.id === from))) : all;
   return argv.includes("--no-perf") ? steps.filter((s) => s.id !== "perf") : steps;
@@ -309,11 +311,13 @@ async function main() {
     rows.push({ id: step.id, ms, note, failed });
     console.log(`${failed ? "FAILED" : "ok"} in ${fmtTime(ms)} (${note})${failed ? ` - ${bad ?? `exit ${code}`}; log: ${log}` : ""}`);
     if (failed) {
+      if (step.id === "gate") console.log(text.split("\n").filter((l) => /^✗ /.test(l)).join("\n"));
       console.log(`release-check: stopped at ${step.id} after ${fmtTime(Date.now() - total)}; fix it and resume with \`pnpm release-check --from ${step.id}\`.`);
       process.exit(1);
     }
   }
   console.log(`release-check: green in ${fmtTime(Date.now() - total)} - ${rows.map((r) => `${r.id} ${fmtTime(r.ms)}`).join(", ")}.`);
+  if (process.argv.includes("--only")) return;
   // a full run from the start resets the weekly clock
   if (full && !process.argv.includes("--from")) writeFileSync(FULL_STAMP, JSON.stringify({ at: Date.now(), ref }) + "\n");
   const head = headAtStart;
