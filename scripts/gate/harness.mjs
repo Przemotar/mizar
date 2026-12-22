@@ -83,6 +83,16 @@ async function scanContrast(page) {
   });
 }
 
+/** A colour transition still pending is finished before a contrast scan: the scan judges the colours a
+ *  screen rests in. B235: under parallel jobs a page can go without a frame for the whole settle, and a
+ *  0.01 ms transition (Motion Off) then holds the old theme's colour ("Fable 5" read 1.23:1 on white).
+ *  The state's own theme needs it too: a drive that ends on a click left "Cancel sign-in" on the white
+ *  of the "Sign in" button it replaces, and a slow runner failed on it. */
+const finishTransitions = (page) =>
+  page.evaluate(() => {
+    for (const a of document.getAnimations()) if (typeof CSSTransition !== "undefined" && a instanceof CSSTransition) a.finish();
+  }).catch(() => {});
+
 // B159: wait for the page to be idle instead of a fixed time.
 //
 // `settle(page, ms)` returns as soon as the page is idle, and never later than `ms`: the fixed wait
@@ -281,6 +291,7 @@ async function shot(name, { width = 1440, height = 900, theme = "dark", drive, e
   // Scan BOTH shipped themes per state (not just the state's configured theme): the app ships a
   // light/dark toggle, so a badge legible in one theme can be illegible in the other. Toggle the
   // .dark class in place — CSS vars re-resolve instantly, no re-navigation.
+  if (!crashed) await finishTransitions(page);
   const contrast = crashed ? null : await scanContrast(page).catch(() => null);
   let contrastAlt = null;
   // B490 (owner 2026-11-08, pick 3): the quick suite (--dark-only) skips the light scan - a light
@@ -291,12 +302,7 @@ async function shot(name, { width = 1440, height = 900, theme = "dark", drive, e
       else document.documentElement.classList.add("dark");
     }, theme);
     await settle(page, THEME_SETTLE_MS);
-    // B235: a colour transition still pending is finished first. Under parallel jobs a page can go
-    // without a frame for the whole settle, and a 0.01 ms transition (Motion Off) then holds the
-    // old theme's colour - "Fable 5" read 1.23:1 on white though its own colour was already right.
-    await page.evaluate(() => {
-      for (const a of document.getAnimations()) if (typeof CSSTransition !== "undefined" && a instanceof CSSTransition) a.finish();
-    }).catch(() => {});
+    await finishTransitions(page);
     contrastAlt = await scanContrast(page).catch(() => null);
   }
   const altTheme = theme === "dark" ? "light" : "dark";
