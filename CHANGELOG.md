@@ -6,6 +6,10 @@ back to: install that release's installer from the repository's Releases page. R
 
 ## [Unreleased] - fold into the next release's notes at `pnpm release:cut` (this section is not a release)
 
+## [0.2.1] - 2026-12-22 (Terminal opens your own terminal; Opus 5.6 and Sonnet 5.6)
+
+Rollback: v0.2.0 - an installed copy goes back by installing that release's installer (CONTRIBUTING.md § Release updates).
+
 - **Terminal opens your terminal.** Terminal in a pane's menu opens the session as Claude Code itself, in your own terminal, ready to type in. The pane keeps showing it live, and a message you send there takes it back. It used to open a window of Mizar's that held one dead line when the session was already open elsewhere.
 
 - **Adapted to Claude Code 2.1.354.** Opus 5.6 and Sonnet 5.6 have their price, window and default effort. The effort shown for a new session follows Claude Code's rule on every model from Opus, Sonnet and Haiku 5.5 and Fable 5.2 on: a level saved for all models does not count there, and Mizar said it did.
