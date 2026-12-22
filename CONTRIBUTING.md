@@ -516,7 +516,7 @@ The two tables above are historical measurements (September 2026); `pnpm release
 the current figures.
 
 CI (`.github/workflows/ci.yml`) runs these on every push to `main` and every pull request, on Windows
-and macOS, the same commands in the same order; `export:check` scores this repository in
+and macOS, the same commands in three jobs side by side; `export:check` scores this repository in
 `--exported` mode. The steps are: `export:check`, `identity:check` (each preceded by its own `--self-test`), `pnpm lint`,
 `tsc`, the frontend suite, `cargo fmt --check`, `cargo test`, `cargo clippy -- -D warnings`,
 `pnpm build`, `pnpm gate` (preceded by `pnpm gate --self-test`). Three things are deliberately

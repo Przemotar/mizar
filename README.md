@@ -1,4 +1,4 @@
-# Mizar
+# Mizar - a desktop app for Claude Code
 
 **Run your Claude Code sessions side by side - and always know which one is waiting for you.**
 
