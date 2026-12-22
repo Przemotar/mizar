@@ -54,6 +54,13 @@ const COPYRIGHT_LINE = /^Copyright \(c\) 20\d\d [^\s<>@]+(?: [^\s<>@]+){0,3}$/;
  */
 export const RULES = [
   {
+    // B869: a captured transcript names the session it came from; a mock one says so
+    name: "session-id",
+    why: "a real Claude Code session's id",
+    re: /\bsession_01(?!Mock)[A-Za-z0-9]{20,}/g,
+    allow: [],
+  },
+  {
     // s842 — the class the gate had no rule for, and it shipped: the owner's real gmail address sat
     // in an e2e mock (`e2e/state-shots-s829.mjs`) through every green run, because an owner PATH is
     // not an owner ADDRESS and nothing else looked. A real address in a fixture is the same defect
