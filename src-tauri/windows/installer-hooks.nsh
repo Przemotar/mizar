@@ -5,3 +5,9 @@
     ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --before-uninstall'
   ${EndIf}
 !macroend
+
+; B908: Tauri writes only UninstallString, so `winget uninstall --silent` opened the uninstaller's window.
+; The uninstaller deletes the whole key, this value with it.
+!macro NSIS_HOOK_POSTINSTALL
+  WriteRegStr SHCTX "${UNINSTKEY}" "QuietUninstallString" "$\"$INSTDIR\uninstall.exe$\" /S"
+!macroend
