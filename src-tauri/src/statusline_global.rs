@@ -460,11 +460,13 @@ pub const UNINSTALL_FLAG: &str = "--before-uninstall";
 
 pub fn before_uninstall() {
     let Ok(exe) = std::env::current_exe() else { return };
-    let mine = settings_path()
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .is_some_and(|text| names_this_program(&text, &exe));
-    if mine {
-        let _ = set(false);
+    // the switch itself stays kept (`wanted_path`): an uninstall before a newer version finds it on again
+    let Some(path) = settings_path() else { return };
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    if names_this_program(&text, &exe) {
+        if let Ok(after) = remove_text(&text) {
+            let _ = write_settings(&path, &text, &after);
+        }
     }
     crate::path_command::remove_if_mine(&exe);
 }

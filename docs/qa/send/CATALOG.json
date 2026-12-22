@@ -244,5 +244,52 @@
       }
     ],
     "cost": "S"
+  },
+  {
+    "id": "S7",
+    "area": "send",
+    "title": "A picture with no words, the first send after a pane was opened again",
+    "why": "B899 (a report of 2026-12-20): Claude Code draws a pasted picture as [Image #N], the echo path waited for its file name, pasted it again after 12 s and it went out twice. Counted by the picture's mark in the transcript, past the time of a second paste.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Reply with exactly one word: alpha"
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "click": ".lc-grid > .lc-pane [aria-label=\"Close session\"]"
+      },
+      {
+        "wait_ms": 1500
+      },
+      {
+        "click": "[data-testid=confirm-choice-keep]"
+      },
+      {
+        "wait_ms": 5000
+      },
+      {
+        "click": "[data-testid=background-session-row]:has-text(\"Alpha\")"
+      },
+      {
+        "click": "[data-testid=background-session-row]:has-text(\"Alpha\") [data-testid=background-session-open]"
+      },
+      {
+        "wait_ms": 10000
+      },
+      {
+        "send": "[Image #",
+        "picture": true,
+        "expect": {
+          "bubbles": "any"
+        }
+      },
+      {
+        "wait_ms": 25000
+      }
+    ],
+    "cost": "S"
   }
 ]

@@ -111,6 +111,11 @@ export async function writeFile(agentId: string, subPath: string, contents: stri
 }
 export const CHANGED_ON_DISK = "changed-on-disk";
 
+/** B903: clear the pasted pictures, dropped files and saved screens a week old; `inUse` stay. */
+export async function pruneLeftFiles(inUse: string[]): Promise<void> {
+  return invoke("prune_left_files", { inUse });
+}
+
 /** B772: copy a dropped file's bytes into Mizar's drops folder; resolves to the copy's path. */
 export async function stageDroppedFile(bytes: Uint8Array, name: string): Promise<string> {
   return invoke<string>("stage_dropped_file", bytes, { headers: { "x-file-name": encodeURIComponent(name) } });

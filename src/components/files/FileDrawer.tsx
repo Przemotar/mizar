@@ -306,16 +306,23 @@ export function FileDrawer({ agentId, subPath, cwd, onClose, closeLabel }: Props
   // B901: into the file that was READ (`absPath`): the path as it was clicked is looked up in the
   // session's folder first, and a save resolved it against the project's, so an edit made in a worktree
   // was written over the main copy.
+  const shownRef = useRef<string | null>(null);
+  shownRef.current = absPath;
   const save = async (over = false) => {
     if (!absPath) return;
+    const shown = () => shownRef.current === absPath; // another file may be open by the time it is written
     setSaving(true);
     setSaveError(null);
     try {
       await writeFile(agentId, absPath, contents, over ? undefined : originalContents);
+      const kept = unsaved.get(absPath); // closed meanwhile, or typed on
+      if (kept?.contents === contents) unsaved.delete(absPath);
+      else if (kept) unsaved.set(absPath, { ...kept, original: contents });
+      if (!shown()) return;
       setOriginalContents(contents);
       setSavedAt(new Date().toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : String(err));
+      if (shown()) setSaveError(err instanceof Error ? err.message : String(err));
     } finally {
       setSaving(false);
     }

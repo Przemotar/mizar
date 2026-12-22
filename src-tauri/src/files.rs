@@ -317,7 +317,13 @@ fn write_file_blocking(
     let canon_parent = parent
         .canonicalize()
         .map_err(|e| format!("canonicalize parent {parent:?}: {e}"))?;
-    if !canon_parent.starts_with(&canon_root) {
+    // B901: a session's worktree lies in the repository's own folder, which may be above the project's
+    let in_a_worktree = || {
+        crate::path::git_main_worktree_root(&root)
+            .and_then(|main| main.join(".claude").join("worktrees").canonicalize().ok())
+            .is_some_and(|w| canon_parent.starts_with(w))
+    };
+    if !canon_parent.starts_with(&canon_root) && !in_a_worktree() {
         return Err("this file is outside the project's folder, so it is not saved from here".into());
     }
     let key = match target.file_name() {

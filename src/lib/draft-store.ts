@@ -18,7 +18,7 @@ import { useQueueStore, type QueueItem } from "@/stores/queueStore";
 import { conversationOf } from "@/lib/ai-title";
 import { readLocalJson, removeLocal, writeLocalJson } from "@/lib/local-store";
 import { draftOf } from "@/lib/draft-of";
-import { park, waitingRoomKey } from "@/lib/waiting-room";
+import { moveParked, park, readWaitingRoom, ROOM_PREFIX, waitingRoomKey } from "@/lib/waiting-room";
 
 const DRAFT_PREFIX = "lc-draft:";
 const STASH_PREFIX = "lc-stash:";
@@ -98,6 +98,8 @@ interface ClosedDraft {
   attachments?: ComposerCarry["attachments"];
   /** B902: the conversation the pane went on to (/clear, /branch), when it is not the pane's session */
   also?: string;
+  /** B902: the messages of its queue, parked under the pane's session */
+  parked?: string[];
 }
 const CLOSED_KEY = "lc-closed-drafts";
 /** How many closed sessions keep their text; the oldest goes first. */
@@ -106,14 +108,14 @@ const CLOSED_MAX = 30;
 const readClosed = () => readLocalJson<Record<string, ClosedDraft>>(CLOSED_KEY, {});
 
 /** A pane closes: its unsent text and stash go under its session's id. */
-function keepClosedDraft(tabId: string, sessionId: string): void {
+function keepClosedDraft(tabId: string, sessionId: string, parked: string[]): void {
   const { [sessionId]: _old, ...others } = readClosed();
   const draft = readDraft(tabId);
   const stash = readStash(tabId);
   const { attachments } = captureComposer(tabId);
   const also = conversationOf(sessionId);
-  const kept: ClosedDraft = { draft, stash, at: Date.now(), ...(attachments.length ? { attachments } : {}), ...(also !== sessionId ? { also } : {}) };
-  const mine = draft.trim() || stash.length || attachments.length ? { [sessionId]: kept } : {};
+  const kept: ClosedDraft = { draft, stash, at: Date.now(), ...(attachments.length ? { attachments } : {}), ...(also !== sessionId ? { also, ...(parked.length ? { parked } : {}) } : {}) };
+  const mine = draft.trim() || stash.length || attachments.length || kept.parked ? { [sessionId]: kept } : {};
   if (!_old && Object.keys(mine).length === 0) return;
   const newest = Object.entries({ ...others, ...mine }).sort(([, a], [, b]) => b.at - a.at);
   writeLocalJson(CLOSED_KEY, Object.fromEntries(newest.slice(0, CLOSED_MAX)));
@@ -127,6 +129,7 @@ export function takeClosedDraft(sessionId: string | null | undefined): ComposerC
   if (!under) return undefined;
   const { [under]: kept, ...others } = all;
   writeLocalJson(CLOSED_KEY, others);
+  if (under !== sessionId && kept!.parked) moveParked(under, sessionId, kept!.parked);
   return { draft: kept!.draft, stash: kept!.stash, attachments: kept!.attachments ?? [] };
 }
 
@@ -135,13 +138,15 @@ export function takeClosedDraft(sessionId: string | null | undefined): ComposerC
  *  the pane's stores are cleared. */
 export function keepForSession(tabId: string, sessionId: string | null | undefined): void {
   if (!sessionId) return;
-  keepClosedDraft(tabId, sessionId);
   const now = Date.now();
+  const room = waitingRoomKey(sessionId, tabId);
+  const before = new Set(readWaitingRoom(room).map((m) => m.id));
   useQueueStore.getState().get(tabId).forEach((q, i) => {
     const { text, attachmentPaths } = draftOf([q]);
     const files = attachmentPaths.map((path) => ({ path, name: path.split(/[\\/]/).pop() ?? path }));
-    park(waitingRoomKey(sessionId, tabId), text, files, now + i);
+    park(room, text, files, now + i);
   });
+  keepClosedDraft(tabId, sessionId, readWaitingRoom(room).map((m) => m.id).filter((id) => !before.has(id)));
 }
 
 /** Drop everything this pane kept (called when its tab is closed for good). */
@@ -195,6 +200,12 @@ export function persistQueues(): () => void {
 // id: the new composer opened empty and the old tab's draft was cleared with it. The restart now
 // takes the composer's contents off the old tab and hands them to `openTab`, which puts them under
 // the new id BEFORE the new pane mounts (the composer reads its draft once, at mount).
+
+/** B902: the box once `sent` went out: empty, or what was typed since. */
+export function leftInBox(now: string, sent: string): string {
+  if (now === sent) return "";
+  return now.startsWith(sent) && /^\s/.test(now.slice(sent.length)) ? now.slice(sent.length).trimStart() : now;
+}
 
 /** Everything the composer holds that a tab-replacing restart must carry over. */
 export interface ComposerCarry {
@@ -278,4 +289,29 @@ export function restoreComposer(tabId: string, carry: ComposerCarry | undefined)
     useQueueStore.getState().push(tabId, i.text, i.sessionId, undefined, i.attachmentPaths, i.waitsForStart, i.afterAttach);
   }
   if (carry.fromTabId && carry.fromTabId !== tabId) clearDrafts(carry.fromTabId);
+}
+
+/** B903: the files a parked, queued or unsent message still names, from every pane's and session's store: what
+ *  Mizar clears at its start leaves them. */
+export function filesInUse(): string[] {
+  const found = new Set<string>();
+  const walk = (v: unknown) => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === "object") {
+      const { path, attachmentPaths, ...rest } = v as Record<string, unknown>;
+      if (typeof path === "string") found.add(path);
+      if (Array.isArray(attachmentPaths)) attachmentPaths.forEach((p) => typeof p === "string" && found.add(p));
+      Object.values(rest).forEach(walk);
+    }
+  };
+  try {
+    const store = window.localStorage;
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i) ?? "";
+      if (key === CLOSED_KEY || key.startsWith(QUEUE_PREFIX) || key.startsWith(ROOM_PREFIX)) walk(readLocalJson<unknown>(key, null));
+    }
+  } catch {
+    // best-effort
+  }
+  return [...found];
 }

@@ -74,6 +74,20 @@ describe("B901 the file preview's save", () => {
     expect(screen.queryByTestId("file-save-error")).toBeNull();
   });
 
+  it("a save that ends after the file was closed leaves no old copy behind", async () => {
+    let written = () => {};
+    writeFile.mockImplementationOnce(() => new Promise<void>((r) => (written = r)));
+    drawer();
+    await type("mine ");
+    save();
+    cleanup();
+    await act(async () => written());
+    read.mockResolvedValue({ contents: "claude's\n", path: WT, root: "session folder" });
+    drawer();
+    expect((await editor()).state.doc.toString()).toBe("claude's\n");
+    expect(screen.queryByText("modified")).toBeNull();
+  });
+
   it("keeps an unsaved edit when the file is closed, and gives it back", async () => {
     const onClose = vi.fn();
     drawer(onClose);

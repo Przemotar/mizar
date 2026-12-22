@@ -27,6 +27,7 @@ import type { SlashCommandItem } from "./SlashCommandPopover";
 import { handleLocalSlashCommand } from "./local-slash-command";
 import { useReviewStore } from "@/stores/reviewStore";
 import { takeBack } from "@/lib/take-back";
+import { leftInBox, writeDraft } from "@/lib/draft-store";
 import { reattachAndResend } from "@/lib/lost-terminal";
 import { trackWrite } from "@/lib/write-in-flight";
 
@@ -173,7 +174,8 @@ export function makeSend({
     // session. Not taken back (he cancelled the risk question): nothing is sent, his text stays.
     if (tab.sharedSince !== undefined) {
       // the tray item belongs to the new pane's first session, the one it takes back (T1419 #20)
-      const taken = await takeBack(tab, () => {}, { text: payload, sessionId: null, attachmentPaths, ...(fromRoom ? {} : { box: trimmed }) });
+      if (!fromRoom) writeDraft(tab.tabId, source); // it is written 400 ms after the last key: the reopen reads it now
+      const taken = await takeBack(tab, () => {}, { text: payload, sessionId: null, attachmentPaths, ...(fromRoom ? {} : { box: source }) });
       if (taken !== "resumed") {
         if (queued.length > 0 && !overrideAttachments) useAttachmentsStore.getState().restore(tab.tabId, queued as { path: string; name: string; label?: string }[]);
         setSendRefusal(SHARED_REFUSAL);
@@ -303,7 +305,7 @@ ${attachmentPaths.join(" ")}` : trimmed;
         return;
       }
       // B637 / E3: the pane's terminal end is gone while the session lives - attach again, send again.
-      if (await reattachAndResend(err, tab, { text: payload, sessionId: null, attachmentPaths, ...(fromRoom ? {} : { box: trimmed }) })) return;
+      if (await reattachAndResend(err, tab, { text: payload, sessionId: null, attachmentPaths, ...(fromRoom ? {} : { box: source }) })) return;
       draftToBox(tab.tabId, { text: body, attachmentPaths }, "refused-send");
       window.dispatchEvent(new CustomEvent("lc-local-send-failed", {
         detail: { sessionId, error: String(err), msgId: echoId },
@@ -331,12 +333,6 @@ ${attachmentPaths.join(" ")}` : trimmed;
 
 /** The words each pane is sending now, by tab. */
 const sending = new Map<string, string>();
-
-/** B902: the box once `sent` went out: empty, or what was typed since. */
-export function leftInBox(now: string, sent: string): string {
-  if (now === sent) return "";
-  return now.startsWith(sent) && /^\s/.test(now.slice(sent.length)) ? now.slice(sent.length).trimStart() : now;
-}
 
 function directIo(sessionId: string): DirectIo {
   return {

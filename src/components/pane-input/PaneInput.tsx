@@ -88,8 +88,14 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   useEffect(() => {
     setParked(readWaitingRoom(roomKey));
   }, [roomKey]);
-  /** B902: the box is about to hold another message (Edit): its words go to the stash. */
-  const putAside = () => setStashDepth(pushStash(tab.tabId, draftRef.current));
+  /** B902: the box is about to hold another message (Edit): its words go to the stash; with files, parked
+   *  (the stash keeps words only, and the files went out with the other message). */
+  const putAside = () => {
+    const files = useAttachmentsStore.getState().forTab(tab.tabId).map(({ path, name, label }) => ({ path, name, label }));
+    if (files.length === 0) return setStashDepth(pushStash(tab.tabId, draftRef.current));
+    setParked(park(roomKey, draftRef.current, files));
+    useAttachmentsStore.getState().clear(tab.tabId);
+  };
   // s841 point 8: this pane's live menu state, from its own screen parse.
   const menuOpen = usePaneActivityStore((s) => s.menuOpenByTab[tab.tabId] ?? false);
   // Audit 2026-11-20: the card that replaces the box may be the sign-in, not a question.
@@ -172,10 +178,11 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   // T1718: the inline autosuggest (the newest history entry starting with the text; Tab accepts),
   // recomputed per keystroke (another pane may have pushed to the history). s836 point T: a queued
   // message lifted back into this field (pane-input/use-queued-edit.ts).
-  const { editingQueued, setEditingQueued, editingRef, cancelQueuedEdit } = useQueuedEdit({
+  const { editingQueued, setEditingQueued, editingRef, cancelQueuedEdit, makeRoom } = useQueuedEdit({
     tab,
     setText,
     putAside,
+    boxText: () => draftRef.current,
     setCursorPos,
     inputRef,
   });
@@ -394,7 +401,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
       setRoomOpen,
       sendParked,
       setText,
-      putAside,
+      makeRoom,
       inputRef,
       slot: waitSlot,
     });

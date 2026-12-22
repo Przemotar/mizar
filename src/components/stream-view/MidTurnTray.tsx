@@ -145,6 +145,8 @@ export function MidTurnTray({ tabId, sessionId, ccItems, ccQueueOnScreen, onCcSe
                       console.error("tray send-now failed", e);
                       if (stoppedToBox(tabId, sessionId, q, e)) return; // B877
                       useQueueStore.getState().unshift(tabId, q);
+                      // B902: its bubble goes, or the message stood in the tray twice
+                      window.dispatchEvent(new CustomEvent("lc-local-send-failed", { detail: { sessionId, error: String(e), msgId: q.echoId ?? q.id, queued: true } }));
                     });
                     turnSignal(tabId, { kind: "userInput", now: Date.now(), midTurn: true });
                     remove(tabId, q.id);

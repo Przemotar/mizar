@@ -5,7 +5,7 @@
 // part 2): the message his send carried waits in the new pane's tray instead of the draft, and goes
 // once the pane holds the session.
 
-import { captureComposer, type ComposerCarry } from "@/lib/draft-store";
+import { captureComposer, leftInBox, type ComposerCarry } from "@/lib/draft-store";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 
 export async function reopenTab(
@@ -19,7 +19,7 @@ export async function reopenTab(
   // typing there, and so do words typed since (B902)
   if (o.send) {
     const { box, ...queued } = o.send;
-    carry = { ...carry, ...(box !== undefined && box === carry.draft.trim() ? { draft: "" } : {}), queued };
+    carry = { ...carry, ...(box !== undefined ? { draft: leftInBox(carry.draft, box) } : {}), queued };
   }
   // B815 (report 2026-12-03-1634: his send took back a pane in the top-right slot and it came back
   // bottom-right): the new pane takes the old one's slot, placed in the same step the old one goes

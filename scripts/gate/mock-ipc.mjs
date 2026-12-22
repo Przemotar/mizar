@@ -337,6 +337,7 @@ export const MOCK = `
     },
     // B75: a pasted image is saved to a file; a state sets the path it comes back as.
     save_clipboard_image: () => window.__mockClipboardImagePath ?? null,
+    prune_left_files: () => null,
     // B61: the repo view.
     repo_overview: () => window.__mockRepo?.overview ?? null,
     repo_commit_files: (args) => (window.__mockRepo?.commitFiles ?? {})[args?.hash] ?? [],

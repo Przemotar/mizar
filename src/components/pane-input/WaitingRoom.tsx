@@ -27,8 +27,8 @@ export interface WaitingRoomArgs {
   setRoomOpen: Dispatch<SetStateAction<boolean>>;
   sendParked: (item: ParkedMessage) => void;
   setText: Dispatch<SetStateAction<string>>;
-  /** Moves what is typed in the box to the stash. */
-  putAside: () => void;
+  /** Moves what stands in the box out of the way: his words, or a queued message being edited. */
+  makeRoom: () => void;
   inputRef: RefObject<HTMLTextAreaElement | null>;
   /** The place under the queued and held messages, while there are any. */
   slot: HTMLElement | null;
@@ -44,7 +44,7 @@ export function renderWaitingRoom({
   setRoomOpen,
   sendParked,
   setText,
-  putAside,
+  makeRoom,
   inputRef,
   slot,
 }: WaitingRoomArgs) {
@@ -102,7 +102,7 @@ export function renderWaitingRoom({
                   type="button"
                   data-testid="waiting-room-edit"
                   onClick={() => {
-                    putAside(); // B902: what stands in the box is not written over
+                    makeRoom(); // B902: what stands in the box is not written over
                     setText(item.text);
                     // L16 point 1: the files come back with the words - Edit is the composer state as
                     // it was at Park, thumbnail included.

@@ -5,16 +5,30 @@
 /// message is sent; a week covers a resend).
 pub(crate) const KEEP_PASTED_FOR: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 3600);
 
-/// B903: every kind at the app's start: each went only when the next of its kind was saved, so the last
-/// pasted pictures and saved screens stayed for good. `state`: Mizar's own folder.
-pub(crate) fn prune_at_start(state: &std::path::Path, temp: &std::path::Path) {
-    for dir in [
-        state.join("mod").join("out"),
-        state.join("captures"),
-        state.join("drops"),
-        temp.join("claude-launcher-images"),
-    ] {
-        prune_older_than(&dir, KEEP_PASTED_FOR);
+/// B903: at the app's start: each kind went only when the next of its kind was saved, so the last pasted
+/// pictures and saved screens stayed for good. `in_use`: the files a parked, queued or unsent message still
+/// names; they count as new again.
+#[tauri::command]
+pub(crate) async fn prune_left_files(in_use: Vec<String>) {
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        if let Some(state) = crate::app_identity::state_dir() {
+            prune_left(&state, &std::env::temp_dir(), &in_use);
+        }
+    })
+    .await;
+}
+
+fn prune_left(state: &std::path::Path, temp: &std::path::Path, in_use: &[String]) {
+    let sent_from = [state.join("drops"), temp.join("claude-launcher-images")];
+    for file in in_use.iter().map(std::path::Path::new) {
+        if sent_from.iter().any(|d| file.parent() == Some(d)) {
+            if let Ok(f) = std::fs::File::options().append(true).open(file) {
+                let _ = f.set_modified(std::time::SystemTime::now());
+            }
+        }
+    }
+    for dir in sent_from.iter().chain(&[state.join("captures")]) {
+        prune_older_than(dir, KEEP_PASTED_FOR);
     }
 }
 
@@ -47,7 +61,6 @@ mod tests {
         let old = std::time::SystemTime::now() - super::KEEP_PASTED_FOR - std::time::Duration::from_secs(60);
         let mut files = Vec::new();
         for dir in [
-            state.join("mod/out"),
             state.join("captures"),
             state.join("drops"),
             temp.join("claude-launcher-images"),
@@ -62,7 +75,13 @@ mod tests {
             f.set_modified(old).unwrap();
             files.push(dir);
         }
-        super::prune_at_start(&state, &temp);
+        let parked = temp.join("claude-launcher-images").join("parked");
+        std::fs::write(&parked, "x").unwrap();
+        let f = std::fs::File::options().write(true).open(&parked).unwrap();
+        f.set_modified(old).unwrap();
+        drop(f);
+        super::prune_left(&state, &temp, &[parked.to_string_lossy().into_owned()]);
+        assert!(parked.exists(), "a parked message still names it");
         for dir in files {
             assert!(dir.join("new").exists() && !dir.join("old").exists(), "{dir:?}");
         }

@@ -651,6 +651,7 @@ pub fn run() {
             files::read_file_tail,
             files::write_file,
             files::save_clipboard_image,
+            file_prune::prune_left_files,
             files::drop_stage::stage_dropped_file,
             files::clipboard_file_paths,
             agents::open_agent_config,

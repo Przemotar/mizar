@@ -591,9 +591,12 @@ pub(super) fn submit_echo_confirmed(
         );
         paste_seen(&pty_transcript::screen_text(&b[start..], usize::MAX), data)
     };
-    // B899: a turn that ran at the paste proves nothing about this message
+    // B899: only for a picture, whose mark leaves the input line with it; words still show once sent, so
+    // a turn that begins without them is another one's. A turn that ran at the paste proves nothing.
+    let picture = names_a_picture(first_line(data));
     let mut taken = || {
-        !busy_at_paste
+        picture
+            && !busy_at_paste
             && busy_since(
                 &backlog.lock(),
                 total_at_paste,

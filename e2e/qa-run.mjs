@@ -759,7 +759,15 @@ for (const c of cases) {
       const tag = String(n).padStart(2, "0");
       if (s.send !== undefined) {
         await composer.click({ timeout: 5000 }).catch(() => {});
-        await composer.fill(s.send);
+        if (s.picture) {
+          // B899: a picture with no words, pasted; `send` is what its row in the transcript holds
+          await composer.evaluate((box, b64) => {
+            const data = new DataTransfer();
+            data.items.add(new File([Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))], "shot.png", { type: "image/png" }));
+            box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+          }, tinyPngBase64(64, [220, 40, 40]));
+          await sleep(2000);
+        } else await composer.fill(s.send);
         await page.keyboard.press("Enter");
         sent.push(s.send);
         typed = null;

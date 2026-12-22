@@ -16,7 +16,7 @@ import { keepForSession, readDraft, stashCount, pushStash, takeClosedDraft, writ
 import { reopenTab } from "@/lib/reopen-tab";
 import "@/lib/mid-turn-queue"; // closeTab loads it on demand: loaded here, it does not outlive the test
 import { noteConversationFollowed } from "@/lib/ai-title";
-import { readWaitingRoom } from "@/lib/waiting-room";
+import { park, readWaitingRoom } from "@/lib/waiting-room";
 import { useAttachmentsStore } from "@/stores/attachmentsStore";
 import { useQueueStore } from "@/stores/queueStore";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
@@ -76,6 +76,22 @@ describe("B870: a closed pane's unsent text comes back with its session", () => 
     await store().openTab("alpha", "n", { resume_uuid: "s-after-clear" });
     expect(readDraft(last().tabId)).toBe("half a thought");
     expect(takeClosedDraft("s-a")).toBeUndefined();
+  });
+
+  it("and so do the messages that waited, what was parked before stays", async () => {
+    noteConversationFollowed("s-b", "s-b-after");
+    park("s-b", "parked long ago", [], 1);
+    useQueueStore.getState().push("b", "after this turn", "s-b");
+    await store().closeTab("b");
+    await store().openTab("alpha", "n", { resume_uuid: "s-b-after" });
+    expect(readWaitingRoom("s-b-after").map((m) => m.text)).toEqual(["after this turn"]);
+    expect(readWaitingRoom("s-b").map((m) => m.text)).toEqual(["parked long ago"]);
+  });
+
+  it("words typed after a send that takes the session back stay, the sent ones do not", async () => {
+    writeDraft("a", "send this\nand more");
+    await reopenTab(tab("a"), { resume_uuid: "s-a" }, { keep: true, send: { text: "send this", sessionId: null, box: "send this" } });
+    expect(readDraft(holding("s-a"))).toBe("and more");
   });
 
   // B902: a parked message sent into a session another window holds emptied the box

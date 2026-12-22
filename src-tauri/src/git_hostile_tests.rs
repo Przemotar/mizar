@@ -186,9 +186,22 @@ fn b900_a_repository_on_a_server_gets_no_git() {
     let r = hostile();
     assert!(git_out(&r.dir, &["status"]).unwrap().status.success());
     plain(&r.dir, &["config", "core.attributesFile", "//host.invalid/s/x"]);
-    let out = git_out(&r.dir, &["status"]).unwrap();
+    let status = |trusted: bool| {
+        crate::git_cmds::git_in_dir_with(&r.dir, &["status"], &|| trusted)
+            .output()
+            .unwrap()
+    };
+    let out = status(false);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("mizar-no-git-for-a-network-path"));
+    plain(&r.dir, &["config", "--unset", "core.attributesFile"]);
+    std::fs::create_dir_all(r.dir.join(".git/worktrees/nas")).unwrap();
+    std::fs::write(r.dir.join(".git/worktrees/nas/gitdir"), "//host.invalid/s/.git\n").unwrap();
+    assert!(!status(false).status.success());
+    assert!(
+        status(true).status.success(),
+        "a trusted project with a worktree on a server"
+    );
 }
 
 /// B900: a new worktree, which a click asks for, runs the project's own hook only in a folder the
@@ -207,7 +220,7 @@ fn b900_a_new_worktree_runs_the_checkout_hook_only_in_a_trusted_folder() {
     }
     let add = |name: &str, programs: bool| {
         let args = ["worktree", "add", "-q", name];
-        let out = crate::git_cmds::git_in_dir_with(&r.dir, &args, programs)
+        let out = crate::git_cmds::git_in_dir_with(&r.dir, &args, &|| programs)
             .output()
             .unwrap();
         assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));

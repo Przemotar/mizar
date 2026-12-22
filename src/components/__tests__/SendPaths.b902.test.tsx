@@ -15,18 +15,18 @@ vi.mock("@/lib/tauri", async (orig) => ({
 import { PaneInput } from "../pane-input/PaneInput";
 import { MidTurnTray } from "../stream-view/MidTurnTray";
 import { PtyAuqPrompt } from "../prompts/PtyAuqPrompt";
-import { leftInBox } from "../pane-input/send-message";
 import type { RenderedMessage } from "@/lib/claude-session";
 import type { AuqMenu } from "@/lib/pty-auq";
-import { stashCount, popStash } from "@/lib/draft-store";
-import { park } from "@/lib/waiting-room";
+import { filesInUse, leftInBox, stashCount, popStash } from "@/lib/draft-store";
+import { park, readWaitingRoom } from "@/lib/waiting-room";
+import { useAttachmentsStore } from "@/stores/attachmentsStore";
 import { trackWrite, useWritesInFlight } from "@/lib/write-in-flight";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { useQueueStore } from "@/stores/queueStore";
 import type { Tab } from "@/stores/tabsStore";
 import { resetStoresBetweenTests } from "@/__tests__/helpers/reset-stores";
 
-resetStoresBetweenTests(usePaneActivityStore, useQueueStore, useWritesInFlight);
+resetStoresBetweenTests(usePaneActivityStore, useQueueStore, useWritesInFlight, useAttachmentsStore);
 
 const tab = { tabId: "t1", agentId: "alpha", label: "alpha", status: "ready", overrides: {}, session: { session_id: "s1", spawned_at: "x", working_dir: "/tmp", agent_id: "alpha" } } as unknown as Tab;
 const box = () => screen.getByTestId("composer") as HTMLTextAreaElement;
@@ -107,6 +107,49 @@ describe("B902 the box", () => {
     act(() => void window.dispatchEvent(new CustomEvent("lc-edit-queued", { detail: { tabId: "t1", id } })));
     expect(box().value).toBe("a queued one");
     expect(stashCount("t1")).toBe(1);
+  });
+});
+
+describe("B902 Edit on one message while another stands in the box", () => {
+  const edit = (id: string) => act(() => void window.dispatchEvent(new CustomEvent("lc-edit-queued", { detail: { tabId: "t1", id } })));
+  const queue = () => useQueueStore.getState().get("t1").map((q) => [q.text, q.attachmentPaths ?? []]);
+
+  it("typed words with a picture are parked together: it does not go out with the other message", () => {
+    park("s1", "a parked thought");
+    useAttachmentsStore.getState().add("t1", ["/mock/mine.png"]);
+    render(<PaneInput tab={tab} />);
+    fireEvent.change(box(), { target: { value: "look at this" } });
+    fireEvent.click(screen.getByTestId("waiting-room-edit"));
+    expect(box().value).toBe("a parked thought");
+    expect(useAttachmentsStore.getState().forTab("t1")).toEqual([]);
+    expect(readWaitingRoom("s1").map((m) => [m.text, m.attachments?.map((a) => a.path)])).toEqual([["look at this", ["/mock/mine.png"]]]);
+  });
+
+  it("the edited queued message goes back changed, with its own files only", () => {
+    useQueueStore.getState().push("t1", "first\n\n/mock/one.png", "s1", undefined, ["/mock/one.png"]);
+    useQueueStore.getState().push("t1", "second", "s1");
+    park("s1", "a parked thought");
+    const [first, second] = useQueueStore.getState().get("t1").map((q) => q.id);
+    render(<PaneInput tab={tab} />);
+    edit(first!);
+    expect(box().value).toBe("first"); // its file is a chip, not a path in the text
+    fireEvent.change(box(), { target: { value: "first, better" } });
+    edit(second!);
+    expect(box().value).toBe("second");
+    expect(queue()).toEqual([["first, better\n\n/mock/one.png", ["/mock/one.png"]]]);
+    expect(useAttachmentsStore.getState().forTab("t1")).toEqual([]);
+    // a parked one now: Esc after it is no longer the queued edit's
+    fireEvent.click(screen.getByTestId("waiting-room-edit"));
+    expect(queue().map(([text]) => text)).toEqual(["first, better\n\n/mock/one.png", "second"]);
+    fireEvent.keyDown(box(), { key: "Escape" });
+    expect(box().value).toBe("a parked thought");
+  });
+
+  it("files that a waiting message names are told to the start's clean-up", () => {
+    park("s1", "x", [{ path: "/mock/parked.png", name: "parked.png" }]);
+    window.localStorage.setItem("lc-queue:t9", JSON.stringify([{ text: "y", attachmentPaths: ["/mock/queued.png"] }]));
+    window.localStorage.setItem("lc-closed-drafts", JSON.stringify({ s2: { draft: "", stash: [], at: 1, attachments: [{ path: "/mock/box.png", name: "box.png" }] } }));
+    expect(filesInUse().sort()).toEqual(["/mock/box.png", "/mock/parked.png", "/mock/queued.png"]);
   });
 });
 

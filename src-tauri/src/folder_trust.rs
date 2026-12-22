@@ -39,7 +39,9 @@ fn trusted_in(state: &serde_json::Value, dir: &str, windows: bool) -> bool {
 /// lies in it is the user's own.
 pub(crate) fn is_trusted(dir: &Path) -> bool {
     let dir = std::env::current_dir().map_or_else(|_| dir.to_path_buf(), |cwd| cwd.join(dir));
-    let dir = dir.to_string_lossy();
+    // Claude Code files its answer under the real folder, not under a link to it
+    let real = crate::path::claude_cwd(&dir);
+    let (dir, real) = (dir.to_string_lossy(), real.to_string_lossy());
     if crate::model::user_home()
         .is_some_and(|h| key(&h.to_string_lossy(), cfg!(windows)) == key(&dir, cfg!(windows)))
     {
@@ -48,7 +50,9 @@ pub(crate) fn is_trusted(dir: &Path) -> bool {
     state_file()
         .and_then(|f| std::fs::read(f).ok())
         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
-        .is_some_and(|state| trusted_in(&state, &dir, cfg!(windows)))
+        .is_some_and(|state| {
+            trusted_in(&state, &dir, cfg!(windows)) || trusted_in(&state, &real, cfg!(windows))
+        })
 }
 
 #[cfg(test)]

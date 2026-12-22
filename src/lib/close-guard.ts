@@ -100,8 +100,8 @@ export function closeTabWithConfirm(tabId: string): boolean {
     tab.sessionTitle ?? tab.label,
     menuOpen,
     readDraft(tabId).trim().length,
-    // B902: a session that ended before its first message has no conversation to open again
-    Boolean(tab.session) && (tab.status === "ready" || Boolean(tab.overrides?.resume_uuid) || loadHistory(tabId).length > 0),
+    // B902: a session without a first message has no conversation to open again
+    Boolean(tab.session) && (Boolean(tab.overrides?.resume_uuid) || loadHistory(tabId).length > 0),
   );
   // B518 (the maintainer's pick 2026-11-17): a session that can keep running without the pane (Claude Code's
   // background, a session host) is asked about first: Cancel / End session / Keep running in

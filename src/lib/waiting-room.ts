@@ -18,7 +18,7 @@
 
 import { isImagePath } from "@/lib/image-record";
 
-const ROOM_PREFIX = "lc-waiting-room:";
+export const ROOM_PREFIX = "lc-waiting-room:";
 
 // L16 point 1 (owner, s845 10:34) - a parked message keeps ITS OWN attachments.
 //
@@ -114,6 +114,14 @@ export function park(
     attachments,
   };
   return writeWaitingRoom(key, [item, ...readWaitingRoom(key)]);
+}
+
+/** B902: the items `ids` of one room into another: a session went on as another conversation. */
+export function moveParked(from: string, to: string, ids: string[]): void {
+  const moving = readWaitingRoom(from).filter((i) => ids.includes(i.id));
+  if (moving.length === 0) return;
+  writeWaitingRoom(from, readWaitingRoom(from).filter((i) => !ids.includes(i.id)));
+  writeWaitingRoom(to, [...moving, ...readWaitingRoom(to)]);
 }
 
 /** Take an item OUT of the room (send / delete both end here). Returns the remaining room. */

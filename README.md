@@ -197,7 +197,7 @@ id>.jsonl`: each session's last 40 permission prompts and turn ends, the prompt'
 (a command, a file's text, up to 200,000 characters a field). When a menu cannot be read or a turn
 looks stuck, the terminal screen is saved in `captures/` there, to find out why. Images you paste into
 a pane are saved in the system's temp folder (`claude-launcher-images`). When it starts, Mizar deletes
-what is older than a week of all three.
+what is older than a week of all three, except pictures a waiting message still names.
 
 Sessions, transcripts and settings stay on your machine. A small local control server on `127.0.0.1` accepts control requests only with this
 launch's token, answers the read-only status API without one (what each pane is doing and its

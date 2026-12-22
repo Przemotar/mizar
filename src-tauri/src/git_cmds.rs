@@ -69,14 +69,18 @@ fn makes_a_worktree(args: &[&str]) -> bool {
 /// hook (`post-index-change` ran on a status), checks no signature (`gpg.program`), and talks to no
 /// remote: a missing object of a planted partial clone was fetched by the config's own program.
 pub(crate) fn git_in_dir(dir: &std::path::Path, args: &[&str]) -> std::process::Command {
-    let programs = makes_a_worktree(args) && crate::folder_trust::is_trusted(dir);
-    git_in_dir_with(dir, args, programs)
+    git_in_dir_with(dir, args, &|| crate::folder_trust::is_trusted(dir))
 }
 
-/// `programs`: may the project's hooks run and its remote answer?
-pub(crate) fn git_in_dir_with(dir: &std::path::Path, args: &[&str], programs: bool) -> std::process::Command {
+/// `trusted` is asked only where it matters: the answer is in a file of megabytes.
+pub(crate) fn git_in_dir_with(
+    dir: &std::path::Path,
+    args: &[&str],
+    trusted: &dyn Fn() -> bool,
+) -> std::process::Command {
     let mut cmd = git_command();
-    if crate::git_filters::sends_git_to_a_server(dir) {
+    // a trusted project may keep a worktree or its objects on the user's own server
+    if crate::git_filters::sends_git_to_a_server(dir) && !trusted() {
         // Git stops at a folder that is not there, before it opens a file of the repository
         cmd.env(
             "GIT_DIR",
@@ -86,7 +90,7 @@ pub(crate) fn git_in_dir_with(dir: &std::path::Path, args: &[&str], programs: bo
         crate::git_filters::turn_off(&mut cmd, dir);
     }
     cmd.args(["-c", "log.showSignature=false"]);
-    if !programs {
+    if !(makes_a_worktree(args) && trusted()) {
         cmd.args(["-c", "core.hooksPath=/dev/null"])
             .env("GIT_ALLOW_PROTOCOL", "");
     }
@@ -97,6 +101,20 @@ pub(crate) fn git_in_dir_with(dir: &std::path::Path, args: &[&str], programs: bo
 /// `git <args>` in `root`, bounded by [`GIT_CEILING`]: every local git read goes through here.
 pub(crate) fn git_out(root: &std::path::Path, args: &[&str]) -> Result<std::process::Output, String> {
     crate::git_diff::output_bounded(git_in_dir(root, args), GIT_CEILING)
+}
+
+/// The submodules in the index of the repository at `root`, as paths in it. B900: asked BEFORE the
+/// repository is known to be safe, so it is the one read that skips [`git_in_dir`]; it lists the index only.
+pub(crate) fn submodule_paths(root: &std::path::Path) -> Result<Vec<String>, String> {
+    let mut cmd = git_command();
+    cmd.args(["-c", "core.hooksPath=/dev/null", "ls-files", "--stage", "-z"])
+        .current_dir(root);
+    let out = crate::git_diff::output_bounded(cmd, GIT_CEILING)?;
+    Ok(String::from_utf8_lossy(&out.stdout)
+        .split('\0')
+        .filter(|entry| entry.starts_with("160000 "))
+        .filter_map(|entry| entry.split_once('\t').map(|(_, path)| path.to_string()))
+        .collect())
 }
 
 #[tauri::command]
