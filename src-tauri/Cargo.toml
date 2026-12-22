@@ -1,6 +1,6 @@
 [package]
 name = "claude-launcher"
-version = "0.2.0-rc.3"
+version = "0.2.0"
 description = "Desktop app that runs several Claude Code sessions side by side"
 authors = ["Mizar contributors"]
 license = "MIT"

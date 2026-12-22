@@ -6,6 +6,10 @@ back to: install that release's installer from the repository's Releases page. R
 
 ## [Unreleased] - fold into the next release's notes at `pnpm release:cut` (this section is not a release)
 
+## [0.2.0] - 2026-12-22 (The first public release)
+
+Rollback: v0.2.0-rc.3 - an installed copy goes back by installing that release's installer (CONTRIBUTING.md § Release updates).
+
 The first public release. Mizar shows several Claude Code sessions in one window and tells you which one is waiting for you. Windows has an installer (not code-signed yet); macOS and Linux build from source. The [README](README.md) has the features and the known limits; the list below is what changed since the last private build.
 
 - **A picture is sent once.** A picture with no words, sent to a session Mizar had just attached to, went twice: Claude Code shows it as "[Image #1]", Mizar waited for its file name, took it for lost and pasted it again.
