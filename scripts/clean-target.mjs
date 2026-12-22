@@ -6,8 +6,10 @@
 // B383 (2026-10-26, the disk nearly full): `debug` itself grew to 46 GB - every build's test binaries
 // and crate builds stay in `debug/deps`, and nothing else ever removes them. Past `DEBUG_CAP_GB` the
 // whole `debug` dir goes (the next `cargo test` rebuilds it in a few minutes); `release` (his running
-// copy) and `audit` are never touched. release-check and the session-end skill run this script.
-import { existsSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
+// copy) is never touched. release-check and the session-end skill run this script.
+// 2026-12-22: `installer` (a release's own build, 6.6 GB) and `audit` stayed for good. A profile other
+// than `release` that nothing was built in for STALE_DAYS goes whole; the next build makes it again.
+import { existsSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,6 +21,33 @@ export const DEBUG_CAP_GB = 15;
 /** B383: is `debug` (after its incremental cache went) big enough to remove whole? Pure. */
 export function debugOverCap(bytes, capGb = DEBUG_CAP_GB) {
   return bytes > capGb * 1024 ** 3;
+}
+
+export const STALE_DAYS = 7;
+
+/** The profiles nothing was built in for STALE_DAYS, never `release` (the running copy). `built`: profile -> the
+ *  time of its newest build, null when it does not exist. Pure. */
+export function staleProfiles(built, now) {
+  return Object.keys(built).filter((p) => p !== "release" && built[p] !== null && now - built[p] > STALE_DAYS * 24 * 3600 * 1000);
+}
+
+/** When a profile was last built in: its newest entry, two levels deep (`installer/release/<exe>`). */
+function lastBuilt(p) {
+  if (!existsSync(p)) return null;
+  const times = [];
+  const look = (d, deep) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const q = join(d, e.name);
+      try {
+        times.push(statSync(q).mtimeMs);
+      } catch {
+        continue; // gone between the listing and the look
+      }
+      if (deep && e.isDirectory()) look(q, false);
+    }
+  };
+  look(p, true);
+  return Math.max(0, ...times);
 }
 
 function sizeOf(p) {
@@ -68,6 +97,25 @@ function main() {
     const stamps = [...new Set(files.map((f) => stampOf(f)))].sort().reverse();
     const keep = new Set(stamps.slice(0, 3));
     for (const f of files) if (!keep.has(stampOf(f))) remove(f);
+  }
+  // what an earlier run moved aside and could not remove whole
+  if (existsSync(TARGET)) for (const e of readdirSync(TARGET)) if (e.endsWith(".stale")) remove(join(TARGET, e));
+  const built = Object.fromEntries(["debug", "audit", "installer"].map((p) => [p, lastBuilt(join(TARGET, p))]));
+  for (const p of staleProfiles(built, Date.now())) {
+    const dir = join(TARGET, p);
+    if (DRY) {
+      remove(dir);
+      continue;
+    }
+    // Windows refuses to move a folder a program runs from: that one stays whole, never half removed
+    const aside = `${dir}.stale`;
+    try {
+      renameSync(dir, aside);
+    } catch (e) {
+      console.log(`keeping ${dir} (in use: ${e.code ?? e.message})`);
+      continue;
+    }
+    remove(aside);
   }
   const debug = join(TARGET, "debug");
   if (existsSync(debug)) {

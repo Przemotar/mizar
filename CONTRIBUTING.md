@@ -577,8 +577,8 @@ Notes for a new machine:
   deliberately feeds a partial shape. A plain `.mjs` script a test imports is typed by inference
   (`allowJs`), so no `@ts-expect-error` on its import; a module TypeScript cannot type at all gets a
   declaration in `tests/types/`. `pnpm test:imports` is the old name of the same check.
-- `pnpm clean:target [--dry-run]` removes Rust's incremental caches and all but the newest three
-  renamed-aside exe copies from `src-tauri/target` (it grows by tens of GB otherwise).
+- `pnpm clean:target [--dry-run]` removes whole every profile but `release` that nothing was built in
+  for a week, Rust's incremental caches and all but the newest three renamed-aside exe copies from `src-tauri/target` (it grows by tens of GB otherwise).
 - `pnpm check:changed [--base <ref>]` runs the fast checks for what changed, before a commit (for Rust, the changed modules' tests; every Rust test only when lib.rs, Cargo.toml or an integration test changed; the whole suite stays for the push):
   eslint (errors) on the changed files, `tsc -b` and `test:types` when TypeScript changed, `cargo fmt`
   and clippy when `src-tauri/` changed, the script guard tests when `scripts/` changed, `vitest
