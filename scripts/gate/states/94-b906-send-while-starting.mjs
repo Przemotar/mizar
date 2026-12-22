@@ -51,7 +51,7 @@ window.localStorage.setItem("cl-restore-on-start-v1", "true");
 window.localStorage.setItem("claude-launcher:last-tabs", ${JSON.stringify(JSON.stringify([{ agentId: "alpha", label: "alpha", overrides: {}, sessionUuid: "b906-0001-4c1d-9e0a-aaaaaaaaaaaa", workingDir: "projects/alpha", tabId: "tab-b906" }]))});`,
   drive: async (p) => {
     await p.waitForFunction(() => Boolean(window.__mockSpawnRelease), null, { timeout: 8000 });
-    await mustSee(p, "[data-testid='spawning-quiet']", "the quiet cover");
+    await p.waitForSelector("[data-testid='spawning-quiet']", { timeout: 8000 }); // it comes after a grace (600 ms)
     const box = p.locator("[data-testid='composer']").first();
     await box.fill("Add the first fix");
     await box.press("Enter");
