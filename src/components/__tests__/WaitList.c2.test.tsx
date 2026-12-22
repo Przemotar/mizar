@@ -25,7 +25,7 @@ function Pane({ cc, parked: initial }: { cc: RenderedMessage[]; parked: ParkedMe
   return (
     <>
       <MidTurnTray tabId="t1" sessionId="s1" ccItems={cc} ccQueueOnScreen onCcSendNow={() => {}} onCcEdit={() => {}} onCcRemove={() => {}} inCcQueue={() => true} />
-      {renderWaitingRoom({ canSend: true, tab: { tabId: "t1" } as Tab, parked, setParked, roomKey: "k", roomOpen, setRoomOpen, sendParked: () => {}, setText: () => {}, inputRef: { current: null }, slot })}
+      {renderWaitingRoom({ canSend: true, tab: { tabId: "t1" } as Tab, parked, setParked, roomKey: "k", roomOpen, setRoomOpen, sendParked: () => {}, setText: () => {}, makeRoom: () => {}, inputRef: { current: null }, slot })}
     </>
   );
 }

@@ -159,11 +159,11 @@ describe("B902 the permission card", () => {
 
   it("the same command asked for by a second subagent can be answered at once", () => {
     const onSelect = vi.fn();
-    const { rerender } = render(<PtyAuqPrompt menu={asks(1)} onSelect={onSelect} />);
+    const { rerender } = render(<PtyAuqPrompt menu={asks(1)} onSelect={onSelect} onSubmitText={nothing} onSubmit={nothing} />);
     fireEvent.click(screen.getByText("Yes"));
     fireEvent.click(screen.getByText("Yes"));
     expect(onSelect).toHaveBeenCalledTimes(1); // the first one is on its way
-    rerender(<PtyAuqPrompt menu={asks(2)} onSelect={onSelect} />);
+    rerender(<PtyAuqPrompt menu={asks(2)} onSelect={onSelect} onSubmitText={nothing} onSubmit={nothing} />);
     fireEvent.click(screen.getByText("Yes"));
     expect(onSelect).toHaveBeenCalledTimes(2);
   });
