@@ -345,12 +345,22 @@ mod win {
         }
 
         fn sddl_of(path: &Path) -> String {
-            let now = Current::read(path).unwrap();
+            text_of(&Current::read(path).unwrap()._descriptor)
+        }
+
+        /// This user as Windows writes them in SDDL: the SID, or an alias ("LA" for the built-in
+        /// administrator, whom GitHub's runners use).
+        fn own_trustee() -> String {
+            let one = text_of(&parse_sddl(&format!("D:(A;;FA;;;{})", own_sid().unwrap())).unwrap());
+            format!(";;;{}", one.rsplit(";;;").next().unwrap())
+        }
+
+        fn text_of(sd: &Descriptor) -> String {
             let mut text: *mut u16 = std::ptr::null_mut();
             let mut len = 0u32;
             let ok = unsafe {
                 ConvertSecurityDescriptorToStringSecurityDescriptorW(
-                    now._descriptor.0,
+                    sd.0,
                     SDDL_REVISION_1,
                     DACL_SECURITY_INFORMATION,
                     &mut text,
@@ -377,7 +387,7 @@ mod win {
             let sddl = sddl_of(&file);
             assert!(sddl.starts_with("D:P"), "{sddl}");
             assert_eq!(sddl.matches("(A;").count(), 2, "{sddl}");
-            assert!(sddl.contains(&own_sid().unwrap()), "{sddl}");
+            assert!(sddl.contains(&own_trustee()), "{sddl}");
             assert!(sddl.contains(";SY)"), "{sddl}");
             let _ = std::fs::remove_dir_all(&dir);
         }
@@ -410,7 +420,7 @@ mod win {
             for file in [&before, &later] {
                 let sddl = sddl_of(file);
                 assert_eq!(sddl.matches("(A;").count(), 2, "{sddl}");
-                assert!(sddl.contains(&own_sid().unwrap()), "{sddl}");
+                assert!(sddl.contains(&own_trustee()), "{sddl}");
             }
             assert_eq!(std::fs::read_to_string(&before).unwrap(), "old");
             assert!(std::fs::remove_dir_all(&dir).is_ok());

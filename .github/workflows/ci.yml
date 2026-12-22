@@ -23,9 +23,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Three jobs side by side, so a red one does not hide the others.
 jobs:
-  gates:
-    name: gates (${{ matrix.os }})
+  checks:
+    name: checks (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -71,6 +72,20 @@ jobs:
         # --pool=vmThreads: the default forks pool hits worker-spawn timeouts on long checkout paths.
         run: pnpm vitest run --pool=vmThreads
 
+  rust:
+    name: rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
       - name: cargo fmt --check
         working-directory: src-tauri
         run: cargo fmt --check
@@ -84,6 +99,33 @@ jobs:
       - name: cargo clippy
         working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
+
+  gate:
+    name: gate (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+        with:
+          # No version here: package.json's `packageManager` field is the single source of truth.
+          run_install: false
+
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: pnpm install
+        run: pnpm install --frozen-lockfile
 
       # The gate serves `dist/`, so the build is a step, not an assumption.
       - name: pnpm build
