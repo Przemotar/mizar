@@ -144,4 +144,5 @@ jobs:
   #   * e2e/smoke*.mjs + e2e/run-all.mjs - they drive a RUNNING app and can start a real, billed
   #     `claude` session. CI has no app to drive and must not spend money.
   #   * pnpm cc:drift - it reads the installed Claude Code binary; a runner has none.
-  #   * pnpm tauri:build - installers are built and signed on the maintainer's machines.
+  #   * pnpm tauri:build - the Windows installer is built on the maintainer's machine, the macOS one by
+  #     mac-installer.yml.

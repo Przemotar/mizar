@@ -214,13 +214,23 @@ default and has a switch in the same place. A build with an empty key or no feed
 channel is not configured; it never reads as "up to date". For a test against a local feed, set
 `LC_UPDATE_ENDPOINT=<url of a latest.json>`: it changes where the app looks, not which key it trusts.
 
-**Building a release's installers (maintainer).** Installers are built locally, one platform per
-machine, and are not code-signed yet (Windows SmartScreen and macOS Gatekeeper ask once). On each
-machine, for the same version: `pnpm release:bundle` builds the installer in
-`src-tauri/target/installer` (never the `target/release` a running launcher was started from), signs
-the update artifact with the updater key and adds this platform to `release/<version>/latest.json`.
-The key is read from `TAURI_SIGNING_PRIVATE_KEY` (+ `_PASSWORD`), else from
-`~/.tauri/claude-launcher-updater.key` (+ `.key.password`); it never enters the repository, and
+**Building a release's installers (maintainer).** The installers carry no paid certificate (Windows
+SmartScreen and macOS Gatekeeper ask once). For one version:
+
+- **Windows, on the maintainer's machine:** `pnpm release:bundle` builds the installer in
+  `src-tauri/target/installer` (never the `target/release` a running launcher was started from), signs
+  the update artifact with the updater key and writes `release/<version>/latest.json`.
+- **macOS, on GitHub:** the `mac-installer` workflow, started by hand on the version's tag, builds one
+  app for Apple silicon and Intel, signs it with the project's own certificate ("Mizar Release",
+  self-signed, the same for every version, so macOS keeps what the user allowed across updates),
+  starts it on both processors (`scripts/mac-installer-check.mjs`) and keeps the `.dmg` and the update
+  file as its artifact. On a Mac, `pnpm release:bundle` builds the same two files; it needs both Rust
+  targets and `APPLE_SIGNING_IDENTITY`.
+- **The Mac's update is signed where the key is:** `node scripts/release-mac.mjs <dir with the two
+  files>` signs it and adds macOS to `latest.json`.
+
+The updater key is read from `TAURI_SIGNING_PRIVATE_KEY` (+ `_PASSWORD`), else from
+`~/.tauri/claude-launcher-updater.key` (+ `.key.password`); it never enters the repository or GitHub, and
 losing it means installed copies can never take another update - keep a backup. Download addresses
 come from `release.config.json` (`repo`, the public repository) or `--base-url`; then upload the
 files and `latest.json` to that release. `plugins.updater.endpoints` in `tauri.conf.json` names the
@@ -523,7 +533,7 @@ and on macOS every night `main` has changed, the same commands in three jobs sid
 NOT there, and the workflow says so in place rather than leaving the silence to be read as a pass:
 the two live smokes (they drive a running app and can start a real, billed session), `pnpm cc:drift`
 (it reads the installed `claude` binary, which a runner has none of) and `pnpm tauri:build` (a signed
-bundle is a release job).
+bundle is a release job: `mac-installer.yml` on macOS, the maintainer's machine on Windows).
 
 Notes for a new machine:
 

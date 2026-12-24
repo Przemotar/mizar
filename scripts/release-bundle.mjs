@@ -11,7 +11,8 @@
 //
 // Built in src-tauri/target/installer (never the target/release the running launcher came from).
 // Output: release/<version>/ (gitignored) - the installer, its update artifact + .sig, latest.json.
-// Run it once per platform for the same version; each run adds its platform to latest.json.
+// Run it once per platform for the same version; each run adds its platform to latest.json. On a Mac it
+// builds one app for Apple silicon and Intel, with or without the key (release-mac.mjs).
 // The download address is --base-url, else the public repository's release tag (release.config.json
 // "repo"); with neither, the files are built but latest.json is not written.
 
@@ -21,6 +22,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { changelogNotes, downloadBase, isOfVersion, mergeFeed, platformKey } from "./updater-feed.mjs";
+import { MAC_ARCHS, MAC_TARGET, macFiles, signAndList, updaterKeyEnv } from "./release-mac.mjs";
 import { HOST_BIN, namesHome, namesVcRuntimeDll, releaseConfigs, rustflagsWithoutHome, sidecarPath } from "./bundle-config.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -39,7 +41,7 @@ const platform = platformKey(process.platform, process.arch);
 // The installer kinds per OS, and which file the updater downloads (the one with a .sig).
 const KINDS = {
   win32: { bundles: "nsis", dirs: ["nsis"], update: /-setup\.exe$/ },
-  darwin: { bundles: "app,dmg", dirs: ["macos", "dmg"], update: /\.app\.tar\.gz$/ },
+  darwin: { bundles: "app,dmg" },
   linux: { bundles: "appimage,deb", dirs: ["appimage", "deb"], update: /\.AppImage$/ },
 }[process.platform];
 if (!KINDS) throw new Error(`no installer recipe for ${process.platform}`);
@@ -51,13 +53,11 @@ env.CARGO_TARGET_DIR ??= join(ROOT, "src-tauri", "target", "installer");
 // a home folder may hold a space: cargo splits CARGO_ENCODED_RUSTFLAGS only at \x1f
 env.CARGO_ENCODED_RUSTFLAGS = rustflagsWithoutHome(ROOT, homedir(), (env.RUSTFLAGS ?? "").split(/\s+/).filter(Boolean).join("\x1f"));
 delete env.RUSTFLAGS;
-if (!env.TAURI_SIGNING_PRIVATE_KEY) {
-  const keyFile = join(homedir(), ".tauri", "claude-launcher-updater.key");
-  if (!existsSync(keyFile)) throw new Error(`no updater key: set TAURI_SIGNING_PRIVATE_KEY or put it at ${keyFile}`);
-  env.TAURI_SIGNING_PRIVATE_KEY = readFileSync(keyFile, "utf8").trim();
-  const pw = `${keyFile}.password`;
-  if (!env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD && existsSync(pw)) env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD = readFileSync(pw, "utf8").trim();
-}
+const MAC = process.platform === "darwin";
+const keyEnv = updaterKeyEnv(env);
+// on a Mac the update is signed after the build, here or where the key is (release-mac.mjs)
+if (!keyEnv && !MAC) throw new Error("no updater key: set TAURI_SIGNING_PRIVATE_KEY or put it at ~/.tauri/claude-launcher-updater.key");
+if (!MAC) Object.assign(env, keyEnv);
 
 console.log(`release-bundle: ${version} for ${platform} (${KINDS.bundles})`);
 // B556: on Windows the session host rides in the installer as a sidecar, built first into the same
@@ -71,10 +71,23 @@ if (process.platform === "win32") {
   mkdirSync(dirname(to), { recursive: true });
   copyFileSync(join(env.CARGO_TARGET_DIR, "release", `${HOST_BIN}.exe`), to);
 }
+// Tauri joins the two processors' halves of the main program only, and then fails on the session host:
+// it is built and joined here first, where the bundler looks for it.
+if (MAC) {
+  const halves = MAC_ARCHS.map((arch) => {
+    const host = spawnSync("cargo", ["build", "--release", "--bin", HOST_BIN, "--target", arch], { cwd: join(ROOT, "src-tauri"), env, stdio: "inherit" });
+    if (host.status !== 0) process.exit(host.status ?? 1);
+    return join(env.CARGO_TARGET_DIR, arch, "release", HOST_BIN);
+  });
+  const to = join(env.CARGO_TARGET_DIR, MAC_TARGET, "release");
+  mkdirSync(to, { recursive: true });
+  const joined = spawnSync("lipo", ["-create", "-output", join(to, HOST_BIN), ...halves], { stdio: "inherit" });
+  if (joined.status !== 0) process.exit(joined.status ?? 1);
+}
 // The updater artifacts (signed .tar.gz / .sig) are switched on only here: tauri.conf.json keeps them
 // off so a plain or in-app rebuild never needs the private key (B139); on Windows a second overlay
 // bundles the session host (B556).
-const configs = releaseConfigs(process.platform).map((c) => `--config ${c}`).join(" ");
+const configs = [...releaseConfigs(process.platform).map((c) => `--config ${c}`), ...(MAC ? ["--target", MAC_TARGET] : [])].join(" ");
 // One command string: pnpm is a .cmd shim on Windows, which needs a shell (and args + shell is deprecated).
 const build = spawnSync(`pnpm tauri build --bundles ${KINDS.bundles} ${configs}`, { cwd: ROOT, env, stdio: "inherit", shell: true });
 if (build.status !== 0) process.exit(build.status ?? 1);
@@ -88,9 +101,33 @@ if (process.platform === "win32") {
 }
 
 mkdirSync(out, { recursive: true });
+if (MAC) {
+  const bundle = join(env.CARGO_TARGET_DIR, MAC_TARGET, "release", "bundle");
+  const app = join(bundle, "macos", "Mizar.app");
+  const run = (cmd, ...args) => {
+    const r = spawnSync(cmd, args, { encoding: "utf8", env: { ...env, COPYFILE_DISABLE: "1" } });
+    if (r.status !== 0) throw new Error(`${cmd} ${args[0]} failed: ${(r.stderr || r.stdout).trim()}`);
+    return r.stdout + r.stderr;
+  };
+  for (const bin of ["claude-launcher", HOST_BIN]) {
+    const exe = join(app, "Contents", "MacOS", bin);
+    if (!/arm64/.test(run("lipo", "-archs", exe)) || !/x86_64/.test(run("lipo", "-archs", exe))) throw new Error(`${exe} is not built for both Apple silicon and Intel`);
+    if (namesHome(readFileSync(exe), homedir())) throw new Error(`${exe} names the home folder it was built in (scripts/bundle-config.mjs, rustflagsWithoutHome)`);
+  }
+  // an ad-hoc signature is a new app to macOS at every update: the user would grant everything again
+  run("codesign", "--verify", "--deep", "--strict", app);
+  if (/Signature=adhoc/.test(run("codesign", "-dv", app))) throw new Error("the app is signed ad-hoc: set APPLE_SIGNING_IDENTITY to the release certificate");
+  const files = macFiles(version);
+  copyFileSync(join(bundle, "dmg", files.dmg), join(out, files.dmg));
+  run("tar", "-czf", join(out, files.update), "-C", join(bundle, "macos"), "Mizar.app");
+  console.log(`release-bundle: ${files.dmg} and ${files.update} in ${out}`);
+  if (keyEnv) signAndList({ version, out, keyEnv, baseUrl: arg("--base-url") });
+  else console.log("release-bundle: no updater key here - sign the update where it is: node scripts/release-mac.mjs <dir>");
+  process.exit(0);
+}
 const bundleRoot = join(env.CARGO_TARGET_DIR, "release", "bundle");
 const files = KINDS.dirs.flatMap((d) => (existsSync(join(bundleRoot, d)) ? readdirSync(join(bundleRoot, d)).map((f) => join(bundleRoot, d, f)) : []))
-  .filter((f) => isOfVersion(basename(f), version) || /\.app\.tar\.gz(\.sig)?$/.test(f));
+  .filter((f) => isOfVersion(basename(f), version));
 for (const f of files) copyFileSync(f, join(out, basename(f)));
 const update = files.find((f) => KINDS.update.test(f));
 if (!update || !existsSync(`${update}.sig`)) throw new Error(`no signed update artifact among: ${files.map((f) => basename(f)).join(", ")}`);

@@ -7,6 +7,8 @@
 //! and `reveal` moves it outside every monitor before showing it without activation
 //! (`SW_SHOWNOACTIVATE`, which tao uses for a window created with `focus: false`). CDP
 //! screenshots, clicks and drags still work there. Absent, nothing changes for the owner's launcher.
+//! On macOS `show` drew the window on the screen (only its focus was withheld); there it is ordered in
+//! behind every window, transparent until it stands outside every monitor, and the copy has no Dock icon.
 //!
 //! Why not `x`/`y` in the config: tao drops a creation position that lies on no monitor and falls
 //! back to `CW_USEDEFAULT` (measured: the window landed at the cascade position 128,128).
@@ -17,7 +19,7 @@ pub const ENV: &str = "CLAUDE_LAUNCHER_BACKGROUND_WINDOW";
 
 /// Physical position of the revealed window: left of and above any realistic virtual screen, and
 /// not -32000 (the coordinate Windows reserves for minimised windows).
-#[cfg(windows)] // only the Windows reveal path places the window
+#[cfg(any(windows, target_os = "macos"))]
 pub const OFFSCREEN_POS: i32 = -20000;
 
 /// Is the switch on? `1`, `true`, `yes`, `on` (any case) = on; unset, empty or anything else = off.
@@ -44,6 +46,15 @@ pub fn apply_from_env<R: tauri::Runtime>(ctx: &mut tauri::Context<R>) -> bool {
         apply(&mut ctx.config_mut().app.windows);
     }
     on
+}
+
+/// The window outside every screen; one already there is left alone, so its own move ends the matter.
+#[cfg(target_os = "macos")]
+fn keep_off_screen(ns: &objc2_app_kit::NSWindow) {
+    let at = f64::from(OFFSCREEN_POS);
+    if ns.frame().origin.x > at / 2.0 {
+        ns.setFrameOrigin(objc2_foundation::NSPoint::new(at, at));
+    }
 }
 
 /// Background mode, from `setup`: move the hidden main window off-screen (synchronously, so the
@@ -83,6 +94,41 @@ pub fn reveal<R: tauri::Runtime>(app: &tauri::App<R>) {
             );
         }
     }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app
+            .handle()
+            .set_activation_policy(tauri::ActivationPolicy::Accessory);
+        if let Ok(ptr) = win.ns_window() {
+            if !ptr.is_null() {
+                // SAFETY: `ns_window` is the live NSWindow of this Tauri window, and `setup` runs on the
+                // main thread, which AppKit requires.
+                let ns = unsafe { &*(ptr as *const objc2_app_kit::NSWindow) };
+                ns.setAlphaValue(0.0);
+                ns.orderBack(None);
+                // after it is ordered in: AppKit moves a titled window back onto a screen as it orders it
+                keep_off_screen(ns);
+                ns.setAlphaValue(1.0);
+            }
+        }
+        // and as it resizes it (the driver's `resize` left 200 px of it on the screen)
+        let again = win.clone();
+        win.on_window_event(move |event| {
+            if !matches!(
+                event,
+                tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Moved(_)
+            ) {
+                return;
+            }
+            if let Ok(ptr) = again.ns_window() {
+                if !ptr.is_null() {
+                    // SAFETY: as above; window events are delivered on the main thread.
+                    keep_off_screen(unsafe { &*(ptr as *const objc2_app_kit::NSWindow) });
+                }
+            }
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
     let _ = win.show();
     log::info!("T1900: background window mode — main window shown off-screen, not activated");
 }

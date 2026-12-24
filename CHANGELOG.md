@@ -8,6 +8,10 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **A restored pane shows its conversation again.** A session that was open at a restart before its first message kept an empty pane at every later start, however long the conversation had grown.
 
+- **macOS has an installer.** One `.dmg` for Apple silicon and Intel, macOS 13 or later, with updates in the app as on Windows. It is not notarised by Apple yet, so the first start asks (the README says what to click).
+
+- **macOS: a session may ask for what a terminal may.** A command that controls another app, or voice input, was refused without a question; macOS asks you now.
+
 - **macOS: the window opens at once.** It stayed hidden for three seconds at every start, waiting for a first frame that macOS does not draw for a hidden window.
 
 ## [0.2.1] - 2026-12-22 (Terminal opens your own terminal; Opus 5.6 and Sonnet 5.6)

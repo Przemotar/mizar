@@ -13,6 +13,8 @@ export const HOST_BIN = "claude-session-host";
 /** The `--config` overlays of a release build: the updater artifacts everywhere (B139), the session
  *  host on Windows (B556). Merged in this order onto tauri.conf.json. */
 export function releaseConfigs(platform) {
+  // macOS: the update is packed and signed after the build (release-mac.mjs), so the build needs no key
+  if (platform === "darwin") return [];
   const out = ["src-tauri/tauri.release.conf.json"];
   if (platform === "win32") out.push("src-tauri/tauri.release.windows.conf.json");
   return out;

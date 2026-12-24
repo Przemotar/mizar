@@ -20,5 +20,12 @@
         "hiddenTitle": true
       }
     ]
+  },
+  "bundle": {
+    "resources": null,
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "entitlements": "./Entitlements.plist"
+    }
   }
 }

@@ -4,8 +4,9 @@ import { describe, expect, it } from "vitest";
 import { namesHome, namesVcRuntimeDll, releaseConfigs, rustflagsWithoutHome, sidecarPath } from "../bundle-config.mjs";
 
 describe("release bundle config (B556)", () => {
-  it("adds the session host as a sidecar on Windows only, updater artifacts everywhere", () => {
-    expect(releaseConfigs("darwin")).toEqual(["src-tauri/tauri.release.conf.json"]);
+  it("adds the session host as a sidecar on Windows only; the updater artifacts, but on macOS (release-mac.mjs makes them)", () => {
+    expect(releaseConfigs("darwin")).toEqual([]);
+    expect(releaseConfigs("linux")).toEqual(["src-tauri/tauri.release.conf.json"]);
     const win = releaseConfigs("win32");
     expect(win).toEqual(["src-tauri/tauri.release.conf.json", "src-tauri/tauri.release.windows.conf.json"]);
     const overlay = JSON.parse(readFileSync(new URL(`../../${win[1]}`, import.meta.url), "utf8"));
