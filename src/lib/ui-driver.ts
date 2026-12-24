@@ -163,7 +163,14 @@ function clickBlocker(el: Element, doc: Document, win: Window & typeof globalThi
     r = el.getBoundingClientRect();
     if (centreOut(r)) return `NOT_VISIBLE:${selector} (outside the viewport)`;
   }
-  const hit = doc.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  const at = () => doc.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  let hit = at();
+  if (hit !== el && !el.contains(hit)) {
+    // scrolled out of its own list: its centre lies in the window, under what stands beside the list
+    (el as HTMLElement).scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    r = el.getBoundingClientRect();
+    hit = at();
+  }
   if (!hit) return `OCCLUDED:${selector} (nothing at its centre)`;
   if (hit !== el && !el.contains(hit)) return `OCCLUDED:${selector} by ${nameOf(hit)}`;
   return null;

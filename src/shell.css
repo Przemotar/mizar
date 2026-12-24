@@ -775,7 +775,7 @@ button[data-copied] { transition: background-color var(--motion-move) var(--ease
 .lc-empty-inner { width: 560px; max-width: calc(100% - 48px); padding: 32px 0; }
 .lc-empty h1 { margin: 8px 0 0; font-size: 24px; font-weight: 590; letter-spacing: -0.01em; color: var(--fg-primary); }
 .lc-empty p.lead { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--fg-secondary); max-width: 46ch; }
-.lc-empty-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 24px; }
+.lc-empty-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); /* a long folder path cuts in its card, it does not widen the page */ gap: 8px; margin-top: 24px; }
 .lc-empty-card {
   display: flex;
   align-items: center;

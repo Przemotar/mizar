@@ -134,6 +134,26 @@ describe("runUiDriverCommand click - the full pointer sequence (B341)", () => {
     expect(clicked).toBe(1);
   });
 
+  it("a row scrolled out of its own list is scrolled into it, then clicked", () => {
+    document.body.innerHTML = "<button data-testid='row'>C21</button><div data-testid='below'></div>";
+    const row = document.querySelector<HTMLElement>("[data-testid='row']")!;
+    const below = document.querySelector("[data-testid='below']")!;
+    let scrolled = false;
+    let clicked = 0;
+    row.scrollIntoView = () => void (scrolled = true);
+    row.addEventListener("click", () => clicked++);
+    const box = { x: 0, y: 0, width: 60, height: 40, top: 0, left: 0, right: 60, bottom: 40, toJSON: () => ({}) };
+    row.getBoundingClientRect = () => box as DOMRect;
+    row.getClientRects = () => [box] as unknown as DOMRectList;
+    const doc = document as unknown as { elementFromPoint?: unknown };
+    const before = doc.elementFromPoint;
+    doc.elementFromPoint = () => (scrolled ? row : below);
+    const r = runUiDriverCommand({ verb: "click", payload: { selector: "[data-testid='row']" } }, document);
+    doc.elementFromPoint = before;
+    expect(r.ok).toBe(true);
+    expect(clicked).toBe(1);
+  });
+
   it("with a layout engine: a covered centre is OCCLUDED, a child at the centre is a hit, a 0x0 box is NOT_VISIBLE (S2)", () => {
     document.body.innerHTML = "<button data-testid='go'><span data-testid='label'>Go</span></button><div data-testid='overlay' class='lc-overlay'></div><button data-testid='flat'>x</button>";
     const btn = document.querySelector("[data-testid='go']")!;

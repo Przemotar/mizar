@@ -10,6 +10,21 @@ await step("01-empty-dark", { drive: footerOneRow });
 
 await step("02-empty-light", { theme: "light", drive: footerOneRow });
 
+// A long folder path is cut in its card: it pushed the second column out of the window, with a sideways scroll.
+await step("02-empty-long-paths-dark", {
+  extraInit: `window.__mockAgents = ["alpha", "beta", "gamma", "delta"].map((id) => ({ id, label: id, working_dir: "/mock/work/clients/a-company-with-a-long-name/repositories/" + id + "-service-with-a-long-name" }));`,
+  drive: async (p) => {
+    await settle(p, 300);
+    const g = await p.evaluate(() => {
+      const page = document.querySelector(".lc-empty");
+      const inner = document.querySelector(".lc-empty-inner")?.getBoundingClientRect();
+      const cards = [...document.querySelectorAll(".lc-empty-card")].map((c) => c.getBoundingClientRect().right);
+      return { cards: cards.length, sideways: page ? page.scrollWidth - page.clientWidth : null, past: inner ? cards.filter((r) => r > inner.right + 1).length : null };
+    });
+    if (g.cards !== 4 || g.sideways !== 0 || g.past !== 0) throw new Error(`the start page's cards run out of it: ${JSON.stringify(g)}`);
+  },
+});
+
 await step("03-palette-dark", { drive: async (p) => { await p.keyboard.press("Control+k"); await settle(p, 400); } });
 
 // B236 (F39): wait for the panel to arrive and finish its rise (a fixed settle shot it mid-fade)

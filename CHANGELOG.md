@@ -16,6 +16,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **Adapted to Claude Code 2.1.358.** When a subagent asked for permission, the card said "main session" and showed a key hint in its title. It names the subagent again.
 
+- **The start page stays in its window.** Projects in long folder paths pushed its cards out to the right, with a sideways scroll.
+
 - **A failed command no longer counts as an edit.** The heading over it said "Edited 1 file" when `sed -i` had changed nothing.
 
 - **macOS: the window opens at once.** It stayed hidden for three seconds at every start, waiting for a first frame that macOS does not draw for a hidden window.
