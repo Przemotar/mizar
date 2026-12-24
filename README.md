@@ -176,6 +176,10 @@ every session of the machine. Mizar never reads Claude Code's sign-in token
 and never asks Anthropic for your usage (a subscription's sign-in is for Claude Code and claude.ai);
 until a session has reported a window, its gauge says `?` and why.
 
+**Your shell's environment.** Opened from Finder, the Dock or a desktop menu (macOS, Linux), Mizar runs
+your login shell once per start and takes its `PATH` and variables, so a session finds the same `claude`
+and provider as in your terminal. They stay in memory and go only to what Mizar runs for you.
+
 **Files Mizar reads.** Mizar sends none of these files anywhere.
 
 | Path | Why |

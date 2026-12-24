@@ -135,6 +135,7 @@ pub(crate) async fn session_cc_version(session_id: String) -> Option<String> {
 pub(crate) fn claude_version_blocking() -> Result<String, String> {
     let path = resolve_claude_path()?;
     let mut cmd = std::process::Command::new(&path);
+    crate::login_env::give(&mut cmd);
     cmd.arg("--version");
     #[cfg(windows)]
     {
@@ -291,6 +292,7 @@ pub(crate) async fn claude_help() -> Result<String, String> {
 fn claude_help_blocking() -> Result<String, String> {
     let path = resolve_claude_path()?;
     let mut cmd = std::process::Command::new(&path);
+    crate::login_env::give(&mut cmd);
     cmd.arg("--help");
     #[cfg(windows)]
     {

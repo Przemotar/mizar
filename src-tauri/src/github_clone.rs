@@ -166,7 +166,7 @@ impl std::fmt::Display for RunError {
 /// The gh / git queries the Add project dialog is waiting on (pids): closing it stops them.
 static GH_QUERIES: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 /// Short probes nobody stops by hand (xcode-select).
-static OTHER_QUERIES: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+pub(crate) static OTHER_QUERIES: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 
 const T_STATUS: std::time::Duration = std::time::Duration::from_secs(15);
 const T_API: std::time::Duration = std::time::Duration::from_secs(30);

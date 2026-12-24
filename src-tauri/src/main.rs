@@ -34,6 +34,15 @@ fn main() {
         claude_launcher_lib::before_uninstall();
         return;
     }
+    // The login shell asks for its own environment (src/login_env.rs).
+    if !link
+        && args
+            .get(1)
+            .is_some_and(|a| a == claude_launcher_lib::PRINT_ENV_FLAG)
+    {
+        claude_launcher_lib::print_env();
+        return;
+    }
     if args.iter().any(|a| a == "--version" || a == "-V") {
         println!(
             "claude-launcher {} (Tauri 2.10, T205 Phase 4A-4E + 4F Sub-1 MSYS sanitize + Plan Mode button)",

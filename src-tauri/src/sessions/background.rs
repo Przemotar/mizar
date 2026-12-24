@@ -88,6 +88,7 @@ async fn start_with_args(
     let cwd = plan.cwd.clone();
     let run = tokio::task::spawn_blocking(move || -> Result<String, String> {
         let mut cmd = std::process::Command::new(&program);
+        crate::login_env::give(&mut cmd);
         cmd.args(&args).current_dir(&cwd);
         for k in &env_remove {
             cmd.env_remove(k);
@@ -214,6 +215,7 @@ pub(crate) async fn stop_background(claude: std::path::PathBuf, job: String) {
     let _ = tokio::task::spawn_blocking(move || {
         for verb in ["stop", "rm"] {
             let mut cmd = std::process::Command::new(&claude);
+            crate::login_env::give(&mut cmd);
             cmd.args([verb, job.as_str()])
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::piped())

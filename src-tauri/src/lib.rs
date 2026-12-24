@@ -77,6 +77,7 @@ mod folder_trust; // B900: did the user trust this folder in Claude Code?
 mod hooks;
 mod identifier_migration; // B279: the old identifier's folders are copied to the new one at start-up.
 mod idle_exit; // B378: the screen check before `/exit` is typed into an idle background session.
+mod login_env;
 mod machine_usage; // B452: every Claude Code session's API-call usage on the machine, for the spend rate.
 mod main_thread_watch; // B506
 mod mcp; // B632: Claude Code's MCP servers through its own `claude mcp list / get / add / remove`.
@@ -124,7 +125,8 @@ mod view_history; // B624: the view's start / ready / crash / freeze history, ev
 mod wakeup; // T1889 (s852): a session's scheduled wakeup, from its transcript.
 mod webview_recovery; // B275: a dead webview reloads, or says so - never a black window.
 mod window_fill; // B350: macOS 'Open the window filling the screen' - the visible frame at launch, not full screen.
-mod window_icon; // B204: crisp window icons on Windows, loaded per DPI from the exe's ICO.
+mod window_icon; // B204: crisp window icons on Windows, loaded per DPI from the exe's ICO. // what the user's login shell knows and an app opened from Finder does not.
+pub use login_env::{print as print_env, PRINT_FLAG as PRINT_ENV_FLAG};
 mod window_state; // B762: the window opens as it was left and shows on its first frame.
 mod worktree; // s804: READ-ONLY view of Claude Code's own config (permissions/hooks/MCP/skills).
 
@@ -170,6 +172,8 @@ pub(crate) fn silent_command(program: &str) -> std::process::Command {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
     }
+    // opened from Finder: what the user's shell sets, as when Mizar is opened from a terminal
+    login_env::give(&mut cmd);
     cmd
 }
 
@@ -320,6 +324,7 @@ pub fn run() {
     // B340: before anything reads home-folder state or the tmux socket.
     app_identity::adopt_runtime_identifier(&context.config().identifier);
     let background_mode = background_window::apply_from_env(&mut context);
+    login_env::start();
     cdp_switch::apply_from_env();
     // B279: before any plugin (the logger opens a file in the log dir) and before Tauri creates the
     // main window (the WebView creates its data folder): the old identifier's folders, copied once.

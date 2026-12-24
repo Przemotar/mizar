@@ -40,6 +40,7 @@ fn hidden(cmd: &mut tokio::process::Command) {
 /// `None` when this Claude Code cannot say (no `auth status`, no JSON): the caller falls back.
 async fn auth_status_probe(claude_path: &std::path::Path) -> Option<AuthStatus> {
     let mut cmd = tokio::process::Command::new(claude_path);
+    crate::login_env::give(cmd.as_std_mut());
     cmd.args(["auth", "status"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -75,6 +76,7 @@ pub(crate) fn parse_auth_status(stdout: &str) -> Option<bool> {
 
 async fn version_probe(claude_path: &std::path::Path) -> Result<AuthStatus, String> {
     let mut cmd = tokio::process::Command::new(claude_path);
+    crate::login_env::give(cmd.as_std_mut());
     cmd.arg("--version")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -256,6 +258,7 @@ pub async fn account_sign_in(app: tauri::AppHandle) -> Result<Option<ClaudeAccou
 
     let claude_path = crate::resolve_claude_path().inspect_err(|_| clear())?;
     let mut cmd = tokio::process::Command::new(claude_path);
+    crate::login_env::give(cmd.as_std_mut());
     cmd.args(["auth", "login", "--claudeai"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

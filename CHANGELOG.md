@@ -12,6 +12,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **macOS: a session may ask for what a terminal may.** A command that controls another app, or voice input, was refused without a question; macOS asks you now.
 
+- **macOS and Linux: opened from Finder or a menu, Mizar knows what your terminal knows.** `claude` from npm under nvm, fnm or Volta was "not found", and a provider, a proxy or a key set only in your shell's profile was not used. Mizar asks your login shell once per start.
+
 - **macOS: the window opens at once.** It stayed hidden for three seconds at every start, waiting for a first frame that macOS does not draw for a hidden window.
 
 ## [0.2.1] - 2026-12-22 (Terminal opens your own terminal; Opus 5.6 and Sonnet 5.6)

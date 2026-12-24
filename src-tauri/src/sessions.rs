@@ -339,7 +339,7 @@ async fn spawn_session_pty(
         system_prompt_append: is_append_mode(overrides.system_prompt_mode.as_deref()),
         working_dir: working_dir.clone(),
         // B344: vars_os, so a non-UTF-8 variable is skipped rather than a panic.
-        parent_env: utf8_env_snapshot(std::env::vars_os()),
+        parent_env: utf8_env_snapshot(crate::login_env::all_vars()),
         path_override,
         shim_exe: {
             // T1775: sweep day-old shims where shims are created - no timer, no background task.

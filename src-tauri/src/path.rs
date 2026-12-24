@@ -189,6 +189,12 @@ pub(crate) fn resolve_claude_path() -> Result<PathBuf, String> {
 
 #[cfg(not(windows))]
 pub(crate) fn resolve_claude_path() -> Result<PathBuf, String> {
+    // opened from Finder: the `claude` the user's own shell runs (npm under nvm, fnm, a prefix)
+    if let Some(path) = crate::login_env::wait().and_then(|e| e.path.as_deref()) {
+        if let Ok(p) = which::which_in("claude", Some(path), "/") {
+            return Ok(p);
+        }
+    }
     if let Ok(p) = which::which("claude") {
         return Ok(p);
     }
@@ -1220,9 +1226,26 @@ pub(crate) fn enrich_path_with(
 /// Filesystem-backed wrapper used by the real spawn sites.
 #[cfg_attr(windows, allow(dead_code))]
 pub(crate) fn enrich_path(current: &str, home: Option<&std::path::Path>, include_cargo: bool) -> String {
-    enrich_path_with(current, home, include_cargo, &|p| {
+    let known_places = enrich_path_with(current, home, include_cargo, &|p| {
         std::path::Path::new(p).is_dir()
-    })
+    });
+    #[cfg(unix)]
+    if let Some(login) = crate::login_env::known().and_then(|e| e.path.as_deref()) {
+        return login_path_first(login, &known_places);
+    }
+    known_places
+}
+
+/// The login shell's own order when it is known, then what it lacks of ours. Pure.
+#[cfg(unix)]
+fn login_path_first(login: &str, ours: &str) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    for entry in login.split(':').chain(ours.split(':')) {
+        if !entry.is_empty() && !out.contains(&entry) {
+            out.push(entry);
+        }
+    }
+    out.join(":")
 }
 
 #[cfg(test)]
@@ -1254,6 +1277,18 @@ mod enrich_path_tests {
         let hb = out.split(':').position(|p| p == "/opt/homebrew/bin").unwrap();
         let ub = out.split(':').position(|p| p == "/usr/bin").unwrap();
         assert!(hb < ub, "homebrew must precede /usr/bin, got {out}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_login_shells_order_wins_and_nothing_stands_twice() {
+        assert_eq!(
+            login_path_first(
+                "/n/v22/bin:/opt/homebrew/bin:/usr/bin",
+                "/opt/homebrew/bin:/usr/bin:/bin"
+            ),
+            "/n/v22/bin:/opt/homebrew/bin:/usr/bin:/bin"
+        );
     }
 
     #[test]
