@@ -72,7 +72,7 @@ export function useAutoGrow(inputRef: RefObject<HTMLTextAreaElement | null>, tex
 
 /** Inserts that hand his own words back (an interrupt's rewind, a refused send, a queued message,
  *  an unknown command, Claude Code's input line moved over). */
-const GIVE_BACK = new Set(["interrupted", "refused-send", "queued", "unknown-command", "tui-composer", "stop-draft", "rewind"]);
+const GIVE_BACK = new Set(["interrupted", "refused-send", "queued", "unknown-command", "hook-blocked", "tui-composer", "stop-draft", "rewind"]);
 
 const squash = (s: string) => s.replace(/\s+/g, "");
 

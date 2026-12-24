@@ -252,7 +252,7 @@ export function UserTextMessage({ text, addMargin, timestamp, originLabel, deliv
         // B24: a prompt-submit hook refused it; the reason is the row below the bubble.
         <div
           data-testid="delivery-blocked"
-          title="A hook that checks each message before it is sent refused this one, so Claude Code never received it. The hook's reason is shown below."
+          title="A hook that checks each message before it is sent refused this one, so Claude Code never received it. The hook's reason is shown below; the text is back in the input box."
           style={{
             marginTop: 4,
             fontSize: 11,
@@ -262,7 +262,7 @@ export function UserTextMessage({ text, addMargin, timestamp, originLabel, deliv
             opacity: 0.9,
           }}
         >
-          not sent - blocked by a hook
+          not sent - blocked by a hook, the text is back in the input box
         </div>
       )}
       {deliveryState === "unknown-command" && (

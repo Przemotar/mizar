@@ -41,6 +41,15 @@ export function parseUnknownCommand(content: unknown): string | null {
   return m ? m[1] : null;
 }
 
+/** A message Claude Code did nothing with goes back to the pane's box, and its own input line, where it
+ *  may have put the text too, is emptied: left there it holds the next message back. */
+function giveWordsBack(tabId: string, sessionId: string, texts: string[], why: "hook-blocked" | "unknown-command"): void {
+  void ptyClearInputLine(sessionId, `${why}-to-input`, texts.join("\n\n")).catch((err) =>
+    console.warn(`[${why}] clearing Claude Code's input line failed`, err),
+  );
+  window.dispatchEvent(new CustomEvent("lc-insert-prompt", { detail: { name: why, content: texts[0], tabId } }));
+}
+
 /** B49: what the pane says when Claude Code continues the conversation under a new session id. */
 export function sessionContinuedNotice(newId: string): string {
   return (
@@ -221,10 +230,12 @@ export function handleSystemEvent(ctx: StreamEventContext, evt: SystemStreamEven
   if (subtype === "informational" && isPromptBlockedByHook(anyEvt)) {
     appendSystemMsg(`⛔ Not sent - a hook blocked this message:
 ${String(anyEvt.content)}`);
-    if (sessionId) useMessageDeliveryStore.getState().markBlocked(sessionId);
+    const refused = sessionId ? useMessageDeliveryStore.getState().markBlocked(sessionId) : [];
     turnSignal(tab.tabId, { kind: "transcriptRecord", record: "promptRefused", now: Date.now() });
     setPtyActivity(null); dispatchAuq({ kind: "turn-start" });
     setStuckTurn(false);
+    // 2.1.358 puts the refused text back in its own input line, and the next message waited behind it.
+    if (sessionId && refused.length) giveWordsBack(tab.tabId, sessionId, refused, "hook-blocked");
     return;
   }
 
@@ -241,12 +252,7 @@ ${String(anyEvt.content)}`);
       turnSignal(tab.tabId, { kind: "transcriptRecord", record: "promptRefused", now: Date.now() });
       setPtyActivity(null);
       setStuckTurn(false);
-      void ptyClearInputLine(sessionId, "unknown-command-to-input", texts.join("\n\n")).catch((err) =>
-        console.warn("[unknown-command] clearing Claude Code's input line failed", err),
-      );
-      window.dispatchEvent(
-        new CustomEvent("lc-insert-prompt", { detail: { name: "unknown-command", content: texts[0], tabId: tab.tabId } }),
-      );
+      giveWordsBack(tab.tabId, sessionId, texts, "unknown-command");
     }
     return;
   }

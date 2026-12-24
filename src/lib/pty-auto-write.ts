@@ -52,6 +52,8 @@ export const PTY_AUTO_WRITE_REASONS = [
   // B48: Claude Code answered `Unknown command` and put the text back in its input line; the text
   // goes to the launcher's input box instead, so the line is cleared (Ctrl+U, never an interrupt).
   "unknown-command-to-input",
+  // the same for a message a hook refused (2.1.358 puts its text back)
+  "hook-blocked-to-input",
   // B215: Esc before a reply made Claude Code rewind and put the message back in its input line; the
   // text goes to the launcher's box, so the line is cleared (the next send would be glued to it).
   "interrupt-to-input",
@@ -109,6 +111,7 @@ export type PtyAutoWriteReason =
   | "input-stash"
   | "composer-clear-after-interrupt"
   | "unknown-command-to-input"
+  | "hook-blocked-to-input"
   | "composer-send"
   | "stranded-enter"
   | "auq-answer"

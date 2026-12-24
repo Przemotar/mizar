@@ -7,6 +7,15 @@
 
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
+const autoWrite = vi.hoisted(() => ({ calls: [] as Array<[string, string]> }));
+vi.mock("@/lib/pty-auto-write", () => ({
+  ptyClearInputLine: (sessionId: string, reason: string) => {
+    autoWrite.calls.push([sessionId, reason]);
+    return Promise.resolve();
+  },
+}));
+
+
 import { handleSystemEvent, isPromptBlockedByHook } from "@/components/stream-view/handle-system-event";
 import type { StreamEventContext } from "@/components/stream-view/event-context";
 import { withTurnOwner } from "@/__tests__/helpers/turn-owner";
@@ -24,7 +33,10 @@ const BLOCKED = {
   content: `UserPromptSubmit operation blocked by hook:\n[python3 "/opt/hooks/lock-guard.py"]: ${REASON}\n\nOriginal prompt: hello`,
 };
 
-beforeEach(() => __resetDeliveryStoreForTests());
+beforeEach(() => {
+  autoWrite.calls = [];
+  __resetDeliveryStoreForTests();
+});
 afterEach(cleanup);
 
 function ctxStub() {
@@ -63,6 +75,17 @@ describe("B24 - a prompt a hook blocked", () => {
     expect(shown).toContain("a hook blocked this message");
     expect(shown).toContain(REASON.trim()); // whole, not cut at 300 characters
     expect(useMessageDeliveryStore.getState().stateOf("bubble-1")).toBe("blocked");
+  });
+
+  it("hands the text back to the box and empties Claude Code's own line, where 2.1.358 puts it", () => {
+    const inserted: unknown[] = [];
+    const onInsert = (e: Event) => inserted.push((e as CustomEvent).detail);
+    window.addEventListener("lc-insert-prompt", onInsert);
+    useMessageDeliveryStore.getState().note("s", "bubble-1", "hello");
+    handleSystemEvent(ctxStub() as unknown as StreamEventContext, BLOCKED as never);
+    window.removeEventListener("lc-insert-prompt", onInsert);
+    expect(inserted).toEqual([{ name: "hook-blocked", content: "hello", tabId: "t" }]);
+    expect(autoWrite.calls).toEqual([["s", "hook-blocked-to-input"]]);
   });
 
   it("the bubble says it was not sent", () => {

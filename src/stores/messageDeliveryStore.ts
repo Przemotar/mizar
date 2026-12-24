@@ -53,7 +53,7 @@ interface DeliveryStore {
   markRefused: (bubbleId: string) => void;
   /** B24: a UserPromptSubmit hook refused the prompt - every unconfirmed bubble of the session was
    *  not received (Claude Code writes no record of the prompt itself, so the text cannot be matched). */
-  markBlocked: (sessionId: string) => void;
+  markBlocked: (sessionId: string) => string[];
   /** B48: Claude Code answered `Unknown command: /<name>` - the unconfirmed bubbles of the session
    *  that start with `/<name>` were not sent. Returns their texts as written. */
   markUnknownCommand: (sessionId: string, name: string) => string[];
@@ -131,22 +131,24 @@ export const useMessageDeliveryStore = create<DeliveryStore>((set, get) => ({
       return { byBubble: { ...s.byBubble, [bubbleId]: { ...e, state: "refused" } } };
     });
   },
-  markBlocked: (sessionId) =>
+  markBlocked: (sessionId) => {
+    const texts: string[] = [];
     set((s) => {
-      let changed = false;
       const next = { ...s.byBubble };
       for (const [id, e] of Object.entries(s.byBubble)) {
         if (e.sessionId !== sessionId || (e.state !== "pending" && e.state !== "unknown")) continue;
         next[id] = { ...e, state: "blocked" };
+        texts.push(e.raw ?? e.text);
         const t = timers.get(id);
         if (t) {
           clearTimeout(t);
           timers.delete(id);
         }
-        changed = true;
       }
-      return changed ? { byBubble: next } : s;
-    }),
+      return texts.length ? { byBubble: next } : s;
+    });
+    return texts;
+  },
   markUnknownCommand: (sessionId, name) => {
     const texts: string[] = [];
     const prefix = `/${name}`;
