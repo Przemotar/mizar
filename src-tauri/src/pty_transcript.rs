@@ -316,11 +316,18 @@ pub fn pending_background_agents(line: &str) -> Option<u64> {
 /// parenthetical `(Ns · ↓ Xk tokens · thinking with xhigh effort)`, or None. Off `-p` the
 /// transcript is segment-batched, so this says "working" between flushes.
 pub fn extract_activity(text: &str) -> Option<String> {
+    extract_activity_since(text, 0)
+}
+
+/// The same, of a status that ended at byte `from` or later: what a new chunk brought. The rolling text
+/// still holds the last spinner of a turn that is over, and the next thing Claude Code draws (a suggested
+/// prompt, its title) read it as work: the pane went back to "working" after its end, and stayed there.
+pub fn extract_activity_since(text: &str, from: usize) -> Option<String> {
     // The spinner redraws in place and the stripped cursor moves make frames CONCATENATE (T616):
     // take the LAST well-formed `(Ns · …)` by scanning backward (the nearest '(' before the last
     // ')'), and reject over-long segments (multi-frame blobs).
     let mut search_end = text.len();
-    while let Some(close) = text[..search_end].rfind(')') {
+    while let Some(close) = text[..search_end].rfind(')').filter(|close| *close >= from) {
         let Some(open) = text[..close].rfind('(') else {
             break;
         };

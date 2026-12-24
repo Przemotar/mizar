@@ -286,7 +286,8 @@ pub(super) fn spawn_pty_reader(r: PtyReader) {
                         }
                     }
                     // Bounded, char-safe ANSI-stripped accumulator (trust + live activity).
-                    acc.push_str(&pty_transcript::strip_ansi(&chunk));
+                    let fresh = pty_transcript::strip_ansi(&chunk);
+                    acc.push_str(&fresh);
                     if acc.len() > 8192 {
                         let mut idx = acc.len() - 8192;
                         while idx < acc.len() && !acc.is_char_boundary(idx) {
@@ -310,7 +311,8 @@ pub(super) fn spawn_pty_reader(r: PtyReader) {
                     // T611 live-activity: a heartbeat while claude's TUI spinner status changes. O6: the
                     // frontend reads it only as "working", so the parsed text decides WHEN and is not sent.
                     if last_emit.elapsed() >= Duration::from_millis(250) {
-                        if let Some(act) = pty_transcript::extract_activity(&acc) {
+                        let from = acc.len().saturating_sub(fresh.len());
+                        if let Some(act) = pty_transcript::extract_activity_since(&acc, from) {
                             if act != last_activity {
                                 last_activity = act;
                                 let _ = app_resp.emit(&activity_event, serde_json::json!({}));

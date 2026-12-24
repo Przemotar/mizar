@@ -684,6 +684,26 @@ fn extract_activity_pulls_spinner_status() {
     assert_eq!(extract_activity(""), None);
 }
 
+// a one-second turn's last spinner stayed in the rolling text, and the next thing drawn read it as work
+#[test]
+fn a_spinner_of_the_turn_before_is_not_read_again() {
+    let mut acc = String::from("✶ Cooking… (1s · ↓ 23 tokens)");
+    assert_eq!(
+        extract_activity_since(&acc, 0).as_deref(),
+        Some("1s · ↓ 23 tokens")
+    );
+    let fresh = "✻ Cooked for 1s · done 11:28 ❯ Try (something)";
+    acc.push_str(fresh);
+    assert_eq!(extract_activity_since(&acc, acc.len() - fresh.len()), None);
+    // one cut by the read boundary counts when its end comes
+    let mut split = String::from("✶ Cooking… (2s · ↓ 4");
+    split.push_str("1 tokens)");
+    assert_eq!(
+        extract_activity_since(&split, split.len() - 9).as_deref(),
+        Some("2s · ↓ 41 tokens")
+    );
+}
+
 #[test]
 fn extract_activity_accepts_minute_and_hour_time_prefixes() {
     // T1249: "1m 18s" / "1h 2m 3s" past a minute; mirrors pty-activity.test.ts.

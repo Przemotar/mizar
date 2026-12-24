@@ -6,6 +6,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 ## [Unreleased] - fold into the next release's notes at `pnpm release:cut` (this section is not a release)
 
+- **A finished session no longer says "working".** After a short turn, most of all the first of a session, a pane could go back to "working" a second after its end and stay there: nothing told you it waited, and a command you sent was held.
+
 - **A restored pane shows its conversation again.** A session that was open at a restart before its first message kept an empty pane at every later start, however long the conversation had grown.
 
 - **macOS has an installer.** One `.dmg` for Apple silicon and Intel, macOS 13 or later, with updates in the app as on Windows. It is not notarised by Apple yet, so the first start asks (the README says what to click).
