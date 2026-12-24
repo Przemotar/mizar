@@ -27,10 +27,13 @@ export interface TabSnapshot {
  * the host is gone). B116: on the direct host (or a host unavailable at that start) the restore was
  * a FRESH spawn and every pane came back empty; now a session whose transcript is on disk is resumed.
  * One that never got a message has none and starts fresh (`--resume` of it would fail).
+ * `no_history` is what THIS restore found: a stored one is dropped, or a session restored once before
+ * its first message came back with an empty pane at every later start.
  */
 export function restoreOverrides(snap: TabSnapshot, sessionsSurvive: boolean, transcriptOnDisk = false): SessionOverrides {
-  if (!snap.sessionUuid || (!sessionsSurvive && !transcriptOnDisk)) return snap.overrides;
-  return { ...snap.overrides, resume_uuid: snap.sessionUuid, ...(transcriptOnDisk ? {} : { no_history: true }) };
+  const { no_history: _stored, ...overrides } = snap.overrides;
+  if (!snap.sessionUuid || (!sessionsSurvive && !transcriptOnDisk)) return overrides;
+  return { ...overrides, resume_uuid: snap.sessionUuid, ...(transcriptOnDisk ? {} : { no_history: true }) };
 }
 
 const STORAGE_KEY = "claude-launcher:last-tabs";

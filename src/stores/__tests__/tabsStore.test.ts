@@ -419,6 +419,11 @@ describe("tabsStore — recovery snapshot persistence", () => {
     // pane loads no history - there is none, and the miss is not a lost file to warn about
     expect(restoreOverrides(snap!, true, false)).toMatchObject({ resume_uuid: "1c411ebe-live", no_history: true });
     expect(restoreOverrides(snap!, true, true)).not.toHaveProperty("no_history");
+    // a stored `no_history` (the pane was once restored before its first message) is not this restore's
+    const once = { ...snap!, overrides: restoreOverrides(snap!, true, false) };
+    expect(restoreOverrides(once, true, true)).not.toHaveProperty("no_history");
+    expect(restoreOverrides(once, false, true)).not.toHaveProperty("no_history");
+    expect(restoreOverrides(once, false, false)).not.toHaveProperty("no_history");
     expect(snap!.workingDir).toBe("/repo");
     // A snapshot written before this field existed restores as it always did.
     expect(restoreOverrides({ agentId: "alpha", label: "A", overrides: {} }, true)).toEqual({});

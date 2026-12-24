@@ -6,6 +6,10 @@ back to: install that release's installer from the repository's Releases page. R
 
 ## [Unreleased] - fold into the next release's notes at `pnpm release:cut` (this section is not a release)
 
+- **A restored pane shows its conversation again.** A session that was open at a restart before its first message kept an empty pane at every later start, however long the conversation had grown.
+
+- **macOS: the window opens at once.** It stayed hidden for three seconds at every start, waiting for a first frame that macOS does not draw for a hidden window.
+
 ## [0.2.1] - 2026-12-22 (Terminal opens your own terminal; Opus 5.6 and Sonnet 5.6)
 
 Rollback: v0.2.0 - an installed copy goes back by installing that release's installer (CONTRIBUTING.md § Release updates).
