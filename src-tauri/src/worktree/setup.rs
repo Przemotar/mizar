@@ -180,17 +180,7 @@ pub(crate) fn collect_setup_output(
             exited_at = Some(std::time::Instant::now());
         }
         if exited_at.is_some_and(|t| t.elapsed() > EXIT_GRACE) {
-            // B823: the lines already read are the shell's own (the token line is its last); a slow
-            // `on_line` can leave many in the channel, so they are taken before the end - until
-            // the channel is quiet for 100 ms, at most DRAIN_MAX (a background process the setup
-            // started may keep writing for good)
-            let drain_until = std::time::Instant::now() + DRAIN_MAX;
-            while std::time::Instant::now() < drain_until {
-                match rx.recv_timeout(Duration::from_millis(100)) {
-                    Ok(line) => take_line(&line, &mut output, &mut on_line),
-                    Err(_) => break,
-                }
-            }
+            drain_rest(&rx, DRAIN_MAX, &mut output, &mut on_line);
             break;
         }
         match rx.recv_timeout(Duration::from_millis(100)) {
@@ -206,6 +196,32 @@ pub(crate) fn collect_setup_output(
 /// B823: how long the lines left after EXIT_GRACE are taken at most (a slow `on_line` hands on
 /// thousands in a few seconds; a background process writing for good is cut here).
 const DRAIN_MAX: Duration = Duration::from_secs(10);
+
+/// B823: the lines already read are the shell's own (the token line is its last); a slow `on_line` can
+/// leave many in the channel, so they are taken before the end - until the channel is quiet for 100 ms,
+/// at most `max` (a background process the setup started may keep writing for good). Past `max` the
+/// lines already read are still kept, but no longer handed on: the token line may be among them.
+fn drain_rest(
+    rx: &std::sync::mpsc::Receiver<String>,
+    max: Duration,
+    output: &mut String,
+    on_line: &mut impl FnMut(&str),
+) {
+    let until = std::time::Instant::now() + max;
+    while std::time::Instant::now() < until {
+        match rx.recv_timeout(Duration::from_millis(100)) {
+            Ok(line) => take_line(&line, output, on_line),
+            Err(_) => return,
+        }
+    }
+    let until = std::time::Instant::now() + EXIT_GRACE;
+    while std::time::Instant::now() < until {
+        match rx.try_recv() {
+            Ok(line) => take_line(&line, output, &mut |_| {}),
+            Err(_) => return,
+        }
+    }
+}
 
 /// One line of the setup's output: kept, and handed to `on_line` unless it is the token line.
 fn take_line(line: &str, output: &mut String, on_line: &mut impl FnMut(&str)) {
@@ -571,6 +587,26 @@ mod tests {
             },
         );
         assert_eq!(outcome, SetupOutcome::Done, "took {took:?}");
-        assert!(seen >= 2500, "{seen} lines handed on");
+        // on a machine too slow for DRAIN_MAX the rest is kept but no longer handed on
+        assert!(
+            seen >= 2500 || took > DRAIN_MAX,
+            "{seen} lines handed on in {took:?}"
+        );
+    }
+
+    /// The first run on GitHub's macOS (24.12): a pane slower than DRAIN_MAX left the token line in the
+    /// channel, and a setup that had succeeded read as not finished
+    #[test]
+    fn a_pane_slower_than_the_drain_does_not_lose_the_token() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        for i in 0..200 {
+            tx.send(format!("line {i}")).unwrap();
+        }
+        tx.send(format!("{TOKEN_PREFIX} abc 0")).unwrap();
+        let mut output = String::new();
+        drain_rest(&rx, Duration::from_millis(50), &mut output, &mut |_| {
+            std::thread::sleep(Duration::from_millis(5));
+        });
+        assert_eq!(setup_outcome(&output, "abc"), SetupOutcome::Done);
     }
 }
