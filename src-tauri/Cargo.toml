@@ -108,7 +108,7 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 # B350: NSScreen (visibleFrame) for the fill frame (window_fill.rs) - tao builds it too.
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSWindow", "NSView", "NSResponder", "NSButton", "NSControl", "NSScreen"] }
 # A banner of the app's own (sessions/toast.rs): the older NSUserNotification is taken and never shown.
-objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationTrigger", "UNUserNotificationCenter"] }
+objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationTrigger", "UNUserNotificationCenter"] }
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-app-kit", "WKWebView", "WKSnapshotConfiguration"] }
 
 [target.'cfg(windows)'.dependencies]

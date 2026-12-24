@@ -704,6 +704,8 @@ pub fn run() {
             search::search_sessions,
             sessions::notify_pane_ready,
             sessions::clear_pane_toasts,
+            sessions::banner_permission,
+            sessions::open_banner_settings,
             sessions::interrupt_session,
             worktree::create_worktree_for_agent,
             quota::read_usage_quota,

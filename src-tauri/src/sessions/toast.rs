@@ -458,6 +458,36 @@ fn show_clickable_banner(
     Ok(())
 }
 
+/// Whether macOS shows Mizar's banners: "on", "off" (refused; macOS does not ask again, only System
+/// Settings turns it on), "unasked". None where there is nothing to ask (another system, no bundle).
+#[tauri::command]
+pub async fn banner_permission(app: tauri::AppHandle) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    if mac_banner::can_post(&app) {
+        return mac_banner::permission().await.map(str::to_string);
+    }
+    let _ = app;
+    None
+}
+
+/// macOS's own page for Mizar's notifications.
+#[tauri::command]
+pub fn open_banner_settings(app: tauri::AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let page = format!(
+            "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id={}",
+            app.config().identifier
+        );
+        crate::silent_command("open")
+            .arg(page)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    let _ = app;
+    Ok(())
+}
+
 /// From `setup`, on the main thread: a click on a banner that outlived its Mizar starts the app, and
 /// macOS hands the click to the delegate that is there by the end of the launch.
 #[cfg(target_os = "macos")]
@@ -485,9 +515,9 @@ mod mac_banner {
     use objc2::{define_class, msg_send, MainThreadMarker, MainThreadOnly};
     use objc2_foundation::{NSArray, NSDictionary, NSError, NSString};
     use objc2_user_notifications::{
-        UNAuthorizationOptions, UNMutableNotificationContent, UNNotification,
+        UNAuthorizationOptions, UNAuthorizationStatus, UNMutableNotificationContent, UNNotification,
         UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationResponse,
-        UNUserNotificationCenter, UNUserNotificationCenterDelegate,
+        UNNotificationSettings, UNUserNotificationCenter, UNUserNotificationCenterDelegate,
     };
     use std::cell::OnceCell;
     use std::sync::{Once, OnceLock};
@@ -648,6 +678,27 @@ mod mac_banner {
         });
         UNUserNotificationCenter::currentNotificationCenter()
             .requestAuthorizationWithOptions_completionHandler(wanted(), &answered);
+    }
+
+    pub(super) async fn permission() -> Option<&'static str> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let tx = std::sync::Mutex::new(Some(tx));
+        {
+            let answered = RcBlock::new(move |settings: std::ptr::NonNull<UNNotificationSettings>| {
+                // SAFETY: a live settings object for the length of the call.
+                let status = unsafe { settings.as_ref() }.authorizationStatus();
+                if let Some(tx) = tx.lock().ok().and_then(|mut t| t.take()) {
+                    let _ = tx.send(status);
+                }
+            });
+            UNUserNotificationCenter::currentNotificationCenter()
+                .getNotificationSettingsWithCompletionHandler(&answered);
+        }
+        Some(match rx.await.ok()? {
+            UNAuthorizationStatus::NotDetermined => "unasked",
+            UNAuthorizationStatus::Denied => "off",
+            _ => "on",
+        })
     }
 
     pub(super) fn take_back(tab_id: &str) {

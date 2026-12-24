@@ -41,6 +41,8 @@ export const MOCK = `
     list_system_prompts: () => window.__mockSystemPrompts ?? [],
     read_system_prompt: () => window.__mockSystemPromptText ?? "",
     list_agents: () => window.__mockAgents ?? agents,
+    // macOS's switch for Mizar's notifications: "on", "off", "unasked"; null on Windows
+    banner_permission: () => window.__mockBannerPermission ?? null,
     // B433: the config's Remote Control key (the Settings switch's first position).
     remote_control_default: () => window.__mockRemoteControlDefault ?? false,
     remote_control_default_set: (args) => (window.__mockRemoteControlDefault = args?.on === true),

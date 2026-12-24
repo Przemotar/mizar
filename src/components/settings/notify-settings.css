@@ -4,3 +4,6 @@
 .lc-set-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fg-secondary); cursor: pointer; }
 .lc-set-check input { margin: 0; }
 .lc-set-check:has(input:disabled) { opacity: 0.5; cursor: default; }
+/* macOS holds Mizar's notifications back: said above the rows it makes void, with the way out */
+.lc-notify-off { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated); font-size: 13px; line-height: 1.5; color: var(--fg-primary); }
+.lc-notify-off .btn-ghost { flex-shrink: 0; }

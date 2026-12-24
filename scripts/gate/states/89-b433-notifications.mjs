@@ -40,6 +40,29 @@ const settingsRow = (p, labelRe) =>
     };
   }, labelRe.source);
 
+// macOS's own switch is off: the page says so above the rows it makes void, with the way to turn it on
+for (const [theme, width] of [["dark", 1440], ["light", 760]]) {
+  await step(`433-macos-off-mac-${theme}`, {
+    theme,
+    width,
+    platform: "mac",
+    extraInit: `window.__mockBannerPermission = "off";`,
+    drive: async (p) => {
+      await openSettingsTab(p, "Attention");
+      await mustSee(p, "[data-testid='notify-macos-off']", "the row about macOS's switch");
+      const g = await p.evaluate(() => {
+        const row = document.querySelector("[data-testid='notify-macos-off']");
+        const page = document.querySelector("[data-testid='settings-screen'] .lc-set-page").getBoundingClientRect();
+        row.scrollIntoView({ block: "center" });
+        const r = row.getBoundingClientRect();
+        return { fits: r.left >= page.left - 0.5 && r.right <= page.right + 0.5, button: row.querySelector("button")?.textContent };
+      });
+      await settle(p, 200);
+      if (!g.fits || g.button !== "Open System Settings") fail("macOS's switch", g);
+    },
+  });
+}
+
 for (const platform of ["mac", "win"]) {
   for (const [theme, width] of [["dark", 1440], ["light", 760]]) {
     const tag = `${platform}-${theme}`;

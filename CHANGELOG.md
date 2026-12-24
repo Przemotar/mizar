@@ -18,11 +18,13 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **The start page stays in its window.** Projects in long folder paths pushed its cards out to the right, with a sideways scroll.
 
+- **"Claude Code default" in the model list keeps the conversation.** It restarted the session empty; it switches the model in place now, like every other row.
+
 - **A message your hook blocked comes back to the box.** Its text stayed in Claude Code's own input line, and your next message waited behind it.
 
 - **A failed command no longer counts as an edit.** The heading over it said "Edited 1 file" when `sed -i` had changed nothing.
 
-- **macOS: notifications show.** macOS took them and never showed one, because Mizar never asked for the permission. It asks at the first one now. A click still opens the pane, a project's notifications stand together, and opening the pane takes its notification away.
+- **macOS: notifications show.** macOS took them and never showed one, because Mizar never asked for the permission. It asks at the first one now. A click still opens the pane, a project's notifications stand together, and opening the pane takes its notification away. A Mac that ran Mizar 0.2.1 or older has them off: Settings > Attention leads to macOS's switch.
 
 - **macOS: the window opens at once.** It stayed hidden for three seconds at every start, waiting for a first frame that macOS does not draw for a hidden window.
 

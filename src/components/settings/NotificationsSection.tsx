@@ -2,11 +2,34 @@
 // Attention > Notifications - when Mizar also tells him, beside the look in the app that always
 // changes. Split out of sections.tsx.
 
+import { useEffect, useState } from "react";
 import { ScopeBadge, Section, Segmented, ToggleRow } from "./primitives";
 import type { AttentionSettings } from "@/lib/attention";
 import { GRACE_OPTIONS_MS, type NotifyOn } from "@/lib/notify-rules";
+import { bannerPermission, openBannerSettings } from "@/lib/ipc/sessions";
 import { isMacPlatform } from "@/lib/platform-keys";
 import "./notify-settings.css";
+
+/** macOS keeps its own switch: off there, nothing below shows a notification, and only macOS can turn it on. */
+function BannersOff() {
+  const [off, setOff] = useState(false);
+  useEffect(() => {
+    const read = () => void bannerPermission().then((p) => setOff(p === "off"), () => {});
+    read();
+    // back from System Settings
+    window.addEventListener("focus", read);
+    return () => window.removeEventListener("focus", read);
+  }, []);
+  if (!off) return null;
+  return (
+    <div className="lc-notify-off" role="status" data-testid="notify-macos-off">
+      <span>macOS shows no notifications from Mizar. Turn them on in System Settings.</span>
+      <button type="button" className="btn-ghost" onClick={() => void openBannerSettings().catch(() => {})}>
+        Open System Settings
+      </button>
+    </div>
+  );
+}
 
 export function NotificationsSection({ prefs, update }: { prefs: AttentionSettings; update: (patch: Partial<AttentionSettings>) => void }) {
   // the rows of the picked mockup's Settings
@@ -17,6 +40,7 @@ export function NotificationsSection({ prefs, update }: { prefs: AttentionSettin
       hint="The look in the app (the dot, the sidebar, the title count) always changes; this decides when Mizar also tells you."
     >
       <div data-testid="settings-notifications">
+        <BannersOff />
         <ToggleRow
           // "Toast", not the other word: `cc-literals-gate` treats that word as a Claude Code hook
           // event name, and it is right to — this is UI copy, not an enum, so the copy moves.
@@ -60,7 +84,7 @@ export function NotificationsSection({ prefs, update }: { prefs: AttentionSettin
         />
         <ToggleRow
           label="Group by project"
-          description={isMacPlatform() ? "One group per project in the notification center (on a Mac once Mizar's banners support it)." : "One group per project in the notification center."}
+          description="One group per project in the notification center."
           on={prefs.groupByProject}
           onToggle={() => update({ groupByProject: !prefs.groupByProject })}
         />
@@ -78,7 +102,11 @@ export function NotificationsSection({ prefs, update }: { prefs: AttentionSettin
         />
         <ToggleRow
           label="Keep “needs you” on screen until answered"
-          description="A question or a permission stays on screen until you act; finished turns leave after a few seconds."
+          description={
+            isMacPlatform()
+              ? "On a Mac this is macOS's choice for all of Mizar's notifications: System Settings > Notifications > Mizar > Persistent."
+              : "A question or a permission stays on screen until you act; finished turns leave after a few seconds."
+          }
           on={prefs.keepNeedsYou}
           onToggle={() => update({ keepNeedsYou: !prefs.keepNeedsYou })}
         />

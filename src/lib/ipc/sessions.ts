@@ -196,6 +196,15 @@ export async function clearPaneToasts(tabId: string): Promise<void> {
   return invoke<void>("clear_pane_toasts", { tabId });
 }
 
+/** Does macOS show Mizar's banners? Null on a system that does not ask. "off" is macOS's to turn on. */
+export async function bannerPermission(): Promise<"on" | "off" | "unasked" | null> {
+  return invoke("banner_permission");
+}
+
+export async function openBannerSettings(): Promise<void> {
+  return invoke<void>("open_banner_settings");
+}
+
 export async function spawnSession(
   agentId: string,
   overrides?: SessionOverrides,
