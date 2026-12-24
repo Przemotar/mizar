@@ -237,7 +237,9 @@ for (const [theme, width] of [["dark", 2048], ["light", 1500]]) {
       await p.locator(".lc-pane").first().click({ position: { x: 200, y: 200 } });
       await p.evaluate(() => {
         const el = document.querySelector(".lc-pane [data-testid='transcript']");
-        if (el) el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - 900);
+        if (!el) return;
+        el.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true })); // the reader's hand (B834)
+        el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - 900);
       });
       await settle(p, 400);
       await mustSee(p, "[data-testid='jump-to-end']", "the end button");

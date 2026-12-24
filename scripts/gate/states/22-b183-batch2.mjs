@@ -510,6 +510,9 @@ const readUnder = (p, n) => p.evaluate((k) => {
   const g = groups[k];
   if (!g) return { err: `only ${groups.length} open groups mounted` };
   const next = sc.querySelector(`[data-index="${Number(g.getAttribute("data-index")) + 1}"]`);
+  // with the reader's wheel on it: a move up with no hand within 500 ms of a height change is the
+  // list's own correction, which goes back to the end (B834), and the groups have just opened
+  sc.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true }));
   sc.scrollTop += next.getBoundingClientRect().top - sc.getBoundingClientRect().top - 60;
   return { index: next.getAttribute("data-index"), group: g.getAttribute("data-index") };
 }, n);

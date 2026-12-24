@@ -199,7 +199,7 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
         const row = [...sc.querySelectorAll("[data-index]")].find((r) => r.getBoundingClientRect().top >= box.top - 1);
         return row ? { index: row.getAttribute("data-index"), top: Math.round(row.getBoundingClientRect().top - box.top) } : null;
       });
-      await p.evaluate(() => { const sc = document.querySelector("[data-testid='transcript']"); sc.scrollTop = Math.max(0, sc.scrollTop - 700); });
+      await p.evaluate(() => { const sc = document.querySelector("[data-testid='transcript']"); sc.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true })); sc.scrollTop = Math.max(0, sc.scrollTop - 700); });
       await settle(p, 600);
       const reading = await readTop();
       for (const what of ["the task list folds", "the task list opens"]) {

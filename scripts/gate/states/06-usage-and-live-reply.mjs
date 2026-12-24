@@ -105,7 +105,9 @@ for (const theme of ["dark", "light"]) {
       }
       await p.evaluate(() => {
         const el = document.querySelector("[data-testid='transcript']");
-        if (el) el.scrollTop = 0;
+        if (!el) return;
+        el.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true })); // the reader's hand (B834)
+        el.scrollTop = 0;
       });
       await settle(p, 400);
       await mustSee(p, "[data-testid='jump-to-end']", "the jump-to-end control (T1769 point 8)");

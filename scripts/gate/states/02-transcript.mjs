@@ -35,7 +35,9 @@ for (const theme of ["dark", "light"]) {
       //    the fold is asserted after that.
       await p.evaluate(() => {
         const v = document.querySelector("[data-testid='transcript']");
-        if (v) v.scrollTop = 0;
+        if (!v) return;
+        v.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true })); // the reader's hand (B834)
+        v.scrollTop = 0;
       });
       await settle(p, 700);
       await p.evaluate(() => {
