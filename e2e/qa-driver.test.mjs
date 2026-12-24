@@ -376,6 +376,22 @@ describe("UiPage review fixes (B303)", () => {
     expect(splitHasText(".a .b")).toBeNull();
     expect(page.takeNotes()).toEqual([]);
   });
+  it("clicks a control that takes the pointer only on hover, and says so; a covered one stays refused", async () => {
+    const page = new UiPage({ port: 1 });
+    const forced = [];
+    let hoverOnly = true;
+    page.drv = {
+      query: async () => ({ ok: true, visible: true, matches: 1, text: "Rewind", value: "typed" }),
+      click: async (sel, { force }) => (force ? (forced.push(sel), { ok: true }) : { ok: false, error: `OCCLUDED:${sel} by div` }),
+      evaluate: async () => ({ ok: true, value: hoverOnly }),
+    };
+    await page.locator(".chip").click({ timeout: 100 });
+    expect(forced).toEqual([".chip"]);
+    expect(page.takeNotes().join(" ")).toMatch(/on hover only/);
+    hoverOnly = false;
+    await expect(page.locator(".chip").click({ timeout: 50 })).rejects.toThrow(/OCCLUDED/);
+    expect(await page.locator(".box").inputValue()).toBe("typed");
+  });
   it("takes the web view's own shot when Screen Recording is refused", async () => {
     const page = new UiPage({ port: 1, pid: 42 });
     const snaps = [];

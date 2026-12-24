@@ -682,6 +682,7 @@
       { "click": "[data-testid=resume-row]:has-text(\"C42\")" },
       { "wait_ms": 8000 },
       { "send": "Run exactly this with the Bash tool, in the foreground: ping -c 15 127.0.0.1 . Then reply with exactly the word SLEPT." },
+      { "answer_if_card": "Yes" },
       { "wait_ms": 4000 },
       { "click": "[data-testid=resume-row]:has-text(\"C42\")" },
       { "wait_for": "· done \\d" }
@@ -1051,7 +1052,7 @@
         "wait_ms": 12000
       },
       {
-        "shell": "n=$(git worktree list | grep -c worktrees || true); b=$(git branch --list 'worktree-qa-c50-*' | wc -l); echo \"worktrees=$n branches=$b\"",
+        "shell": "n=$(git worktree list | grep -c worktrees || true); b=$(git branch --list 'worktree-qa-c50-*' | wc -l | tr -d ' '); echo \"worktrees=$n branches=$b\"",
         "expect_out": "worktrees=0 branches=0"
       }
     ],

@@ -489,7 +489,17 @@ class UiLocator {
   async click(opts = {}) {
     // `position` has no meaning for a DOM click; the element itself is clicked, at its centre.
     // NOT_VISIBLE / OCCLUDED are retried until the timeout, like Playwright's actionability wait.
-    await this.#until(opts.timeout, (sel) => this.page.drv.click(sel, { force: opts.force === true }));
+    // A control that takes the pointer only while its row is hovered: no pointer stands here to hover, so it
+    // is clicked by request, and the case's results say so.
+    await this.#until(opts.timeout, async (sel) => {
+      const r = await this.page.drv.click(sel, { force: opts.force === true });
+      if (r.ok || !/^OCCLUDED/.test(String(r.error)) || !this.page.drv.evaluate) return r;
+      const css = JSON.stringify(sel);
+      const waits = await this.page.drv.evaluate(`getComputedStyle(document.querySelector(${css})).pointerEvents === "none"`);
+      if (!waits.ok || waits.value !== true) return r;
+      this.page.noteOnce(`${this.describe()}: shown on hover only, clicked without one`);
+      return this.page.drv.click(sel, { force: true });
+    });
   }
   async fill(text, opts = {}) {
     await this.#until(opts.timeout, (sel) => this.page.drv.type(sel, text));
@@ -513,6 +523,12 @@ class UiLocator {
     if (!sel) return false;
     const q = await this.page.drv.query(sel);
     return q.ok && q.visible === true;
+  }
+  async inputValue() {
+    const sel = await this.resolve();
+    const q = sel ? await this.page.drv.query(sel) : { ok: false, error: "not found" };
+    if (!q.ok) throw new Error(`ui-driver: ${this.describe()}: ${q.error}`);
+    return q.value ?? "";
   }
   async innerText() {
     const sel = await this.resolve();
