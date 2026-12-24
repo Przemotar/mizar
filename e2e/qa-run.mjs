@@ -763,7 +763,8 @@ for (const c of cases) {
         if (!s.no_click) await composer.click({ timeout: 5000 }).catch(() => {});
         if (s.picture) {
           // B899: a picture with no words, pasted; `send` is what its row in the transcript holds
-          await composer.evaluate((box, b64) => {
+          if (composer.pastePicture) await composer.pastePicture(tinyPngBase64(64, [220, 40, 40]));
+          else await composer.evaluate((box, b64) => {
             const data = new DataTransfer();
             data.items.add(new File([Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))], "shot.png", { type: "image/png" }));
             box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
@@ -1111,7 +1112,10 @@ if (process.argv.includes("--count-sends")) {
     const rows = userRowsIn(join(homedir(), ".claude", "projects", ccProjectSlug(caseDir(c))));
     const paneFile = join(OUT, c.id, "99-end-pane.txt");
     const pane = existsSync(paneFile) ? readFileSync(paneFile, "utf8") : "";
-    countCase(sent, rows, pane).forEach((r, i) => counted.push({ id: c.id, ...r, ...(sendSteps[i].expect ? { expect: sendSteps[i].expect } : {}) }));
+    // a bubble that scrolled out of the list is not in the last text (S4's, above a long /context): it is
+    // counted where the case last saw it
+    const seen = existsSync(join(OUT, c.id)) ? readdirSync(join(OUT, c.id)).filter((f) => f.endsWith("-pane.txt")).map((f) => countCase(sent, rows, readFileSync(join(OUT, c.id, f), "utf8"))) : [];
+    countCase(sent, rows, pane).map((r, i) => (r.bubbles ? r : { ...r, bubbles: Math.max(0, ...seen.map((v) => v[i].bubbles)) })).forEach((r, i) => counted.push({ id: c.id, ...r, ...(sendSteps[i].expect ? { expect: sendSteps[i].expect } : {}) }));
   }
   writeFileSync(join(OUT, "sends.json"), JSON.stringify(counted, null, 2));
   for (const r of counted) log(`  ${sendRight(r) ? "ok  " : "BAD "} ${r.id} transcript ${r.transcript} bubbles ${r.bubbles}  ${r.text.slice(0, 70)}`);

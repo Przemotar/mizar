@@ -420,6 +420,13 @@ describe("UiPage review fixes (B303)", () => {
     await page.locator("[data-testid=pty-auq-card]").last().isVisible();
     expect(page.takeNotes()).toHaveLength(1);
   });
+  it("a box's words are no part of the page's text", async () => {
+    const page = new UiPage({ port: 1 });
+    page.drv = fakeDom({ ".pane": { kids: [{ kids: ["the bubble"] }, { kids: [{ tag: "textarea", kids: ["back in the box"] }] }] }, ".pane textarea": { tag: "textarea", kids: ["back in the box"] } });
+    const t = await page.locator(".pane").innerText();
+    expect(t).toContain("the bubble");
+    expect(t).not.toContain("back in the box");
+  });
   it("a single match is first and last at once: nothing to note", async () => {
     const page = new UiPage({ port: 1 });
     page.drv = fakeDom({ "[data-testid=pty-auq-card]": { kids: ["Yes"] } });

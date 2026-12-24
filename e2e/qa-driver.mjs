@@ -524,6 +524,12 @@ class UiLocator {
     const q = await this.page.drv.query(sel);
     return q.ok && q.visible === true;
   }
+  /** A picture on the clipboard, pasted into this element. */
+  async pastePicture(imageBase64) {
+    const sel = await this.resolve();
+    const r = sel ? await this.page.drv.call("paste", { selector: sel, imageBase64 }) : { ok: false, error: "not found" };
+    if (!r.ok) throw new Error(`ui-driver: ${this.describe()}: ${r.error}`);
+  }
   async inputValue() {
     const sel = await this.resolve();
     const q = sel ? await this.page.drv.query(sel) : { ok: false, error: "not found" };
@@ -533,7 +539,11 @@ class UiLocator {
   async innerText() {
     const sel = await this.resolve();
     if (!sel) throw new Error(`ui-driver: ${this.describe()}: not found`);
-    return this.page.readText(sel);
+    const text = await this.page.readText(sel);
+    // Playwright's innerText holds no box's words; here a message back in the box read as its bubble
+    const box = await this.page.drv.query(`${sel} textarea`);
+    const at = box.ok && box.text ? text.lastIndexOf(box.text) : -1;
+    return at < 0 ? text : text.slice(0, at) + text.slice(at + box.text.length);
   }
   async screenshot({ path }) {
     const sel = await this.resolve();

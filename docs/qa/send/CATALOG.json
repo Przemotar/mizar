@@ -29,6 +29,7 @@
   },
   {
     "id": "S2",
+    "real_settings": true,
     "area": "send",
     "title": "A pane closed with Keep running, opened again from Running in background, then a send",
     "why": "B645 wake / B49 resume: a fresh claude attach to a running background session; the first send after it goes the echo path (B655, B656). The same as QA C47.",
@@ -36,6 +37,16 @@
     "steps": [
       {
         "send": "Reply with exactly one word: alpha"
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "restart": true,
+        "settle_ms": 15000
+      },
+      {
+        "send": "Reply with exactly one word: delta"
       },
       {
         "wait_for": "· done \\d"
@@ -53,10 +64,7 @@
         "wait_ms": 5000
       },
       {
-        "click": "[data-testid=background-session-row]:has-text(\"Alpha\")"
-      },
-      {
-        "click": "[data-testid=background-session-row]:has-text(\"Alpha\") [data-testid=background-session-open]"
+        "click": "[data-testid$=\"-session-open\"] :text(\"S2\")"
       },
       {
         "wait_ms": 10000
@@ -247,6 +255,7 @@
   },
   {
     "id": "S7",
+    "real_settings": true,
     "area": "send",
     "title": "A picture with no words, the first send after a pane was opened again",
     "why": "B899 (a report of 2026-12-20): Claude Code draws a pasted picture as [Image #N], the echo path waited for its file name, pasted it again after 12 s and it went out twice. Counted by the picture's mark in the transcript, past the time of a second paste.",
@@ -254,6 +263,16 @@
     "steps": [
       {
         "send": "Reply with exactly one word: alpha"
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "restart": true,
+        "settle_ms": 15000
+      },
+      {
+        "send": "Reply with exactly one word: delta"
       },
       {
         "wait_for": "· done \\d"
@@ -271,10 +290,7 @@
         "wait_ms": 5000
       },
       {
-        "click": "[data-testid=background-session-row]:has-text(\"Alpha\")"
-      },
-      {
-        "click": "[data-testid=background-session-row]:has-text(\"Alpha\") [data-testid=background-session-open]"
+        "click": "[data-testid$=\"-session-open\"] :text(\"S7\")"
       },
       {
         "wait_ms": 10000
