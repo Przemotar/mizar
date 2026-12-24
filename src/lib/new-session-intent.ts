@@ -69,7 +69,7 @@ export function newSessionSummary(
 }
 
 /** Restart a session with a new model / effort as flags (the spawn passes them): only when it cannot
- *  switch live (no live session, "auto", or the live write failed). B542 (owner 2026-11-19: "why
+ *  switch live (no live session, or the live write failed). B542 (owner 2026-11-19: "why
  *  did the model change close the session instead of changing the model in it?"): a live session,
  *  fresh or not, switches with `/model` / `/effort` (B255 puts Claude Code's global default back);
  *  T1877's restart of a fresh session cost a --bg stop + start and left him without the pane. */
@@ -77,7 +77,9 @@ export async function restartWith(tabId: string, patch: { model?: string; effort
   const tab = useTabsStore.getState().tabs.find((t) => t.tabId === tabId);
   if (!tab) return false;
   // B2: the restart replaces the tab (new tab id) - the unsent draft and attachments carried over.
-  await reopenTab(tab, { ...tab.overrides, ...patch }, { title: false });
+  // the same session with its conversation; one that never got a message starts fresh (B793)
+  const resume = tab.session?.session_id ? { resume_uuid: tab.session.session_id } : {};
+  await reopenTab(tab, { ...tab.overrides, ...resume, ...patch }, { title: false });
   window.dispatchEvent(
     new CustomEvent("lc-system-msg", {
       detail: {

@@ -17,6 +17,7 @@ vi.mock("@/lib/tauri", async (orig) => ({
   cliScannedModels: vi.fn(async () => []),
 }));
 
+import { restartWith } from "@/lib/new-session-intent";
 import { ModelPicker } from "../pane-input/ModelPicker";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
@@ -90,5 +91,28 @@ describe("T1877 / B542 - a model pick on a live session", () => {
     await pick();
     expect(writeSession).toHaveBeenCalledWith("s1", expect.stringMatching(/^\/model /));
     expect(openTab).not.toHaveBeenCalled();
+  });
+
+  // qa-run C38: this row restarted the session, and the conversation left the pane
+  it("Claude Code default switches the live session to the model the settings name", async () => {
+    render(
+      <ModelPicker tabId="tab-1" agentId="alpha" label="alpha" currentModel="haiku-5-5" availableModels={["opus-5", "haiku-4-5"]} onClose={() => {}} />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByText("Claude Code default"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(writeSession).toHaveBeenCalledWith("s1", expect.stringMatching(/^\/model opus/));
+    expect(openTab).not.toHaveBeenCalled();
+  });
+
+  it("a restart brings the same session back, with its conversation", async () => {
+    await restartWith("tab-1", { model: "opus" });
+    expect(openTab.mock.calls[0]![2]).toMatchObject({ resume_uuid: "s1", model: "opus" });
   });
 });

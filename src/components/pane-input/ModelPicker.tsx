@@ -264,8 +264,10 @@ export function ModelPicker({
     // s691: LIVE switch: a session takes `/model <id>` like the TUI (context kept). Restart only
     // with no live session.
     const sessionId = tab?.session?.session_id;
-    // s691: the CLI-VALID id (as at spawn); a short id gives "Model not found". "auto" -> restart.
-    const cliId = toCliModelId(modelId);
+    // s691: the CLI-VALID id (as at spawn); a short id gives "Model not found". "auto" is the model
+    // Claude Code's settings name here (the row says which), else its own `default`: it restarted the
+    // session, and the conversation left the pane.
+    const cliId = toCliModelId(modelId === "auto" ? (ccModel ?? "default") : modelId);
     // B542: a fresh session switches live too (T1877 restarted it: a --bg stop + start, no pane).
     if (sessionId && tab?.status === "ready" && cliId) {
       try {
@@ -279,7 +281,7 @@ export function ModelPicker({
         console.warn("live /model failed — falling back to restart:", err);
       }
     }
-    // Restart fallback (no live session, "auto", or the live write failed); B2 carries the composer.
+    // Restart fallback (no live session, or the live write failed); B2 carries the composer.
     await restartWith(tabId, { model: modelId });
   };
 

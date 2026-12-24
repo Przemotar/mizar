@@ -607,13 +607,13 @@
     "steps": [
       { "send": "/model" },
       { "wait_ms": 2000 },
-      { "answer": "Sonnet" },
+      { "answer": "Sonnet 5.6" },
       { "wait_ms": 1500 },
       { "answer_if_card": "Yes" },
       { "wait_ms": 3000 },
       { "send": "/model" },
       { "wait_ms": 2000 },
-      { "answer": "Haiku" },
+      { "answer": "Haiku 5.5" },
       { "wait_ms": 1500 },
       { "answer_if_card": "Yes" },
       { "wait_ms": 3000 }

@@ -11,6 +11,6 @@ export function toCliModelId(id: string): string | null {
   // Bare family aliases the CLI accepts (`claude --help`: "an alias for the latest model (e.g.
   // 'fable', 'opus', or 'sonnet')"). "fable" was missing → the picker sent "claude-fable",
   // which the CLI rejects ("Model 'claude-fable' not found", user-caught s811).
-  if (s.startsWith("claude-") || s === "opus" || s === "sonnet" || s === "haiku" || s === "fable") return s;
+  if (s.startsWith("claude-") || s === "opus" || s === "sonnet" || s === "haiku" || s === "fable" || s === "default") return s;
   return `claude-${s}`;
 }
