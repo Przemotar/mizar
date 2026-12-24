@@ -490,11 +490,15 @@
     "why": "src/components/claude/tools/AgentToolUI.tsx, src/lib/subagent-list.ts / subagent-row.ts (model + effort in plain words, B100), the subagent view src/lib/subagent-view.ts (shows the task it started with, B63), writing to a subagent (B13: it went to the main session; 0.1.59: broken after 10 s on CC 2.1.302; src/lib/subagent-direct.ts, subagent-relay.ts).",
     "setup": "base",
     "steps": [
-      {"send": "Use the Agent tool (general-purpose, not in the background) to read README.md and then run `sleep 20` with Bash, and report the README's first line. Then reply with that line."},
-      {"wait_for": "general-purpose|Agent"},
-      {"wait_ms": 3000},
-      {"ui": "open the running subagent's view from the tray and send it: 'Also tell me how many lines README.md has.'"},
-      {"wait_for": "· done \\d"}
+      { "send": "Use the Agent tool (general-purpose, not in the background) to read README.md and then run `sleep 20` with Bash, and report the README's first line. Then reply with that line." },
+      { "wait_for": "general-purpose|Agent" },
+      { "wait_ms": 3000 },
+      { "click": "$PANE [data-testid=panel-agent-row]" },
+      { "wait_ms": 2500 },
+      { "send": "Also tell me how many lines README.md has." },
+      { "wait_ms": 4000 },
+      { "key": "Escape" },
+      { "wait_for": "· done \\d" }
     ],
     "expect": "The Agent row with its task; the tray row with the agent's type, the session's model and effort; the subagent view shows the task text at the top and its own tool rows; the message typed there is shown as addressed to the subagent (never as a plain main-session bubble, never run as a slash command), and the final report answers both questions.",
     "cost": "S"
@@ -542,14 +546,14 @@
     "why": "CC owns the mid-turn queue; the launcher mirrors it in a tray (src/lib/mid-turn-queue.ts, src/lib/pty-queue.ts reading CC's queued rows, src/components/stream-view/MidTurnTray.tsx). Broke before: B45 (message stuck in the tray after idle), B147 (a message pulled back stayed stuck and the next glued onto it), C2 (queue semantics per transport). Fixture: cc-queued-2.1.281.txt.",
     "setup": "base",
     "steps": [
-      {"send": "Run `sleep 20` with the Bash tool, then reply 'slept'."},
-      {"wait_for": "sleep 20"},
-      {"send": "After that, say the word 'queued-one'."},
-      {"wait_ms": 1500},
-      {"send": "Also say the word 'queued-two'."},
-      {"wait_ms": 1500},
-      {"ui": "remove 'queued-two' from the queue tray"},
-      {"wait_for": "· done \\d"}
+      { "send": "Run `sleep 20` with the Bash tool, then reply 'slept'." },
+      { "wait_for": "sleep 20" },
+      { "send": "After that, say the word 'queued-one'." },
+      { "wait_ms": 1500 },
+      { "send": "Also say the word 'queued-two'." },
+      { "wait_ms": 1500 },
+      { "click": "$PANE [data-testid=tray-cc-remove]" },
+      { "wait_for": "· done \\d" }
     ],
     "expect": "Both messages appear in the tray above the composer, not in the conversation; removing the second takes it out of the tray and out of CC's input (the raw terminal agrees); 'queued-one' enters the conversation where CC took it, the reply contains 'queued-one' and never 'queued-two'; the tray ends empty when the pane is idle.",
     "cost": "S"
@@ -601,13 +605,18 @@
     "why": "src/components/pane-input/local-slash-command.ts routes /model to the launcher's picker (src/components/pane-input/ModelPicker.tsx, src/lib/model-catalog.ts reading the installed binary); CC may ask to confirm a switch mid-conversation (fixture confirm-switch-model-2.1.284.txt); the statusline model label (src/components/pane/PaneStatusline.tsx).",
     "setup": "base; one earlier turn in the session (e.g. after C07)",
     "steps": [
-      {"send": "/model"},
-      {"wait_ms": 2000},
-      {"ui": "pick Sonnet in the picker; confirm if asked"},
-      {"wait_ms": 3000},
-      {"send": "/model"},
-      {"ui": "pick Haiku in the picker; confirm if asked"},
-      {"wait_ms": 3000}
+      { "send": "/model" },
+      { "wait_ms": 2000 },
+      { "answer": "Sonnet" },
+      { "wait_ms": 1500 },
+      { "answer_if_card": "Yes" },
+      { "wait_ms": 3000 },
+      { "send": "/model" },
+      { "wait_ms": 2000 },
+      { "answer": "Haiku" },
+      { "wait_ms": 1500 },
+      { "answer_if_card": "Yes" },
+      { "wait_ms": 3000 }
     ],
     "expect": "The picker lists the models the installed CC offers; after each pick the statusline shows the new model, any CC confirmation is a card (not a stuck pane), the draft in the composer survives the switch (B2), and nothing is sent to the model.",
     "cost": "S"
@@ -664,11 +673,18 @@
     "why": "The resume list rows (src/components/session/ResumeList.tsx, ResumeModal.tsx, src/lib/resume-rows.ts), the replay (src/components/stream-view/use-resume-history.ts: every turn once since CC 2.1.300 copies requests, B208), the resume sends nothing (src/lib/quiet-resume.ts), the model and effort come back (0.1.49, B208); a session running elsewhere is 'busy', not a red error (src/lib/refusal.ts, src/lib/resume-gate.ts).",
     "setup": "base; a finished session with three turns, one of them with a tool row and one with an image (e.g. C01, C20)",
     "steps": [
-      {"ui": "close the pane; open Resume; check the row; resume it"},
-      {"wait_ms": 6000},
-      {"send": "Run `sleep 20` with the Bash tool, then reply 'slept'."},
-      {"ui": "while it runs, open Resume again and try to resume the same session in a second pane"},
-      {"wait_ms": 4000}
+      { "send": "Read the file img.png, then reply with exactly the word FIRST." },
+      { "wait_for": "· done \\d" },
+      { "send": "Reply with exactly the word SECOND." },
+      { "wait_for": "· done \\d" },
+      { "click": "$PANE [aria-label=\"Close session\"]" },
+      { "wait_ms": 4000 },
+      { "click": "[data-testid=resume-row]:has-text(\"C42\")" },
+      { "wait_ms": 8000 },
+      { "send": "Run exactly this with the Bash tool, in the foreground: ping -c 15 127.0.0.1 . Then reply with exactly the word SLEPT." },
+      { "wait_ms": 4000 },
+      { "click": "[data-testid=resume-row]:has-text(\"C42\")" },
+      { "wait_for": "· done \\d" }
     ],
     "expect": "The row shows CC's title or the first prompt, the age, the turn count, the model; the resumed pane shows every earlier turn exactly once, tool rows and the image included, with the right model and effort in the statusline, and no message was sent by the resume. The second attempt says the session is in use in another pane (not red, not an 'exit 1' pane) and does not start a second claude on it.",
     "cost": "S"
@@ -714,10 +730,10 @@
     "why": "Multi-line text must reach CC whole (T1813: a trailing backslash + Enter became a newline and the message sat unsent; B119: a multi-line message shown as sent was cut in CC's input) - src/lib/stranded-send.ts, src/components/pane-input/send-message.ts; the bubble keeps the typed line breaks (B15, src/lib/hard-breaks.ts); a long one-line paste reads as the message, not 'Pasted text - 1 line' (B85, src/lib/paste-snippet.ts).",
     "setup": "base",
     "steps": [
-      {"ui": "type in the composer, with Shift+Enter between lines: 'line one' / 'line two ends with a backslash \\' / 'line three: reply with the number of lines you got' and press Enter"},
-      {"wait_for": "· done \\d"},
-      {"ui": "paste a single line of about 1 300 characters (a long sentence repeated) followed by ' -- reply with the word pasted' and press Enter"},
-      {"wait_for": "· done \\d"}
+      { "send": "line one\nline two ends with a backslash \\\nline three: reply with only the number of lines you got" },
+      { "wait_for": "· done \\d" },
+      { "send": "The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. The quick brown fox jumps over the lazy dog near the river bank. -- reply with only the word pasted" },
+      { "wait_for": "· done \\d" }
     ],
     "expect": "The first bubble shows three lines as typed; CC got all three (the reply says 3), CC's input line ends empty, no 'held input' notice. The second bubble reads as the text itself (folded only if long, not labelled as a pasted snippet), the reply is 'pasted'.",
     "cost": "S"

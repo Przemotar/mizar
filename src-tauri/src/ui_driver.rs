@@ -134,7 +134,7 @@ pub fn ui_driver_result(
 }
 
 /// Verbs the WEBVIEW executes (the DOM half). Anything else is refused by name.
-const DOM_VERBS: [&str; 6] = ["click", "type", "key", "scroll", "query", "paste"];
+const DOM_VERBS: [&str; 7] = ["click", "type", "key", "scroll", "query", "paste", "eval"];
 
 /// Route one `/ui/<verb>` request. Called from the hook server's dispatcher.
 pub(crate) fn handle_ui_request(
@@ -331,6 +331,9 @@ fn dispatch_to_webview(
     verb: &str,
     payload: serde_json::Value,
 ) -> (u16, serde_json::Value) {
+    if verb == "eval" {
+        return eval_in_webview(app, registry, &payload);
+    }
     let request_id = uuid::Uuid::new_v4().to_string();
     let (tx, rx) = mpsc::sync_channel::<serde_json::Value>(1);
     // Insert BEFORE emitting: a fast bridge could otherwise answer into an empty registry.
@@ -359,6 +362,51 @@ fn dispatch_to_webview(
         registry.pending.lock().remove(&request_id);
         return (500, serde_json::json!({ "error": format!("emit failed: {e}") }));
     }
+    wait_for_answer(registry, &request_id, &rx)
+}
+
+/// What `eval` runs: one JavaScript expression (a promise is waited for), its value handed back as the
+/// other verbs' answers are. The page's own `eval` is closed by its content policy; the web view runs
+/// this one. Behind the same three gates as a click: an armed copy, the launch's token, the main window.
+pub(crate) fn eval_script(request_id: &str, expression: &str) -> String {
+    let id = serde_json::Value::from(request_id);
+    format!(
+        "(async () => {{ let result; try {{ const value = await ({expression}\n); \
+         JSON.stringify(value); result = {{ ok: true, value: value === undefined ? null : value }}; }} \
+         catch (e) {{ result = {{ ok: false, error: String(e) }}; }} \
+         window.__TAURI_INTERNALS__.invoke('ui_driver_result', {{ requestId: {id}, result }}); }})()"
+    )
+}
+
+fn eval_in_webview(
+    app: &tauri::AppHandle,
+    registry: &Arc<UiDriverRegistry>,
+    payload: &serde_json::Value,
+) -> (u16, serde_json::Value) {
+    let refuse = |code: u16, error: String| (code, serde_json::json!({ "ok": false, "error": error }));
+    let Some(expression) = payload.get("expression").and_then(serde_json::Value::as_str) else {
+        return refuse(400, "expression is required".into());
+    };
+    let window = match target_window(app, payload) {
+        Ok(w) => w,
+        Err(e) => return refuse(404, e),
+    };
+    let request_id = uuid::Uuid::new_v4().to_string();
+    let (tx, rx) = mpsc::sync_channel::<serde_json::Value>(1);
+    registry.pending.lock().insert(request_id.clone(), tx);
+    if let Err(e) = window.eval(eval_script(&request_id, expression)) {
+        registry.pending.lock().remove(&request_id);
+        return refuse(500, format!("eval failed: {e}"));
+    }
+    wait_for_answer(registry, &request_id, &rx)
+}
+
+/// The page's answer to one request, or that none came.
+fn wait_for_answer(
+    registry: &Arc<UiDriverRegistry>,
+    request_id: &str,
+    rx: &mpsc::Receiver<serde_json::Value>,
+) -> (u16, serde_json::Value) {
     match rx.recv_timeout(Duration::from_secs(UI_WAIT_SECS)) {
         Ok(answer) => {
             let ok = answer
@@ -368,7 +416,7 @@ fn dispatch_to_webview(
             (if ok { 200 } else { 422 }, answer)
         }
         Err(_) => {
-            registry.pending.lock().remove(&request_id);
+            registry.pending.lock().remove(request_id);
             (
                 504,
                 serde_json::json!({
@@ -809,6 +857,13 @@ mod tests {
     }
 
     #[test]
+    fn eval_answers_under_its_request_and_ends_a_trailing_comment() {
+        let js = eval_script("r-1", "1 + 1 // two");
+        assert!(js.contains("requestId: \"r-1\""), "{js}");
+        assert!(js.contains("1 + 1 // two\n)"), "{js}");
+    }
+
+    #[test]
     fn the_verb_list_names_every_route() {
         let v = verbs_list();
         for verb in [
@@ -818,6 +873,7 @@ mod tests {
             "scroll",
             "query",
             "paste",
+            "eval",
             "resize",
             "screenshot",
             "traffic-lights",

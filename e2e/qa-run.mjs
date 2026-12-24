@@ -977,7 +977,7 @@ for (const c of cases) {
         // B633: `$SID` / `$DIR` = the case session and its folder (a check through the app's own IPC)
         // B855: `$PANE` = the case's pane element (a script reads it, never `document`'s first match)
         const src = fillCaseScript(s.eval ?? s.expect_eval, { sid: caseSid ?? "", dir: caseDir(c), paneSel: paneCss() });
-        const run = () => (typeof page.evaluate === "function" ? page.evaluate((code) => (0, eval)(code), src) : Promise.reject(new Error("no evaluate on this driver")));
+        const run = () => (typeof page.evaluate === "function" ? page.evaluate((code) => (0, eval)(code), src) : page.runScript(src));
         if (s.eval !== undefined) {
           const v = await run().catch((e) => `ERROR ${e.message}`);
           res.steps.push(`eval: ${JSON.stringify(v)?.slice(0, 200)}`);

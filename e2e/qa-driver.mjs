@@ -330,6 +330,12 @@ export function lastOfSelector(css) {
   return m ? `${m[1]} > :nth-last-child(1 of ${m[2]})` : null;
 }
 
+/** `A:has-text("x") B`: the A that holds the text, and what is looked for in it. Null without one. Pure. */
+export function splitHasText(css) {
+  const m = /^(.*?):has-text\((["'])(.*?)\2\)(.*)$/s.exec(css);
+  return m ? { css: m[1].trim() || "*", text: m[3], rest: m[4] } : null;
+}
+
 /** Playwright's `:text("x")`: case-insensitive substring, whitespace collapsed. A RegExp tests as is. */
 export function textMatches(matcher, text) {
   const t = String(text ?? "");
@@ -423,6 +429,12 @@ class UiLocator {
       for (const alt of splitSelectorList(step.css)) {
         const { css, text } = parseTextPseudo(alt);
         let sel = scope ? `${scope} ${css}` : css;
+        const has = splitHasText(sel);
+        if (has) {
+          const own = await this.page.matchWithText(has.css, has.text, step.pick === "last");
+          if (!own) continue;
+          sel = own + has.rest;
+        }
         const exact = step.pick === "last" ? lastOfSelector(sel) : null;
         if (exact) sel = exact;
         const q = await this.page.drv.query(sel);
@@ -658,6 +670,23 @@ export class UiPage {
   #counted(budget, sel) {
     budget.n++;
     return this.drv.query(sel);
+  }
+
+  /** The first (or last) match of `css` whose text holds `text`, as a path of its own; null for none. */
+  async matchWithText(css, text, fromEnd) {
+    const n = Math.min((await this.drv.query(css)).matches ?? 0, MATCHES_MAX);
+    for (let k = 0; k < n; k++) {
+      const one = await this.drv.query(css, { nth: fromEnd ? -1 - k : k });
+      if (one.ok && one.path && textMatches(text, one.text)) return one.path;
+    }
+    return null;
+  }
+
+  /** A catalogue script (`eval` / `expect_eval`): one expression, its value back. */
+  async runScript(src) {
+    const r = await this.drv.evaluate(src);
+    if (!r.ok) throw new Error(`ui-driver: eval: ${r.error}`);
+    return r.value;
   }
 
   /** The deepest visible element under `sel` whose text matches; its structural selector or null. */

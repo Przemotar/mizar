@@ -90,6 +90,10 @@ export class UiDriver {
   click(selector, { force = false } = {}) {
     return this.call("click", force ? { selector, force: true } : { selector });
   }
+  /** The value of one JavaScript expression in the page (a promise is waited for): `{ ok, value }`. */
+  evaluate(expression) {
+    return this.call("eval", { expression });
+  }
   type(selector, text) {
     return this.call("type", { selector, text });
   }

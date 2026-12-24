@@ -23,6 +23,7 @@ import {
   parsePwKey,
   parseQaArgs,
   parseTextPseudo,
+  splitHasText,
   qaKey,
   resolveMacAuditApp,
   splitSelectorList,
@@ -369,7 +370,10 @@ describe("UiPage review fixes (B303)", () => {
     };
     await page.locator("[data-row]").last().click({ timeout: 100 });
     await page.locator('[data-row] :text("C47")').last().click({ timeout: 100 });
-    expect(clicked).toEqual(["r2", "r1"]);
+    await page.locator('[data-row]:has-text("C46")').last().click({ timeout: 100 });
+    expect(clicked).toEqual(["r2", "r1", "r0"]);
+    expect(splitHasText('.a:has-text("x y") .b')).toEqual({ css: ".a", text: "x y", rest: " .b" });
+    expect(splitHasText(".a .b")).toBeNull();
     expect(page.takeNotes()).toEqual([]);
   });
   it("takes the web view's own shot when Screen Recording is refused", async () => {
