@@ -355,6 +355,37 @@ describe("UiPage review fixes (B303)", () => {
     expect(t.endsWith(TRUNCATED_MARK)).toBe(true);
     expect(page.takeNotes().join(" ")).toMatch(/truncated/);
   });
+  it("last() of several matches goes on with the last one, and a text is looked for in all of them", async () => {
+    const page = new UiPage({ port: 1 });
+    const rows = { 0: ["r0", "C46 old"], 1: ["r1", "C47 mine"], 2: ["r2", "C52 other"] };
+    const clicked = [];
+    page.drv = {
+      query: async (sel, { nth } = {}) => {
+        const one = nth === undefined ? Object.values(rows).find(([p]) => p === sel) : Object.values(rows).at(nth);
+        if (nth === undefined && sel === "[data-row]") return { ok: true, visible: true, matches: 3, text: "C46 old" };
+        return one ? { ok: true, visible: true, matches: 1, text: one[1], path: one[0] } : { ok: false, error: `NOT_FOUND:${sel}` };
+      },
+      click: async (sel) => (clicked.push(sel), { ok: true }),
+    };
+    await page.locator("[data-row]").last().click({ timeout: 100 });
+    await page.locator('[data-row] :text("C47")').last().click({ timeout: 100 });
+    expect(clicked).toEqual(["r2", "r1"]);
+    expect(page.takeNotes()).toEqual([]);
+  });
+  it("takes the web view's own shot when Screen Recording is refused", async () => {
+    const page = new UiPage({ port: 1, pid: 42 });
+    const snaps = [];
+    page.windowId = () => 77;
+    page.log = () => {};
+    page.drv = {
+      screenshot: async () => ({ ok: false, error: "SCREEN_RECORDING_DENIED" }),
+      snapshot: async (p) => (snaps.push(p), { ok: true }),
+    };
+    await page.screenshot({ path: "/opt/a.png" });
+    await page.screenshot({ path: "/opt/b.png" });
+    expect(snaps).toEqual(["/opt/a.png", "/opt/b.png"]);
+    await expect(page.screenshot({ path: "/opt/c.png", titleBar: true })).rejects.toThrow(/SCREEN_RECORDING/);
+  });
   it("records a last() that fell back to the first of several matches", async () => {
     const page = new UiPage({ port: 1 });
     page.drv = fakeDom({ "[data-testid=pty-auq-card]": { matches: 2, kids: ["Yes"] } });

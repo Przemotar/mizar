@@ -20,8 +20,8 @@
 //     text nodes loose beside element children of a big container are lost on that walk, and a
 //     walk that hits its budget ends in TRUNCATED_MARK, never silently.
 //   - `.last()` of `A > B` becomes `A > :nth-last-child(1 of B)` (WebKit has had `of S` since
-//     Safari 9); any other `.last()` with several matches uses the first and says so in the
-//     case's results (`takeNotes()`), as does a text read from a selector with several matches.
+//     Safari 9); any other `.last()` asks `query` for its last match (`nth: -1`) and goes on with the
+//     path it answers. A `:text("...")` is looked for in every match of its selector.
 //   - `:text("...")` and `getByText(re)` are searched by the same walk: the deepest visible
 //     element whose text matches, addressed by its structural path.
 //   - an element shot is the window shot (`/ui/screenshot` by CGWindowID) cropped with `sips`.
@@ -338,6 +338,9 @@ export function textMatches(matcher, text) {
   return norm(t).includes(norm(String(matcher)));
 }
 
+/** How many matches of one selector a text is looked for in. */
+const MATCHES_MAX = 40;
+
 /** Tags innerText puts on their own line (its CSS defaults; a styled span cannot be told apart). */
 const BLOCK_TAGS = new Set("address article aside blockquote br dd details dialog div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hr li main nav ol p pre section summary table tbody thead tfoot tr ul".split(" "));
 export const isBlockTag = (tag) => BLOCK_TAGS.has(String(tag ?? "").toLowerCase());
@@ -424,13 +427,23 @@ class UiLocator {
         if (exact) sel = exact;
         const q = await this.page.drv.query(sel);
         if (!q.ok) continue;
-        // `query` answers the first match. One match: first == last. More, with no CSS form for the
-        // last: say so where the case's reader sees it (an older card may be the one clicked).
-        if (step.pick === "last" && !exact && (q.matches ?? 1) > 1) {
-          this.page.noteOnce(`last() of "${sel}": ${q.matches} matches, the FIRST was used (it may be an older one)`);
-        }
-        if (text !== null) {
+        const n = exact ? 1 : (q.matches ?? 1);
+        if (text !== null && n > 1) {
+          // the text may stand in any of the matches: they are searched in order, for a last() from the end
+          for (let k = 0; k < Math.min(n, MATCHES_MAX) && !hit; k++) {
+            const one = await this.page.drv.query(sel, { nth: step.pick === "last" ? -1 - k : k });
+            if (one.ok && one.path) hit = await this.page.findByText(one.path, text);
+          }
+        } else if (text !== null) {
           hit = await this.page.findByText(sel, text);
+        } else if (step.pick === "last" && n > 1) {
+          const one = await this.page.drv.query(sel, { nth: -1 });
+          if (one.ok && one.path) hit = one.path;
+          else {
+            // an app built before `nth`: say so where the case's reader sees it
+            this.page.noteOnce(`last() of "${sel}": ${n} matches, the FIRST was used (it may be an older one)`);
+            hit = sel;
+          }
         } else {
           hit = sel;
         }
@@ -676,20 +689,22 @@ export class UiPage {
 
   /** A window shot by CGWindowID, cropped to `rect` (viewport CSS px) when one is given. */
   async shot(path, rect, { titleBar = false } = {}) {
-    if (this.shotsRefused) throw new Error(this.shotsRefused);
+    if (this.shotsRefused && titleBar) throw new Error(this.shotsRefused);
     // never the rect fallback: by region, screencapture photographs whatever is on top there -
     // the owner's own windows, with the twin behind them
-    const winId = this.pid ? this.windowId(this.pid) : null;
+    // no Screen Recording: the page itself is still drawn by the web view's own snapshot
+    const winId = this.pid && !this.shotsRefused ? this.windowId(this.pid) : null;
     // B329: no on-screen window (the twin sits on another Space, behind the owner's full-screen
     // window) -> the web view's own snapshot, never the region fallback. Page only, no title bar;
     // cropRect below handles both (the title bar is what is left above the viewport).
     if (!winId && titleBar) throw new Error(`ui-driver: no on-screen window for pid ${this.pid} - this shot needs the title bar, and the web view snapshot has none`);
-    if (!winId) this.noteOnce(`no on-screen window for pid ${this.pid}: shots are the web view's own snapshot (no title bar)`);
+    if (!winId && !this.shotsRefused) this.noteOnce(`no on-screen window for pid ${this.pid}: shots are the web view's own snapshot (no title bar)`);
     const r = winId ? await this.drv.screenshot(path, winId) : await this.drv.snapshot(path);
     if (!r.ok) {
       if (/SCREEN_RECORDING/.test(String(r.error))) {
         this.shotsRefused = `ui-driver: screenshots refused (${r.error}) - grant Screen Recording to the audit app (CONTRIBUTING § Screen Recording consent)`;
         this.log(`  ${this.shotsRefused}`);
+        if (!titleBar) return this.shot(path, rect);
       }
       throw new Error(`ui-driver: screenshot: ${r.error}`);
     }

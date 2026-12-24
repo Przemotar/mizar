@@ -37,6 +37,8 @@ export interface UiDriverAnswer {
   /** `paste`: the app called preventDefault, i.e. it took the clipboard content itself */
   handled?: boolean;
   tag?: string;
+  /** `query` with `nth`: a selector that names this very element, for the verb that follows */
+  path?: string;
 }
 
 /**
@@ -102,6 +104,16 @@ function find(doc: Document, selector: unknown): Element | string {
   }
   if (all.length === 0) return `NOT_FOUND:${selector}`;
   return all[0]!;
+}
+
+/** The element's place in the document as a selector no other element matches. */
+function pathOf(el: Element): string {
+  const steps: string[] = [];
+  for (let at: Element | null = el; at; at = at.parentElement) {
+    const above: Element | null = at.parentElement;
+    steps.unshift(above ? `:nth-child(${[...above.children].indexOf(at) + 1})` : at.tagName.toLowerCase());
+  }
+  return steps.join(" > ");
 }
 
 /**
@@ -261,6 +273,12 @@ export function runUiDriverCommand(cmd: UiDriverCommand, doc: Document): UiDrive
 
   switch (cmd.verb) {
     case "query":
+      // `nth` (0 = the first, -1 = the last) reads one of several matches; every other verb takes the first
+      if (typeof p.nth === "number") {
+        const one = [...doc.querySelectorAll(String(p.selector))].at(p.nth);
+        if (!one) return fail(`NOT_FOUND:${String(p.selector)} at ${p.nth}`);
+        return { ...describe(one), matches, path: pathOf(one) };
+      }
       // An input's content is its value, not its textContent - a probe asking "did the composer
       // empty?" needs the value.
       if (el instanceof win.HTMLInputElement || el instanceof win.HTMLTextAreaElement) {

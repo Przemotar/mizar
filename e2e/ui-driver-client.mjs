@@ -82,8 +82,9 @@ export class UiDriver {
     return { armed: false, reason: r.error ?? `unexpected answer: ${JSON.stringify(r).slice(0, 120)}` };
   }
 
-  query(selector) {
-    return this.call("query", { selector });
+  /** `nth` (0 = the first, -1 = the last) reads one of several matches and answers its `path`. */
+  query(selector, { nth } = {}) {
+    return this.call("query", nth === undefined ? { selector } : { selector, nth });
   }
   /** `force` clicks an element a pointer could not reach (hidden, covered); default: refused by name. */
   click(selector, { force = false } = {}) {

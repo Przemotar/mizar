@@ -33,6 +33,15 @@ describe("runUiDriverCommand — selectors", () => {
     expect(r.error).toBe("BAD_SELECTOR:[");
   });
 
+  it("`nth` reads one of several matches and answers a path the next verb takes", () => {
+    const doc = mount("<ul><li><b>old</b></li><li><b>new</b></li></ul>");
+    const last = runUiDriverCommand({ verb: "query", payload: { selector: "li b", nth: -1 } }, doc);
+    expect(last).toMatchObject({ ok: true, text: "new", matches: 2 });
+    expect(doc.querySelectorAll(last.path!)).toHaveLength(1);
+    expect(runUiDriverCommand({ verb: "query", payload: { selector: last.path! } }, doc).text).toBe("new");
+    expect(runUiDriverCommand({ verb: "query", payload: { selector: "li b", nth: 2 } }, doc).ok).toBe(false);
+  });
+
   it("a missing selector is refused", () => {
     const doc = mount("<div></div>");
     expect(runUiDriverCommand({ verb: "query", payload: {} }, doc).error).toBe("selector is required");
