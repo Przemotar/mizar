@@ -15,7 +15,9 @@ const quoteDepth = (line: string): number => (line.match(QUOTE_RE)?.[0].match(/>
 /** An odd run of backslashes or two spaces at the end: CommonMark's own hard break. */
 const HAS_BREAK_RE = /(?:^|[^\\])(?:\\\\)*\\$| {2,}$/;
 
-export function withHardBreaks(text: string): string {
+/** `typed`: his own words, where a backslash at a line's end is one he wrote (a shell command over several
+ *  lines), not a break: Markdown took it, and the bubble showed the command without them. */
+export function withHardBreaks(text: string, { typed = false }: { typed?: boolean } = {}): string {
   const lines = text.split("\n");
   let inFence = false;
   return lines
@@ -27,7 +29,8 @@ export function withHardBreaks(text: string): string {
       const next = lines[i + 1];
       if (inFence || next === undefined) return line;
       // B520: a line that already ends in a hard break keeps it (a second backslash would print).
-      if (HAS_BREAK_RE.test(line)) return line;
+      const own = HAS_BREAK_RE.test(line);
+      if (own && !(typed && line.endsWith("\\"))) return line;
       // B520: two lines at the same quote depth are prose of one quote: Claude Code keeps each on
       // its own row, so they are judged by what follows their `>` marks.
       const depth = quoteDepth(line);
@@ -35,7 +38,8 @@ export function withHardBreaks(text: string): string {
         depth > 0 && quoteDepth(next) === depth
           ? breaksBefore(line.replace(QUOTE_RE, ""), next.replace(QUOTE_RE, ""))
           : breaksBefore(line, next);
-      return takesBreak ? `${line.replace(/\s+$/, "")}\\` : line; // CommonMark hard break
+      const kept = own ? `${line}\\` : line.replace(/\s+$/, "");
+      return takesBreak ? `${kept}\\` : own ? kept : line; // CommonMark hard break
     })
     .join("\n");
 }

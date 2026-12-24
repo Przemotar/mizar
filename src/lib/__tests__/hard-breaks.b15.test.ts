@@ -18,4 +18,11 @@ describe("B15 withHardBreaks", () => {
     const code = lines("look:", "```", "x = 1", "y = 2", "```", "after");
     expect(withHardBreaks(code)).toBe(code);
   });
+  it("a backslash he typed at a line's end stays, in his own words only", () => {
+    const cmd = lines(`curl -s ${BS}`, "  https://x");
+    expect(withHardBreaks(cmd, { typed: true })).toBe(lines(`curl -s ${BS}${BS}${BS}`, "  https://x"));
+    expect(withHardBreaks(cmd)).toBe(cmd);
+    expect(withHardBreaks(lines(`a ${BS}`, "", "b"), { typed: true })).toBe(lines(`a ${BS}${BS}`, "", "b"));
+    expect(withHardBreaks(`last ${BS}`, { typed: true })).toBe(`last ${BS}`);
+  });
 });

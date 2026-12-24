@@ -40,7 +40,7 @@ export function BoxAwareMarkdown({
             {seg.text}
           </pre>
         ) : seg.text.trim() ? (
-          <Markdown key={i} typedNumbers typedPrompt={prompt}>{withHardBreaks(seg.text)}</Markdown>
+          <Markdown key={i} typedNumbers typedPrompt={prompt}>{withHardBreaks(seg.text, { typed: prompt })}</Markdown>
         ) : null,
       )}
     </div>

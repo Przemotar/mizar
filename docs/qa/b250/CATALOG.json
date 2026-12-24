@@ -673,7 +673,7 @@
     "why": "The resume list rows (src/components/session/ResumeList.tsx, ResumeModal.tsx, src/lib/resume-rows.ts), the replay (src/components/stream-view/use-resume-history.ts: every turn once since CC 2.1.300 copies requests, B208), the resume sends nothing (src/lib/quiet-resume.ts), the model and effort come back (0.1.49, B208); a session running elsewhere is 'busy', not a red error (src/lib/refusal.ts, src/lib/resume-gate.ts).",
     "setup": "base; a finished session with three turns, one of them with a tool row and one with an image (e.g. C01, C20)",
     "steps": [
-      { "send": "Read the file img.png, then reply with exactly the word FIRST." },
+      { "send": "Read the file README.md, then reply with exactly the word FIRST." },
       { "wait_for": "· done \\d" },
       { "send": "Reply with exactly the word SECOND." },
       { "wait_for": "· done \\d" },

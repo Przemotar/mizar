@@ -22,6 +22,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **A message your hook blocked comes back to the box.** Its text stayed in Claude Code's own input line, and your next message waited behind it.
 
+- **Your message shows its backslashes.** A command pasted over several lines lost the `\` at the end of each in its bubble (Claude Code always got them).
+
 - **A failed command no longer counts as an edit.** The heading over it said "Edited 1 file" when `sed -i` had changed nothing.
 
 - **macOS: notifications show.** macOS took them and never showed one, because Mizar never asked for the permission. It asks at the first one now. A click still opens the pane, a project's notifications stand together, and opening the pane takes its notification away. A Mac that ran Mizar 0.2.1 or older has them off: Settings > Attention leads to macOS's switch.
