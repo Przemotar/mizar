@@ -32,9 +32,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** How far past the whole second the clock aims. */
+const SLACK = 2;
+
 describe("B220 - one shared clock", () => {
-  it("two readers on different surfaces see the same now after a tick", () => {
+  // the tick lands up to 2 ms after the next whole second: begun within the first 2 ms of one, it came
+  // after the advanced span (red once on a runner)
+  it.each([0, 1, 500, 999])("two readers on different surfaces see the same now after a tick (begun %i ms into a second)", (ms) => {
     vi.useFakeTimers();
+    vi.setSystemTime(Math.floor(Date.now() / 1000) * 1000 + ms);
     const seen: Record<string, number> = {};
     function Reader({ name }: { name: string }) {
       seen[name] = useSharedNow();
@@ -48,11 +54,11 @@ describe("B220 - one shared clock", () => {
     );
     vi.setSystemTime(Date.now() + 5000);
     act(() => {
-      vi.advanceTimersByTime(CLOCK_MS);
+      vi.advanceTimersByTime(CLOCK_MS + SLACK);
     });
     expect(seen.header).toBe(seen.row);
     // B451: the tick lands just after a whole second, somewhere inside the advanced span
-    expect(seen.header).toBeGreaterThan(Date.now() - CLOCK_MS);
+    expect(seen.header).toBeGreaterThan(Date.now() - CLOCK_MS - SLACK);
     expect(seen.header).toBeLessThanOrEqual(Date.now());
   });
 
