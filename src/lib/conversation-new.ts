@@ -937,7 +937,8 @@ export function buildGroupHeader(items: readonly GroupItem[]): GroupHeader {
         // B573 (j) / B585 (17): an in-place edit (`sed -i`) edits its file; a redirect or `tee` is the
         // command's own business - Claude Code says "Ran 1 shell command" for `echo qa > note-a.txt`,
         // and the row's details keep the command whole.
-        for (const w of parseBashWrites(inputString(b, "command"))) {
+        // One that failed (GNU `sed -i` on a Mac) edited nothing but what Claude Code measured above.
+        for (const w of b.result?.isError ? [] : parseBashWrites(inputString(b, "command"))) {
           if (w.how === "edit" && !samePathIn(edited, w.path)) edited.add(w.path);
         }
         break;

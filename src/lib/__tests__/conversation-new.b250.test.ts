@@ -56,6 +56,8 @@ describe("B250 A4 - a call with no result yet is not drawn as done", () => {
     expect(headerText([item(echo)])).toBe("Ran a command");
     const sed = block("Bash", "b2", { command: "sed -i 's/a/b/' notes/plan.md" }, { content: "", isError: false });
     expect(headerText([item(sed)])).toBe("Edited 1 file · ran a command");
+    const failed = block("Bash", "b4", { command: "sed -i 's/a/b/' notes.txt" }, { content: 'Exit code 1\nsed: 1: "notes.txt": extra characters', isError: true });
+    expect(headerText([item(failed)])).toMatch(/^Ran a command/);
     // review: a file the group also created, or named as `./x`, is not a second file
     const write = block("Write", "w1", { file_path: "/mock/qa/note-a.txt", content: "qa" }, { content: "File created", isError: false });
     expect(headerText([item(echo), item(write)])).toBe("Created 1 file · ran a command");
