@@ -39,8 +39,9 @@ const logOf = (home) => {
   return existsSync(logs) ? readdirSync(logs).filter((f) => f.endsWith(".log")).map((f) => readFileSync(join(logs, f), "utf8")).join("\n") : "";
 };
 
-async function starts(arch) {
-  const home = join(dir, `home-${arch}`);
+/** One start in an empty home folder; answers whether its window came from the page in time. */
+async function starts(arch, go = 1) {
+  const home = join(dir, `home-${arch}-${go}`);
   mkdirSync(home);
   const child = spawn("arch", [`-${arch}`, join(app, "Contents", "MacOS", "claude-launcher")], {
     env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", HOME: home, CFFIXED_USER_HOME: home, TMPDIR: process.env.TMPDIR ?? "/tmp", LC_HOOK_PORT: String(PORT), CLAUDE_LAUNCHER_BACKGROUND_WINDOW: SHOWN ? "" : "1" },
@@ -58,13 +59,20 @@ async function starts(arch) {
   await sleep(6000); // past the window's own fallback (3 s)
   const log = logOf(home);
   check(`${arch}: it still runs`, gone === null && log !== "");
-  // on the machine's own processor only: the other one is emulated, and its first start alone takes ten
-  // seconds on GitHub, past the 3 s after which the window rightly stops waiting for the page
-  if (SHOWN && arch === (process.arch === "x64" ? "x86_64" : "arm64")) check(`${arch}: its window came from the page`, !/did not report its first frame/.test(log));
   if (process.argv.includes("--keep")) console.log(`  log: ${home}`);
   child.kill("SIGTERM");
   for (let i = 0; i < 40 && gone === null; i++) await sleep(250);
   if (gone === null) child.kill("SIGKILL");
+  return !/did not report its first frame/.test(log);
+}
+
+/** The window waits 3 s for the page, then shows anyway. A page that never reports misses it at every start;
+ *  a slow machine (GitHub's) at its first ones. Judged on the machine's own processor: the other is emulated. */
+async function windowFromPage(arch, first) {
+  let came = first;
+  let go = 1;
+  while (!came && go < 4) came = await starts(arch, ++go);
+  check(`${arch}: its window came from the page`, came, `start ${go}`);
 }
 
 try {
@@ -80,7 +88,11 @@ try {
   check("signed with the release certificate", /Authority=Mizar Release/.test(run("codesign", "-dvv", app)));
   const resources = readdirSync(join(app, "Contents", "Resources"));
   check("no Windows files inside", !resources.some((f) => /\.(dll|exe)$|^x64$/i.test(f)), resources.join(", "));
-  for (const arch of ["arm64", "x86_64"]) await starts(arch);
+  const own = process.arch === "x64" ? "x86_64" : "arm64";
+  for (const arch of ["arm64", "x86_64"]) {
+    const came = await starts(arch);
+    if (SHOWN && arch === own) await windowFromPage(arch, came);
+  }
 } finally {
   if (!process.argv.includes("--keep")) rmSync(dir, { recursive: true, force: true });
 }
