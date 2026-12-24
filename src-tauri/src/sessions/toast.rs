@@ -472,7 +472,7 @@ pub async fn banner_permission(app: tauri::AppHandle) -> Option<String> {
 
 /// macOS's own page for Mizar's notifications.
 #[tauri::command]
-pub fn open_banner_settings(app: tauri::AppHandle) -> Result<(), String> {
+pub async fn open_banner_settings(app: tauri::AppHandle) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         let page = format!(
