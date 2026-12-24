@@ -575,22 +575,36 @@ const growGroup = async (p) => {
     ] } },
   ], sid)(p);
   const before = { text: await p.locator("[data-testid='nc-group-summary']").last().textContent(), fading: await p.locator("[data-testid='nc-group-fade'][class*='lc-b183-fade']").count() };
+  // the page itself catches the change as it is made, and holds its fade 60 ms in: a slow machine had
+  // not drawn it yet 20 ms after the event
+  await p.evaluate(() => {
+    const text = () => [...document.querySelectorAll("[data-testid='nc-group-summary']")].pop()?.textContent ?? null;
+    const was = text();
+    window.__b183count = null;
+    const seen = new MutationObserver(() => {
+      if (text() === was) return;
+      seen.disconnect();
+      const fades = document.getAnimations().filter((a) => a.effect?.target?.closest?.("[data-testid='nc-group-fade'][class*='lc-b183-fade']"));
+      for (const a of fades) { a.pause(); a.currentTime = 60; }
+      window.__b183count = { now: text(), anim: fades[0]?.animationName ?? null, paused: fades.length };
+    });
+    seen.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+  });
   await emit(p, sid, [
     { type: "assistant", message: { id: "b183_g2", role: "assistant", model: "claude-fable-5", content: [{ type: "tool_use", id: "tu_g3", name: "Read", input: { file_path: "/mock/alpha/src/build.ts" } }] } },
   ], 0);
-  await settle(p, 20);
-  return before;
+  await p.waitForFunction(() => window.__b183count, null, { timeout: 5000 }).catch(() => {});
+  const got = await p.evaluate(() => window.__b183count);
+  if (!got) throw new Error(`b183-13: the count did not change: ${before.text}`);
+  return { before, ...got };
 };
 for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
   await step(`b183-13-count-mid-${theme}`, {
     theme,
     width,
     drive: async (p) => {
-      const before = await growGroup(p);
-      const g = { before, now: await p.locator("[data-testid='nc-group-summary']").last().textContent(), anim: await animOf(p, "[data-testid='nc-group-fade'][class*='lc-b183-fade']") };
-      g.paused = await pauseAt(p, "[data-testid='nc-group-fade'][class*='lc-b183-fade']", 60);
+      const g = await growGroup(p);
       console.log(`    b183 count mid ${theme}: ${JSON.stringify(g)}`);
-      if (g.now === before.text) throw new Error(`b183-13: the count did not change: ${g.now}`);
       // B263: the fade restarts on the same element by alternating lc-fade / lc-fade-b
       if (!/^lc-fade(-b)?$/.test(g.anim ?? "")) throw new Error(`b183-13: the count does not cross-fade (${g.anim})`);
     },
@@ -740,9 +754,8 @@ await step("b183-13-count-off-dark", {
   width: 1440,
   extraInit: `window.localStorage.setItem("cl-motion-v1", "off");`,
   drive: async (p) => {
-    const before = await growGroup(p);
-    const g = { before, fading: await p.locator("[data-testid='nc-group-fade'][class*='lc-b183-fade']").count() };
+    const g = { ...(await growGroup(p)), fading: await p.locator("[data-testid='nc-group-fade'][class*='lc-b183-fade']").count() };
     console.log(`    b183 count off: ${JSON.stringify(g)}`);
-    if (g.fading) throw new Error("b183-13: the count cross-fades with Motion Off");
+    if (g.fading || g.paused) throw new Error("b183-13: the count cross-fades with Motion Off");
   },
 });
