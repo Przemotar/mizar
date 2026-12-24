@@ -31,6 +31,7 @@ pub fn print() {
 pub fn print() {}
 
 /// The login shell's answer: its `PATH`, and the variables this process does not have.
+#[cfg(unix)]
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct LoginEnv {
     pub path: Option<String>,
