@@ -1082,6 +1082,11 @@ for (const c of cases) {
     log(`  ${c.id}: ERROR ${res.error}`);
     await record(c, dir, "error").catch(() => {});
   }
+  // a dialog the case left open covers the rows the next one clicks (C48's, six cases lost behind it)
+  for (let i = 0; i < 3 && (await page.locator("[role=dialog]").first().isVisible().catch(() => false)); i++) {
+    await page.keyboard.press("Escape").catch(() => {});
+    await sleep(600);
+  }
   // B855: every pane the case opened closes (a failed case's too), so the next case starts alone;
   // 12.12 left C30's and C35's second panes open through C49
   const leftOpen = await closeCasePanes(panesBefore).catch(() => -1);
