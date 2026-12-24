@@ -26,7 +26,9 @@
     "vm_stat",
     "osascript",
     "sips",
-    "ffmpeg"
+    "ffmpeg",
+    "arch",
+    "lipo"
   ],
   "ignoreExportsUsedInFile": true
 }
