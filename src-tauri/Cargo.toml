@@ -99,15 +99,16 @@ tauri-plugin-updater = "2"
 # permission). The same crates and versions wry already compiles - no new download.
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
-# B336: a notification click focuses its pane - the banner and its delegate (NSUserNotification,
-# NSBundle for the bundle id); objc2 for `define_class!`. Same crates and versions already in the lock.
+# B336: a notification click focuses its pane (NSBundle for the bundle id); objc2 for `define_class!`. Same crates and versions already in the lock.
 # B329: objc2's msg_send! also reaches the private WKWebView occlusion switch (unoccluded.rs), and
 # NSProcessInfo holds App Nap off for the audit twin.
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData", "NSDictionary", "NSError", "NSString", "NSGeometry", "NSUserNotification", "NSBundle", "NSProcessInfo"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData", "NSDictionary", "NSError", "NSString", "NSGeometry", "NSArray", "NSSet", "NSBundle", "NSProcessInfo"] }
 # B154: NSWindow / NSView / NSButton for the traffic lights (traffic_lights.rs) - features tao already builds.
 # B350: NSScreen (visibleFrame) for the fill frame (window_fill.rs) - tao builds it too.
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSWindow", "NSView", "NSResponder", "NSButton", "NSControl", "NSScreen"] }
+# A banner of the app's own (sessions/toast.rs): the older NSUserNotification is taken and never shown.
+objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationTrigger", "UNUserNotificationCenter"] }
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-app-kit", "WKWebView", "WKSnapshotConfiguration"] }
 
 [target.'cfg(windows)'.dependencies]

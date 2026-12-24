@@ -23,8 +23,7 @@ pub fn notify_pane_ready(
 ) -> Result<(), String> {
     // B433: the session under the title; an empty one is none.
     let subtitle = subtitle.filter(|s| !s.trim().is_empty());
-    // B455: the one project a toast is about; its buttons are built on Windows (the Mac half waits
-    // for a Mac session: NSUserNotification action buttons cannot be compiled here).
+    // B455: the one project a toast is about; its buttons are built on Windows.
     let project = project
         .map(|p| (p.id, p.name))
         .filter(|(id, name)| !id.is_empty() && !name.is_empty());
@@ -34,17 +33,26 @@ pub fn notify_pane_ready(
     if let Some(tab_id) = tab_id {
         return show_clickable_toast(app, title, body, subtitle, tab_id, project, how);
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     let _ = (project, how);
     // B336 review: a toast with no pane (the quota-only fold, toast-fold.ts) goes the same way with
     // an empty tab id - its click only raises the window - so the plugin never replaces our
     // notification-center delegate (it would, from a tokio worker, on each of its toasts).
     #[cfg(target_os = "macos")]
-    let (title, body) =
-        match show_clickable_banner(&app, title, body, subtitle.clone(), tab_id.unwrap_or_default()) {
+    let (title, body) = {
+        let thread = project.filter(|_| how.group).map(|(id, _)| id);
+        match show_clickable_banner(
+            &app,
+            title,
+            body,
+            subtitle.clone(),
+            tab_id.unwrap_or_default(),
+            thread,
+        ) {
             Ok(()) => return Ok(()),
             Err((title, body)) => (title, body),
-        };
+        }
+    };
     #[cfg(not(any(windows, target_os = "macos")))]
     let _ = tab_id;
     // The plugin's plain toast has no subtitle: the session goes after the body.
@@ -113,8 +121,7 @@ pub struct ToastHow {
     pub keep: bool,
 }
 
-/// B629: take a pane's toasts back out of the Notification Center (the pane was opened). Windows
-/// only: the macOS half (remove the delivered banners of the pane) waits for a Mac session.
+/// B629: take a pane's toasts back out of the Notification Center (the pane was opened).
 #[tauri::command]
 pub async fn clear_pane_toasts(app: tauri::AppHandle, tab_id: String) -> Result<(), String> {
     #[cfg(windows)]
@@ -133,7 +140,15 @@ pub async fn clear_pane_toasts(app: tauri::AppHandle, tab_id: String) -> Result<
         .await
         .map_err(|e| e.to_string())?
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        if mac_banner::can_post(&app) {
+            app.run_on_main_thread(move || mac_banner::take_back(&tab_id))
+                .map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = (app, tab_id);
         Ok(())
@@ -412,16 +427,16 @@ pub(super) fn show_clickable_toast(
     Ok(())
 }
 
-/// B336: the macOS click route. tauri-plugin-notification posts through mac-notification-sys
-/// (NSUserNotification) with no way to attach a payload or hear a click; this posts the same kind
-/// of banner itself with the pane in `userInfo`, and a notification-center delegate that lives
-/// for the app's life turns a click into the Windows path: raise the window, emit
-/// `lc-toast-activated` `{ tabId }`. Everything runs on the main thread (AppKit's delegate calls
-/// arrive there). An empty `tab_id` (a toast about no pane) posts the same banner; its click only
-/// raises the window. Limits: the center has one delegate, and the plugin installs its own on each
-/// of its toasts, so ours is set again before every banner; the plugin only posts where this
-/// cannot (no app bundle, see `mac_banner_is_clickable`), and then never both in one process.
-/// Returns the title and body back when the click cannot be routed, for the plugin's plain toast.
+/// B336: the macOS banner, posted by the app itself so that a click knows its pane: the pane rides in
+/// `userInfo`, and a delegate that lives for the app's life turns a click into the Windows path (raise
+/// the window, emit `lc-toast-activated` `{ tabId }`). An empty `tab_id` (a toast about no pane) posts
+/// the same banner; its click only raises the window. `thread` groups a project's banners (B629).
+///
+/// B361: through UNUserNotificationCenter. The older NSUserNotification (the plugin's way too) asks the
+/// user for nothing, and macOS 26 takes such a banner and never shows it (measured: `visibility: []` in
+/// NotificationCenter's log, for every banner Mizar ever posted). The first banner asks for the
+/// permission; macOS remembers the answer. Returns the title and body back when there is no app bundle
+/// to post from (`mac_banner_is_clickable`), for the plugin's plain toast.
 #[cfg(target_os = "macos")]
 fn show_clickable_banner(
     app: &tauri::AppHandle,
@@ -429,42 +444,55 @@ fn show_clickable_banner(
     body: String,
     subtitle: Option<String>,
     tab_id: String,
+    thread: Option<String>,
 ) -> Result<(), (String, String)> {
-    let bundle = objc2_foundation::NSBundle::mainBundle();
-    let bundle_id = bundle.bundleIdentifier().map(|s| s.to_string());
-    let bundle_path = bundle.bundlePath().to_string();
-    if !mac_banner_is_clickable(bundle_id.as_deref(), Some(&bundle_path), &app.config().identifier) {
+    if !mac_banner::can_post(app) {
         return Err((title, body));
     }
-    let _ = mac_banner::APP.set(app.clone());
-    // S15 (2026-10-26): no banner was seen and nothing in the log said one was posted; the line
-    // names the pane only, never the text.
-    log::info!(
-        "macOS banner posted (pane {})",
-        if tab_id.is_empty() { "-" } else { &tab_id }
-    );
-    let posted =
-        app.run_on_main_thread(move || mac_banner::post(&title, subtitle.as_deref(), &body, &tab_id));
+    let posted = app.run_on_main_thread(move || {
+        mac_banner::post(&title, subtitle.as_deref(), &body, &tab_id, thread.as_deref())
+    });
     if let Err(e) = posted {
         log::warn!("clickable banner failed: {e}");
     }
     Ok(())
 }
 
+/// From `setup`, on the main thread: a click on a banner that outlived its Mizar starts the app, and
+/// macOS hands the click to the delegate that is there by the end of the launch.
 #[cfg(target_os = "macos")]
-#[allow(deprecated)] // NSUserNotification: the API the plugin itself uses; still delivered.
+pub(crate) fn listen_for_banner_clicks(app: &tauri::AppHandle) {
+    if mac_banner::can_post(app) {
+        mac_banner::listen();
+    }
+}
+
+/// A pane's banner has one name, so its next one takes the place of the last and opening it takes it back.
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn mac_banner_id(tab_id: &str) -> String {
+    if tab_id.is_empty() {
+        "mizar".into()
+    } else {
+        format!("pane-{tab_id}")
+    }
+}
+
+#[cfg(target_os = "macos")]
 mod mac_banner {
+    use block2::{Block, RcBlock};
     use objc2::rc::Retained;
-    use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
+    use objc2::runtime::{AnyObject, Bool, NSObject, NSObjectProtocol, ProtocolObject};
     use objc2::{define_class, msg_send, MainThreadMarker, MainThreadOnly};
-    use objc2_foundation::{
-        NSDictionary, NSString, NSUserNotification, NSUserNotificationCenter,
-        NSUserNotificationCenterDelegate,
+    use objc2_foundation::{NSArray, NSDictionary, NSError, NSString};
+    use objc2_user_notifications::{
+        UNAuthorizationOptions, UNMutableNotificationContent, UNNotification,
+        UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationResponse,
+        UNUserNotificationCenter, UNUserNotificationCenterDelegate,
     };
     use std::cell::OnceCell;
-    use std::sync::OnceLock;
+    use std::sync::{Once, OnceLock};
 
-    pub(super) static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
+    static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 
     thread_local! {
         // The center holds its delegate weakly; this keeps ours alive (main thread only).
@@ -480,42 +508,81 @@ mod mac_banner {
 
         unsafe impl NSObjectProtocol for BannerDelegate {}
 
-        unsafe impl NSUserNotificationCenterDelegate for BannerDelegate {
-            // B779 (Mac code review 2.12): without this the center drops a banner while Mizar is
-            // the active app - a turn ending in the main window while a detached pane window has
-            // focus is toasted (the main window is not focused) and never shown. The caller has
-            // already decided a banner is wanted, so it is always presented.
+        unsafe impl UNUserNotificationCenterDelegate for BannerDelegate {
+            // B779: a turn ending in the main window while a detached pane window has focus is told too.
+            // The caller has already decided a banner is wanted, so it is always presented.
             // SAFETY: the signature matches the protocol method.
-            #[unsafe(method(userNotificationCenter:shouldPresentNotification:))]
-            fn should_present(
+            #[unsafe(method(userNotificationCenter:willPresentNotification:withCompletionHandler:))]
+            fn will_present(
                 &self,
-                _center: &NSUserNotificationCenter,
-                _notification: &NSUserNotification,
-            ) -> bool {
-                true
+                _center: &UNUserNotificationCenter,
+                _notification: &UNNotification,
+                done: &Block<dyn Fn(UNNotificationPresentationOptions)>,
+            ) {
+                done.call((
+                    UNNotificationPresentationOptions::Banner | UNNotificationPresentationOptions::List,
+                ));
             }
 
             // SAFETY: the signature matches the protocol method.
-            #[unsafe(method(userNotificationCenter:didActivateNotification:))]
-            fn did_activate(&self, center: &NSUserNotificationCenter, notification: &NSUserNotification) {
-                let tab = notification
-                    .userInfo()
-                    .and_then(|info| info.objectForKey(&NSString::from_str(super::MAC_BANNER_TAB_KEY)))
+            #[unsafe(method(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:))]
+            fn did_receive(
+                &self,
+                _center: &UNUserNotificationCenter,
+                response: &UNNotificationResponse,
+                done: &Block<dyn Fn()>,
+            ) {
+                let info = response.notification().request().content().userInfo();
+                let key = NSString::from_str(super::MAC_BANNER_TAB_KEY);
+                // SAFETY: `userInfo` is the dictionary of NSString `post` put there; the value is checked.
+                let value: Option<Retained<AnyObject>> = unsafe { msg_send![&info, objectForKey: &*key] };
+                let tab = value
                     .and_then(|v| v.downcast::<NSString>().ok())
                     .map(|s| s.to_string());
-                center.removeDeliveredNotification(notification);
-                let Some(app) = APP.get() else { return };
-                use tauri::Emitter;
-                crate::raise_main_window(app);
-                // A banner about no pane (empty tab id) only raises the window.
-                if let Some(tab) = super::mac_click_tab_id(tab) {
-                    let _ = app.emit("lc-toast-activated", super::toast_activation_payload(&tab));
+                if let Some(app) = APP.get() {
+                    // the delegate's thread is macOS's to choose; the window is the main thread's
+                    let app_there = app.clone();
+                    let _ = app.run_on_main_thread(move || {
+                        use tauri::Emitter;
+                        crate::raise_main_window(&app_there);
+                        // A banner about no pane (empty tab id) only raises the window.
+                        if let Some(tab) = super::mac_click_tab_id(tab) {
+                            let _ =
+                                app_there.emit("lc-toast-activated", super::toast_activation_payload(&tab));
+                        }
+                    });
                 }
+                done.call(());
             }
         }
     );
 
-    pub(super) fn post(title: &str, subtitle: Option<&str>, body: &str, tab_id: &str) {
+    /// Outside an app bundle there is no notification center: asking for it ends the process.
+    pub(super) fn can_post(app: &tauri::AppHandle) -> bool {
+        let _ = APP.set(app.clone());
+        let bundle = objc2_foundation::NSBundle::mainBundle();
+        let id = bundle.bundleIdentifier().map(|s| s.to_string());
+        super::mac_banner_is_clickable(
+            id.as_deref(),
+            Some(&bundle.bundlePath().to_string()),
+            &app.config().identifier,
+        )
+    }
+
+    /// A copy started for a test never puts macOS's question on the user's screen: "provisional" asks for
+    /// nothing, and its banners go to the Notification Center alone.
+    fn wanted() -> UNAuthorizationOptions {
+        let test_copy =
+            crate::background_window::enabled(std::env::var(crate::background_window::ENV).ok().as_deref());
+        let options = UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound;
+        if test_copy {
+            options | UNAuthorizationOptions::Provisional
+        } else {
+            options
+        }
+    }
+
+    pub(super) fn listen() {
         let Some(mtm) = MainThreadMarker::new() else {
             return;
         };
@@ -523,23 +590,70 @@ mod mac_banner {
             cell.get_or_init(|| unsafe { msg_send![BannerDelegate::alloc(mtm), init] })
                 .clone()
         });
-        let center = NSUserNotificationCenter::defaultUserNotificationCenter();
-        // SAFETY: the delegate outlives the center's weak reference (DELEGATE, never dropped).
-        unsafe { center.setDelegate(Some(ProtocolObject::from_ref(&*delegate))) };
-        let n = NSUserNotification::new();
-        n.setTitle(Some(&NSString::from_str(title)));
+        // the center's reference is weak; DELEGATE never drops it
+        UNUserNotificationCenter::currentNotificationCenter()
+            .setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+    }
+
+    pub(super) fn post(title: &str, subtitle: Option<&str>, body: &str, tab_id: &str, thread: Option<&str>) {
+        listen();
+        let content = UNMutableNotificationContent::new();
+        content.setTitle(&NSString::from_str(title));
         // B433: the session as the banner's subtitle.
         if let Some(sub) = subtitle {
-            n.setSubtitle(Some(&NSString::from_str(sub)));
+            content.setSubtitle(&NSString::from_str(sub));
         }
-        n.setInformativeText(Some(&NSString::from_str(body)));
+        content.setBody(&NSString::from_str(body));
+        if let Some(thread) = thread {
+            content.setThreadIdentifier(&NSString::from_str(thread));
+        }
         let key = NSString::from_str(super::MAC_BANNER_TAB_KEY);
         let value = NSString::from_str(tab_id);
         let value_obj: &AnyObject = &value;
         let info = NSDictionary::from_slices(&[&*key], &[value_obj]);
         // SAFETY: a plist-safe dictionary of NSString.
-        unsafe { n.setUserInfo(Some(&info)) };
-        center.deliverNotification(&n);
+        unsafe { content.setUserInfo(info.cast_unchecked()) };
+        let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
+            &NSString::from_str(&super::mac_banner_id(tab_id)),
+            &content,
+            None,
+        );
+        // the pane only, never the text
+        let pane = if tab_id.is_empty() {
+            "-".to_string()
+        } else {
+            tab_id.to_string()
+        };
+        let answered = RcBlock::new(move |granted: Bool, error: *mut NSError| {
+            if !granted.as_bool() {
+                static SAID: Once = Once::new();
+                // SAFETY: null or a live error for the length of the call.
+                let why = unsafe { error.as_ref() }.map(|e| e.localizedDescription().to_string());
+                SAID.call_once(|| log::warn!("macOS shows no banners of Mizar: they are off in System Settings > Notifications ({why:?})"));
+                return;
+            }
+            let pane = pane.clone();
+            let posted = RcBlock::new(move |error: *mut NSError| {
+                // SAFETY: as above.
+                match unsafe { error.as_ref() } {
+                    None => log::info!("macOS banner posted (pane {pane})"),
+                    Some(e) => log::warn!(
+                        "macOS refused a banner (pane {pane}): {}",
+                        e.localizedDescription()
+                    ),
+                }
+            });
+            UNUserNotificationCenter::currentNotificationCenter()
+                .addNotificationRequest_withCompletionHandler(&request, Some(&posted));
+        });
+        UNUserNotificationCenter::currentNotificationCenter()
+            .requestAuthorizationWithOptions_completionHandler(wanted(), &answered);
+    }
+
+    pub(super) fn take_back(tab_id: &str) {
+        let ids = NSArray::from_retained_slice(&[NSString::from_str(&super::mac_banner_id(tab_id))]);
+        UNUserNotificationCenter::currentNotificationCenter()
+            .removeDeliveredNotificationsWithIdentifiers(&ids);
     }
 }
 
@@ -692,6 +806,12 @@ release notes"
             id
         ));
         assert!(!mac_banner_is_clickable(Some(id), None, id));
+    }
+
+    #[test]
+    fn a_panes_banner_has_one_name() {
+        assert_eq!(mac_banner_id("tab-7"), "pane-tab-7");
+        assert_ne!(mac_banner_id(""), mac_banner_id("tab-7"));
     }
 
     #[test]

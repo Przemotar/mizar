@@ -466,6 +466,8 @@ pub fn run() {
                 }
             }
             #[cfg(target_os = "macos")]
+            sessions::listen_for_banner_clicks(app.handle());
+            #[cfg(target_os = "macos")]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
                 let handle = app.handle().clone();
