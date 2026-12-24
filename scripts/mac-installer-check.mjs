@@ -58,7 +58,9 @@ async function starts(arch) {
   await sleep(6000); // past the window's own fallback (3 s)
   const log = logOf(home);
   check(`${arch}: it still runs`, gone === null && log !== "");
-  if (SHOWN) check(`${arch}: its window came from the page`, !/did not report its first frame/.test(log));
+  // on the machine's own processor only: the other one is emulated, and its first start alone takes ten
+  // seconds on GitHub, past the 3 s after which the window rightly stops waiting for the page
+  if (SHOWN && arch === (process.arch === "x64" ? "x86_64" : "arm64")) check(`${arch}: its window came from the page`, !/did not report its first frame/.test(log));
   if (process.argv.includes("--keep")) console.log(`  log: ${home}`);
   child.kill("SIGTERM");
   for (let i = 0; i < 40 && gone === null; i++) await sleep(250);
