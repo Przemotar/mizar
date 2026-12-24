@@ -2,7 +2,7 @@
 // B83: split out of `lib/pty-auq.ts`; import from `@/lib/pty-auq`.
 
 import { QUOTE_BAR_RE, stripQuoteBar, DIVIDER_RE } from "./screen-text";
-import { hintFor, isHintRow, offers } from "@/lib/cc-key-hints";
+import { hintFor, isHintRow, offers, withoutTrailingHint } from "@/lib/cc-key-hints";
 import type { PermissionContext, PermissionStack } from "./types";
 
 /** T1853: the footer Claude Code prints under a permission prompt (an AskUserQuestion footer says
@@ -85,7 +85,8 @@ const PERMISSION_TITLE_RE =
 const PERMISSION_STACK_RE = /\s+(\d+) of (\d+)$/;
 
 /** The title row without its stack count, and the count when it is a real one (1 <= n <= total, total >= 2). */
-function splitPermissionStack(row: string): { title: string; stack: PermissionStack | null } {
+function splitPermissionStack(drawn: string): { title: string; stack: PermissionStack | null } {
+  const row = withoutTrailingHint(drawn);
   const m = row.match(PERMISSION_STACK_RE);
   if (!m) return { title: row, stack: null };
   const index = Number(m[1]);
@@ -321,7 +322,7 @@ export function parsePermissionContext(
   }
   if (top < 0) {
     for (let i = q - 1; i >= 0 && i >= q - 80; i--) {
-      if (PERMISSION_TITLE_RE.test(lines[i] ?? "")) {
+      if (PERMISSION_TITLE_RE.test(withoutTrailingHint(lines[i] ?? ""))) {
         top = i;
         break;
       }

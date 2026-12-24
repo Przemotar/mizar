@@ -30,6 +30,13 @@ export function keyHints(row: string): KeyHint[] {
   return out;
 }
 
+/** A hint at the right end of a row that says something else (2.1.352+: ` Bash command · from the x agent
+ *  ctrl+x r to report unwanted prompt · 1 of 2`): a chord, which no title holds. */
+const TRAILING_HINT_RE = new RegExp(`\\s+${CHORD}\\s+to\\s+[^·⋅]+?(?:\\s*[·⋅](?=\\s*\\d)|\\s*$)`, "i");
+
+/** The row without that hint; what follows it (the count) stays. Pure. */
+export const withoutTrailingHint = (row: string): string => row.replace(TRAILING_HINT_RE, "");
+
 /** What `key` does on this row (`"cancel"`), or null when the row does not offer it. Pure. */
 export function hintFor(row: string, key: string): string | null {
   return keyHints(row).find((h) => h.key.split(/\/| or /).includes(key) || h.key === key)?.does ?? null;

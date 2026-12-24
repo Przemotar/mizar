@@ -14,6 +14,8 @@ back to: install that release's installer from the repository's Releases page. R
 
 - **macOS and Linux: opened from Finder or a menu, Mizar knows what your terminal knows.** `claude` from npm under nvm, fnm or Volta was "not found", and a provider, a proxy or a key set only in your shell's profile was not used. Mizar asks your login shell once per start.
 
+- **Adapted to Claude Code 2.1.358.** When a subagent asked for permission, the card said "main session" and showed a key hint in its title. It names the subagent again.
+
 - **macOS: the window opens at once.** It stayed hidden for three seconds at every start, waiting for a first frame that macOS does not draw for a hidden window.
 
 ## [0.2.1] - 2026-12-22 (Terminal opens your own terminal; Opus 5.6 and Sonnet 5.6)

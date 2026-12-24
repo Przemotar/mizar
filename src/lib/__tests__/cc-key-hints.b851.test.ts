@@ -2,7 +2,7 @@
 // wording, in 2.1.341's lower case and in 2.1.337's order. FAILS BEFORE: on 2.1.352 a permission prompt
 // read as a plain question, its tool and command lost.
 import { describe, expect, it } from "vitest";
-import { hintFor, isHintRow, keyHints, movesInList, offers } from "@/lib/cc-key-hints";
+import { hintFor, isHintRow, keyHints, movesInList, offers, withoutTrailingHint } from "@/lib/cc-key-hints";
 import { isBarePermissionFooter, isPermissionFooter } from "@/lib/pty-auq/permission";
 
 describe("B851: Claude Code's key rows", () => {
@@ -19,6 +19,12 @@ describe("B851: Claude Code's key rows", () => {
       expect(isBarePermissionFooter(row), row).toBe(true);
     }
     expect(isBarePermissionFooter("enter to confirm · esc to cancel")).toBe(false);
+  });
+
+  it("takes a hint off the end of a title, and keeps the count after it", () => {
+    expect(withoutTrailingHint(" Bash command · from the a-b agent      ctrl+x r to report unwanted prompt · 1 of 2").replace(/\s+/g, " ")).toBe(" Bash command · from the a-b agent 1 of 2");
+    expect(withoutTrailingHint(" Edit file   ctrl+x r to report unwanted prompt")).toBe(" Edit file");
+    expect(withoutTrailingHint(" Bash command   1 of 3")).toBe(" Bash command   1 of 3");
   });
 
   it("names each key and what it does", () => {

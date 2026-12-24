@@ -632,6 +632,18 @@ const SURFACE_EXPECTATIONS: Record<string, (f: TuiFixture) => void> = {
     expect(m!.options[3]!.desc).toBeUndefined();
     expect(m!.permission).toMatchObject({ tool: "Bash command", agent: "general-purpose", stack: { index: 1, total: 2 } });
   },
+  // 2.1.358 (seen on macOS): the title row's report hint made the asker unreadable - the card said "main session"
+  "permission-stacked-subagents-2-1-358": (f) => {
+    const m = parseAuqMenu(f.lines);
+    expect(m, "a stacked 2.1.358 permission prompt is not recognised").not.toBeNull();
+    expect(m!.options.map((o) => o.label)).toEqual([
+      "Yes",
+      "Yes, and always allow access to /mock/qa-run/C06 from this project",
+      "Yes, and switch to auto mode",
+      "No",
+    ]);
+    expect(m!.permission).toMatchObject({ tool: "Bash command", agent: "general-purpose", stack: { index: 1, total: 2 }, command: "echo one > one.txt" });
+  },
   // B250 A12: the Edit excerpt without its `╌` rules.
   // B261 (f) (QA re-run C04 on 2.1.306): a tall Write prompt with the caret on option 2 - the title
   // and the top rule are above the screen, the footer is a bare `Esc to cancel`.

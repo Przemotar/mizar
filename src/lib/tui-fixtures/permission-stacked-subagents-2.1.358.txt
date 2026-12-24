@@ -1,0 +1,39 @@
+# surface: permission-stacked-subagents-2-1-358
+# parser: parseAuqMenu (src/lib/pty-auq.ts) - the first of two subagent Bash prompts on 2.1.358: the title row carries `ctrl+x r to report unwanted prompt` between the asker and the stack count
+# cc-version: 2.1.358
+# captured: 2026-12-24, QA run on macOS (e2e/qa-run.mjs, case C06): a live Haiku session in default permission mode, two general-purpose subagents each asked to run one Bash command; paths anonymised
+# anchors: Do you want to proceed? | report unwanted prompt
+# expect: source permission, 4 options; tool Bash command, agent general-purpose, stack 1 of 2, command echo one > one.txt
+---
+▗ ▗   ▖ ▖  Claude Code v2.1.358
+           Haiku 5.5 with medium effort · Claude Max
+ ▘▘   ▝▝   ~/qa-run/C06
+
+
+❯ In ONE message, call the Agent tool twice in parallel to start two general-purpose subagents. The first subagent must run exactly this with the Bash tool: echo one > one.txt . The second must run
+  exactly: echo two > two.txt . Each subagent does nothing else.
+
+⏺ 2 background agents launched (↓ to manage)
+   ├ Write one.txt
+   └ Write two.txt
+
+⏺ I started both subagents in one message and they're running in the background. One runs echo one > one.txt and the other runs echo two > two.txt, each with the Bash tool and nothing else. I'll
+  report when they finish.
+
+✻ Waiting for 2 background agents to finish
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command · from the general-purpose agent                                                                                                              ctrl+x r to report unwanted prompt · 1 of 2
+ Write "one" into one.txt
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ echo one > one.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and always allow access to /mock/qa-run/C06 from this project
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+
+ tab to amend · ctrl+x ctrl+k twice to stop background agents · esc to cancel
