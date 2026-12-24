@@ -1,7 +1,7 @@
 {
   "$comment": "B722 (run task 6, 2026-12-01): every command of Claude Code's / menu against what Mizar shows for it. how: mizar | card | dialog-card | question-card | transcript | line | model-turn | gap | unverified; a gap or an unverified row names its B line. Measured live on Claude Code 2.1.332 (cc-update drive, haiku, a throwaway folder); the menu itself is the 2.1.331 capture until cc-update records 2.1.332. scripts/__tests__/cc-command-coverage.b722.test.mjs holds it to the newest capture and to the code.",
-  "ccVersion": "2.1.354",
-  "menuCapture": "2.1.354",
+  "ccVersion": "2.1.358",
+  "menuCapture": "2.1.358",
   "commands": {
     "access": {
       "how": "dialog-card",
@@ -47,6 +47,10 @@
     "batch": {
       "how": "model-turn",
       "note": "runs a model turn (B732, measured 2.1.332; /debug also starts a debug log)"
+    },
+    "big-bets": {
+      "how": "model-turn",
+      "note": "new in 2.1.358, a bundled skill: Claude Code runs a model turn, shown as any turn"
     },
     "branch": {
       "how": "transcript",
@@ -401,6 +405,10 @@
     "slides": {
       "how": "model-turn",
       "note": "a bundled skill or prompt: Claude Code runs a model turn, shown as any turn"
+    },
+    "snow": {
+      "how": "transcript",
+      "note": "new in 2.1.358 (a holiday toggle): answers 'Snow is off. Run /snow to turn it back on.' / 'Snow is on' as a local-command line the pane draws as a row (measured 2.1.358)"
     },
     "status": {
       "how": "mizar",
