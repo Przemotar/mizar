@@ -43,6 +43,7 @@
       },
       {
         "restart": true,
+        "mac_only": true,
         "settle_ms": 15000
       },
       {
@@ -269,6 +270,7 @@
       },
       {
         "restart": true,
+        "mac_only": true,
         "settle_ms": 15000
       },
       {

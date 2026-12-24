@@ -851,8 +851,10 @@ for (const c of cases) {
       } else if (s.restart) {
         // B765: the app restarts under a session that keeps working in Claude Code's background
         if (!restartTwin) {
-          res.steps.push("restart: NOT ON THIS PLATFORM (the macOS twin only)");
-          res.error ??= "restart: not on this platform";
+          // `mac_only`: a restart only the macOS run needs; elsewhere the case goes on without it and is
+          // judged whole. Any other case cannot be judged without its restart.
+          res.steps.push(`restart: ${s.mac_only ? "passed over, macOS only" : "NOT ON THIS PLATFORM (the macOS twin only)"}`);
+          if (!s.mac_only) res.error ??= "restart: not on this platform";
         } else {
           res.steps.push(`restart: ${await restartTwin()}`);
           composer = casePane().locator("[data-testid=composer]").first();
