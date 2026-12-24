@@ -6,9 +6,9 @@ Mizar is a desktop app that shows several [Claude Code](https://docs.claude.com/
 sessions in one window, as readable pages, and tells you which one needs you. It runs your own
 `claude`, and the real terminal is one click away.
 
-**[Download for Windows](../../releases/latest)** · [macOS and Linux: build from source](#building-from-source)
+**[Download for Windows or macOS](../../releases/latest)** · [Linux: build from source](#building-from-source)
 
-Needs Claude Code, installed and signed in; built and tested on Windows 11 (x64). No Mizar account, no
+Needs Claude Code, installed and signed in; built and tested most on Windows 11 (x64). No Mizar account, no
 telemetry. MIT. An independent project, not made by Anthropic.
 
 <img alt="Three Claude Code sessions side by side: one has finished and waits for you, one is running the test suite, one asks a question drawn as a card; their sidebar rows say your turn, working and question" src="screenshots/readme-hero-dark.png" width="800">
@@ -33,21 +33,28 @@ is still working - and nothing tells you which. Mizar keeps them in one window a
 
 1. Install [Claude Code](https://docs.claude.com/en/docs/claude-code) and sign in. Mizar uses the
    one on your computer; if there is none, or it is signed out, the first window helps with both.
-2. **Windows**: download the installer (`.exe`) from [Releases](../../releases/latest). **macOS and
-   Linux** have no installer yet: [build from source](#building-from-source).
-3. The installer is **not code-signed yet**. Windows shows "Windows protected your PC": click
-   **More info**, then **Run anyway**. If **Smart App Control** is on (Windows Security > App &
-   browser control), Windows blocks Mizar. Don't turn it off just for Mizar: Windows may not let you
-   turn it back on. Wait for a signed installer. To check a download, compare `Get-FileHash <file>` in
-   PowerShell with the SHA-256 GitHub shows beside it on the release page.
+2. Download Mizar from [Releases](../../releases/latest):
+   - **Windows**: the `.exe`.
+   - **macOS** 13 or later, Apple silicon or Intel: the `.dmg`; drag Mizar into Applications. Or with
+     Homebrew: `brew install --cask przemotar/tap/mizar`.
+   - **Linux** has no installer yet: [build from source](#building-from-source).
+3. Neither is signed with a paid certificate, so the first start asks:
+   - **Windows** shows "Windows protected your PC": click **More info**, then **Run anyway**. If **Smart
+     App Control** is on (Windows Security > App & browser control), Windows blocks Mizar. Don't turn it
+     off just for Mizar: Windows may not let you turn it back on. Wait for a signed installer.
+   - **macOS** says it could not verify Mizar: click **Done**, then in System Settings > Privacy &
+     Security, near the bottom, **Open Anyway**. Once; updates don't ask again.
+
+   To check a download, compare its SHA-256 (`Get-FileHash <file>` in PowerShell, `shasum -a 256 <file>`
+   on a Mac) with the one GitHub shows beside it on the release page.
 
 Mizar checks for updates at start and every 6 hours, downloads a new version in the background and
 installs it only when you agree. Each update is verified against a key built into the app. In Settings >
 Updates you can turn the check off, switch to the Beta channel, or update Claude Code.
 
-**To uninstall**, remove Mizar in Windows Settings > Apps. What it added to Claude Code's settings and to
-PATH, if you turned those on, goes with it. Its data stays: delete the folders named under
-[Privacy](#privacy-and-security).
+**To uninstall** on Windows, remove Mizar in Settings > Apps. What it added to Claude Code's settings and to
+PATH, if you turned those on, goes with it. On macOS, turn those two off in Mizar's Settings first, then
+move the app to the Bin. Its data stays: delete the folders named under [Privacy](#privacy-and-security).
 
 ## First steps
 
@@ -107,7 +114,7 @@ replace the runtime with an SDK or show a bare terminal.
 | Shows a session as | a readable page, the terminal one click away | its own app view, with a session rail | a list; attach for the terminal | its own app view |
 | Which session waits for you | yes, how long, and the cache time left | a notification when one finishes | yes, and how long | yes (status per thread, notifications) |
 | Questions and permission prompts | cards for both | in the conversation for both | questions in the list; permissions need an attach | in the app for both |
-| Windows / macOS / Linux | yes / from source / from source, experimental | yes / yes / beta | yes / yes / yes | yes / yes / yes |
+| Windows / macOS / Linux | yes / yes / from source, experimental | yes / yes / beta | yes / yes / yes | yes / yes / yes |
 
 Checked November 2026, from each project's own documentation and code. [Four more tools, and more
 rows](docs/comparison.md); corrections welcome.
@@ -209,12 +216,13 @@ project, never a session's title, id or content), and refuses any request made b
 
 ## Status
 
-0.2 is the first public release, with an installer for Windows, where it was built and is tested most.
-macOS works, built from source, and is tested less; Linux is **experimental** and is not tested before
+0.2 is the first public release. Windows is where Mizar was built and is tested most; macOS has an
+installer since 0.2.2 and is tested less; Linux is **experimental** and is not tested before
 each release yet. Problems and ideas: the app's **Report a problem** button, or an issue here.
 
 **Known limits.**
-- The installer is not code-signed yet, and Smart App Control blocks it (see [Install](#install)).
+- The installers carry no paid certificate: Smart App Control blocks Mizar on Windows, and macOS asks at
+  the first start (see [Install](#install)).
 - Mizar reads Claude Code's own screens. A new Claude Code release can move one before Mizar
   is adapted to it; until then the app says so and the session's real terminal is one click away.
 - Claude Code does not let a background session ask for the Artifact tool's consents (reading another

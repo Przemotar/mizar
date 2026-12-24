@@ -14,6 +14,6 @@ documentation and code, November 2026 ("-" = not in its documentation; correctio
 | Questions and permission prompts | cards for both | in the conversation for both (2026-10-15) | questions in the list; permissions need an attach | in the app for both | - | - | - | - |
 | Subagents of a session | yes | listed under their parent (2026-10-15) | not as rows | yes, as tabs | - | - | - | yes, as panes |
 | Files, changes and a terminal beside the session | yes | side panel tabs on macOS; Windows and Linux "coming soon" (2026-11-23) | - | yes | - | - | - | - |
-| Windows / macOS / Linux | yes / from source / from source, experimental | yes / yes / beta | yes / yes / yes | yes / yes / yes | - / yes / - | yes / yes / yes | beta / yes / yes | - / yes / - |
+| Windows / macOS / Linux | yes / yes / from source, experimental | yes / yes / beta | yes / yes / yes | yes / yes / yes | - / yes / - | yes / yes / yes | beta / yes / yes | - / yes / - |
 | Telemetry of its own | none (checked by a test, see [Privacy](../README.md#privacy-and-security)) | - | Claude Code's own, opt-out | on by default (PostHog), opt-out | - | - | - | - |
 | Open source | MIT | no | no | MIT | - | MIT | Apache 2.0 | GPL-3.0 |
