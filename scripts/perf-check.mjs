@@ -1,7 +1,7 @@
 // B233 (owner 2026-10-18: "every now and then, or at least when we put Mizar live, it will be worth
 // doing more serious stress tests and tests in general, to catch regressions or weak performance"):
-// a perf gate with budgets. `pnpm perf-check` builds nothing: it runs the nine-panes states file
-// (scripts/perf/nine-panes.mjs) through the gate against the dist/ already built, reads the figures
+// a perf gate with budgets. `pnpm perf-check` builds dist/ as a release has it and runs the nine-panes states file
+// (scripts/perf/nine-panes.mjs) through the gate against it, reads the figures
 // it writes (`<out>/perf9.json`) and holds each one to this machine's entry in
 // scripts/perf/baseline.json. A figure fails past BOTH +30 % over its baseline and +20 ms absolute
 // (the floor keeps a 4 ms -> 6 ms wobble from failing); a failing figure is measured again once, and
@@ -10,7 +10,7 @@
 //   pnpm perf-check                    measure and compare
 //   pnpm perf-check --update-baseline  measure three times and rewrite this machine's entry (medians)
 // Set GATE_PORT when another gate may be running (the gate's server port, default 14990).
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, platform, arch, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -210,6 +210,14 @@ async function main() {
   const key = machineKey();
   const dir = join(tmpdir(), "claude-launcher-perf-check", new Date().toISOString().replace(/[:.]/g, "-"));
   console.log(`perf-check: ${SCENARIOS.map((s) => s.states).join(" + ")} through the gate (port ${process.env.GATE_PORT || 14990}); machine "${key}"; output in ${dir}`);
+  // `pnpm build:exe` leaves a dist/ with the maintainer's flight recorder in it, which measures every pane in
+  // every frame of the first seconds: idle read 204 ms/s for 12 (twice taken for a fault of the app)
+  const env = { ...process.env };
+  delete env.MIZAR_FLIGHT_RECORDER;
+  if (spawnSync("pnpm build", { cwd: ROOT, env, shell: true, stdio: ["ignore", "ignore", "inherit"] }).status !== 0) {
+    console.log("perf-check: FAILED - pnpm build failed");
+    process.exit(1);
+  }
   const run1 = await measure(join(dir, "run1"));
   if (run1.code !== 0 || !run1.result) {
     console.log(`perf-check: FAILED - the gate run of ${run1.failed?.states ?? STATES_FILE} ${run1.code !== 0 ? `exited ${run1.code}` : `wrote no ${run1.failed?.json ?? "perf9.json"}`}; log: ${run1.logPath}`);
