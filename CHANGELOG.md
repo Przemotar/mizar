@@ -6,6 +6,10 @@ back to: install that release's installer from the repository's Releases page. R
 
 ## [Unreleased] - fold into the next release's notes at `pnpm release:cut` (this section is not a release)
 
+## [0.2.2] - 2026-12-24 (An installer for macOS)
+
+Rollback: v0.2.1 - an installed copy goes back by installing that release's installer (CONTRIBUTING.md § Release updates).
+
 - **A finished session no longer says "working".** After a short turn, most of all the first of a session, a pane could go back to "working" a second after its end and stay there: nothing told you it waited, and a command you sent was held.
 
 - **A restored pane shows its conversation again.** A session that was open at a restart before its first message kept an empty pane at every later start, however long the conversation had grown.
