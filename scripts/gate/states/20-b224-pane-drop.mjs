@@ -115,9 +115,10 @@ for (const [theme, platform] of [["dark", "win"], ["light", "mac"]]) {
     },
   });
 
-  // SPEC 6: Esc mid-drag - the card goes home in 180 ms, the order unchanged. The return is paused
-  // ~70 ms in for the shot (the pane between the card and home); the end of it is checked by moving
-  // the same animation to its end and back.
+  // SPEC 6: Esc mid-drag - the card goes home in 180 ms, the order unchanged. The return is held
+  // 70 ms in from the moment it is made (the pane between the card and home), not after a wait: on a
+  // slow machine 70 ms of waiting found it before its first frame or already over. The end of it is
+  // checked by moving the same animation to its end and back.
   await step(`b224-cancel-${theme}`, {
     width: W, height: H, theme, platform, extraInit: USAGE,
     drive: async (p) => {
@@ -126,13 +127,23 @@ for (const [theme, platform] of [["dark", "win"], ["light", "mac"]]) {
       const gap = gapOf(before);
       await dragSixthTo(p, gap);
       const card = (await tiles(p))[5];
-      await p.keyboard.press("Escape");
-      await p.waitForTimeout(70);
       const id = before[5].id;
+      await p.evaluate((tab) => {
+        const el = document.querySelector(`.lc-grid > [data-grid-tab='${tab}']`);
+        window.__b224return = false;
+        el.animate = (...args) => {
+          const a = Element.prototype.animate.apply(el, args);
+          a.pause();
+          a.currentTime = 70;
+          window.__b224return = true;
+          return a;
+        };
+      }, id);
+      await p.keyboard.press("Escape");
+      await p.waitForFunction(() => window.__b224return, null, { timeout: 5000 }).catch(() => {});
       const ret = await p.evaluate((tab) => {
         const el = document.querySelector(`.lc-grid > [data-grid-tab='${tab}']`);
         const own = el.getAnimations().filter((a) => a.constructor.name === "Animation");
-        own.forEach((a) => a.pause());
         const box = () => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height }; };
         const mid = { ...box(), t0: own[0]?.currentTime ?? null, n: own.length };
         own.forEach((a) => { a.currentTime = 180; });

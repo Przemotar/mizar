@@ -34,8 +34,11 @@ for (const [theme, width] of [["dark", 1440], ["light", 1100]]) {
       const ids = await p.evaluate(() => [...document.querySelectorAll("[data-pane-tab]")].map((e) => e.getAttribute("data-pane-tab")));
       const [a, b] = ids;
       // alpha: scroll to 40 % of the conversation (the list is virtualized - scroll by position)
+      // with the reader's wheel on it: a move up with no hand within 500 ms of a new row is the list's
+      // own correction, which goes back to the end (B834) - a slow machine was still drawing rows here
       await p.evaluate((id) => {
         const sc = document.querySelector(`[data-pane-tab='${id}'] [data-testid='transcript']`);
+        sc.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true }));
         sc.scrollTop = (sc.scrollHeight - sc.clientHeight) * 0.4;
         sc.dispatchEvent(new Event("scroll"));
       }, a);

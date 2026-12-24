@@ -85,10 +85,21 @@ for (const [theme, platform] of [["dark", "win"], ["light", "mac"]]) {
 // points and photographs each (`<state>-f<ms>.png`). It also times the close after the pointer
 // leaves the overlay.
 const B286_FRAME_MS = [0, 30, 60, 90, 135, 180];
-/** Record each animation frame for `ms`: the overlay, the column (opacity / transform as drawn), the grid's left edge. */
-const b286Record = (p, ms) => p.evaluate((dur) => {
+/** Record each animation frame until `ms` after the overlay is gone (5 s at most): the overlay, the
+ *  column (opacity / transform as drawn), the grid's left edge. The times are the page's own, and
+ *  `__b286left` is when the pointer was first seen off the overlay: a slow machine's round trips
+ *  between this script and the page are in neither. */
+const b286Record = (p, ms) => p.evaluate((after) => {
   window.__b286 = [];
+  window.__b286left = null;
+  window.__b286done = false;
   const t0 = performance.now();
+  const onMove = (e) => {
+    if (window.__b286left !== null || e.target.closest?.("[data-testid='sidebar-overlay']")) return;
+    window.__b286left = performance.now() - t0;
+  };
+  window.addEventListener("mousemove", onMove, true);
+  let goneAt = null;
   // B311: the first sample is taken now, not at the next frame - a fast Chrome (the Mac) handled
   // the pin click before the first rAF, so the grid's move fell before the recording began.
   const sample = () => {
@@ -104,15 +115,22 @@ const b286Record = (p, ms) => p.evaluate((dur) => {
       colX: col ? Math.round(col.getBoundingClientRect().left) : null,
       grid: grid ? Math.round(grid.left) : null,
     });
+    if (!ov && goneAt === null) goneAt = t;
     return t;
   };
   const tick = () => {
-    if (sample() < dur) requestAnimationFrame(tick);
+    const t = sample();
+    if (t < 5000 && (goneAt === null || t < goneAt + after)) return requestAnimationFrame(tick);
+    window.removeEventListener("mousemove", onMove, true);
+    window.__b286done = true;
   };
   sample();
   requestAnimationFrame(tick);
 }, ms);
-const b286Samples = (p) => p.evaluate(() => window.__b286 ?? []);
+const b286Samples = async (p) => {
+  await p.waitForFunction(() => window.__b286done, null, { timeout: 10_000 });
+  return p.evaluate(() => window.__b286);
+};
 
 for (const [theme, platform] of [["dark", "win"], ["dark", "mac"], ["light", "win"], ["light", "mac"]]) {
   const name = `286-peek-pin-${platform}-${theme}`;
@@ -131,27 +149,27 @@ for (const [theme, platform] of [["dark", "win"], ["dark", "mac"], ["light", "wi
         await p.waitForSelector("[data-testid='sidebar-overlay']");
         await settle(p, 300);
       };
-      // 1. the close after the pointer leaves the overlay (first frame the overlay is gone)
+      // 1. the close after the pointer leaves the overlay: the last frame that still draws it
       await openOverlay();
       await p.mouse.move(150, 450, { steps: 3 });
-      await b286Record(p, 700);
+      await b286Record(p, 100);
       await p.mouse.move(400, 450);
-      await p.waitForTimeout(750);
       const leave = await b286Samples(p);
-      const closedAt = leave.find((s) => s.overlay === null)?.t ?? null;
+      const left = await p.evaluate(() => window.__b286left);
+      const goneAt = leave.findIndex((s) => s.overlay === null);
+      const openFor = goneAt > 0 && left !== null ? Math.round(leave[goneAt - 1].t - left) : null;
       // 2. pin from the open overlay: every frame of the switch
       await openOverlay();
-      await b286Record(p, 400);
+      await b286Record(p, 350);
       await p.mouse.down();
       await p.mouse.up();
-      await p.waitForTimeout(450);
       const frames = await b286Samples(p);
       const clickAt = frames.find((s) => s.overlay === null)?.t ?? 0;
       const sw = frames.filter((s) => s.t >= clickAt);
       const blank = sw.filter((s) => s.overlay === null && (s.col === null || s.col < 0.95));
       const slid = sw.filter((s) => s.colX !== null && s.colX !== 0);
       const gridMoves = frames.reduce((n, s, i) => n + (i > 0 && s.grid !== frames[i - 1].grid ? 1 : 0), 0);
-      console.log(`    b286 ${platform}-${theme}: close after leave ${closedAt} ms; switch ${sw.length} frames, blank ${blank.length}, column off its place ${slid.length}, grid moves ${gridMoves}`);
+      console.log(`    b286 ${platform}-${theme}: drawn for ${openFor} ms after the leave; switch ${sw.length} frames, blank ${blank.length}, column off its place ${slid.length}, grid moves ${gridMoves}`);
       console.log(`    b286 ${platform}-${theme} frames: ${JSON.stringify(sw.slice(0, 14))}`);
       // 3. frame shots: unpin, open the overlay again, pin, freeze the switch's animations at points
       await p.locator("aside.lc-sidebar [data-testid='sidebar-toggle']").first().click();
@@ -169,7 +187,8 @@ for (const [theme, platform] of [["dark", "win"], ["dark", "mac"], ["light", "wi
       await p.evaluate(() => { for (const a of window.__b286anims) a.finish(); });
       await p.mouse.move(700, 400);
       await settle(p, 300);
-      if (closedAt === null || closedAt > 260) throw new Error(`b286: the overlay closed ${closedAt} ms after the pointer left (want ~120 ms + a frame)`);
+      if (openFor === null) throw new Error(`b286: the overlay did not close after the pointer left: ${JSON.stringify({ left, frames: leave.length })}`);
+      if (openFor > 250) throw new Error(`b286: the overlay was still drawn ${openFor} ms after the pointer left (want ~120 ms)`);
       if (blank.length) throw new Error(`b286: ${blank.length} frame(s) with neither the overlay nor the column drawn: ${JSON.stringify(blank.slice(0, 4))}`);
       if (slid.length) throw new Error(`b286: the column slid in again after the overlay: ${JSON.stringify(slid.slice(0, 4))}`);
       if (gridMoves !== 1) throw new Error(`b286: the grid moved ${gridMoves} times while docking (want once)`);

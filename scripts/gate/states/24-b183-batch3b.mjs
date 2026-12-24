@@ -88,14 +88,24 @@ await step("24-b183-20-update-off-dark", {
   drive: async (p) => {
     await spawnAndStream(convo.slice(0, 4), sid)(p);
     await toUpdates(p);
-    await p.evaluate(() => window.__mockDownloadStep(15.6 * 1048576));
-    await settle(p, 30);
-    const bar = await fillPct(p);
+    // every frame from the step until the bar has moved: it jumps, whenever the page gets to draw it
+    // (a fixed 30 ms wait read the old width on a slow machine)
+    const { bar, moving } = await p.evaluate(async () => {
+      const fill = () => document.querySelector("[data-testid='update-progress-fill']");
+      const pct = () => Math.round((fill().getBoundingClientRect().width / fill().parentElement.getBoundingClientRect().width) * 100);
+      const first = pct();
+      window.__mockDownloadStep(15.6 * 1048576);
+      const end = performance.now() + 5000;
+      while (pct() === first && performance.now() < end) await new Promise((r) => requestAnimationFrame(r));
+      // Motion Off leaves at most a 0.01 ms transition
+      return { bar: pct(), moving: fill().getAnimations().filter((a) => a.effect.getComputedTiming().endTime > 1).length };
+    });
     await p.evaluate(() => window.__mockDownloadFinish());
+    await p.waitForSelector("[data-testid='update-status-ready']", { timeout: 5000 }).catch(() => {});
     await mustSee(p, "[data-testid='update-status-ready']", "the ready line");
     const landed = await p.locator(".lc-b183-landed").count();
-    console.log(`    b183 (20) off: ${JSON.stringify({ bar, landed })}`);
-    if (bar !== 89 || landed) throw new Error(`b183 (20): motion with Motion Off: ${JSON.stringify({ bar, landed })}`);
+    console.log(`    b183 (20) off: ${JSON.stringify({ bar, moving, landed })}`);
+    if (bar !== 89 || moving || landed) throw new Error(`b183 (20): motion with Motion Off: ${JSON.stringify({ bar, moving, landed })}`);
   },
 });
 

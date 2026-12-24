@@ -174,10 +174,12 @@ const later = async (p) => {
     const now = Date.now;
     Date.now = () => now() + 4 * 60_000;
   });
-  await settle(p, 1500);
-  // the leap itself reads as a frozen window: that note goes
-  const note = p.getByRole("button", { name: "Dismiss" }).first();
-  if (await note.isVisible().catch(() => false)) await note.click();
+  // the leap itself reads as a frozen window: that note goes. It comes with the app's next clock tick
+  // and half a second more, so it is waited for - a slow machine drew it after a fixed 1.5 s
+  const note = p.locator("[data-testid='stall-notice']");
+  await note.waitFor({ timeout: 10_000 });
+  await note.getByRole("button", { name: "Dismiss" }).click();
+  await note.waitFor({ state: "detached", timeout: 5000 });
   await settle(p, 400);
 };
 /** What a sidebar session row says (the status word), by project. */

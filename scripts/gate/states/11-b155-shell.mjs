@@ -464,17 +464,33 @@ await step("177-b155-2-sidebar-hover-dark", {
     // B175: hovering the hidden sidebar's toggle opens it
     const tb = await p.locator("[data-testid='hidden-sidebar-cluster'] [data-testid='sidebar-toggle']").boundingBox();
     const hoverToggle = () => p.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2, { steps: 4 });
+    // the open delay by the page's own clock, from the pointer reaching the toggle to the overlay in
+    // the page: a slow machine's round trips are longer than the 120 ms themselves
+    await p.evaluate(() => {
+      let at = null;
+      window.__b155open = null;
+      window.addEventListener("mouseover", (e) => { if (at === null && e.target.closest?.("[data-testid='sidebar-toggle']")) at = performance.now(); }, true);
+      const seen = new MutationObserver(() => {
+        if (!document.querySelector("[data-testid='sidebar-overlay']")) return;
+        seen.disconnect();
+        window.__b155open = at === null ? -1 : performance.now() - at;
+      });
+      seen.observe(document.body, { childList: true, subtree: true });
+    });
     await hoverToggle();
-    await settle(p, 60);
-    const early = await p.locator("[data-testid='sidebar-overlay']").count();
-    await settle(p, 500);
+    await p.waitForFunction(() => {
+      const o = document.querySelector("[data-testid='sidebar-overlay']");
+      return !!o && window.__b155open !== null && o.getAnimations().every((a) => a.playState === "finished");
+    }, null, { timeout: 5000 }).catch(() => {});
+    const openedAfter = await p.evaluate(() => window.__b155open);
     const g = await p.evaluate(() => {
       const o = document.querySelector("[data-testid='sidebar-overlay']")?.getBoundingClientRect();
       const grid = document.querySelector(".lc-grid")?.getBoundingClientRect();
       return { o: o ? { l: Math.round(o.left), w: Math.round(o.width) } : null, gridLeft: grid ? Math.round(grid.left) : null };
     });
-    console.log(`    b155-2 hover: ${JSON.stringify({ early, ...g })}`);
-    if (early !== 0) throw new Error("b155-2: the overlay opened before 120 ms");
+    console.log(`    b155-2 hover: ${JSON.stringify({ openedAfter, ...g })}`);
+    if (openedAfter === null) throw new Error("b155-2: hovering the toggle did not open the overlay");
+    if (openedAfter < 119) throw new Error(`b155-2: the overlay opened ${openedAfter} ms after the hover, before 120 ms`);
     if (!g.o || g.o.l !== 0 || g.o.w !== 260 || g.gridLeft !== 0) throw new Error(`b155-2: the overlay is not 260 px over the panes: ${JSON.stringify(g)}`);
     const shadow = await p.evaluate(() => getComputedStyle(document.querySelector("[data-testid='sidebar-overlay']")).boxShadow);
     if (!shadow || shadow === "none") throw new Error("b155-2: the overlay has no shadow");
