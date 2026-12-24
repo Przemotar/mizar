@@ -118,12 +118,12 @@ fn drivers_git_reads(
     if let Some(f) = file {
         cmd.arg("--file").arg(f);
     }
-    cmd.args(["--get-regexp", r"^(filter\..*|includeif\..*\.path)$"])
-        .current_dir(dir);
+    // every key, picked out below: under a UTF-8 locale on macOS `--get-regexp` leaves out a name that is
+    // not text, and that driver stayed on
+    cmd.arg("--list").current_dir(dir);
     let got = crate::git_diff::output_bounded(cmd, crate::git_cmds::GIT_CEILING).ok()?;
     match got.status.code() {
         Some(0) => {}
-        Some(1) => return Some(()), // no such key
         _ => return None,
     }
     let mut parts = got.stdout.split(|b| *b == 0);
@@ -143,7 +143,7 @@ fn drivers_git_reads(
                     keys: vec![entry],
                 }),
             }
-        } else if key.starts_with("includeif.") {
+        } else if key.starts_with("includeif.") && key.ends_with(".path") {
             let from = String::from_utf8_lossy(origin);
             let from = Path::new(from.strip_prefix("file:")?);
             let path = match value.strip_prefix("~/").zip(crate::model::user_home()) {
