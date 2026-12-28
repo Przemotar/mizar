@@ -450,7 +450,6 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
         dragsWindow={dragsWindow}
         tab={tab}
         agent={agent}
-        cliOptions={cliOptions}
         signal={signal}
         attention={attention}
         notifyEnabled={notifyEnabled}
@@ -461,7 +460,7 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
         onMinimize={() => minimizeToDock(tab.tabId)}
         onToggleNotify={() => setNotifyEnabled((v) => !v)}
         // B909: the user's own terminal, attached to the session; else (B124) Mizar's window of it.
-        onDockRawTerminal={
+        onOpenTerminal={
           tab.session
             ? () => void openInTerminal(tab.session!.session_id, tab.session!.working_dir).catch((e) => console.warn("open terminal failed", e))
             : undefined

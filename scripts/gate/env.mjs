@@ -23,7 +23,8 @@ export const KNOWN_FLAGS = ["out", "baseline", "only", "changed", "states", "dar
 /** B277: `--list` prints the state names the run would render (with `--only` / `--changed` applied) and renders nothing. */
 export const LIST = process.argv.includes("--list");
 
-export const DIST = join(LAUNCHER, "dist");
+/** GATE_DIST: a kept copy of an older build, so the pictures "before" can be taken while the next one is built. */
+export const DIST = process.env.GATE_DIST ? resolve(process.env.GATE_DIST) : join(LAUNCHER, "dist");
 
 // s839 — the gate used to die 150 lines later with an unhandled `ENOENT … dist/index.html` from the
 // static server's SPA fallback, which names the missing file and not the command that makes it.

@@ -103,7 +103,6 @@
 html[data-motion="off"] .lc-inbox-fold.is-working::before { display: none; }
 html[data-motion="off"] .lc-inbox-undo, html[data-motion="off"] .lc-inbox-undo-drain { animation: none; }
 .lc-sb-row-menu .lc-menu-item.is-open { background: var(--bg-hover); color: var(--fg-primary); }
-.lc-sb-row-menu .lc-menu-item.lc-inbox-sub { padding-left: 30px; }
 .lc-inbox:focus { outline: none; }
 /* mizar-running-list (his pick 2026-11-27, C): the attached / not attached dot, the last-message
    line, the rows no pane shows. */

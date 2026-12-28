@@ -15,6 +15,7 @@ import {
   dropInOrder,
   dropGap,
 } from "@/lib/project-prefs";
+import { calmColor } from "@/lib/calm-color";
 import { Dialog } from "../ui/Dialog";
 import { DialogHeader } from "../ui/DialogHeader";
 
@@ -143,7 +144,7 @@ export function ProjectSettingsDialog({ onClose, configColors }: Props) {
           {displayIds.map((id, idx) => {
             const agent = byId.get(id);
             if (!agent) return null;
-            const color = resolveProjectColor(id, configColors[id], colors[id]);
+            const color = calmColor(resolveProjectColor(id, configColors[id], colors[id]));
             const pickerOpen = pickerFor === id;
             const isHidden = hidden.includes(id);
             const dragging = dragId === id;
@@ -271,7 +272,7 @@ export function ProjectSettingsDialog({ onClose, configColors }: Props) {
                           title={c.name}
                           type="button"
                           className={colors[id] === c.hex ? "lc-pset-swatch is-current" : "lc-pset-swatch"}
-                          style={{ background: c.hex }}
+                          style={{ background: calmColor(c.hex) }}
                         />
                         </Fragment>
                       ))}

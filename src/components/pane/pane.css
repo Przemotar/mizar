@@ -1,0 +1,140 @@
+/* A pane of the grid (B911): its frame, its header, the light of a wait and of work, the bottom line. The words inside a
+   pane belong to the conversation, the box and the cards, each with a sheet of its own. */
+
+:root { --shell-row-h: 34px; --shell-gutter: 6px; }
+
+/* ---------------------------------------------------------------- frame
+   The frame says two things apart: the project (the top edge, in its colour) and the wait (the whole edge, amber).
+   The pane the user is in has a light ring outside it, so a waiting pane can be the active one and show both. */
+.lc-pane {
+  --lc-col-pad-l: 20px; --lc-col-gutter: 10px; /* the gutter keeps the text off the conversation's scrollbar */
+  --lc-col-pad-r: calc(var(--lc-col-pad-l) + var(--lc-col-gutter));
+  position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow: hidden; container-type: inline-size;
+  background: var(--bg-base); border: 2px solid transparent; border-top-color: color-mix(in srgb, var(--agent-color, transparent) 85%, transparent); border-radius: 7px;
+}
+.lc-pane.active, .lc-pane.lc-pane-active { outline: 2px solid var(--pane-focus-ring); outline-offset: 0; }
+.lc-pane[data-warm]:not([data-warm="leave"]) { border-color: var(--wait); }
+.lc-pane[data-attn="error"], .lc-pane[data-attn="limit"] { border-color: var(--trouble); }
+.lc-pane[data-warm="leave"] { transition: border-color var(--motion-glide) var(--ease-out); }
+
+.lc-pane-split { position: relative; flex: 1; display: flex; min-height: 0; isolation: isolate; }
+.lc-pane-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.lc-pane-body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+/* the box and the bottom line in one centred column with the conversation's text */
+.lc-content-col {
+  flex: 0 0 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; width: 100%; box-sizing: border-box;
+  padding-left: var(--lc-col-pad-l); padding-right: var(--lc-col-pad-r); container: lc-col / inline-size;
+}
+
+/* the light of a wait: a wash from the bottom edge, behind the words */
+.lc-pane[data-warm] .lc-pane-split::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: var(--warm-settle, 1);
+  background: linear-gradient(0deg, var(--wait-wash), transparent 70px); box-shadow: inset 0 0 30px 0 var(--wait-glow);
+}
+.lc-pane[data-warm="arrive"] .lc-pane-split::after { animation: lc-fade var(--motion-move) var(--warm-arrive-delay, 0s) both; }
+.lc-pane[data-warm="leave"] .lc-pane-split::after { opacity: 0; transition: opacity var(--motion-glide) var(--ease-out); }
+/* what lies over that light lets it through */
+.lc-pane[data-warm] :is(.lc-pane-input, .lc-stream-view) { background: transparent !important; }
+
+/* a pane that lands in its place lights up once */
+.lc-pane.lc-pane-arrived::after {
+  content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; box-shadow: inset 0 0 36px 4px color-mix(in oklch, var(--fg-primary) 12%, transparent);
+  animation: lc-pane-land-a 600ms var(--ease-out);
+}
+.lc-pane.lc-pane-arrived[data-land="b"]::after { animation-name: lc-pane-land-b; } /* a second name plays it again */
+@keyframes lc-pane-land-a { 20% { opacity: 1; } }
+@keyframes lc-pane-land-b { 20% { opacity: 1; } }
+
+/* ---------------------------------------------------------------- header */
+.lc-pane-header { position: relative; flex: none; container: pane-header / inline-size; background: color-mix(in srgb, var(--agent-color) var(--head-tint), var(--bg-base)); }
+.lc-pane[data-warm] .lc-pane-header { background: color-mix(in srgb, var(--agent-color) var(--head-tint-wait), var(--bg-base)); }
+.lc-pane-header-row1 { position: relative; display: flex; align-items: center; gap: 8px; height: calc(var(--shell-row-h) - 2px); padding: 0 5px 0 8px; font-size: 13.5px; line-height: 20px; white-space: nowrap; }
+.lc-pane-header-row1 > * { flex: none; }
+
+.lc-ph-sign { position: relative; display: inline-grid; }
+.lc-agent-badge { display: inline-grid; place-items: center; min-width: 20px; height: 18px; padding: 0 3px; border-radius: 5px; font: 700 10px/1 var(--font-body); letter-spacing: 0.01em; }
+/* pointing at the sign turns it into the grip that moves the pane */
+.drag-grip { position: absolute; inset: -4px; display: grid; place-items: center; border-radius: 6px; background: var(--bg-overlay); color: var(--fg-secondary); cursor: grab; opacity: 0; transition: opacity var(--motion-fast); }
+.lc-ph-sign:hover .drag-grip { opacity: 1; }
+
+.lc-pane-header-row1 > .agent { flex: 0 0 auto; max-width: 18ch; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.session-title { flex: 0 100 auto; min-width: 0; font-weight: 550; color: var(--fg-primary); overflow: hidden; text-overflow: ellipsis; cursor: text; }
+.session-title.is-untitled { color: var(--fg-muted); font-weight: 450; }
+.session-title--editing { flex: 0 1 260px; height: 22px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--bg-base); font: inherit; outline: none; box-shadow: 0 0 0 2px var(--ring); }
+.lc-ph-past { width: 18px; margin-left: -6px; }
+.lc-ph-fill { flex: 1 1 0; min-width: 0; align-self: stretch; }
+
+/* the status: a filled chip for what waits or failed, quiet words for the rest */
+.lc-attn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; line-height: 20px; color: var(--fg-secondary); font-variant-numeric: tabular-nums; }
+.lc-attn > .word { font-weight: 500; }
+.lc-attn[data-chip] > .word { display: inline-block; margin-right: 4px; padding: 0 8px; border-radius: 5px; font-weight: 650; background: var(--wait); color: var(--wait-ink); }
+.lc-attn[data-chip="error"] > .word { background: var(--trouble); color: var(--trouble-ink); }
+.lc-attn[data-kind="quiet"], .lc-attn > .note { color: var(--fg-muted); }
+
+.lc-head-extras { flex: 0 1000 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px 6px; min-width: 0; height: 22px; overflow: hidden; font-size: 12.5px; }
+.lc-head-extras:empty { display: none; }
+.lc-head-extras > * { flex: none; height: 22px; }
+.lc-rc-mark { display: inline-flex; align-items: center; gap: 4px; padding: 0 5px; border: 0; border-radius: 5px; background: none; color: var(--fg-muted); font: inherit; }
+.lc-rc-mark.is-button { cursor: pointer; }
+.lc-rc-mark.is-button:is(:hover, [aria-expanded="true"]) { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-rc-mark.lc-shared-chip { color: var(--chip-on); }
+
+/* the pane's buttons: there for the pointer and the keyboard, out of the way of the words otherwise */
+.lc-ph-btns { display: inline-flex; align-items: center; }
+.lc-pane-header .ctrl { opacity: 0; }
+.lc-pane:hover .lc-pane-header .ctrl { opacity: 0.55; }
+.lc-pane-header:hover .ctrl, .lc-pane-header .ctrl:is(:focus-visible, [data-state="open"], [aria-pressed="true"]), .lc-pane[data-solo] .lc-pane-header .ctrl { opacity: 1; }
+
+/* light runs along the header while the session works */
+.lc-pane-sweep { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.lc-pane:is([data-attn="working"], [data-attn="background"], [data-attn-end]) .lc-pane-sweep::before {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 45%; transform: translateX(-104%); will-change: transform;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sweep-ink) var(--lc-sweep-a, 22%), transparent) 50%, transparent);
+  animation: lc-b217-sweep 3.5s ease-in-out infinite;
+}
+.lc-pane[data-attn="background"] .lc-pane-sweep::before { --lc-sweep-a: 14%; animation-duration: 5s; }
+.lc-pane[data-attn-end]:not([data-attn="working"], [data-attn="background"]) .lc-pane-sweep::before { opacity: 0; transition: opacity var(--motion-move) var(--ease-out); }
+@keyframes lc-b217-sweep { from { transform: translateX(-104%); } to { transform: translateX(226%); } }
+
+/* a narrow pane: first the words of the marks, then the title takes a line of its own, under the name and the status */
+@container pane-header (max-width: 640px) {
+  .lc-attn > .after[data-short] > span { display: none; }
+  .lc-attn > .after[data-short]::after { content: attr(data-short); }
+  .lc-rc-word, .lc-wakeup-chip .lc-wk-time { display: none; }
+}
+@container pane-header (max-width: 380px) {
+  .lc-pane-header-row1 { flex-wrap: wrap; align-content: center; gap: 0 7px; height: 46px; }
+  .lc-pane-header-row1 > .agent { max-width: 14ch; }
+  .lc-ph-sign { grid-row: span 2; }
+  .session-title { order: 5; flex: 1 1 100%; margin-top: -3px; font-size: 12.5px; line-height: 17px; font-weight: 450; color: var(--fg-secondary); }
+  .lc-ph-past, .lc-head-extras { display: none; }
+  .lc-ph-btns .ctrl:not([aria-label="More actions"], [aria-label="Close session"], [data-testid="pane-minimize"]) { display: none; }
+}
+
+/* the window's own corners: the pane in one gives it room */
+.lc-shell[data-sidebar="hidden"] .lc-pane[data-corner~="tl"] :is(.lc-pane-header-row1, .lc-watch-head, .lc-term-tile-head) { padding-left: var(--shell-corner-inset); }
+.lc-shell[data-sidebar="hidden"] .lc-pane[data-corner~="tl"] .lc-pane-sweep { left: var(--shell-corner-inset); }
+.lc-shell[data-platform="other"]:not([data-has-banner]) .lc-pane[data-corner~="tr"] :is(.lc-pane-header-row1, .lc-watch-head, .lc-term-tile-head) { padding-right: calc(var(--shell-caption-w) + 8px); }
+
+/* ---------------------------------------------------------------- the bottom line: facts at the left, what can be changed at the right */
+.lc-pane-status { display: flex; align-items: center; height: 22px; padding-bottom: 2px; margin: 0 -6px; font-size: 12px; line-height: 18px; color: var(--fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.lc-pane-status > * { flex: none; }
+.lc-pane-status .part { padding: 1px 6px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; }
+.lc-pane-status button.part { cursor: pointer; }
+.lc-pane-status button.part:is(:hover, [aria-pressed="true"]) { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-pane-status button.part:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
+.lc-pane-status .branch { flex: 0 1 auto; min-width: 0; display: inline-flex; gap: 4px; }
+.lc-pane-status .branch-name { overflow: hidden; text-overflow: ellipsis; }
+.lc-pane-status .val.v-plain { color: inherit; }
+.lc-pane-status .cache-miss, .lc-pane-status .mod-name { color: var(--fg-warn); }
+.lc-pane-status .f-mod { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lc-pane-status .gap { flex: 1 1 0; }
+.lc-pane-status .model-label[data-observed="0"] { font-style: italic; }
+@container lc-col (max-width: 470px) { .lc-pane-status :is(.f-perms, .git-status) { display: none; } }
+@container lc-col (max-width: 340px) { .lc-pane-status :is(.branch, .f-msg) { display: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lc-pane .lc-pane-sweep::before, .lc-pane.lc-pane-arrived::after, .lc-pane[data-warm] .lc-pane-split::after { animation: none; }
+  .lc-pane .lc-pane-sweep::before { inset: 0; width: 100%; transform: none; opacity: 0.4; }
+}
+html[data-motion="off"] :is(.lc-pane .lc-pane-sweep::before, .lc-pane.lc-pane-arrived::after, .lc-pane[data-warm] .lc-pane-split::after) { animation: none; }

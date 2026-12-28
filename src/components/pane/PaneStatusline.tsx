@@ -1,8 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { noReadingNote } from "@/lib/status-reading-note";
 import { useColdSendStore } from "@/lib/cold-send";
-import { keyActivate } from "@/lib/key-activate";
-import { GitBranch } from "lucide-react";
 import { listen } from "@tauri-apps/api/event";
 import { syncStop } from "@/lib/ipc/events";
 import {
@@ -23,7 +21,7 @@ import { parseStreamLine } from "@/lib/stream-json";
 import { getSessionCwd } from "@/lib/session-cwd";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import type { ClaudeCliOptions } from "@/lib/claude-cli-help";
-import { HeaderDropdown } from "../ui/HeaderDropdown";
+import { Pick } from "../ui/Pick";
 import { useCcStatus } from "@/stores/ccStatusStore";
 import { ptyAutoWrite } from "@/lib/pty-auto-write";
 import {
@@ -537,7 +535,7 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
   }, [gitDir, sessionId]);
 
   if (!data) {
-    return <div className="lc-pane-status" style={{ height: 24 }} />;
+    return <div className="lc-pane-status" />;
   }
 
   // s829: the SAME verdict as the bar's value, so the chip's tilde and tooltip cannot contradict it.
@@ -605,169 +603,111 @@ function PaneStatuslineImpl({ tab, cliOptions }: Props) {
         : `${ctxSource}: ${ctxTokens.toLocaleString("en-US")} tokens ` +
           `(input + cache creation + cache read, output excluded) of ${ctxLimitForTitle.toLocaleString("en-US")}.`;
 
+  /** The pick holds for this session at once (`/effort`) and for the project's next ones. */
+  const pickEffort = (v: string) => {
+    updateOverrides(tab.tabId, { effort: v });
+    rememberProjectPick(tab.agentId, { effort: v });
+    const sessionId = tab.session?.session_id;
+    if (!sessionId || tab.status !== "ready") return;
+    void requestEffortChange(sessionId, v)
+      .then((text) => window.dispatchEvent(new CustomEvent("lc-system-msg", { detail: { sessionId, text } })))
+      .catch((err: unknown) => console.warn("/effort hand-off failed:", err));
+  };
+
   return (
     <div className="lc-pane-status">
-      <span className="left">
-        {git && git.branch && (
-          // s804: a worktree branch (`worktree-<agent>-<timestamp>`) collapses to the glyph + `wt`
-          // chip with the name in the tooltip; a normal branch keeps its name. B61: the field opens
-          // the pane's repo view (and closes it).
-          <button
-            type="button"
-            className="lc-branch"
-            data-testid="statusline-branch"
-            aria-pressed={repoOpen}
-            title={`${git.is_worktree ? `Worktree branch: ${git.branch}` : git.branch} - ${repoOpen ? "close" : "open"} the repo view`}
-            onClick={toggleRepo}
-          >
-            <GitBranch size={11} aria-hidden style={{ verticalAlign: "-2px" }} />{" "}
-            {!git.is_worktree && <span className="branch-name">{git.branch}</span>}
-            {git.is_worktree && <span className="worktree-tag">wt</span>}
-            {git.modified > 0 && (
-              <>
-                <span className="git-status">{git.modified} mod</span>
-                {/* B28: in a narrow pane "N mod" folds to this dot (CSS); the tooltip keeps the count. */}
-                <span className="git-dot" title={`${git.modified} modified`} aria-label={`${git.modified} modified`} />
-              </>
-            )}
-          </button>
-        )}
-        {/* B155 (A4): branch, then ctx, then "msg 0s" (is the prompt cache warm). B131: each field
-            appears with its value (a new pane read "ctx ? msg ?"). */}
-        {data.ctxLabel !== "?" && (
-          <span
-            className="field"
-            title={`${ctxTitle}\n${
-              data.costFromReading
-                ? `Cost this session: ${data.costLabel} (Claude Code's own estimate at list price; it may differ from the bill).`
-                : `Credits this session has spent (summed per assistant message): ${data.creditsLabel}.`
-            }${
-              // B338: a settings file with `disableAllHooks: true` turns Claude Code's statusLine off
-              // too (2.1.309), so the pane gets no feed and nothing said why.
-              // B675: and a session started outside Mizar keeps the status line it started with
-              noReadingNote(data.hasReading, Boolean(ctxTokens))
-            }`}
-            data-testid="statusline-ctx"
-          >
-            <span className="label">ctx</span>
-            {/* B155 (A4): coloured only when high (70 %); plain below. */}
-            <span className={`val${ctxShownTone(data.ctxColor) ? ` v-${ctxShownTone(data.ctxColor)}` : " v-plain"}`}>{data.ctxLabel}</span>
-          </span>
-        )}
-        {/* B297: the seat also appears when Claude Code reports the cache state and no request age
-            is known yet (a resumed pane before its first send): the fact is worth the seat. */}
-        {(data.msgAge !== "?" || data.cacheNote) && (
-          <span className="field f-msg" title={data.cacheNote || undefined} data-cache={data.cacheNote ? (data.msgColor === "cache-miss" ? "cold" : "warm") : undefined}>
-            <span className="label">msg</span>
-            {data.msgColor === "cache-miss" ? (
-              <span className="cache-miss">{data.msgAge !== "?" ? `CACHE MISS ${data.msgAge}` : "CACHE MISS"}</span>
-            ) : (
-              <span className={`val v-${data.msgColor}`}>{data.msgAge}</span>
-            )}
-          </span>
-        )}
-        {/* B510: a plugin's pinned status line (Claude Code draws it under its prompt); the last
-            seat on the left, the first to shorten (it ellipsizes, the full line is the tooltip). */}
-        {cc?.modStatus && (
-          <span className="field f-mod" data-testid="statusline-mod" title={`${cc.modStatus.plugin}: ${cc.modStatus.text}`}>
-            <span className="mod-name">⚠ {cc.modStatus.plugin}:</span>
-            <span className="mod-text">{cc.modStatus.text}</span>
-          </span>
-        )}
-      </span>
-      <span className="right">
-        {/* s835: the ctx tooltip says which response the number came from and what it was divided
-            by. B28: no `cr` seat (the credit sum lives in this tooltip); s835: no `5h` seat (the
-            sidebar gauge carries it). T1367: model / effort / perms are quiet controls here.
-            T1419 #28 / s790: a model from the transcript or CC's footer is confirmed; the picker's
-            override is an unconfirmed intent, dimmed with a `~`. */}
-        <span
-          className="model-label ctl-quiet"
-          // B236 (F13): dimmed by the muted text colour, not by opacity - 65 % of the secondary
-          // colour measured 3.8:1 on the light pane (the muted token clears 4.5:1 on every ground)
-          style={modelObserved ? undefined : { color: "var(--fg-muted)" }}
-          title={
-            // s829: a live PTY pane switches IN PLACE (`/model <id>`, context kept). `remembered`
-            // (the reload case) is an observation of this session, not an intent.
-            MODEL_SOURCE_COPY[modelChip.source] +
-            (modelChip.alias
-              ? ` Set as the alias "${modelChip.alias}", which Claude Code's model catalog resolves to ${modelChip.model}.`
-              : "") +
-            " Click to change: a live session switches in place, only a dead session restarts."
-          }
-          {...keyActivate(() =>
-            window.dispatchEvent(new CustomEvent("lc-open-model-picker", { detail: { tabId: tab.tabId } })),
-          )}
-          onClick={() =>
-            window.dispatchEvent(
-              new CustomEvent("lc-open-model-picker", { detail: { tabId: tab.tabId } }),
-            )
-          }
+      {git?.branch && (
+        <button
+          type="button"
+          className="part branch"
+          data-testid="statusline-branch"
+          aria-pressed={repoOpen}
+          title={`${git.is_worktree ? `Worktree branch: ${git.branch}` : git.branch}${git.modified > 0 ? `, ${git.modified} modified` : ""} - ${repoOpen ? "close" : "open"} the repo view`}
+          onClick={toggleRepo}
         >
-          {/* `~` = an unconfirmed INTENT; a remembered observation (s829) is confirmed. */}
-          {modelLabelText(modelChip.source, data.model, freshSpawn)}
+          {/* a worktree's long made-up name is in the tooltip; the row says only that it is one */}
+          <span className="branch-name">{git.is_worktree ? "worktree" : git.branch}</span>
+          {git.modified > 0 && <span className="git-status">· {git.modified} mod</span>}
+        </button>
+      )}
+      {data.ctxLabel !== "?" && (
+        <span
+          className="part"
+          data-testid="statusline-ctx"
+          title={`${ctxTitle}\n${
+            data.costFromReading
+              ? `Cost this session: ${data.costLabel} (Claude Code's own estimate at list price; it may differ from the bill).`
+              : `Credits this session has spent (summed per assistant message): ${data.creditsLabel}.`
+          }${
+            // B733: a session with no reading of Claude Code's own says why its numbers may differ (old session, or the feed off).
+            noReadingNote(data.hasReading, Boolean(ctxTokens))
+          }`}
+        >
+          ctx <span className={`val v-${ctxShownTone(data.ctxColor) ?? "plain"}`}>{data.ctxLabel}</span>
         </span>
-        {cliOptions ? (
-          <>
-            {effortShown && <span className="sep f-effort">·</span>}
-            {effortShown && <span className="psl-opt f-effort"><HeaderDropdown
-              hideLabel
+      )}
+      {(data.msgAge !== "?" || data.cacheNote) && (
+        <span className="part f-msg" title={data.cacheNote || undefined} data-cache={data.cacheNote ? (data.msgColor === "cache-miss" ? "cold" : "warm") : undefined}>
+          {data.msgColor === "cache-miss" ? (
+            <span className="cache-miss">cache miss{data.msgAge !== "?" ? ` ${data.msgAge}` : ""}</span>
+          ) : (
+            <>msg <span className={`val v-${data.msgColor}`}>{data.msgAge}</span></>
+          )}
+        </span>
+      )}
+      {cc?.modStatus && (
+        <span className="part f-mod" data-testid="statusline-mod" title={`${cc.modStatus.plugin}: ${cc.modStatus.text}`}>
+          <span className="mod-name">⚠ {cc.modStatus.plugin}:</span> {cc.modStatus.text}
+        </span>
+      )}
+      <span className="gap" aria-hidden />
+      {cliOptions && (
+        <span className="f-perms">
+          <Pick
+            label="perms"
+            title="Permission mode"
+            value={spawnPerm}
+            valueLabel={permShortLabel(cc?.permissionMode ?? livePermission ?? spawnPerm)}
+            options={cliOptions.permissionModes}
+            onChange={(v) => updateOverrides(tab.tabId, { permission: v })}
+            footer={'Changing this requires "Restart"'}
+          />
+        </span>
+      )}
+      <button
+        type="button"
+        className="part model-label"
+        data-observed={modelObserved ? undefined : "0"}
+        title={
+          MODEL_SOURCE_COPY[modelChip.source] +
+          (modelChip.alias ? ` Set as the alias "${modelChip.alias}", which Claude Code's model catalog resolves to ${modelChip.model}.` : "") +
+          " Click to change: a live session switches in place, only a dead session restarts."
+        }
+        onClick={() => window.dispatchEvent(new CustomEvent("lc-open-model-picker", { detail: { tabId: tab.tabId } }))}
+      >
+        {/* `~` = a pick no reply has confirmed yet */}
+        {modelLabelText(modelChip.source, data.model, freshSpawn)}
+      </button>
+      {cliOptions ? (
+        effortShown && (
+          <span className="f-effort">
+            <Pick
               label="effort"
               title={effortTitle}
-              // s845 L14: the SAME precedence as the bar, transcript first (an old intent once
-              // outranked the level every assistant row reported).
               value={shownEffort.level ?? ""}
-              // Nothing readable anywhere → say "unknown". An empty trigger would read as a
-              // rendering glitch, and any concrete level here would be a guess.
-              valueLabel={
-                // A model with NO effort capability runs at no level; any here would be invented.
-                scopedEffort?.length === 0
-                  ? "n/a"
-                  : effortShort(shownEffort.level ?? "?")
-              }
-              options={scopedEffort ? [...scopedEffort] : cliOptions.effortLevels}
-              onChange={(v) => {
-                updateOverrides(tab.tabId, { effort: v });
-                // B38: new sessions of this project start on it.
-                rememberProjectPick(tab.agentId, { effort: v });
-                // s839 obs 3: `/effort` applies at once (MEASURED on CC 2.1.272); no terminal dock.
-                const sessionId = tab.session?.session_id;
-                // B542: a fresh session switches live too (no restart).
-                if (sessionId && tab.status === "ready") {
-                  void requestEffortChange(sessionId, v)
-                    .then((msg) =>
-                      window.dispatchEvent(new CustomEvent("lc-system-msg", {
-                        detail: { sessionId, text: msg },
-                      })),
-                    )
-                    .catch((err: unknown) => console.warn("/effort hand-off failed:", err));
-                }
-              }}
-              // B26: what this pick does here, from the condition onChange acts on.
+              // nothing readable says "?", never a guess; a model without effort levels says so
+              valueLabel={scopedEffort?.length === 0 ? "n/a" : effortShort(shownEffort.level ?? "?")}
+              options={scopedEffort ?? cliOptions.effortLevels}
+              onChange={pickEffort}
               footer={pickScope(tab, "effort").note}
-            /></span>}
-            {/* s825: the mode comes from CC's footer first (the JSONL said `default` while the footer
-                read plan mode). */}
-            <span className="sep f-perms">·</span>
-            <span className="psl-opt f-perms"><HeaderDropdown
-              hideLabel
-              label="perms"
-              title="Permission mode"
-              value={spawnPerm}
-              valueLabel={permShortLabel(cc?.permissionMode ?? livePermission ?? spawnPerm)}
-              options={cliOptions.permissionModes}
-              onChange={(v) => updateOverrides(tab.tabId, { permission: v })}
-              footer={'Changing this requires "Restart"'}
-            /></span>
-          </>
-        ) : (
-          // R51: an effort nobody reported is left out, not printed as a bare ?.
-          data.effort && data.effort !== "?" ? <span className="effort-label">{effortShort(data.effort)}</span> : null
-        )}
-      </span>
+            />
+          </span>
+        )
+      ) : data.effort && data.effort !== "?" ? (
+        <span className="part effort-label">{effortShort(data.effort)}</span>
+      ) : null}
     </div>
   );
 }
 
-// B406: off the pane shell's clock ticks (its own feeds and tab changes still re-render it).
 export const PaneStatusline = memo(PaneStatuslineImpl);

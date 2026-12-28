@@ -21,7 +21,7 @@ import { useProjectColorResolver } from "@/lib/use-project-color";
 import { projectTextColorCss } from "@/lib/project-prefs";
 import { compactAge } from "@/lib/relative-time";
 import { resumeContext, resumeContextText } from "@/lib/resume-rows";
-import { HeaderDropdown } from "../ui/HeaderDropdown";
+import { Pick } from "../ui/Pick";
 import { folderName, foldersOutsideProjects } from "@/lib/background-sessions";
 import { addFolderAsProject } from "@/lib/project-added";
 
@@ -265,16 +265,14 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
       {listShown && (renderHeading ? renderHeading(allSessions!.length) : heading)}
       {listShown && projectFilter && projectCounts.length > 1 && (
         <div className="lc-recent-filter" data-testid="recent-project-filter">
-          <HeaderDropdown
-            variant="view"
+          <Pick
+            labelled
             label="Project"
             title="Show one project's sessions"
             value={agentShown}
             valueLabel={agentShown === ALL_PROJECTS ? `All projects · ${allSessions!.length}` : `${projectCounts.find((p) => p.id === agentShown)?.label} · ${listed?.length ?? 0}`}
             options={[ALL_PROJECTS, ...projectCounts.map((p) => p.id)]}
             onChange={setOnlyAgent}
-            minWidth={220}
-            scroll
             zIndex={Z.dialogPopover}
             renderItem={(id, selected) => {
               const p = projectCounts.find((x) => x.id === id);

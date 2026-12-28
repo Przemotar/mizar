@@ -1,0 +1,38 @@
+/* The app's shared blocks (B911). A screen's own sheet lays them out; it does not redraw them. */
+
+/* ---------------------------------------------------------------- icon button */
+.ui-ib {
+  display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px;
+  background: none; color: var(--fg-muted); cursor: pointer; transition: background var(--motion-fast), color var(--motion-fast), opacity var(--motion-fast);
+}
+.ui-ib:hover, .ui-ib[data-state="open"] { background: var(--bg-hover); color: var(--fg-primary); }
+.ui-ib:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
+.ui-ib[aria-pressed="true"] { color: var(--fg-primary); }
+
+/* ---------------------------------------------------------------- menu */
+.ui-menu {
+  min-width: 220px; padding: 5px; border-radius: 10px; z-index: 60; background: var(--bg-elevated); border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-popover); animation: lc-pop-in var(--motion-fast) var(--ease-out) backwards;
+}
+.ui-menu-group + .ui-menu-group { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--border); }
+.ui-menu-label { padding: 4px 8px 3px; font-size: 12px; color: var(--fg-muted); }
+.ui-menu-row { display: flex; align-items: center; gap: 9px; min-height: 28px; padding: 4px 8px; border-radius: 6px; font-size: 13px; color: var(--fg-secondary); cursor: pointer; outline: none; }
+.ui-menu-row[data-highlighted] { background: var(--bg-hover); color: var(--fg-primary); }
+.ui-menu-row[data-disabled] { opacity: 0.55; cursor: default; }
+.ui-menu-icon { display: inline-grid; place-items: center; flex: none; width: 15px; color: var(--fg-muted); }
+.ui-menu-text { flex: 1; min-width: 0; }
+.ui-menu-note { display: block; font-size: 12px; line-height: 16px; color: var(--fg-muted); }
+.ui-menu-value { font-size: 12px; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.ui-menu-check { display: inline-flex; color: var(--fg-primary); }
+@media (prefers-reduced-motion: reduce) { .ui-menu { animation: none; } }
+html[data-motion="off"] .ui-menu { animation: none; }
+/* one value picked from a list (Pick) */
+.ui-pick { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+.ui-pick:hover, .ui-pick[data-state="open"] { background: var(--bg-hover); color: var(--fg-primary); }
+.ui-pick:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
+.ui-pick[data-labelled] { padding: 3px 8px; border: 1px solid var(--border-strong); border-radius: 6px; font-size: 13px; color: var(--fg-secondary); }
+.ui-pick-label { color: var(--fg-muted); }
+/* a long note wraps under the list and never sets the menu's width; a long list scrolls in the room the window leaves */
+.ui-menu.is-pick { min-width: 170px; max-width: min(340px, var(--radix-dropdown-menu-content-available-width, 340px)); max-height: min(420px, var(--radix-dropdown-menu-content-available-height, 420px)); overflow-y: auto; }
+.ui-menu-row[data-picked] { color: var(--fg-primary); }
+.ui-menu-foot { margin-top: 5px; padding: 6px 8px 2px; border-top: 1px solid var(--border); font-size: 12px; line-height: 16px; color: var(--fg-muted); }

@@ -7,55 +7,6 @@
    ============================================================ */
 
 /* B654: this sheet owns .lc-pane .lc-pane-split .lc-pane-header-row1 .lc-chip .lc-send-icon .lc-grid-1 .lc-side-stack .lc-rebuild-actions .lc-rebuild-status .lc-rebuild-failure .lc-shell .lc-auq .lc-auq-btn .lc-upd-progress .lc-upd-status; their rules from styles.css */
-/* Pane shell (4-section layout) */
-.lc-pane {
-  /* T604 s249: uniform near-black window (Claude Desktop) — pane bg = page bg. */
-  background: var(--bg-base);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  height: 100%;
-}
-/* T604 s249: active-pane cue muted to neutral (was amber border + ring = "szum") —
-   keeps the active indicator for multi-pane without the orange noise. */
-.lc-pane.active { border-color: var(--border-strong); }
-/* T1367 final (variant A, user-ratified): chrome-level COLOR is reserved for ONE signal --
-   "waiting for you" (.attention steady amber hairline). Ready/busy borders were a second and third
-   color system fighting it (green ring + amber ring on every pane); state now reads from
-   the header badge + status dot, hierarchy from luminance. Idle dims slightly. */
-.lc-pane.ready-state,
-.lc-pane.state-ready {
-  border-color: var(--border-strong);
-}
-/* T302b session 123: 3-state visual cues. Green ring + ping for ready, amber
-   for busy, dim for idle. State classes are mutually exclusive (set in
-   PaneShell). `.ready-state` kept as an alias for backward-compat (session 122).*/
-.lc-pane.state-busy {
-  border-color: var(--border);
-}
-.lc-pane.state-idle {
-  border-color: var(--border);
-  opacity: 0.85;
-}
-/* Focus (active pane) = luminance, not hue: slightly elevated background. */
-.lc-pane.active {
-  background: var(--bg-surface, var(--bg-base));
-}
-.lc-pane { position: relative; }
-/* T1841 (owner s849 14:08: "align the agents panel, the input box and the status to the session's
-   width, it looks off"): ONE set of column edges for everything under the pane header. The stream's
-   inset is --lc-col-pad-l on both sides plus the scrollbar's reserved lane on the right; every
-   other block (subagent strip, composer, statusline) uses the same two tokens, so the four share
-   exactly the conversation's left and right edge, capped or not. */
-.lc-pane {
-  --lc-col-pad-l: 18px;
-  --lc-col-gutter: 10px; /* = ::-webkit-scrollbar width */
-  --lc-col-pad-r: calc(var(--lc-col-pad-l) + var(--lc-col-gutter));
-}
 /* Narrow-pane statusline: COLLAPSE by priority instead of clipping (s792).
    Measured on the live app at 3 panes: the secondary panes rendered `view: summariz` — the row
    simply ran past the pane's right edge and `overflow:hidden` cut it mid-word. The s790 work
@@ -64,7 +15,6 @@
    (they change rarely and are visible in the dropdown anyway), `cr` is a slow-moving number,
    while ctx% and the model are live state and never collapse. The wrappers use
    `display: contents` so hiding one removes the control without disturbing the row's alignment. */
-.lc-pane { container-type: inline-size; }
 .lc-pane[data-bg-running] .lc-done-bg {
   pointer-events: auto;
   cursor: pointer;
@@ -81,20 +31,6 @@
    height for the conversation - the composer is one tight line and its hint is not drawn (typing
    still grows the box: the textarea's own autosize). */
 .lc-pane[data-short] .lc-pane-input { padding: 2px 0; }
-/* B28 (2026-09-29): the statusline is one 24 px line in every pane. A short pane's 20 px bar (and
-   the B3 rule that let a capped one grow to hold a wrapped line) is gone: the bar no longer wraps,
-   and in a mixed grid a 20 px bar next to a 24 px one put the composers of one row 4 px apart
-   (gate `52-b3-five-pane-mixed-footer`). */
-.lc-pane[data-short] .lc-pane-header-row1 { height: 28px; }
-.lc-pane-split { flex: 1; display: flex; min-height: 0; }
-.lc-pane-header-row1 {
-  height: 28px;
-  padding: 0 12px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-bottom: 1px solid var(--border);
-}
 /* Quick action chips */
 .lc-chip {
   display: inline-flex;
@@ -267,12 +203,6 @@
   text-transform: uppercase;
   color: var(--fg-muted);
 }
-.surface-elevated {
-  background: var(--bg-overlay);
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  box-shadow: var(--shadow-xl);
-}
 .btn-primary,
 .btn-accent,
 .btn-ghost {
@@ -369,23 +299,6 @@
 .lc-agent-row .glyph { color: var(--fg-muted); opacity: 0; transition: opacity var(--motion-fast) ease; }
 .lc-agent-row:hover .glyph, .lc-agent-row:focus-visible .glyph { opacity: 1; }
 .lc-agent-row .glyph.is-lock { opacity: 1; }
-.lc-sidebar-add {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: calc(100% - 24px);
-  height: 28px;
-  margin: 4px 12px;
-  padding: 0 8px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--fg-muted);
-  font-family: var(--font-body);
-  font-size: 12px;
-  cursor: pointer;
-}
-.lc-sidebar-add:hover { color: var(--fg-primary); background: var(--bg-hover); border-style: solid; }
 /* B236 (F4): it takes the projects list's place, so it fills the column like it and the footer stays at the bottom */
 .lc-sidebar-empty { flex: 1 1 auto; padding: 24px 16px; text-align: center; }
 .lc-sidebar-empty h3 { margin: 0 0 4px; font-size: 13px; font-weight: 590; color: var(--fg-primary); }
@@ -421,15 +334,8 @@
 /* B462: a watching pane; the header and foot say read-only, the feed is the preview's. */
 .lc-watch { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg-base); }
 .lc-watch-head { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--border); font-size: 12px; }
-/* Its corner of the window holds the caption buttons or the traffic lights, like a session pane's. */
-.lc-shell[data-sidebar="hidden"] .lc-pane[data-corner~="tl"] .lc-watch-head { padding-left: var(--shell-corner-inset); }
-.lc-shell[data-platform="other"] .lc-pane[data-corner~="tr"] .lc-watch-head { padding-right: calc(var(--shell-caption-w) + var(--shell-notch-gap) + 14px); }
-.lc-shell[data-platform="other"][data-has-banner] .lc-pane[data-corner~="tr"] .lc-watch-head { padding-right: 8px; }
 /* B496: a raw-terminal tile's header holds its corner the same way (report 2026-11-08-2121). */
 .lc-term-tile-head { padding: 0 8px; }
-.lc-shell[data-sidebar="hidden"] .lc-pane[data-corner~="tl"] .lc-term-tile-head { padding-left: var(--shell-corner-inset); }
-.lc-shell[data-platform="other"] .lc-pane[data-corner~="tr"] .lc-term-tile-head { padding-right: calc(var(--shell-caption-w) + var(--shell-notch-gap) + 14px); }
-.lc-shell[data-platform="other"][data-has-banner] .lc-pane[data-corner~="tr"] .lc-term-tile-head { padding-right: 8px; }
 .lc-watch-head .project { color: var(--fg-primary); font-weight: 590; flex: none; }
 .lc-watch-head .title { color: var(--fg-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lc-watch-head .tag { flex: none; margin-left: auto; padding: 1px 7px; border: 1px solid var(--border-strong); border-radius: 10px; font-size: 11px; color: var(--fg-secondary); }
@@ -475,32 +381,9 @@
 
 /* ---------- pane grid: 8 px gutter, no borders between panes — surfaces do the separating ---------- */
 .lc-grid-1 { padding: var(--shell-gutter); }
-.lc-pane {
-  background: var(--bg-base);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: var(--shadow-sm);
-}
-.lc-pane.active { background: var(--bg-base); border-color: var(--border-strong); }
-/* B554 (owner 2026-11-19, his pick E of docs/redesign/b554: "only the bold ring"): the pane you are in
-   wears a 3 px ring in near-text ink - its border plus a 2 px outline, so the warm glow, the working
-   band and the landing light stay untouched - for as long as it is the active pane; after a toast's
-   Open the ring already stands on the pane it was about. A finished pane no longer borrows the active
-   frame (it wore the same strong border). Error keeps its red frame, the ring 1 px outside it. */
-.lc-pane.ready-state:not(.active), .lc-pane.state-ready:not(.active) { border-color: var(--border); }
-.lc-pane.active, .lc-pane.active.ready-state, .lc-pane.active.state-ready, .lc-pane.active.state-busy, .lc-pane.active.state-idle {
-  border-color: var(--pane-focus-ring);
-  outline: 2px solid var(--pane-focus-ring);
-  outline-offset: 0;
-}
-.lc-pane.active[data-attn="error"] { border-color: color-mix(in oklch, var(--lc-error) 75%, transparent); outline-offset: 1px; }
-.lc-pane.state-idle { opacity: 1; }
-.lc-pane.state-idle .lc-pane-header .agent { color: var(--fg-secondary); }
 /* s825: an agent row with a session waiting for the operator (sidebar dot ring). */
 .lc-agent-row .dot.is-waiting { box-shadow: 0 0 0 2px var(--accent); }
 .lc-agent-row .dot.is-decision { box-shadow: 0 0 0 2px var(--accent); }
-.lc-pane-header-row1 { height: var(--shell-row-h); padding: 0 8px 0 12px; gap: 8px; border-bottom: 1px solid var(--border); }
-.lc-pane:hover .lc-pane-header .ctrl, .lc-pane.active .lc-pane-header .ctrl, .lc-pane-header .ctrl:focus-visible { opacity: 1; }
 .lc-send-icon { height: 28px; min-width: 28px; border-radius: 6px; color: var(--accent-fg); }
 .lc-send-icon.disabled { border-color: transparent; background: transparent; }
 
@@ -841,7 +724,6 @@ button[data-copied] { transition: background-color var(--motion-move) var(--ease
 .lc-side-stack { width: 300px; background: var(--bg-surface); }
 /* T1843 visual audit H6 (s850): a narrow pane (< 720 px, `sidePanelMode`) floats the stack over
    the conversation instead of squeezing it to ~250 px; the scrim closes it. */
-.lc-pane-split { position: relative; }
 .lc-side-stack.is-overlay {
   position: absolute;
   top: 0;
@@ -882,23 +764,12 @@ button[data-copied] { transition: background-color var(--motion-move) var(--ease
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-/* B414 (report 2026-11-01-1544, owner: "the agent's icon and name must always be visible, they
-   matter most"): with 7-8 panes a top-right pane (440 px, the window's buttons in its row) showed the
-   wakeup chip and the controls and nothing of the crumb - the crumb was ONE flex item with
-   min-width 0, so it took the whole shortage. Its parts are now the row's own items: the status
-   gives way first, then the session title, and the badge and the name (up to 12ch) never shrink;
-   the wakeup chip folds to the icon and its countdown, then to the icon (title keeps both). The
-   row's 8 px gap replaces the crumb's 6 px, so the badge-name step is pulled back by 2 px.
-   The steps measure the ROW's content box (pane-row), not the header: a corner pane gives 90-160 px
-   of its width to the sidebar corner or the window's buttons, which the header's width hides. */
-.lc-pane-header-row1 { container: pane-row / inline-size; }
-@container pane-row (max-width: 480px) { .lc-wakeup-chip .lc-wk-time { display: none; } }
-@container pane-row (max-width: 190px) { .lc-shell[data-sidebar="hidden"] .lc-pane[data-corner~="tl"] .lc-pane-header-row1 :is(.ctrl.ctrl-target[data-testid="pane-minimize"], .drag-grip, .lc-attn.is-quiet) { display: none; } } /* B904: the smallest window, the panel hidden, on a Mac: the corner pane pushed its close x out; pop out and full window stay (T1837) */
+@container pane-row (max-width: 480px) { .lc-wakeup-chip .lc-wk-time { display: none; } } /* B904: the smallest window, the panel hidden, on a Mac: the corner pane pushed its close x out; pop out and full window stay (T1837) */
 /* below this the session title has no room to say anything: it goes with its slash and caret
    (each empty item still cost a gap), the gaps tighten, the chip keeps its icon */
 @container pane-row (max-width: 420px) {
   /* the row's 8 px gap becomes 4 (a container cannot restyle itself, so its items step back) */
-  .lc-pane-header-row1 > :not(:first-child), .lc-pane-header .crumb > * { margin-left: -4px; }
+  .lc-pane-header-row1 > :not(:first-child) { margin-left: -4px; }
   .lc-pane-header-row1 > .crumb:first-child > :first-child { margin-left: 0; }
 }
 
@@ -1168,25 +1039,6 @@ html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after
    truncates (the popover has it in full). */
 .lc-bstack:has(> .lc-bstack-agents:not(:empty):not([hidden])) > .lc-bstack-bg { flex: 0 1 auto; min-width: 0; max-width: 45%; }
 
-/* B133: the pane that just arrived (new or restored) flashed amber here; B183 (1) made it the
-   neutral landing light - the "B183 batch 1" block at the end of this file. */
-.lc-agent-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 18px;
-  padding: 0 4px;
-  margin-right: 6px;
-  border-radius: 5px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  flex-shrink: 0;
-}
-.lc-agent-badge.is-small { min-width: 20px; height: 16px; margin-right: 0; font-size: 11px; border-radius: 4px; }
-
 /* ---------- B143: release updates - the chip, its popover, the corner card, Settings > Updates ----------
    One body for all of them (components/updates/UpdateParts.tsx): a head (icon, title, "from -> to ·
    date"), "What's new" as headlines under small section titles, the download bar, one status line,
@@ -1410,7 +1262,6 @@ html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after
   gap: 4px;
   z-index: 40;
 }
-.lc-shell[data-sidebar="hidden"] .lc-pane[data-corner~="tl"] .lc-pane-header-row1 { padding-left: var(--shell-corner-inset); }
 
 /* Windows / Linux caption buttons: the window's top-right corner, on the top-right pane header's row */
 .lc-caption-btns {
@@ -1435,7 +1286,6 @@ html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after
 .lc-caption-btn:hover { background: var(--bg-hover); color: var(--fg-primary); }
 .lc-caption-btn.is-close:hover { background: var(--color-red-600); color: var(--fg-on-danger); }
 .lc-caption-btn:focus-visible { outline: 1px solid var(--ring); outline-offset: -2px; }
-.lc-shell[data-platform="other"] .lc-pane[data-corner~="tr"] .lc-pane-header-row1 { padding-right: calc(var(--shell-caption-w) + 4px); }
 
 /* the sidebar footer: notices (only while they say something), then ONE row */
 .lc-sb-notices { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px 0; }
@@ -1879,60 +1729,18 @@ html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: non
    one block, 8 px was wider than the owner wanted). Every pane header is one 32 px row, so the top
    ones sit on the traffic lights' line in any layout. */
 :root { --shell-gutter: 6px; }
-.lc-pane-header-row1,
-.lc-pane[data-short] .lc-pane-header-row1 { height: var(--shell-row-h); padding: 0 4px 0 10px; }
-
-/* B217 (SPEC § 4, replacing B155's amber pill): the status after the title is a word - one style for
-   every state, 8 px after the caret, 12 px / 600 / the full text colour / mono, never amber, never a
-   pill. "error" stays red. A narrow header gives up other things first; the word shrinks last, before
-   any button (B662). */
-.lc-attn {
-  flex: none;
-  margin-left: 8px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 18px;
-  white-space: nowrap;
-  color: var(--fg-primary);
-  font-variant-numeric: tabular-nums;
-}
-.lc-attn.is-error { color: var(--lc-error); }
-/* B250 B21: the quiet "idle" - muted and regular weight, so it never reads as a call. */
-.lc-attn.is-quiet { color: var(--fg-muted); font-weight: 400; }
-/* B372: "1 in background" after a finished turn's word - quiet, grey, regular weight. */
-.lc-attn-note { color: var(--fg-muted); font-weight: 400; }
 /* B250 B15: a terminal glyph (the /context grid's) boxed to one monospace cell. */
 .lc-cell-glyph { display: inline-block; width: 1ch; overflow: visible; text-align: center; line-height: 1; }
 /* the narrow header: " · you can write" becomes " · writable" at 640 px (its short form rides on the
    tail's data-short, so the word's text never changes); the give-way order is B236's, below. B638
    (report 2026-11-24-1840): at 560 a 588 px pane with a 12ch project name and "subagent 0:20 · you
    can write" overflowed its row by 20 px and pushed the close x out (gate 236-f15-b638-close-588). */
-@container pane-header (max-width: 640px) {
-  .lc-attn-tail { font-size: 0; }
-  .lc-attn-tail::after { content: attr(data-short); font-size: 12px; }
-}
-
-/* the frame: only an error has one (a thin red line). B217: the B155 amber frame + ring on a waiting
-   pane are gone - the warm layer below is the one place amber lives in the main window. */
-.lc-pane[data-attn="error"] { border-color: color-mix(in oklch, var(--lc-error) 75%, transparent); }
 
 /* ------------------------------------------------------------------ B217: moving = working, warm =
    something new waits for him, plain = his to pick up whenever (SPEC: docs/redesign/b217/SPEC.md).
    Every layer sits UNDER the content: the header's on the header row's own background, the body's
    on pseudo-elements of .lc-pane-split at z-index -1 inside its own stacking context - the words
    never change colour. The body's bottom bar lets the layers show through. */
-@property --lc-warm-h {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-.lc-pane-split { isolation: isolate; }
-/* the breathing light (200 % of the body, moved by transform) stays in the body: without a clip of
-   its own the split, painted after the header, laid it over the header row (review) */
-.lc-pane[data-attn="working"] .lc-pane-split { overflow: clip; }
-.lc-pane[data-attn="working"] .lc-pane-status,
-.lc-pane[data-warm] .lc-pane-status { background: transparent; }
 /* B830: the composer's strip too - its ground was a black band cut out of the glow around the box */
 .lc-pane[data-warm] .lc-pane-input { background: transparent; }
 /* the conversation paints the pane's own ground inline (StreamView); on a working or warm pane it
@@ -1943,122 +1751,17 @@ html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: non
    stuck to the top of the width cap, no room taken; the cover sits where the last screen's rows stood (Messages measures it) */
 .lc-restore-cover-slot { position: sticky; top: 0; height: 0; z-index: 3; }
 .lc-restore-cover { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; background: var(--bg-base); pointer-events: none; }
-.lc-pane-header-row1 {
-  /* positioned, so it paints over the header's sweep (below); its popovers keep their own
-     relative wrappers */
-  position: relative;
-  /* the layers' strengths; a plain header has none */
-  --lc-work-a: 0%;
-  /* a plain fallback: without @property (older WebKit) an unset --lc-warm-h would void the
-     whole background-image */
-  --lc-warm-h: 0;
-  --lc-warm-c: var(--warm-header);
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--fg-primary) var(--lc-work-a), transparent), color-mix(in srgb, var(--fg-primary) var(--lc-work-a), transparent)),
-    linear-gradient(color-mix(in oklch, var(--lc-warm-c) calc(var(--lc-warm-h) * 10%), transparent), color-mix(in oklch, var(--lc-warm-c) calc(var(--lc-warm-h) * 10%), transparent));
-  background-size: 100% 100%, 100% 100%;
-  background-repeat: no-repeat;
-}
-/* B241 (owner 2026-10-19, a shot of the top-left pane with the panel hidden: "shouldn't this flow run
-   only over the session's own part, without the button on the left and the usage?"): the band lives
-   in its own box (PaneHeader's first child, positioned, so the row still paints over it) that clips
-   it, and in the hidden panel's corner pane the box starts where the session's own part starts. */
-.lc-pane-sweep { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.lc-shell[data-sidebar="hidden"] .lc-pane[data-corner~="tl"] .lc-pane-sweep { left: var(--shell-corner-inset); }
-.lc-pane[data-attn="working"] .lc-pane-sweep::before,
-.lc-pane[data-attn="background"] .lc-pane-sweep::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 45%;
-  pointer-events: none;
-  --lc-sweep-a: 30%;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sweep-ink) var(--lc-sweep-a), transparent) 50%, transparent);
-  transform: translateX(-103.89%);
-  will-change: transform;
-}
 /* (the light theme's warm colour: --warm-header in src/theme/tokens.css) */
 
 /* 1. working: a band of light sweeping across the header (30 % peak, 45 % of its width, 3.5 s).
    B241 (his pick "fresh eye"; "the breathing of the active session - I don't think I like it"): no
    tint, no breathing - nothing moves in the body. (lc-b217-breath stays for the turn-end fade.) */
-@keyframes lc-b217-sweep {
-  from { transform: translateX(-103.89%); }
-  to { transform: translateX(226.11%); }
-}
-@keyframes lc-b217-breath {
-  from { transform: translate(0, -15%); }
-  to { transform: translate(-50%, -35%); }
-}
-.lc-pane[data-attn="working"] .lc-pane-sweep::before { animation: lc-b217-sweep 3.5s ease-in-out infinite; }
-/* 2. a subagent / background command only: the band at 20 %, 5 s; no tint (B241). (A subagent pane
-   whose main turn ended unseen is warm as well, below.) */
-.lc-pane[data-attn="background"] .lc-pane-sweep::before { --lc-sweep-a: 20%; animation: lc-b217-sweep 5s ease-in-out infinite; }
-
-/* 3. waiting (warm): a glow from the edge of the BODY, all round, no line - a tight and a wide inset
-   layer, the wide one sized with the body (blur = clamp(40px, 6 % of min(w, h), 72px), spread =
-   clamp(4px, 1 %, 10px); w from the pane's container width, h from PaneShell's --lc-pane-h minus
-   the 32 px header row) - and a flat warm tint on the header (10 % at peak). Levels are the whole
-   layer's opacity: peak 1, settled --warm-settle (0.6 question, 0.4 your turn, set by PaneShell).
-   The arrival: in over 180 ms, hold 3 s, ease to the settled level over 20 s (23.18 s in all;
-   PaneShell turns data-warm="arrive" into "settled" when it is over). B220: --warm-arrive-delay
-   (negative, set by PaneShell from the stored arrival time) lets a remounted pane continue the
-   arrival instead of replaying it. */
-.lc-pane[data-warm] .lc-pane-split {
-  --lc-warm-m: min(100cqw, calc(var(--lc-pane-h, 600px) - var(--shell-row-h, 32px)));
-  /* B241: the wide layer 1.3x (it never fades now, so it is what he sees all the time) */
-  --lc-warm-blur: clamp(52px, calc(var(--lc-warm-m) * 0.078), 94px);
-  --lc-warm-spread: clamp(5px, calc(var(--lc-warm-m) * 0.013), 13px);
-  --lc-warm-glow: var(--warm-glow);
-  --lc-warm-tight: 22%;
-  /* SPEC 30 %, lowered to 26 % (the status line's muted text kept 4.39:1 at the peak, SPEC § 8 asks
-     4.5); B241's 1.3x wider layer brought it to 4.41:1 again at full strength - 23 % */
-  --lc-warm-wide: 23%;
-}
-:root:not(.dark) .lc-pane[data-warm] .lc-pane-split {
-  --lc-warm-tight: 26%;
-  --lc-warm-wide: 38%;
-}
-.lc-pane[data-warm] .lc-pane-split::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  border-radius: 0 0 7px 7px;
-  box-shadow:
-    inset 0 0 10px 0 color-mix(in oklch, var(--lc-warm-glow) var(--lc-warm-tight), transparent),
-    inset 0 0 var(--lc-warm-blur) var(--lc-warm-spread) color-mix(in oklch, var(--lc-warm-glow) var(--lc-warm-wide), transparent);
-  opacity: var(--warm-settle, 1);
-}
 /* B241: the header stays plain (no warm tint); the glow never fades - the arrival is only its 180 ms
    fade in. A question dips slowly (to 55 % every 6 s) because it blocks the work; your turn is still. */
-@keyframes lc-b217-arrive {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
 @keyframes lc-b241-dip {
   0%, 70%, 100% { opacity: 1; }
   85% { opacity: 0.55; }
 }
-.lc-pane[data-warm="arrive"] .lc-pane-split::after { animation: lc-b217-arrive 180ms var(--warm-arrive-delay, 0s) both; }
-.lc-pane[data-warm="settled"][data-warm-kind="question"] .lc-pane-split::after { animation: lc-b241-dip 6s ease-in-out infinite; }
-
-/* 6. reduced motion (the OS setting or the app's Motion off): no loops and no fades. Working: the
-   header tint at 14 % (still) plus its word; subagent: 7 %; waiting: the arrival is a step - the
-   peak while PaneShell holds data-warm="arrive" (3 s under reduced motion), then the settled level. */
-@media (prefers-reduced-motion: reduce) {
-  .lc-pane[data-attn="working"] .lc-pane-header-row1 { --lc-work-a: 14%; }
-  .lc-pane[data-attn="background"] .lc-pane-header-row1 { --lc-work-a: 7%; }
-  .lc-pane[data-attn] .lc-pane-sweep::before { display: none; }
-  .lc-pane[data-warm] .lc-pane-split::after { animation: none; opacity: 1; }
-}
-html[data-motion="off"] .lc-pane[data-attn="working"] .lc-pane-header-row1 { --lc-work-a: 14%; }
-html[data-motion="off"] .lc-pane[data-attn="background"] .lc-pane-header-row1 { --lc-work-a: 7%; }
-html[data-motion="off"] .lc-pane[data-attn] .lc-pane-sweep::before { display: none; }
-html[data-motion="off"] .lc-pane[data-warm] .lc-pane-split::after { animation: none; opacity: 1; }
 
 /* ------------------------------------------------------------------ B155 stage 4: composer + status
    "+" and ONE send button, neutral (amber stays for attention): filled with the text colour when
@@ -2281,7 +1984,6 @@ html[data-motion="off"] .lc-pane[data-warm] .lc-pane-split::after { animation: n
   border-bottom: 3px solid var(--pane-focus-ring);
 }
 .lc-shell[data-platform="other"][data-tr-pane] .lc-caption-btn { border-radius: 6px; }
-.lc-shell[data-platform="other"] .lc-pane[data-corner~="tr"] .lc-pane-header-row1 { padding-right: calc(var(--shell-caption-w) + var(--shell-notch-gap) + 14px); }
 :root { --shell-notch-gap: 7px; }
 /* B211 (owner pick A, 2026-10-18: "the notch must stay, it just rendered wrong with the Claude Code
    version message"): while the banner is up it holds the window's top edge, so the caption buttons
@@ -2294,7 +1996,6 @@ html[data-motion="off"] .lc-pane[data-warm] .lc-pane-split::after { animation: n
   top: 0; right: 0; height: 40px; padding: 0; border: 0; border-radius: 0; background: var(--bg-elevated);
 }
 .lc-shell[data-platform="other"][data-has-banner][data-tr-pane] .lc-caption-btn { border-radius: 0; }
-.lc-shell[data-platform="other"][data-has-banner] .lc-pane[data-corner~="tr"] .lc-pane-header-row1 { padding-right: 4px; }
 /* B155 review: the hover overlay lifts off the panes in both themes */
 .lc-sb-peek { box-shadow: var(--shadow-sidebar-peek), 1px 0 0 var(--border-strong); }
 .lc-sb-peek .lc-sidebar { border-right: 1px solid var(--border-strong); }
@@ -2718,7 +2419,7 @@ html[data-motion="off"] .lc-sb-clone-check, html[data-motion="off"] .lc-sb-clone
 
 /* Above the composer: the consent step (/model or /effort that also moves Claude Code's global
    default) and the broadcast confirmation, on the send menu's popover surface and motion */
-.lc-composer-pop, .lc-composer-toast {
+.lc-composer-toast {
   position: absolute;
   left: 6px;
   right: 6px;
@@ -2729,8 +2430,6 @@ html[data-motion="off"] .lc-sb-clone-check, html[data-motion="off"] .lc-sb-clone
   font-family: var(--font-body);
   animation: lc-pop-in var(--motion-fast) var(--ease-out) backwards;
 }
-.lc-composer-pop { bottom: 100%; z-index: 25; display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; padding: 12px; border-radius: 12px; }
-.lc-composer-pop > .text { margin: 0; font-size: 12px; line-height: 1.45; }
 .lc-composer-toast { top: -36px; z-index: 20; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 510; }
 .lc-composer-toast > svg { flex: none; color: var(--fg-secondary); }
 
@@ -2940,18 +2639,14 @@ html[data-motion="off"] .lc-sb-clone-check, html[data-motion="off"] .lc-sb-clone
 /* ---------------------------------------------------------------- tokens: src/theme/tokens.css (B191) */
 
 /* ---------------------------------------------------------------- every float: re-bound tokens */
-:is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu,
-    .lc-art-menu, .lc-ctx-menu, .lc-composer-pop, .lc-host-banner, .lc-bg-popover,
-    .lc-auq, .lc-keys, .lc-lightbox-bar) {
+:is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-host-banner, .lc-bg-popover, .lc-auq, .lc-keys, .lc-lightbox-bar) {
   --bg-overlay: var(--lc-float-pop);
   --bg-elevated: var(--lc-float-raise);
   --bg-hover: var(--lc-float-hover);
   --border: var(--lc-float-hairline);
   --fg-muted: var(--lc-float-muted);
 }
-:root.dark :is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover,
-    .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-composer-pop, .lc-host-banner, .lc-bg-popover,
-    .lc-auq, .lc-keys, .lc-lightbox-bar) {
+:root.dark :is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-host-banner, .lc-bg-popover, .lc-auq, .lc-keys, .lc-lightbox-bar) {
   --border-strong: var(--lc-float-border-strong);
 }
 
@@ -2960,8 +2655,7 @@ html[data-motion="off"] .lc-sb-clone-check, html[data-motion="off"] .lc-sb-clone
 .lc-scrim { background: var(--lc-float-scrim); }
 
 /* ---------------------------------------------------------------- panels: lit from the top */
-:is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu,
-    .lc-art-menu, .lc-ctx-menu, .lc-composer-pop, .lc-host-banner, .lc-bg-popover) {
+:is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-host-banner, .lc-bg-popover) {
   background-color: var(--lc-float-panel-bot);
   background-image: linear-gradient(to bottom, var(--lc-float-panel-top), var(--lc-float-panel-bot) 70%);
   border-color: var(--lc-float-edge);
@@ -2970,7 +2664,7 @@ html[data-motion="off"] .lc-sb-clone-check, html[data-motion="off"] .lc-sb-clone
 .lc-lightbox-bar { border-color: var(--lc-float-edge); box-shadow: inset 0 1px 0 var(--lc-float-highlight), var(--lc-float-shadow); }
 .lc-dialog-foot { background: var(--lc-float-band); border-top-color: var(--lc-float-hairline); }
 /* recess, set where it is wanted (it used to come from --bg-elevated) */
-.lc-dialog :is(.lc-set-nav, .lc-hint) { background: var(--lc-float-recess); }
+.lc-dialog :is(.lc-set-nav) { background: var(--lc-float-recess); }
 
 /* the card that asks: the amber left frame is the "needs you" signal and stays */
 .lc-auq {
@@ -2983,7 +2677,7 @@ html[data-motion="off"] .lc-sb-clone-check, html[data-motion="off"] .lc-sb-clone
 }
 
 /* ---------------------------------------------------------------- wells: every field in a float */
-:is(.lc-dialog, .lc-addp, .lc-auq, .lc-composer-pop) :is(input:not([type="checkbox"]):not([type="radio"]):not(.lc-palette-input), textarea, .lc-field, .lc-addp-field) {
+:is(.lc-dialog, .lc-addp, .lc-auq) :is(input:not([type="checkbox"]):not([type="radio"]):not(.lc-palette-input), textarea, .lc-field, .lc-addp-field) {
   background: var(--lc-float-well);
 }
 .lc-addp-field input { background: transparent; }
@@ -3000,9 +2694,7 @@ html[data-motion="off"] .lc-sb-clone-check, html[data-motion="off"] .lc-sb-clone
 
 /* ---------------------------------------------------------------- the one honey action per surface:
    the button that commits the decision. Never on selection, focus, eyebrows, toggles or links. */
-:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-composer-pop, .lc-host-banner) .btn-primary,
-.lc-addp-btn.is-primary,
-.lc-auq-btn:not([data-variant]) {
+:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary, .lc-addp-btn.is-primary, .lc-auq-btn:not([data-variant]) {
   height: 28px;
   padding: 0 12px;
   border-radius: 6px;
@@ -3015,29 +2707,21 @@ html[data-motion="off"] .lc-sb-clone-check, html[data-motion="off"] .lc-sb-clone
   box-shadow: inset 0 1px 0 var(--lc-act-sheen), 0 1px 2px var(--lc-act-drop);
   font-weight: 600;
 }
-:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-composer-pop, .lc-host-banner) .btn-primary:hover:not(:disabled),
-.lc-addp-btn.is-primary:hover:not(:disabled),
-.lc-auq-btn:not([data-variant]):hover:not(:disabled) {
+:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary:hover:not(:disabled), .lc-addp-btn.is-primary:hover:not(:disabled), .lc-auq-btn:not([data-variant]):hover:not(:disabled) {
   background-color: var(--lc-act-hover-bot);
   background-image: linear-gradient(to bottom, var(--lc-act-hover-top), var(--lc-act-hover-bot));
 }
-:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-composer-pop, .lc-host-banner) .btn-primary:active:not(:disabled),
-.lc-addp-btn.is-primary:active:not(:disabled),
-.lc-auq-btn:not([data-variant]):active:not(:disabled) {
+:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary:active:not(:disabled), .lc-addp-btn.is-primary:active:not(:disabled), .lc-auq-btn:not([data-variant]):active:not(:disabled) {
   background-image: none;
   background-color: var(--lc-act-press);
   box-shadow: inset 0 1px 2px var(--lc-act-press-shade);
 }
-:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-composer-pop, .lc-host-banner) .btn-primary:focus-visible,
-.lc-addp-btn.is-primary:focus-visible,
-.lc-auq-btn:not([data-variant]):focus-visible {
+:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary:focus-visible, .lc-addp-btn.is-primary:focus-visible, .lc-auq-btn:not([data-variant]):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 /* not ready yet = no colour at all */
-:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-composer-pop, .lc-host-banner) .btn-primary:disabled,
-.lc-addp-btn.is-primary:disabled,
-.lc-auq-btn:not([data-variant]):disabled {
+:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary:disabled, .lc-addp-btn.is-primary:disabled, .lc-auq-btn:not([data-variant]):disabled {
   color: var(--lc-act-disabled-fg);
   background: var(--lc-act-disabled-bg);
   border-color: var(--lc-float-hairline);
@@ -3190,73 +2874,11 @@ html[data-motion="off"] .lc-file-drop-target { animation: none; }
    shape in the text colour, no hue (amber stays "a decision is his") - in 120 ms, out 480 ms. Two
    keyframe names (data-land a / b) so a second jump to the same pane replays it. Over the content
    but only at the edge and only for 600 ms; it takes no input. */
-@keyframes lc-b183-land-a {
-  0% { opacity: 0; }
-  20% { opacity: 1; }
-  100% { opacity: 0; }
-}
-@keyframes lc-b183-land-b {
-  0% { opacity: 0; }
-  20% { opacity: 1; }
-  100% { opacity: 0; }
-}
-.lc-pane.lc-pane-arrived::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-  border-radius: inherit;
-  opacity: 0;
-  box-shadow:
-    inset 0 0 10px 0 color-mix(in oklch, var(--fg-primary) 16%, transparent),
-    inset 0 0 36px 4px color-mix(in oklch, var(--fg-primary) 10%, transparent);
-  animation: lc-b183-land-a 600ms var(--ease-out) 1;
-}
-.lc-pane.lc-pane-arrived[data-land="b"]::after { animation-name: lc-b183-land-b; }
-
 /* 2. the turn ends (#2): data-attn-end holds the working layers for 180 ms after data-attn leaves
    "working", with the SAME animation values (so the sweep and the breath go on from where they are)
    and fades them out, in step with the warm arrival's 180 ms fade-in. The header tint fades through
    the registered --lc-work-a (as B217 fades --lc-warm-h). A subagent pane keeps its own slow light. */
-@property --lc-work-a {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 0%;
-}
-.lc-pane[data-attn-end]:not([data-attn="working"]) .lc-pane-split { overflow: clip; }
-.lc-pane[data-attn-end]:not([data-attn="working"]) .lc-pane-status { background: transparent; }
 .lc-pane[data-attn-end]:not([data-attn="working"]) .lc-stream-view { background: transparent !important; }
-.lc-pane[data-attn-end]:not([data-attn="working"]):not([data-attn="background"]) .lc-pane-header-row1 {
-  transition: --lc-work-a var(--motion-move) var(--ease-out);
-}
-.lc-pane[data-attn-end]:not([data-attn="working"]):not([data-attn="background"]) .lc-pane-sweep::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 45%;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sweep-ink) 30%, transparent) 50%, transparent);
-  transform: translateX(-103.89%);
-  animation: lc-b217-sweep 3.5s ease-in-out infinite;
-  opacity: 0;
-  transition: opacity var(--motion-move) var(--ease-out);
-}
-
-/* 3. the glow melts on a pick-up (P1): data-warm="leave" keeps the warm layers (with the level they
-   had, --warm-settle) for 240 ms and fades them to nothing - the body's glow by its opacity, the
-   header's tint through --lc-warm-h. From wherever they stand: an arrival in progress melts from its
-   current strength. */
-.lc-pane[data-warm="leave"] .lc-pane-split::after {
-  opacity: 0;
-  transition: opacity var(--motion-glide) var(--ease-out);
-}
-.lc-pane[data-warm="leave"] .lc-pane-header-row1 {
-  --lc-warm-h: 0;
-  transition: --lc-warm-h var(--motion-glide) var(--ease-out);
-}
 
 /* 14. restore from the dock (P10): the ghost is the minimize flight's .lc-dock-ghost, flown the other
    way by lib/dock-flight.ts restoreFromDock (Web Animations). */

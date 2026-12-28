@@ -53,7 +53,6 @@
   word-break: break-word;
 }
 /* T1876 item 2c: ONE expanded-content box for every tool (mock v8 `.out`): mono, thin frame. */
-.lc-nc-out,
 .lc-nc-box {
   margin: 0;
   max-height: 360px;
@@ -215,7 +214,6 @@
   margin: 2px 0;
   white-space: pre-wrap;
 }
-.lc-nc-start { color: var(--fg-muted); }
 
 
 /* B184 (owner 2026-10-14, the Claude app): a picture the group looked at, small on its folded header */

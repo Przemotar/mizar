@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useColorOverrides } from "@/stores/projectFileStore";
 import { readAgentExtras, type AgentExtended } from "@/lib/agent-extras";
 import { resolveProjectColor } from "@/lib/project-prefs";
+import { calmColor } from "@/lib/calm-color";
 
 // Shared project identity-color resolver for every surface that names a project
 // (sidebar rows, Resume list, pane-header breadcrumb, ...). Same precedence
@@ -25,7 +26,7 @@ function loadToml(): Promise<AgentExtended[]> {
   return tomlInflight;
 }
 
-/** Returns a resolver: project/agent id -> identity color hex. Reactive to
+/** Returns a resolver: project/agent id -> identity color hex, as it is drawn (B911: muted, calm-color.ts). Reactive to
  *  user overrides (prefs store) and to the one-time project-list load. */
 export function useProjectColorResolver(): (id: string) => string {
   // B148: a project's `.mizar.json` colour wins over this machine's pick.
@@ -35,5 +36,5 @@ export function useProjectColorResolver(): (id: string) => string {
     if (!tomlCache) void loadToml().then(setToml);
   }, []);
   return (id: string) =>
-    resolveProjectColor(id, toml.find((a) => a.id === id)?.color, overrides[id]);
+    calmColor(resolveProjectColor(id, toml.find((a) => a.id === id)?.color, overrides[id]));
 }

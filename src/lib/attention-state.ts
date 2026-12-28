@@ -25,10 +25,15 @@ export interface AttentionState {
   why?: "decision" | "your-turn";
   /** How long the state has held (ms), or null. */
   ageMs: number | null;
-  /** The words (header, sidebar row). Empty for quiet. */
+  /** What it is, in one or two words ("question", "your turn", "working"). */
+  word: string;
+  /** How long, as the state counts it ("7s", "3:22"); absent when unknown. */
+  clock?: string;
+  /** What follows the clock (" · 2 subagents", " · you can write"). */
+  after?: string;
+  /** The word, the clock and what follows them, as one line (tooltips, rows, the document title). */
   label: string;
-  /** The end of `label` a narrow header may shorten (" · you can write") and its short form
-   *  (" · writable"), SPEC § 4. When set, `label` ends with `tail`. */
+  /** What `label` ends with after the clock (" · you can write"), and its short form for a narrow header (" · writable"). */
   tail?: string;
   tailShort?: string;
   /** The full sentence (tooltip). */
@@ -62,8 +67,15 @@ export const IDLE = "idle";
 /** B853: the quiet word of a pane whose send Claude Code has not taken yet. */
 export const SENDING = "sending";
 
-function yourTurn(age: number | null): string {
-  return age === null ? "your turn" : `your turn · ${compactDuration(age)}`;
+type Words = Pick<AttentionState, "word" | "clock" | "after" | "label">;
+/** The words of a state: a wait is told with a dot ("question · 7s"), a run with its clock alone ("working 0:12"). */
+export function wait(word: string, age: number | null): Words {
+  const clock = age === null ? undefined : compactDuration(age);
+  return { word, clock, label: clock ? `${word} · ${clock}` : word };
+}
+export function run(word: string, age: number | null, after = ""): Words {
+  const clock = age === null ? undefined : formatClock(age);
+  return { word, clock, after: after || undefined, label: `${clock ? `${word} ${clock}` : word}${after}` };
 }
 
 function yourTurnTitle(age: number | null): string {
@@ -74,20 +86,20 @@ function compactingState(age: number | null): AttentionState {
   return {
     kind: "working",
     ageMs: age,
-    label: age === null ? "compacting" : `compacting ${formatClock(age)}`,
+    ...run("compacting", age),
     title: "Claude Code is compacting the conversation - a message you send now goes to the queue",
   };
 }
 
 export function attentionState(i: AttentionInput): AttentionState {
-  if (i.status === "error") return { kind: "error", ageMs: null, label: "error", title: "The session stopped with an error" };
-  if (i.status === "ended") return { kind: "ended", ageMs: null, label: "ended", title: "The session has ended" };
-  if (i.status === "spawning") return { kind: "starting", ageMs: null, label: "starting", title: "The session is starting" };
-  if (i.atLimit) return { kind: "limit", ageMs: null, label: "limit", title: "The session is at a usage limit" };
+  if (i.status === "error") return { kind: "error", ageMs: null, word: "error", label: "error", title: "The session stopped with an error" };
+  if (i.status === "ended") return { kind: "ended", ageMs: null, word: "ended", label: "ended", title: "The session has ended" };
+  if (i.status === "spawning") return { kind: "starting", ageMs: null, word: "starting", label: "starting", title: "The session is starting" };
+  if (i.atLimit) return { kind: "limit", ageMs: null, word: "limit", label: "limit", title: "The session is at a usage limit" };
   // B517 (the maintainer's pick 2026-11-17): a session whose login ended waits for him like a question - warm,
   // with its own word - until a reply goes through or Claude Code says "Login successful".
   if (i.signedOut) {
-    return { kind: "needs-you", why: "decision", ageMs: null, label: "signed out", title: "Claude Code's login has ended: sign in from the card in this session's pane" };
+    return { kind: "needs-you", why: "decision", ageMs: null, word: "signed out", label: "signed out", title: "Claude Code's login has ended: sign in from the card in this session's pane" };
   }
   const sig = paneSignal(i.status, i.activity, i.menuOpen, i.now, i.ttlMs ?? DEFAULT_CACHE_TTL_MS);
   const age = sig.ageMs;
@@ -96,19 +108,19 @@ export function attentionState(i: AttentionInput): AttentionState {
       kind: "needs-you",
       why: "decision",
       ageMs: age,
-      label: `${i.asksPermission ? "permission" : "question"}${age === null ? "" : ` · ${compactDuration(age)}`}`,
+      ...wait(i.asksPermission ? "permission" : "question", age),
       title: `Claude is waiting for your decision (a question or a permission)${age === null ? "" : ` - for ${compactDuration(age)}`}`,
     };
   }
   if (sig.kind === "waiting") {
     if (!isUnseen(sig, i.seenAt, i.lastReplyAt ?? 0)) {
-      return { kind: "quiet", ageMs: age, label: IDLE, title: "Claude finished - your turn (you have seen it)" };
+      return { kind: "quiet", ageMs: age, word: IDLE, label: IDLE, title: "Claude finished - your turn (you have seen it)" };
     }
     return {
       kind: "needs-you",
       why: "your-turn",
       ageMs: age,
-      label: yourTurn(age),
+      ...wait("your turn", age),
       title: `${yourTurnTitle(age)} It quiets once you look at the pane.`,
     };
   }
@@ -121,26 +133,25 @@ export function attentionState(i: AttentionInput): AttentionState {
     // B492: the count holds monitors as well as shell commands.
     const also = ` ${n === 1 ? "Something it started in the background is" : `${n} things it started in the background are`} still running.`;
     if (!isUnseen({ ...sig, kind: "waiting" }, i.seenAt, i.lastReplyAt ?? 0)) {
-      return { kind: "quiet", ageMs: age, label: IDLE, note, title: `Claude finished - your turn (you have seen it).${also}` };
+      return { kind: "quiet", ageMs: age, word: IDLE, label: IDLE, note, title: `Claude finished - your turn (you have seen it).${also}` };
     }
     return {
       kind: "needs-you",
       why: "your-turn",
       ageMs: age,
-      label: yourTurn(age),
+      ...wait("your turn", age),
       note,
       title: `${yourTurnTitle(age)}${also} It quiets once you look at the pane.`,
     };
   }
   if (sig.kind === "background") {
-    const word = "subagent";
     const tail = " · you can write";
     return {
       kind: "background",
       ageMs: age,
       // B245 (owner 2026-10-19, a pane with one background command: "why does it say subagent when
       // no subagent runs?"): "subagent" only when one runs; a background command alone is B372's
-      label: `${word}${age === null ? "" : ` ${formatClock(age)}`}${tail}`,
+      ...run("subagent", age, tail),
       tail,
       tailShort: " · writable",
       title: "The main turn is done, and a subagent or a background command it started is still running - the session goes on by itself; nothing waits for you, and you can write.",
@@ -159,22 +170,21 @@ export function attentionState(i: AttentionInput): AttentionState {
         return {
           kind: "working",
           ageMs: age,
-          label: `${age === null ? "working" : `working ${formatClock(age)}`} · ${agents}`,
+          ...run("working", age, ` · ${agents}`),
           title: "Claude is working, and the background agents it started are still running - a message you send now goes to the queue",
         };
       }
-      const words = `waiting for ${agents}`;
       return {
         kind: "working",
         ageMs: age,
-        label: age === null ? words : `${words} ${formatClock(age)}`,
+        ...run(`waiting for ${agents}`, age),
         title: "Claude Code waits for the background agents it started, inside this turn - it goes on when they report back",
       };
     }
     return {
       kind: "working",
       ageMs: age,
-      label: age === null ? "working" : `working ${formatClock(age)}`,
+      ...run("working", age),
       title: "Claude is working - a message you send now goes to the queue",
     };
   }
@@ -183,9 +193,9 @@ export function attentionState(i: AttentionInput): AttentionState {
   if (i.activity?.sendUnconfirmed && i.status === "ready") {
     // his `/compact` on its way: the pane's row already says "Compacting conversation…"
     if (i.activity.compacting) return compactingState(null);
-    return { kind: "quiet", ageMs: null, label: SENDING, title: "Sent - Claude Code has not taken the message yet" };
+    return { kind: "quiet", ageMs: null, word: SENDING, label: SENDING, title: "Sent - Claude Code has not taken the message yet" };
   }
-  return { kind: "quiet", ageMs: null, label: IDLE, title: "Ready - nothing runs and nothing waits for you" };
+  return { kind: "quiet", ageMs: null, word: IDLE, label: IDLE, title: "Ready - nothing runs and nothing waits for you" };
 }
 
 /** B217 (SPEC § 5): the sidebar row's words are the header's words. B585 (22), gate 437 light win:

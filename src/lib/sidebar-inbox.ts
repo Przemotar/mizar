@@ -103,10 +103,10 @@ const DONE_LIGHT_MS = 6 * 3600_000;
  */
 export function detachedAttention(state: string | null, lastActivityMs: number | null, seenAt: number, now: number): AttentionState {
   const ageMs = lastActivityMs === null ? null : now - lastActivityMs;
-  if (state === "working") return { kind: "working", ageMs, label: "working", title: "Working" };
-  if (state === "needs-you") return { kind: "needs-you", why: "decision", ageMs, label: "needs you", title: "Waits for you" };
+  if (state === "working") return { kind: "working", ageMs, word: "working", label: "working", title: "Working" };
+  if (state === "needs-you") return { kind: "needs-you", why: "decision", ageMs, word: "needs you", label: "needs you", title: "Waits for you" };
   if (state === "done" && lastActivityMs !== null && lastActivityMs > seenAt && ageMs! < DONE_LIGHT_MS) {
-    return { kind: "needs-you", why: "your-turn", ageMs, label: "your turn", title: "Claude finished - your turn" };
+    return { kind: "needs-you", why: "your-turn", ageMs, word: "your turn", label: "your turn", title: "Claude finished - your turn" };
   }
-  return { kind: "quiet", ageMs, label: "", title: "" };
+  return { kind: "quiet", ageMs, word: "", label: "", title: "" };
 }

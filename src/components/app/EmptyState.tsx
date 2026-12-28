@@ -4,7 +4,6 @@
 import { asleepAtStart } from "@/lib/start-asleep";
 import { useLastRequestStore } from "@/stores/lastRequestStore";
 import type { TabSnapshot } from "@/stores/tabs-snapshot";
-import { useColorOverrides } from "@/stores/projectFileStore";
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
@@ -13,8 +12,8 @@ import { survivorsWithoutTranscript, uuidsWithTranscript } from "@/lib/restore-t
 import { carryFromPreviousRun } from "@/lib/draft-store";
 import { listResumableSessions, sessionLastLines } from "@/lib/ipc/resume";
 import { useAgentsStore } from "@/stores/agentsStore";
-import { resolveProjectColor } from "@/lib/project-prefs";
-import { readAgentExtras, type AgentExtended } from "@/lib/agent-extras";
+import { useProjectColorResolver } from "@/lib/use-project-color";
+import type { AgentExtended } from "@/lib/agent-extras";
 import { Kbd } from "@/components/ui/Kbd";
 import { PRODUCT } from "@/lib/product";
 import { FirstRunFolders } from "./FirstRunFolders";
@@ -60,20 +59,7 @@ export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] }
   const [restoring, setRestoring] = useState(false);
   // B112 (owner 2026-10-12, the maintainer's pick "Steps"): the page says the three steps itself. B264 O9 removed
   // the welcome dialog it used to open (the palette's "Show tutorial" was its only door).
-  // Audit L1 (s850): the cards carry the same identity dot as the sidebar row - one resolver
-  // (user override, then the project's colour, then the stable auto-palette).
-  // B148: a project's `.mizar.json` colour wins over this machine's pick.
-  const projectColors = useColorOverrides();
-  // B83: the shell already read the project extras and passes them in; read them here only when
-  // rendered on its own (it was a second identical IPC call on every empty launcher).
-  const [ownExt, setOwnExt] = useState<AgentExtended[]>([]);
-  useEffect(() => {
-    if (given) return;
-    void readAgentExtras().then(setOwnExt).catch(() => setOwnExt([]));
-  }, [given]);
-  const agentsExt = given ?? ownExt;
-  const identityColor = (id: string) =>
-    resolveProjectColor(id, agentsExt.find((a) => a.id === id)?.color, projectColors[id]);
+  const identityColor = useProjectColorResolver();
 
   const restore = async () => {
     if (snapshot.length === 0 || restoring) return;

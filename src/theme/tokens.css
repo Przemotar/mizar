@@ -440,3 +440,32 @@ html:not(.dark),
   --shadow-drop-ghost: 0 6px 20px rgb(0 0 0 / 0.25);
 }
 :root.dark { --shadow-drag-card: 0 22px 52px rgb(0 0 0 / 0.55); }
+
+/* ================================================================ B911: the calm look (D0103). One strong colour on the
+   screen: amber, for what waits for the user; trouble has its own red. */
+:root.dark {
+  --wait: #f2b04c;            /* the frame of a waiting pane, the chip in its header */
+  --wait-ink: #1a1205;        /* words on it */
+  --wait-text: #ffc56c;       /* the word in a row or on a card */
+  --wait-wash: rgb(242 176 76 / 0.11);
+  --wait-glow: rgb(242 166 64 / 0.17);
+  --trouble: #ff8f98;
+  --trouble-ink: #22090c;
+  --trouble-text: #ff9aa2;
+  --trouble-wash: rgb(255 110 120 / 0.1);
+  --head-tint: 10.5%;         /* the project's colour in its pane's header */
+  --head-tint-wait: 20%;
+}
+:root:not(.dark) {
+  --wait: oklch(0.76 0.15 72);
+  --wait-ink: #1a1205;
+  --wait-text: oklch(0.50 0.12 55);
+  --wait-wash: oklch(0.76 0.15 72 / 0.14);
+  --wait-glow: oklch(0.76 0.15 72 / 0.22);
+  --trouble: #c62f3b;
+  --trouble-ink: #ffffff;
+  --trouble-text: #b01f2c;
+  --trouble-wash: rgb(198 47 59 / 0.09);
+  --head-tint: 18%;
+  --head-tint-wait: 30%;
+}

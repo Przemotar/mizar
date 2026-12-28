@@ -1,12 +1,13 @@
 import { openResumePicker } from "@/components/session/ResumeModal";
 import { projectStatus } from "@/lib/refusal";
-import { useColorOverrides, useProjectFileStore } from "@/stores/projectFileStore";
+import { useProjectFileStore } from "@/stores/projectFileStore";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { useCcStatusStore } from "@/stores/ccStatusStore";
 import { useTabsStore } from "@/stores/tabsStore";
 import { useProjectPrefsStore } from "@/stores/projectPrefsStore";
-import { resolveProjectColor, orderProjects } from "@/lib/project-prefs";
+import { orderProjects } from "@/lib/project-prefs";
+import { useProjectColorResolver } from "@/lib/use-project-color";
 import { ChevronRight, Lock, Plus, SlidersVertical } from "lucide-react";
 import { clsx } from "clsx";
 import { ResumeList } from "../session/ResumeList";
@@ -94,7 +95,6 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
   // Owner principle 2026-09-28: what Claude Code's settings give a new session, per project (tooltip).
   const [launchByAgent, setLaunchByAgent] = useState<Record<string, CcLaunchSettings>>({});
   // B148: a project's `.mizar.json` colour wins over this machine's pick; its name is shown too.
-  const projectColors = useColorOverrides();
   const projectFiles = useProjectFileStore((s) => s.byId);
   const agentIdsKey = agents.map((a) => a.id).join("|");
   useEffect(() => {
@@ -168,13 +168,7 @@ export function AgentSidebar({ footer, top }: SidebarProps) {
   const atLimit = tabs.length >= tabsLimit;
   const limitWhy = `${tabsLimit} sessions are open - the most this window runs at once. Close or end one to start another.`;
 
-  // Mockup parity (s672): each project row carries an IDENTITY color dot
-  // (user override -> the project's color -> stable auto-palette). Session
-  // status is spoken by the text next to the label, not by the dot color.
-  const identityColor = (id: string): string => {
-    const ext = agentsExt.find((a) => a.id === id);
-    return resolveProjectColor(id, ext?.color, projectColors[id]);
-  };
+  const identityColor = useProjectColorResolver();
   const configColors: Record<string, string | undefined> = Object.fromEntries(
     agentsExt.map((a) => [a.id, a.color]),
   );
