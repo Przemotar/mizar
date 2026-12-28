@@ -572,7 +572,10 @@ pub(super) fn spawn_transcript_tail(t: TranscriptTail) -> tokio::task::JoinHandl
                         cc_ready_tail.load(std::sync::atomic::Ordering::Relaxed),
                         spawned_at_probe.elapsed(),
                     );
-                    if let Some(new_id) = may_follow.then(|| follow.poll(&tailing, own_pid)).flatten() {
+                    let has_transcript =
+                        |id: &str| tail.path().with_file_name(format!("{id}.jsonl")).is_file();
+                    let switched = may_follow.then(|| follow.poll(&tailing, own_pid, has_transcript));
+                    if let Some(new_id) = switched.flatten() {
                         log::info!(
                             "session {emit_uuid}: Claude Code's process now holds conversation {new_id} \
                              (was {tailing}; /clear starts a new one) - the tail follows it"

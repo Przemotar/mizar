@@ -15,7 +15,7 @@ import { renderHook } from "@testing-library/react";
 import { useActivityLineStore } from "@/stores/activityLineStore";
 import { attentionState } from "../attention-state";
 import { activityLine } from "../activity-line";
-import { ccDoneLine, subTurnEnd } from "../turn-duration";
+import { ccDoneLine, formatStamp, subTurnEnd } from "../turn-duration";
 import { ACTION_HOLD_MS, ccDetailOrder, dropFinishedActivity, extractStatus, extractStatusFromLines, forgetFinishedActivity, mergeStatusFrame, type PtyStatus } from "../pty-activity";
 
 // B714: the clock is pinned for the whole file (timers stay real): the offsets below are read from
@@ -123,6 +123,14 @@ describe("B491 a turn that waits for background agents", () => {
     expect(h.turn().inProgress).toBe(false);
     // the final result cleared the wait
     expect(waitingForAgents(usePaneActivityStore.getState().byTab[TAB])).toBe(false);
+  });
+
+  it("B927: a turn-end record read days late says when the turn ended, not when it was read", () => {
+    const h = harness();
+    const ended = Date.now() - 5 * 24 * 3600_000;
+    handleStreamEvent(h.ctx, { type: "result", duration_ms: 29_000, timestamp: new Date(ended).toISOString() } as never);
+    expect(h.doneLines()).toHaveLength(1);
+    expect(h.doneLines()[0]).toContain(` · done ${formatStamp(ended)}`);
   });
 
   it("a wait longer than 10 minutes (a static screen, no heartbeat) stays waiting", () => {

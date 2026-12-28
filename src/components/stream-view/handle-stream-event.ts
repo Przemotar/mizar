@@ -28,7 +28,7 @@ import { noteSendConfirmed, owedResult, paneTurnState, rearmed, turnEndScreen, t
 import { noteReply, usePaneSignalStore } from "@/stores/paneSignalStore";
 import { cacheTtlFromUsage } from "@/lib/pane-signal";
 import { factsFromAssistantRecord, useSessionFactsStore } from "@/stores/sessionFactsStore";
-import { turnFooterText, formatTurnDoneTime, ccDoneLine, subTurnEnd } from "@/lib/turn-duration";
+import { turnFooterText, formatStamp, formatTurnDoneTime, ccDoneLine, subTurnEnd } from "@/lib/turn-duration";
 import { readScreen } from "@/lib/pty-screen-registry";
 import { dropFinishedActivity, forgetFinishedActivity } from "@/lib/pty-activity";
 import type { RenderedMessage, RawContentBlock } from "@/lib/claude-session";
@@ -453,7 +453,9 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
       : "";
     // s839: CC's footer is `✻ Brewed for 24s · done 5:46 PM`; the done time is kept.
     const now = Date.now();
-    const doneAt = formatTurnDoneTime(now);
+    // B927: the record's own time, so a record read late never claims the turn ended just now
+    const doneTs = recordTime((evt as { timestamp?: unknown }).timestamp);
+    const doneAt = formatStamp(doneTs ?? now, now);
     const doneText = doneAt ? ` · done ${doneAt}` : "";
     // B250 A15 / B17: Claude Code's own duration when the record carries it (the wall clock also
     // counted a permission card's wait); no verb without a duration, no "for 0s".
@@ -477,7 +479,6 @@ export function handleStreamEvent(ctx: StreamEventContext, evt: StreamJsonEvent)
       ? { type: "system" as const, text, hooks: turnHooks }
       : { type: "system" as const, text };
     // B352: the done line of a turn that ended before his next send goes above that send's bubble.
-    const doneTs = recordTime((evt as { timestamp?: unknown }).timestamp);
     const doneMsg = {
       id: `sys-${now}-${Math.random().toString(36).slice(2, 6)}`,
       role: "system" as const,

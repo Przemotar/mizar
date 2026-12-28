@@ -135,10 +135,15 @@ pub(crate) struct ProcessFollow {
     last_look: Option<std::time::Instant>,
     /// The session's own child pid may be used (false once B49 moved the conversation elsewhere).
     trust_own: bool,
+    /// B927: a conversation with no transcript yet, and how many looks in a row have named it.
+    pending: Option<(String, u32)>,
 }
 
 /// How often the tail looks (a pid is learned at the same pace).
 const LOOK_EVERY: std::time::Duration = std::time::Duration::from_millis(1000);
+
+/// B927: a conversation without a transcript is followed once this many looks in a row named it.
+const LOOKS_WITHOUT_TRANSCRIPT: u32 = 5;
 
 impl ProcessFollow {
     pub(crate) fn new() -> Self {
@@ -146,7 +151,29 @@ impl ProcessFollow {
             pid: None,
             last_look: None,
             trust_own: true,
+            pending: None,
         }
+    }
+
+    /// B927 (measured on 2.1.358): a woken background session names a passing id for about a second
+    /// after its prompt is drawn, then its own again; the passing one never gets a transcript.
+    /// Following it cleared the pane, and following it back re-read the whole history as live turns
+    /// (done lines at the restart's time, "your turn", a warm cache). So a switch counts at once
+    /// when its transcript exists, else only when it holds.
+    fn settled(&mut self, seen: Option<String>, has_transcript: impl FnOnce(&str) -> bool) -> Option<String> {
+        let Some(id) = seen else {
+            self.pending = None;
+            return None;
+        };
+        let looks = match self.pending.take() {
+            Some((p, n)) if p == id => n + 1,
+            _ => 1,
+        };
+        if looks >= LOOKS_WITHOUT_TRANSCRIPT || has_transcript(&id) {
+            return Some(id);
+        }
+        self.pending = Some((id, looks));
+        None
     }
 
     /// Forget the pid (B49: the conversation moved to another process, learn its holder again).
@@ -160,7 +187,13 @@ impl ProcessFollow {
     /// so a switch made while nobody watched (the app restarted after a `/clear`, the pane
     /// re-attached to its host) is found too. Without its registry file (a wrapper or a tmux client
     /// pid), the holder of the id the tail reads is looked up instead.
-    pub(crate) fn poll(&mut self, tailing: &str, own_pid: impl FnOnce() -> Option<i32>) -> Option<String> {
+    /// `has_transcript` says whether a conversation has its file yet (B927).
+    pub(crate) fn poll(
+        &mut self,
+        tailing: &str,
+        own_pid: impl FnOnce() -> Option<i32>,
+        has_transcript: impl FnOnce(&str) -> bool,
+    ) -> Option<String> {
         if self.last_look.is_some_and(|t| t.elapsed() < LOOK_EVERY) {
             return None;
         }
@@ -170,7 +203,8 @@ impl ProcessFollow {
             crate::occupancy::read_cc_registry()
                 .map(|v| v.into_iter().map(|p| (p.pid, p.session_id, p.job_id)).collect())
         };
-        self.look_in(&dir, registry, tailing, own_pid)
+        let seen = self.look_in(&dir, registry, tailing, own_pid);
+        self.settled(seen, has_transcript)
     }
 
     /// One look against an explicit registry dir (the IO seam; tests point it at a fixture).
@@ -383,6 +417,25 @@ mod tests {
         assert!(!may_follow(false, Duration::from_secs(2)));
         assert!(may_follow(true, Duration::from_secs(2)));
         assert!(may_follow(false, BOOT_GRACE));
+    }
+
+    #[test]
+    fn b927_a_passing_id_without_a_transcript_is_not_followed() {
+        let mut f = ProcessFollow::new();
+        let passing = || Some("df05b100".to_string());
+        assert_eq!(f.settled(passing(), |_| false), None, "one look: it may be passing");
+        assert_eq!(f.settled(None, |_| false), None, "its own id again");
+        for _ in 1..LOOKS_WITHOUT_TRANSCRIPT {
+            assert_eq!(f.settled(passing(), |_| false), None, "the count starts over");
+        }
+        assert_eq!(f.settled(passing(), |_| false).as_deref(), Some("df05b100"), "it holds");
+    }
+
+    #[test]
+    fn b927_a_clear_whose_transcript_exists_is_followed_at_once() {
+        let mut f = ProcessFollow::new();
+        let got = f.settled(Some("bbbb-2".to_string()), |id| id == "bbbb-2");
+        assert_eq!(got.as_deref(), Some("bbbb-2"));
     }
 
     #[test]
