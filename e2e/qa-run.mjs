@@ -893,6 +893,12 @@ for (const c of cases) {
         const ok = re.test(v);
         res.steps.push(`expect_box /${s.expect_box}/: ${ok ? "ok" : `NOT (box: ${v.slice(0, 80)})`}`);
         if (!ok) res.error ??= `the box does not hold /${s.expect_box}/ (box: ${v.slice(0, 80)})`;
+      } else if (s.leave_in_line) {
+        // B938: words written into Claude Code's own input line with no Enter, as a terminal on the session or a
+        // lost Enter leaves them there
+        const r = await page.evaluate(([sessionId, keys]) => window.__TAURI_INTERNALS__.invoke("pty_send_keys", { sessionId, keys, reason: null }).then(() => "written", (e) => String(e)), [caseSid, `\x1b[200~${s.leave_in_line}\x1b[201~`]);
+        res.steps.push(`leave_in_line: ${r}`);
+        if (r !== "written") res.error ??= `leave_in_line: ${r}`;
       } else if (s.append_transcript) {
         // B622: a record Claude Code cannot be made to write on demand (an API error it gave up on),
         // appended to the case session's own transcript between turns, in its measured shape; the
