@@ -1,6 +1,7 @@
 // Gate states B866 (a tester's first minute): after a click on a project the focus stayed on the
 // project's button, so the first words were lost and each space opened one more session; and the new
-// session's row pushed the Projects list down under the pointer, so the next click hit another one.
+// session's row pushed the Projects list down under the pointer, so the next click hit another one (B911: the
+// list stands on the panel's floor, nothing above it can move it).
 import { step, settle, spawnAndStream } from "../harness.mjs";
 import { convo, sid } from "../fixtures.mjs";
 
@@ -34,9 +35,10 @@ await step("90-b866-projects-stand-still-dark", {
     if ((await at("beta")) !== before) throw new Error(`b866: the list moved under the pointer (the second session)`);
     await p.mouse.move(700, 400);
     await settle(p, 400);
-    const listed = await p.locator("[data-testid='sidebar-open-sessions'] .lc-sb-session:visible").count();
+    const listed = await p.locator("[data-testid='session-inbox'] .lc-row:visible").count();
     if (listed !== 2) throw new Error(`b866: ${listed} sessions listed once the pointer left`);
-    if ((await at("beta")) <= before) throw new Error("b866: the list did not make room for the sessions once the pointer left");
+    // B911: the projects stand on the panel's floor, so the sessions above never push them
+    if ((await at("beta")) !== before) throw new Error(`b866: the projects moved from ${before} to ${await at("beta")} once the pointer left`);
   },
 });
 

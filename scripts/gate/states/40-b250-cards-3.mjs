@@ -116,7 +116,7 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       const verb = await p.locator("[data-testid='spinner-row'] .lc-spinner-verb").innerText();
       if (!/^Compacting conversation…/.test(verb)) throw new Error(`b250-b13: the row reads ${verb}`);
       const word = await p.locator("[data-testid='pane-signal']").first().innerText();
-      if (!/^compacting\b/.test(word)) throw new Error(`b250-b13: the header reads ${word}`);
+      if (!/^Compacting\b/.test(word)) throw new Error(`b250-b13: the header reads ${word}`);
     },
   });
 
@@ -137,7 +137,7 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       // (a real wait: `settle` ends early on a quiet page; the shared clock ticks every 750 ms)
       await p.waitForTimeout(1600);
       const word = await p.locator("[data-testid='pane-signal']").first().innerText();
-      if (/compacting|working/.test(word)) throw new Error(`b250-b13: the header still reads ${word} after the compaction`);
+      if (/compacting|working/i.test(word)) throw new Error(`b250-b13: the header still reads ${word} after the compaction`);
     },
   });
 }

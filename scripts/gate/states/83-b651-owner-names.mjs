@@ -95,7 +95,7 @@ const readCard = (p) =>
         cr.top >= side.top,
       inbox:
         document.querySelector(
-          "[data-testid='outside-session-row'][data-session-id='bench-1'] .lc-sb-session-agent",
+          "[data-testid='outside-session-row'][data-session='bench-1'] .name",
         )?.textContent ?? null,
     };
   });
@@ -119,7 +119,7 @@ for (const [theme, platform, width] of [
       await mustSee(p, row, "the rate row");
       await mustSee(
         p,
-        "[data-testid='outside-session-row'][data-session-id='bench-1']",
+        "[data-testid='outside-session-row'][data-session='bench-1']",
         "the benchmark's Inbox row",
       );
       await feed(p);

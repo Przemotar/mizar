@@ -6,7 +6,7 @@
 // no usage record says nothing. After a resume the pane's bar keeps the transcript's figure through
 // the `<synthetic>` row Claude Code appends, until the first real reply.
 import { step, ensureSidebar, settle } from "../harness.mjs";
-import { dialogAtRest, emit } from "../helpers.mjs";
+import { dialogAtRest, emit, openRecent } from "../helpers.mjs";
 
 // a big (opus, 1M window) and a small (haiku, 200k) session, one without usage, one near full
 const RESUMABLES = `window.__mockResumables = [
@@ -45,18 +45,7 @@ const expectCtx = (rows, want, label) => {
 };
 
 for (const [theme, platform] of VARIANTS) {
-  await step(`276-resume-ctx-recent-${theme}-${platform}`, {
-    theme, platform, width: 1512, height: 900,
-    extraInit: RESUMABLES,
-    drive: async (p) => {
-      await ensureSidebar(p);
-      await settle(p, 600);
-      const rows = await readRows(p, ".lc-sb-recent [data-testid='resume-row']");
-      console.log(`    b276 recent ${theme}-${platform}: ${JSON.stringify(rows.map((r) => r.ctx))}`);
-      expectCtx(rows, { "b276-0001": "ctx 41%", "b276-0002": "ctx 9%", "b276-0003": null }, "b276 recent");
-    },
-  });
-
+  // B911: the panel's own three rows (276-resume-ctx-recent-*) are gone; the list is this dialog
   await step(`276-resume-ctx-all-${theme}-${platform}`, {
     theme, platform, width: 1512, height: 900,
     extraInit: RESUMABLES,
@@ -104,8 +93,8 @@ for (const [theme, platform] of VARIANTS) {
     extraInit: RESUMABLES + `
 window.__mockResumeState = { last_turn_closed: true, last_entry_ts_ms: Date.now() - 60000, last_message_ts_ms: Date.now() - 7 * 60000, ctx_tokens: 412003, agent_reports: [], finished_tool_use_ids: [], effort: "high", model: "claude-opus-5-5", agents: [] };`,
     drive: async (p) => {
-      await ensureSidebar(p);
-      await p.locator(".lc-sb-recent [data-testid='resume-row']").first().click({ force: true });
+      await openRecent(p);
+      await p.locator("[data-testid='resume-row']").first().click({ force: true });
       await settle(p, 900);
       await emit(p, "mock-sess-1", [
         { type: "assistant", message: { id: "syn-1", role: "assistant", model: "<synthetic>", content: [{ type: "text", text: "No response requested." }], usage: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } },
@@ -115,7 +104,7 @@ window.__mockResumeState = { last_turn_closed: true, last_entry_ts_ms: Date.now(
       console.log(`    b276 statusline ${theme}-${platform}: ctx ${ctx}`);
       if (ctx.trim() !== "41%") throw new Error(`b276: the resumed pane's ctx reads "${ctx}", not the transcript's 41%`);
       // the synthetic row is not a backend response: the msg age stays the transcript's (7 min)
-      const msg = ((await p.locator(".field.f-msg").first().textContent()) ?? "").replace(/s+/g, " ");
+      const msg = ((await p.locator(".lc-pane-status .f-msg").first().textContent()) ?? "").replace(/\s+/g, " ");
       console.log(`    b276 statusline ${theme}-${platform}: ${msg}`);
       if (!/7m/.test(msg)) throw new Error(`b276: the synthetic row reset the msg age: "${msg}"`);
     },
@@ -131,8 +120,8 @@ for (const theme of ["dark", "light"]) {
 window.__mockCcDefaultModel = "opus[1m]";
 window.__mockResumeState = { last_turn_closed: true, last_entry_ts_ms: Date.now() - 60000, last_message_ts_ms: Date.now() - 7 * 60000, ctx_tokens: 50000, agent_reports: [], finished_tool_use_ids: [], effort: "high", model: "claude-haiku-4-5", agents: [] };`,
     drive: async (p) => {
-      await ensureSidebar(p);
-      await p.locator(".lc-sb-recent [data-testid='resume-row']").first().click({ force: true });
+      await openRecent(p);
+      await p.locator("[data-testid='resume-row']").first().click({ force: true });
       await settle(p, 900);
       const ctx = (await p.locator("[data-testid='statusline-ctx'] .val").first().textContent()) ?? "";
       console.log(`    b276 haiku ${theme}: ctx ${ctx}`);

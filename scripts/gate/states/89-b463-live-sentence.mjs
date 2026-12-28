@@ -60,8 +60,8 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
         return el ? { text: el.textContent, inside: r.right <= bar.right + 0.5, modelShown: !!model && model.width > 0 && model.right <= bar.right + 0.5, rows: Math.round(bar.height) } : null;
       });
       console.log(`    b510 ${platform}: ${JSON.stringify(mod)}`);
-      if (!mod || !/^⚠ demo-plugin:run: task 5 of 25/.test(mod.text)) throw new Error(`b510: no plugin status in the footer: ${JSON.stringify(mod)}`);
-      if (!mod.inside || !mod.modelShown || mod.rows !== 24) throw new Error(`b510: the plugin status pushes the footer: ${JSON.stringify(mod)}`);
+      if (!mod || !/^⚠ demo-plugin: run: task 5 of 25/.test(mod.text)) throw new Error(`b510: no plugin status in the footer: ${JSON.stringify(mod)}`);
+      if (!mod.inside || !mod.modelShown || mod.rows !== 22) throw new Error(`b510: the plugin status pushes the footer: ${JSON.stringify(mod)}`);
     },
   });
   // B466 (report 2026-11-07-0923): a sentence worded like the counter (a counter's first word, a digit)

@@ -135,17 +135,17 @@ for (const [theme, width] of [["dark", 1440], ["light", 760]]) {
       await settle(p, 300);
       const got = await p.evaluate(() => ({
         header: document.querySelector("[data-testid='pane-agent-badge']")?.textContent ?? null,
-        row: document.querySelector(".lc-sb-session .lc-agent-badge")?.textContent ?? null,
-        crumb: document.querySelector(".lc-pane-header .crumb .agent")?.textContent ?? null,
-        title: document.querySelector(".lc-pane-header .crumb .session-title")?.textContent ?? null,
-        rowName: document.querySelector(".lc-sb-session .lc-sb-session-agent")?.textContent ?? null,
+        row: document.querySelector(".lc-row .lc-row-sign")?.textContent ?? null,
+        crumb: document.querySelector(".lc-pane-header .agent")?.textContent ?? null,
+        title: document.querySelector(".lc-pane-header .session-title")?.textContent ?? null,
+        rowName: document.querySelector(".lc-row .name")?.textContent ?? null,
       }));
       console.log(`    b316 initials: ${JSON.stringify(got)}`);
       if (!got.header || !got.row) throw new Error(`b316: a badge is missing: ${JSON.stringify(got)}`);
       if (got.header !== got.row) throw new Error(`b316: the header reads ${got.header}, the panel row ${got.row}`);
       if (got.header !== "AD") throw new Error(`b316: the initials are not the project label's: ${got.header}`);
       if (got.crumb !== "Alpha Desk") throw new Error(`b321: the crumb reads "${got.crumb}", not the label`);
-      if (got.rowName !== null && got.rowName !== got.crumb) throw new Error(`b321: the crumb reads "${got.crumb}", the panel row "${got.rowName}"`);
+      if (got.rowName !== got.crumb) throw new Error(`b321: the crumb reads "${got.crumb}", the panel row "${got.rowName}"`);
       if (got.title === got.crumb) throw new Error(`b321: the title repeats the label: ${JSON.stringify(got)}`);
     },
   });
@@ -179,14 +179,14 @@ for (const [theme, width] of [["dark", 1280], ["light", 900]]) {
         const r = (el) => (el ? (({ left, right, width }) => ({ l: Math.round(left), r: Math.round(right), w: Math.round(width) }))(el.getBoundingClientRect()) : null);
         return [...document.querySelectorAll(".lc-grid > .lc-pane:not([data-minimized])")].map((pane) => {
           const row = pane.querySelector(".lc-pane-header-row1");
-          const agent = row?.querySelector(".crumb .agent");
+          const agent = row?.querySelector(".agent");
           const sig = row?.querySelector("[data-testid='pane-signal']");
           return {
             name: agent?.getAttribute("title") ?? null,
             pane: r(pane),
             row: r(row),
-            // B414: the crumb is display: contents (no box); its end is the fill after the status
-            crumb: r(row?.querySelector(".crumb-fill")),
+            // the words end where the row's empty part does
+            crumb: r(row?.querySelector(".lc-ph-fill")),
             agent: r(agent),
             agentCut: agent ? agent.scrollWidth > agent.clientWidth + 1 : null,
             sig: r(sig),

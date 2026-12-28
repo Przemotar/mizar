@@ -110,7 +110,9 @@ const cloneFacts = (p) =>
       last: list?.lastElementChild === row,
       text: row?.textContent ?? null,
       h: row ? Math.round(row.getBoundingClientRect().height) : null,
-      line: row?.querySelector(".lc-sb-clone-line i")?.style.transform ?? null,
+      line: row?.querySelector(".lc-clone-line i")?.style.transform ?? null,
+      // the entry says whose clone it is, whole
+      nameCut: (() => { const n = row?.querySelector(".name"); return n ? n.scrollWidth > n.clientWidth + 1 : null; })(),
       status: document.querySelector("[data-testid='clone-status']")?.textContent ?? null,
     };
   });
@@ -132,7 +134,7 @@ for (const [theme, width] of [["dark", 1512], ["light", 1512], ["dark", 1100]]) 
       const g = await cloneFacts(p);
       console.log(`    b179 cloning ${width} ${theme}: ${JSON.stringify(g)}`);
       if (g.dialog) throw new Error("b179: the dialog stays open during the clone");
-      if (g.state !== "running" || !g.last || g.h !== 28) throw new Error(`b179: the entry: ${JSON.stringify(g)}`);
+      if (g.state !== "running" || !g.last || g.h !== 26 || g.nameCut) throw new Error(`b179: the entry: ${JSON.stringify(g)}`);
       if (!/alpha-cli/.test(g.text ?? "") || !/64%/.test(g.text ?? "") || g.line !== "scaleX(0.64)") throw new Error(`b179: the entry's progress: ${JSON.stringify(g)}`);
     },
   });
@@ -163,7 +165,7 @@ await step("182-b179-failed-dark", {
     await settle(p, 400);
     const g = await cloneFacts(p);
     console.log(`    b179 failed: ${JSON.stringify(g)}`);
-    if (g.state !== "failed" || !/failed/.test(g.text ?? "") || !/Check the connection, then Retry/.test(g.status ?? "") || !/Retry/.test(g.status ?? "") || !/Remove/.test(g.status ?? "")) {
+    if (g.state !== "failed" || !/failed/.test(g.text ?? "") || !/Check the connection, then Retry/.test(g.status ?? "") || !/Retry/.test(g.status ?? "") || !/Remove/.test(g.status ?? "") || g.nameCut) {
       throw new Error(`b179: the failed entry: ${JSON.stringify(g)}`);
     }
     // B236 (F8): the card sits in the main window, so its Retry is the neutral primary, not honey
@@ -286,7 +288,8 @@ await step("180-b144-6-signed-out-dark", {
 // B238 (owner 2026-10-18: a new project should land at the bottom of the list, not the top): a long,
 // scrolling Projects list, a folder added - its row is the last one, scrolled into view, reads "new";
 // the saved order of the rest is untouched. A clone in progress sits where it will land: the bottom.
-const MANY = Array.from({ length: 18 }, (_, i) => `proj-${String.fromCharCode(97 + i)}`);
+// B911: the list has two columns, so it takes this many to scroll
+const MANY = Array.from({ length: 25 }, (_, i) => `proj-${String.fromCharCode(97 + i)}`);
 const B238_DATA = () => B144_DATA(`
 window.__mockAgents = ${JSON.stringify(["alpha", ...MANY].map((id) => ({ id, label: id, working_dir: `/mock/Projects/${id}`, locked: false, user_added: true, default_model: "opus-4-8", default_permission: "on", default_effort: "auto" })))};
 `);

@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { LAUNCHER } from "../env.mjs";
 import { sid, convo, SUBAGENTS } from "../fixtures.mjs";
-import { step, ensureSidebar, openLaunchOptions, spawnAndStream, settle } from "../harness.mjs";
-import { mustSee, mustSeeText } from "../helpers.mjs";
+import { step, openLaunchOptions, spawnAndStream, settle } from "../harness.mjs";
+import { mustSee, mustSeeText, openRecent } from "../helpers.mjs";
 
 // Owner request 2026-10-01: the system prompt chip lists the *.md files under
 // prompts/system-prompts/** (newest version first, the list scrolls), each with an edit pencil,
@@ -694,13 +694,14 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
     width,
     extraInit: B50_RESUME,
     drive: async (p) => {
-      await ensureSidebar(p);
+      await openRecent(p);
       await p.locator("[data-testid='resume-row']").first().click({ force: true });
       await settle(p, 900);
+      if ((await p.locator("[data-testid='recent-all-dialog']").count()) > 0) throw new Error("b50: the list stays over the session it opened");
       if ((await p.locator("[data-testid='resume-takeover-dialog']").count()) > 0) throw new Error("b49: a background session asked to be taken over");
       // B229: the msg field shows at every width (it no longer folds away in a narrow pane).
-      if (!(await p.locator(".field.f-msg").first().isVisible())) throw new Error(`b50: the msg field is not visible in a ${width} px window`);
-      const msg = (await p.locator(".field.f-msg").first().textContent() ?? "").replace(/\s+/g, " ");
+      if (!(await p.locator(".lc-pane-status .f-msg").first().isVisible())) throw new Error(`b50: the msg field is not visible in a ${width} px window`);
+      const msg = (await p.locator(".lc-pane-status .f-msg").first().textContent() ?? "").replace(/\s+/g, " ");
       if (!/7m/.test(msg)) throw new Error(`b50: the resumed pane's msg age is not the last message's: "${msg}"`);
     },
   });

@@ -255,8 +255,9 @@ for (const platform of ["mac", "win"]) {
           [...document.querySelectorAll(".lc-pane-header")].map((h) => {
             const m = h.querySelector("[data-testid='pane-remote-mark']")?.getBoundingClientRect();
             const row = h.getBoundingClientRect();
-            const others = [...h.querySelectorAll(".crumb > *, .ctrl, .lc-attn")]
-              .filter((e) => !e.classList.contains("crumb-fill"))
+            // what shows beside it (the pane's buttons are unseen until the pointer is on the header)
+            const others = [...h.querySelectorAll(".lc-ph-sign, .agent, .session-title, .lc-attn, .ctrl")]
+              .filter((e) => Number(getComputedStyle(e).opacity) > 0.05)
               .map((e) => e.getBoundingClientRect())
               .filter((r) => r.width > 0);
             const hit = m ? others.some((r) => r.left < m.right - 0.5 && r.right > m.left + 0.5 && r.top < m.bottom && r.bottom > m.top) : false;
@@ -335,14 +336,14 @@ for (const platform of ["mac", "win"]) {
           const el = document.querySelector("[data-testid='menu-remote-control']");
           return {
             disabled: el?.getAttribute("aria-disabled") ?? el?.getAttribute("data-disabled"),
-            blocked: el?.getAttribute("data-blocked") ?? null,
+
             text: el?.textContent ?? null,
             writes: window.__b433Writes,
             mark: !!document.querySelector("[data-testid='pane-remote-mark']"),
           };
         });
         console.log(`    b433 remote with a card ${platform}-${theme}: ${JSON.stringify(g)}`);
-        if (!g.blocked || !/question or permission/.test(g.text ?? "")) fail("the entry is not blocked with a card open", g);
+        if (!/question or permission/.test(g.text ?? "")) fail("the entry does not say why it is blocked with a card open", g);
         if (g.disabled == null || g.disabled === "false") fail("the entry is not disabled", g);
         if (g.writes.some((w) => /remote-control/.test(w ?? ""))) fail("/remote-control reached the session under a card", g);
         if (g.mark) fail("a mark without a join", g);

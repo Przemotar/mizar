@@ -2,7 +2,7 @@
 // Run in this order by scripts/render-audit.mjs; each `step()` is one state.
 import { sid, convo } from "../fixtures.mjs";
 import { step, footerOneRow, spawnAgent, openLaunchOptions, spawnAndStream, settle } from "../harness.mjs";
-import { noBareUnknown, dialogAtRest } from "../helpers.mjs";
+import { noBareUnknown, dialogAtRest, openRecent } from "../helpers.mjs";
 
 await step("00-onboarding-dark", {});
 
@@ -118,8 +118,10 @@ await step("13-csp-popover-dark", {
 
 // s672: Project settings dialog (order / colors / remove) opened from the launch-card gear,
 // with the color palette expanded for the first project.
-// s822: the recent-sessions list (resume) rendered from three mock transcripts.
+// s822: the recent-sessions list (resume) rendered from three mock transcripts. B911: behind the panel's
+// "Past conversations" line.
 await step("14-resume-list-dark", {
+  drive: openRecent,
   extraInit: `window.__mockResumables = [
     { uuid: "0c1f4b2a-1111-4c1d-9e0a-aaaaaaaaaaaa", cwd: "projects/alpha", mtime: Math.floor(Date.now()/1000) - 420, preview: "Build a merge-recover runbook for PENDING_MERGES", ai_title: "Merge-recover runbook", message_count: 42 },
     { uuid: "0c1f4b2a-2222-4c1d-9e0a-bbbbbbbbbbbb", cwd: "projects/workspace", mtime: Math.floor(Date.now()/1000) - 7200, preview: "Review the week and plan the Big Rocks", ai_title: "Weekly review", message_count: 17 },
@@ -127,7 +129,7 @@ await step("14-resume-list-dark", {
   ];`,
 });
 
-await step("15-resume-list-light", { theme: "light", extraInit: `window.__mockResumables = [
+await step("15-resume-list-light", { theme: "light", drive: openRecent, extraInit: `window.__mockResumables = [
     { uuid: "0c1f4b2a-1111-4c1d-9e0a-aaaaaaaaaaaa", cwd: "projects/alpha", mtime: Math.floor(Date.now()/1000) - 420, preview: "Build a merge-recover runbook for PENDING_MERGES", ai_title: "Merge-recover runbook", message_count: 42 },
     { uuid: "0c1f4b2a-2222-4c1d-9e0a-bbbbbbbbbbbb", cwd: "projects/workspace", mtime: Math.floor(Date.now()/1000) - 7200, preview: "Review the week and plan the Big Rocks", ai_title: "Weekly review", message_count: 17 },
   ];` });

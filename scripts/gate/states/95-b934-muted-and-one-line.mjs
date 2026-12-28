@@ -25,14 +25,17 @@ const LIST = `(() => {
 const read = (p) =>
   p.evaluate(() => {
     const box = document.querySelector("[data-testid='session-inbox']");
-    const names = (sel) => [...box.querySelectorAll(sel)].map((r) => r.querySelector(".lc-sb-session-title")?.textContent);
+    const names = (sel) => [...box.querySelectorAll(sel)].map((r) => r.querySelector(".title")?.textContent);
     return {
-      rows: names("[data-detached]:not(.is-muted)"),
-      muted: names("[data-detached].is-muted"),
-      fold: box.querySelector("[data-testid='inbox-fold-muted']")?.innerText.replace(/\s+/g, " ") ?? null,
-      lit: [...box.querySelectorAll(".is-muted .lc-sb-session")].filter((r) => getComputedStyle(r).backgroundImage !== "none").length,
+      rows: names(".lc-row:not(.is-quiet)"),
+      muted: names(".lc-row.is-quiet"),
+      fold: box.querySelector("[data-testid='inbox-fold-muted']")?.innerText.replace(/\s+/g, " ").trim() ?? null,
+      lit: box.querySelectorAll(".lc-row.is-quiet.is-lit").length,
+      // the one that asks, lit though its project is muted
+      asks: [...box.querySelectorAll(".lc-row.is-lit")].map((r) => r.querySelector(".title")?.textContent),
+      dim: [...box.querySelectorAll(".lc-row.is-quiet")].map((r) => Number(getComputedStyle(r).opacity)),
       undo: box.querySelector("[data-testid='inbox-undo'] .what")?.textContent ?? null,
-      over: [...box.querySelectorAll(".lc-inbox-row")].some((r) => r.scrollWidth > r.clientWidth + 1),
+      over: [...box.querySelectorAll(".lc-row")].some((r) => r.scrollWidth > r.clientWidth + 1),
     };
   });
 
@@ -44,21 +47,21 @@ for (const [theme, width] of [["dark", 1512], ["light", 1100]]) {
     extraInit: LIST,
     drive: async (p) => {
       await ensureSidebar(p);
-      await mustSee(p, "[data-detached]", "the sessions without a pane");
+      await mustSee(p, "[data-testid='background-session-row']", "the sessions without a pane");
       await settle(p, 500);
-      const row = p.locator("[data-detached]", { hasText: "morning posts" });
+      const row = p.locator("[data-testid='background-session-row']", { hasText: "morning posts" });
       await row.hover();
       await row.locator("[data-testid='inbox-mute']").click();
       await settle(p, 300);
       const got = await read(p);
       console.log(`    b934 ${theme}: ${JSON.stringify(got)}`);
       if (got.fold !== "Muted 3" || !/^Muted social/.test(got.undo ?? "")) fail("the project did not go to the Muted row", got);
-      if (!got.rows.includes("which photo first?") || got.rows.length !== 3) fail("the one that asks must stay, with the other projects", got);
+      if (!got.rows.includes("which photo first?") || got.rows.length !== 3 || !got.asks.includes("which photo first?")) fail("the one that asks must stay, with the other projects", got);
       await p.locator("[data-testid='inbox-fold-muted']").click();
       await settle(p, 300);
       const open = await read(p);
-      if (open.muted.length !== 3 || open.lit !== 0 || open.over) fail("the muted rows are lit or cut", open);
-      if (theme === "light") await p.locator("[data-detached].is-muted").first().hover(); // the shot: the four buttons
+      if (open.muted.length !== 3 || open.lit !== 0 || open.over || open.dim.some((o) => o >= 1)) fail("the muted rows are lit or cut", open);
+      if (theme === "light") await p.locator(".lc-row.is-quiet").first().hover(); // the shot: the four buttons
       await settle(p, 200);
     },
   });

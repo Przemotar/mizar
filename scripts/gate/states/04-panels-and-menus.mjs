@@ -101,7 +101,7 @@ for (const [theme, width] of [["dark", 1440], ["light", 700]]) {
 // B128: Expand all left the header for this menu.
 // B158: "Artifacts" joined the Panels group (it reads "none in this session" while the session has none).
 // B433: the Remote Control row sits above Terminal (its description reads with its label).
-const B72_ROWS = ["Files", "Context", "Repository", "Artifacts none in this session", "View settings…", "Expand all", "Export conversation (.md)", "Remote Controlthis session in claude.ai/code and the app", "Terminal", "End session"];
+const B72_ROWS = ["Files", "Context", "Repository", "Artifactsnone in this session", "View settings…", "Expand all", "Export conversation (.md)", "Remote Controlthis session in claude.ai/code and the app", "Terminal", "End session"];
 
 for (const [name, theme, width] of [["87-r57-pane-menu-dark", "dark", 1100], ["126-b72-pane-menu-narrow-light", "light", 700]]) {
   await step(name, {
@@ -506,7 +506,7 @@ for (const [theme, width] of [["dark", 1440], ["light", 760]]) {
         return { signal: pane?.querySelector("[data-testid='pane-signal']")?.textContent ?? null, why: pane?.getAttribute("data-attn-why") ?? null };
       });
       console.log(`    b324 prompt ${theme}: ${JSON.stringify(got)}`);
-      if (!/question/.test(got.signal ?? "") || got.why !== "decision") throw new Error(`b324: a prompt drawn with /plugin lost its question: ${JSON.stringify(got)}`);
+      if (!/^Question/.test(got.signal ?? "") || got.why !== "decision") throw new Error(`b324: a prompt drawn with /plugin lost its question: ${JSON.stringify(got)}`);
     },
   });
 }

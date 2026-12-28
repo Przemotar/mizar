@@ -179,6 +179,8 @@ for (const [scenario, ref, plan, theme, platform, width, open] of [
       else if (ref) sees(/^At this pace the week lasts to the reset \(\w{3} \d\d:\d\d\)\.$/, g.forecast, "the week forecast");
       else sees(/^At this pace the week ends at ~\d+%\.$/, g.forecast, "the fallback week forecast");
       if (!g.inside) throw new Error(`b453: the card leaves the ${g.sidebarW} px sidebar`);
+      // it has the panel's width (8 px off each side), not the width of the meter it belongs to
+      if (g.width < g.sidebarW - 32) throw new Error(`b453: the card is ${g.width} px wide in a ${g.sidebarW} px sidebar - its rows cannot be read`);
       await cardShot(p, name);
     },
   });

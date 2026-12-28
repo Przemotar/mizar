@@ -85,7 +85,8 @@ for (const theme of ["dark", "light"]) {
           shadow: bs?.boxShadow ?? null,
           statusColor: st ? getComputedStyle(st).color : null,
           statusBg: st ? getComputedStyle(st).backgroundColor : null,
-          sep: st ? getComputedStyle(st, "::before").content : null,
+          sep: st?.textContent ?? null,
+          sepGap: st ? Math.round(st.getBoundingClientRect().left - b.querySelector(".branch-name").getBoundingClientRect().right) : null,
           warn: window.__b236Probe("--fg-warn", b ?? document.body),
           accent: window.__b236Probe("--accent", b ?? document.body),
         };
@@ -96,7 +97,7 @@ for (const theme of ["dark", "light"]) {
       if (g.statusColor !== g.branchColor || g.statusColor === g.warn) fail("f7", "'2 mod' is not in the bar's own colour", g);
       if (g.statusBg !== "rgba(0, 0, 0, 0)") fail("f7", "'2 mod' sits on a tinted chip", g);
       if (g.shadow !== "none") fail("f7", "the open branch field draws a line under its text", g);
-      if (g.sep !== '"· "') fail("f7", "no ' · ' between the branch and its count", g);
+      if (!/^· \d/.test(g.sep ?? "") || !(g.sepGap >= 3)) fail("f7", "no ' · ' between the branch and its count", g);
     },
   });
 }
@@ -260,7 +261,9 @@ const attention = async (p) => {
 const headers = (p) => p.evaluate(() => [...document.querySelectorAll(".lc-grid > .lc-pane:not([data-minimized])")].map((el) => {
   const t = el.querySelector(".lc-pane-header .session-title");
   const sig = el.querySelector("[data-testid='pane-signal']");
-  const chev = el.querySelector(".lc-pane-header .chevron");
+  // B911: the caret (the project's past sessions) keeps its place after the title; it is drawn with the pane's
+  // buttons, on hover, and leaves a header under 560 px
+  const chev = el.querySelector(".lc-pane-header [data-testid='pane-past-sessions']");
   const vis = (x) => Boolean(x && x.getClientRects().length && x.getBoundingClientRect().width > 0);
   return {
     agent: el.querySelector("[data-testid='pane-agent-badge']")?.textContent ?? null,
@@ -322,11 +325,11 @@ for (const [theme, width] of [["dark", 1512], ["light", 1512], ["dark", 1442], [
       console.log(`    b236-f15-f16 ${theme} ${width}: heads ${list.map((x) => x.agent + ":" + x.head).join(" ")}`);
       const sa = list.find((x) => x.attn === "background");
       const re = list.find((x) => x.agent === "RE");
-      if (!sa || !/(subagent|background) .*you can write/.test(sa.sig ?? "")) fail("f15", "the sandbox pane is not the long-status one (the state proves nothing)", sa);
+      if (!sa || !/^Subagent .*you can write/.test(sa.sig ?? "")) fail("f15", "the sandbox pane is not the long-status one (the state proves nothing)", sa);
       // audit pick 1 (2026-11-20, replaces F15's order): the status stays whole; the name gives way first
       if (sa.sigCut && sa.titleShown) fail("pick1", "the status word is cut while the session name still shows", sa);
       // F21: the caret after every shown name
-      for (const x of list) if (x.titleShown && !x.chevron) fail("f21", "a pane's breadcrumb lost its caret", x);
+      for (const x of list) if (x.titleShown && x.chevron !== x.head > 560) fail("f21", "a pane's breadcrumb lost its caret", x);
       // F16: the failed pane offers Restart / Close only
       if (!re || !re.failedCard || !re.restart) fail("f16", "the repo pane is not the failed one (the state proves nothing)", re);
       if (re.input) fail("f16", "the failed pane still offers an input box", re);
@@ -354,7 +357,7 @@ await step("236-f21-multipane-dark", {
     console.log(`    b236-f21: ${JSON.stringify(list)}`);
     const al = list.find((x) => x.agent === "AL");
     if (!al || !al.sig || !(al.head < 600)) fail("f21", "alpha is not the narrow pane with a status word (the state proves nothing)", al);
-    for (const x of list) if (x.titleShown && !x.chevron) fail("f21", "a pane's breadcrumb lost its caret", x);
+    for (const x of list) if (x.titleShown && x.chevron !== x.head > 560) fail("f21", "a pane's breadcrumb lost its caret", x);
     // B575: a press inside a pane that is not active (alpha; beta, opened last, is) moves the ring there
     const pressed = await p.evaluate(() => {
       const panes = [...document.querySelectorAll(".lc-grid > .lc-pane")];
@@ -364,8 +367,8 @@ await step("236-f21-multipane-dark", {
       return panes.indexOf(target);
     });
     await settle(p, 300);
-    // B554 (owner pick E): the pane you are in wears the 3 px ring (border + 2 px outline in the ring's
-    // ink); a finished pane beside it no longer borrows the active frame
+    // B554 (owner pick E): the pane you are in wears a ring (B911: the 2 px outline alone, its border says
+    // the project or the wait); a finished pane beside it does not borrow it
     const ring = await p.evaluate(() => {
       const ink = getComputedStyle(document.documentElement).getPropertyValue("--pane-focus-ring").trim();
       const probe = document.createElement("i");
@@ -380,7 +383,7 @@ await step("236-f21-multipane-dark", {
     });
     console.log(`    b554 f21: ${JSON.stringify(ring)}`);
     const act = ring.filter((r) => r.active);
-    if (act.length !== 1 || act[0].outline !== "2px" || !act[0].outlineInk || !act[0].borderInk) fail("b554", "the active pane does not wear the ring", ring);
+    if (act.length !== 1 || act[0].outline !== "2px" || !act[0].outlineInk) fail("b554", "the active pane does not wear the ring", ring);
     if (ring.some((r) => !r.active && (r.borderInk || r.outline !== "none"))) fail("b554", "a pane that is not active wears the ring", ring);
     if (pressed < 0 || !ring[pressed]?.active) fail("b575", "a press inside a pane did not make it the active one", { pressed, ring });
   },

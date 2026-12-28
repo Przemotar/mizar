@@ -28,15 +28,16 @@ const LIST = `(() => {
   window.localStorage.setItem("lc.bgIdlePins", JSON.stringify(["bg-0006-0000-4000-8000-000000000006"]));
 })();`;
 
+const BG = "[data-testid='background-session-row']";
 const read = (p) =>
   p.evaluate(() => {
     const box = document.querySelector("[data-testid='session-inbox']");
     return {
-      heads: [...box.querySelectorAll(".label-eyebrow")].map((e) => e.textContent),
-      rows: [...box.querySelectorAll("[data-detached]")].map((r) => r.querySelector(".lc-sb-session-agent")?.textContent),
-      old: box.querySelector("[data-testid='inbox-fold-old']")?.innerText.replace(/\s+/g, " ") ?? null,
+      heads: [...box.querySelectorAll(".lc-group")].map((e) => e.innerText.replace(/\s+/g, " ").trim()),
+      rows: [...box.querySelectorAll("[data-testid='background-session-row'], [data-testid='outside-session-row']")].map((r) => r.querySelector(".name").textContent),
+      old: box.querySelector("[data-testid='inbox-fold-old']")?.innerText.replace(/\s+/g, " ").trim() ?? null,
       undo: box.querySelector("[data-testid='inbox-undo'] .what")?.textContent ?? null,
-      over: [...box.querySelectorAll(".lc-inbox-row")].some((r) => r.scrollWidth > r.clientWidth + 1),
+      over: [...box.querySelectorAll(".lc-row")].some((r) => r.scrollWidth > r.clientWidth + 1),
     };
   });
 
@@ -48,15 +49,15 @@ for (const [theme, width] of [["dark", 1512], ["light", 1100]]) {
     extraInit: LIST,
     drive: async (p) => {
       await ensureSidebar(p);
-      await mustSee(p, "[data-detached]", "the sessions without a pane");
+      await mustSee(p, BG, "the sessions without a pane");
       await settle(p, 500);
       const got = await read(p);
       console.log(`    b928 ${theme}: ${JSON.stringify(got)}`);
-      if (got.heads[0] !== "Pinned" || got.rows[0] !== "palette") fail("the pinned one is not on top", got);
+      if (got.heads[0] !== "Pinned 1" || got.rows[0] !== "palette") fail("the pinned one is not on top", got);
       if (got.old !== "Older than a day 3" || got.rows.includes("voice")) fail("the old ones are not in one fold", got);
       if (got.over) fail("a row overflows the sidebar", got);
       // the X on hover: off the list, Undo brings it back
-      const notes = p.locator("[data-detached]", { hasText: "notes" });
+      const notes = p.locator(BG, { hasText: "notes" });
       await notes.hover();
       await notes.locator("[data-testid='inbox-close']").click();
       await settle(p, 200);
@@ -73,7 +74,7 @@ for (const [theme, width] of [["dark", 1512], ["light", 1100]]) {
         const all = await read(p);
         if (all.old !== "Older than a day 1" || !/^Closed 2 sessions/.test(all.undo ?? "")) fail("Close all older", all);
       } else {
-        await p.locator("[data-detached]", { hasText: "voice" }).hover(); // the shot: the row's three buttons
+        await p.locator(BG, { hasText: "voice" }).hover(); // the shot: the row's three buttons
       }
       await settle(p, 200);
     },
@@ -139,8 +140,12 @@ for (const theme of ["dark", "light"]) {
       await mustSee(p, "[data-testid='newer-copy-chip']", "the Restart chip");
       const g = await p.evaluate(() => {
         const chip = document.querySelector("[data-testid='newer-copy-chip']").getBoundingClientRect();
-        const next = document.querySelector("[data-testid='app-bar-history-search']").getBoundingClientRect();
-        return { update: !!document.querySelector("[data-testid='update-chip']"), clear: chip.right <= next.left, h: Math.round(chip.height) };
+        // the button after it (mute), and the row's own end: nothing is pushed out of the panel
+        const next = document.querySelector("[data-testid='app-bar-report']").previousElementSibling.getBoundingClientRect();
+        const row = document.querySelector("[data-testid='sidebar-util-row']").getBoundingClientRect();
+        const settings = document.querySelector("[data-testid='app-bar-settings']").getBoundingClientRect();
+        const el = document.querySelector("[data-testid='newer-copy-chip']");
+        return { update: !!document.querySelector("[data-testid='update-chip']"), clear: chip.right <= next.left && settings.right <= row.right + 1 && el.scrollWidth <= el.clientWidth + 1, h: Math.round(chip.height), chip: Math.round(chip.right), next: Math.round(next.left), settings: Math.round(settings.right), row: Math.round(row.right) };
       });
       if (g.update || !g.clear) fail("the Restart chip", g);
     },

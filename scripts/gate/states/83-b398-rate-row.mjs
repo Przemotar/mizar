@@ -100,7 +100,8 @@ const readRow = (p) =>
       tone: row?.getAttribute("data-tone") ?? null,
       color: v ? getComputedStyle(v).color : null,
       height: row ? Math.round(row.getBoundingClientRect().height) : null,
-      clipped: kids.some((k) => k.scrollWidth > k.clientWidth + 1 && k.clientWidth > 0),
+      // B911: the rate shares its line with the week's meter, so its parts end inside its own half
+      clipped: kids.some((k) => (k.scrollWidth > k.clientWidth + 1 && k.clientWidth > 0) || k.getBoundingClientRect().right > row.getBoundingClientRect().right + 1),
       oneLine: new Set(tops.map((t) => Math.round(t / 4))).size <= 1,
       sidebarW: sidebar ? Math.round(sidebar.width) : null,
       dashed: !!row?.querySelector("line.usual"),

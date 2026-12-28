@@ -190,7 +190,7 @@ await step("b183-19-row-join-dark", {
     await p.evaluate(() => {
       window.__risen = [];
       new MutationObserver(() => {
-        for (const r of document.querySelectorAll("[data-testid='sidebar-session-row']")) {
+        for (const r of document.querySelectorAll("[data-testid='session-inbox'] .lc-row")) {
           if (r.classList.contains("lc-enter-rise") && !window.__risen.includes(r.textContent)) window.__risen.push(r.textContent);
         }
       }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
@@ -201,7 +201,7 @@ await step("b183-19-row-join-dark", {
       rows: [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((r) => r.textContent?.trim()),
       risen: window.__risen.map((t) => t?.trim()),
     }));
-    g.paused = await pauseAt(p, "[data-testid='sidebar-session-row']", 60);
+    g.paused = await pauseAt(p, "[data-testid='session-inbox'] .lc-row", 60);
     console.log(`    b183 row join: ${JSON.stringify(g)}`);
     if (g.rows.length !== 2) throw new Error(`b183-19: two rows expected: ${JSON.stringify(g)}`);
     // the row's text changes as beta starts ("starting"), so it can be recorded twice - all beta

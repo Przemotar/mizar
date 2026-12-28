@@ -21,7 +21,7 @@ const midShot = (p, name) => p.screenshot({ path: join(OUT, `${name}-mid.png`) }
 
 // ------------------------------------------------------------------ (10) the 5h / 7d meters glide
 const USAGE = (five, seven) => `localStorage.setItem("cl-usage-api-v1", "true"); window.__mockUsageQuota = { available: true, reason: null, five_hour_pct: ${five}, five_hour_resets_at: new Date(Date.now() + 184 * 60000).toISOString(), seven_day_pct: ${seven}, seven_day_resets_at: new Date(Date.now() + 108 * 3600000).toISOString(), age_seconds: 20, stale: false };`;
-const meters = (p) => p.evaluate(() => [...document.querySelectorAll("[data-testid='sidebar-limits'] .lc-sb-bar")].map((b) => {
+const meters = (p) => p.evaluate(() => [...document.querySelectorAll("[data-testid='sidebar-limits'] .lc-bar")].map((b) => {
   const bar = b.getBoundingClientRect();
   const i = b.querySelector("i")?.getBoundingClientRect();
   const s = b.querySelector("s")?.getBoundingClientRect();

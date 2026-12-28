@@ -8,7 +8,8 @@
 //   frame until its working folder shows, every frame has 'loading history', the history or the
 //   'Starting the session' overlay - the history never vanishes between its last screen and the list
 //   (it did for ~170 ms). Asserted.
-import { step, ensureSidebar, settle } from "../harness.mjs";
+import { step, settle } from "../harness.mjs";
+import { openRecent } from "../helpers.mjs";
 import { bareFrames, framesSummary, startFrames, stopFrames } from "../frames.mjs";
 
 const PROBE = {
@@ -52,10 +53,9 @@ await step("89-b749-resume-frames-dark", {
   width: 1400,
   extraInit: RESUMABLE,
   drive: async (p) => {
-    await ensureSidebar(p);
-    await settle(p, 400);
+    await openRecent(p);
     await startFrames(p, { probe: PROBE });
-    await p.locator(".lc-sb-recent [data-testid='resume-row']").first().click({ force: true });
+    await p.locator("[data-testid='resume-row']").first().click({ force: true });
     await settle(p, 3300);
     const frames = await stopFrames(p);
     if (!frames.some((f) => f.pane)) throw new Error("b749: the resumed pane never appeared");

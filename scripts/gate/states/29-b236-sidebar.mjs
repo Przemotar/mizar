@@ -2,7 +2,7 @@
 // findings F13, F19, F24, F25, F28; F28's check is in 182-b179-failed-dark, on its own drive). Each
 // check fails on the render before its fix.
 import { sid, convo, SUBAGENTS, B14_BG_START, B129_RECENT } from "../fixtures.mjs";
-import { step, spawnAgent, spawnAndStream, settle } from "../harness.mjs";
+import { step, ensureSidebar, spawnAgent, spawnAndStream, settle } from "../harness.mjs";
 import { mustSee, B61_REPO } from "../helpers.mjs";
 
 const fail = (f, what, data) => {
@@ -237,7 +237,7 @@ for (const theme of ["dark", "light"]) {
         const line = document.querySelector("[data-testid='star-nudge']");
         const label = line?.querySelector(".lc-star-line-label.is-long");
         const shown = (el) => el && getComputedStyle(el).display !== "none";
-        const foot = document.querySelector(".lc-sidebar-footer");
+        const foot = document.querySelector(".lc-foot");
         const r = line?.getBoundingClientRect();
         return {
           text: label ? [...label.childNodes].filter((n) => n.nodeType === 3 || shown(n)).map((n) => n.textContent).join("").trim() : null,
@@ -248,7 +248,7 @@ for (const theme of ["dark", "light"]) {
         };
       });
       console.log(`    b631 ${theme}: ${JSON.stringify(g)}`);
-      // the 260 px sidebar has no room for the muted "· open source" (the tooltip says it)
+      // the 248 px sidebar has no room for the muted "· open source" (the tooltip says it)
       if (g.text !== "Star Mizar on GitHub") fail("b631", "the line's words", g);
       if (g.cut) fail("b631", "the line is cut", g);
       if (g.aboveFooter === null || g.aboveFooter < 0 || g.aboveFooter > 8) fail("b631", "the line is not just above the footer", g);
@@ -286,5 +286,33 @@ await step("236-b631-star-line-below-count-dark", {
     await spawnAndStream(convo.slice(0, 4), sid)(p);
     await settle(p, 1500);
     if (await p.locator("[data-testid='star-nudge']").count()) fail("b631", "the line showed below 30 sent prompts", {});
+  },
+});
+
+// B770: the offer to count background sessions. B911 moved it out of the foot's notices; its card must
+// open inside the window, with both answers in reach, and the chip end inside the panel.
+await step("770-usage-offer-dark", {
+  width: 1100,
+  height: 900,
+  platform: "win",
+  extraInit: `window.__mockBackgroundSessions = [{ session_uuid: "aaaaaaaa-0000-4000-8000-000000000002", cwd: "/mock/beta", started_at: Date.now() - 2400000, claude_pid: 102, host_pid: 0, memory_bytes: null, exited: false, last_activity_ms: Date.now() - 1200000, in_cc_background: true, title: "Rebuild the release notes", cc_state: "working" }];`,
+  drive: async (p) => {
+    await ensureSidebar(p);
+    await settle(p, 600);
+    await mustSee(p, "[data-testid='usage-offer-chip']", "the usage offer");
+    await p.locator("[data-testid='usage-offer-chip']").evaluate((e) => e.click());
+    await settle(p, 300);
+    const g = await p.evaluate(() => {
+      const seen = (sel) => {
+        const e = document.querySelector(sel), b = e?.getBoundingClientRect();
+        return !!b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === e;
+      };
+      const r = document.querySelector("[data-testid='usage-offer-popover']").getBoundingClientRect();
+      return { chipR: Math.round(document.querySelector("[data-testid='usage-offer-chip']").getBoundingClientRect().right), panelR: Math.round(document.querySelector("aside.lc-sidebar").getBoundingClientRect().right),
+        card: { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) }, win: [innerWidth, innerHeight], on: seen("[data-testid='usage-offer-on']"), no: seen("[data-testid='usage-offer-no']") };
+    });
+    console.log(`    b770: ${JSON.stringify(g)}`);
+    if (g.card.l < 0 || g.card.t < 0 || g.card.r > g.win[0] || g.card.b > g.win[1] || !g.on || !g.no) fail("b770", "the offer's card leaves the window, its answers out of reach", g);
+    if (g.chipR > g.panelR) fail("b770", "the offer's chip runs past the panel", g);
   },
 });

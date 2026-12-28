@@ -62,7 +62,7 @@ await step("90-b870-minimized-keeps-its-end-dark", {
     await p.locator(".lc-grid > .lc-pane:not([data-minimized]) [data-testid='pane-minimize']").first().click({ force: true });
     await settle(p, 1200);
     if ((await fromEnd(p)) !== null) throw new Error("b870: the minimized pane is not alpha");
-    await p.locator("[data-dock-tab], [data-testid='sidebar-open-sessions'] .lc-sb-session[data-minimized='1']").first().click();
+    await p.locator("[data-dock-tab], [data-testid='session-inbox'] .lc-row-main[data-minimized='1']").first().click();
     await settle(p, 1500);
     if ((await fromEnd(p)) !== 0) throw new Error(`b870: alpha came back ${await fromEnd(p)} px from its end`);
   },

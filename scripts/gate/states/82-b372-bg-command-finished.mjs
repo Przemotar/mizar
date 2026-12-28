@@ -10,10 +10,10 @@ import { emit, mustSee } from "../helpers.mjs";
 
 const header = (p) =>
   p.evaluate((s) => {
-    const pane = [...document.querySelectorAll(".lc-grid > .lc-pane")].find((el) => el.querySelector(".crumb .agent")?.textContent === s);
+    const pane = [...document.querySelectorAll(".lc-grid > .lc-pane")].find((el) => el.querySelector(".lc-pane-header .agent")?.textContent === s);
     const sig = pane?.querySelector("[data-testid='pane-signal']");
     const note = sig?.querySelector("[data-testid='pane-signal-note']");
-    const row = [...document.querySelectorAll("[data-testid='sidebar-session-row']")].find((e) => (e.querySelector(".lc-sb-session-agent")?.textContent ?? "").includes(s));
+    const row = [...document.querySelectorAll("[data-testid='sidebar-session-row']")].find((e) => e.querySelector(".name").textContent === s);
     return {
       attn: pane?.getAttribute("data-attn") ?? null,
       warm: pane?.getAttribute("data-warm") ?? null,
@@ -22,7 +22,9 @@ const header = (p) =>
       noteColor: note ? getComputedStyle(note).color : null,
       mutedColor: getComputedStyle(document.documentElement).getPropertyValue("--fg-muted").trim(),
       band: pane ? getComputedStyle(pane.querySelector(".lc-pane-sweep"), "::before").animationName : null,
-      row: row?.querySelector(".lc-sb-session-state")?.textContent ?? null,
+      // what the left panel's row says, and whether it is lit
+      row: row?.querySelector("[data-testid='sidebar-session-state']")?.textContent ?? null,
+      lit: row?.closest(".lc-row").classList.contains("is-lit") ?? null,
     };
   }, "alpha");
 
@@ -41,15 +43,15 @@ for (const [theme, platform, width] of [["dark", "win", 1512], ["light", "mac", 
       await settle(p, 1500);
       const unseen = await header(p);
       console.log(`    b372 ${theme} unseen: ${JSON.stringify(unseen)}`);
-      if (unseen.attn !== "needs-you" || !/^your turn/.test(unseen.text ?? "")) throw new Error(`b372: an unseen finished turn with a background command is not his turn: ${JSON.stringify(unseen)}`);
+      if (unseen.attn !== "needs-you" || !/^Your turn/.test(unseen.text ?? "") || (unseen.lit !== null && (unseen.row !== "your turn" || !unseen.lit))) throw new Error(`b372: an unseen finished turn with a background command is not his turn: ${JSON.stringify(unseen)}`);
       if (unseen.note !== " · 1 in background") throw new Error(`b372: the background note is missing: ${JSON.stringify(unseen)}`);
-      if (unseen.band && unseen.band !== "none") throw new Error(`b372: the pane still runs the background band (${unseen.band})`);
+      if (unseen.band !== "none") throw new Error(`b372: the pane still runs the background band (${unseen.band})`);
       // he looks at alpha
       await p.locator(".lc-grid > .lc-pane").first().click({ position: { x: 200, y: 200 } });
       await settle(p, 800);
       const seen = await header(p);
       console.log(`    b372 ${theme} seen: ${JSON.stringify(seen)}`);
-      if (seen.attn !== "quiet" || !/^idle · 1 in background$/.test(seen.text ?? "")) throw new Error(`b372: a seen finished turn with a background command: ${JSON.stringify(seen)}`);
+      if (seen.attn !== "quiet" || !/^Idle · 1 in background$/.test(seen.text ?? "") || (seen.lit !== null && (seen.row !== null || seen.lit))) throw new Error(`b372: a seen finished turn with a background command: ${JSON.stringify(seen)}`);
       await mustSee(p, "[data-testid='pane-signal-note']", "the background note");
     },
   });

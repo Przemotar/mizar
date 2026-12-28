@@ -399,17 +399,17 @@ async function runStep(name, opts, log) {
   }
 }
 
-// R46 / B155 (A4): the sidebar footer's controls share ONE row - mute, report, display, settings
-// (and diagnostics when the diagnostic tools are on), right of the account.
+// R46 / B155 (A4) / B911: the left panel's foot keeps its controls in ONE row - the account, how many
+// panes are on the screen (from two sessions on), mute, feedback, settings.
 export const footerOneRow = async (p) => {
   const tops = await p.evaluate(() =>
-    [...document.querySelectorAll(".lc-sidebar-footer .lc-sb-util .lc-icon-btn, .lc-sidebar-footer .lc-sb-util .lc-sb-avatar")]
+    [...document.querySelectorAll(".lc-foot-row .ui-ib, .lc-foot-row .lc-avatar, .lc-foot-row .lc-count button")]
       .filter((b) => b.getClientRects().length > 0)
       .map((b) => ({ t: (b.getAttribute("aria-label") || b.textContent || "").trim(), top: Math.round(b.getBoundingClientRect().top), w: Math.round(b.getBoundingClientRect().width) })),
   );
   console.log(`    r46: ${JSON.stringify(tops)}`);
-  if (tops.length < 5) throw new Error(`r46: expected the account and 4+ footer buttons, found ${tops.length}`);
-  if (new Set(tops.map((b) => Math.round(b.top / 4))).size > 1) throw new Error(`r46: the footer wraps: ${JSON.stringify(tops)}`);
+  for (const re of [/^V?ersion|, version|^Version/i, /sound|mute/i, /^Feedback$/, /^Settings$/]) if (!tops.some((b) => re.test(b.t))) throw new Error(`r46: the foot has no ${re}: ${JSON.stringify(tops)}`);
+  if (Math.max(...tops.map((b) => b.top)) - Math.min(...tops.map((b) => b.top)) > 6) throw new Error(`r46: the footer wraps: ${JSON.stringify(tops)}`);
 };
 
 // B29: every empty composer in a grid row has the same height (bottoms aligning is B3; this is

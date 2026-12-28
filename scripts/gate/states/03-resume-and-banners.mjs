@@ -2,7 +2,7 @@
 // Run in this order by scripts/render-audit.mjs; each `step()` is one state.
 import { sid, convo, B30_SCREENS } from "../fixtures.mjs";
 import { step, spawnAgent, spawnAndStream, settle } from "../harness.mjs";
-import { noBareUnknown, mustSee } from "../helpers.mjs";
+import { noBareUnknown, mustSee, openRecent } from "../helpers.mjs";
 import { readdirSync, readFileSync } from "node:fs";
 
 // B599: the Claude Code version the launcher is adapted to (the manifest's), so an install reads as current.
@@ -54,6 +54,7 @@ const L12_FLEET = [
 
 /** Resume the mocked session THROUGH the guard popup — the click path the owner takes. */
 const resumeThroughPopup = async (p) => {
+  await openRecent(p);
   const row = p.locator("[data-testid='resume-row']").first();
   await row.click({ force: true });
   await settle(p, 400);
@@ -202,14 +203,14 @@ for (const theme of ["dark", "light"]) {
       await spawnAgent(p, "beta");
       await settle(p, 1200);
       const sig = await p.evaluate(() => ({
-        // B217: the header's status for a decision is "question · Xm".
+        // B217 / B911: the header's status for a decision is "Question Xm".
         badge: [...document.querySelectorAll("[data-testid='pane-signal'][data-kind='decision']")].map((b) => b.textContent?.replace(/\s+/g, " ").trim()),
         title: document.title,
       }));
       console.log(`    r55: ${JSON.stringify(sig)}`);
-      // B88: the badge carries the wait's age after the words ("ASKS YOU8m" as text).
-      if (!sig.badge.some((x) => /^question/.test(x ?? ""))) throw new Error(`r55: no "question" on the waiting pane: ${JSON.stringify(sig)}`);
-      if (!/\(\d+\)|\d+/.test(sig.title)) throw new Error(`r55: the window title carries no count: ${sig.title}`);
+      // B88: the badge carries the wait's age after the word.
+      if (!sig.badge.some((x) => /^Question/.test(x ?? ""))) throw new Error(`r55: no "Question" on the waiting pane: ${JSON.stringify(sig)}`);
+      if (!/\d+/.test(sig.title)) throw new Error(`r55: the window title carries no count: ${sig.title}`);
       await noBareUnknown(p);
     },
   });

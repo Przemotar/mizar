@@ -1,6 +1,7 @@
 // Gate states B844 / B845 (the pass over the main window's moments between states, 11.12): what the
 // user sees right after a click, frame by frame.
 import { step, settle, spawnAndStream, spawnAgent } from "../harness.mjs";
+import { openRecent } from "../helpers.mjs";
 import { convo, sid } from "../fixtures.mjs";
 
 const three = async (p) => {
@@ -64,6 +65,8 @@ await step("89-b844-no-blank-panes-dark", {
 // Suspense fallback).
 await step("89-b845-settings-at-once-dark", {
   theme: "dark",
+  // B911: the search in what was said stands in the Past conversations line, there once something is saved
+  extraInit: `window.__mockResumables = [{ uuid: "b8450002-4c1d-9e0a-aaaaaaaaaaaa", cwd: "projects/alpha", mtime: Math.floor(Date.now() / 1000) - 420, preview: "audit the release", ai_title: "Release audit" }];`,
   drive: async (p) => {
     await spawnAndStream(convo, sid)(p);
     await p.waitForTimeout(4500); // the chunks are fetched 4 s after the start
@@ -94,7 +97,8 @@ window.__mockResumeTranscript = [{ role: "user", blocks: [{ kind: "text", text: 
 window.__mockResumables = [{ uuid: "b8450001-4c1d-9e0a-aaaaaaaaaaaa", cwd: "projects/alpha", mtime: Math.floor(Date.now() / 1000) - 420, preview: "audit the release", ai_title: "Release audit", context_tokens: 41200, model: "claude-opus-5-5" }];
 (() => { const real = window.__TAURI_INTERNALS__.invoke; window.__TAURI_INTERNALS__.invoke = (c, a, o) => (c === "probe_session_liveness" ? new Promise((r) => setTimeout(r, 600)).then(() => real(c, a, o)) : real(c, a, o)); })();`,
   drive: async (p) => {
-    const row = p.locator(".lc-sb-recent [data-testid='resume-row']").first();
+    await openRecent(p);
+    const row = p.locator("[data-testid='resume-row']").first();
     const before = await row.evaluate((e) => getComputedStyle(e).backgroundColor + e.matches(":disabled"));
     await row.evaluate((e) => e.click());
     await p.waitForTimeout(100);

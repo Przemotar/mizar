@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { OUT } from "../env.mjs";
 import { sid, convo, SUBAGENTS, B30_SCREENS, B14_BG_START, sandboxSubagent, B129_RECENT, TRAY_8_DONE } from "../fixtures.mjs";
 import { step, footerOneRow, spawnAgent, spawnAndStream, settle } from "../harness.mjs";
-import { emit, openInboxFolds } from "../helpers.mjs";
+import { emit, openRecent } from "../helpers.mjs";
 
 // ============================================================================ B155 (A4, 2026-10-13)
 // The window redesign, built from docs/redesign/b155/A4.html. Every state is at his Mac window
@@ -20,7 +20,7 @@ const b155ThreePanes = async (p, events = [...convo.slice(0, 4), ...B14_BG_START
 /** Geometry of the shell chrome, read once per state. */
 const b155Chrome = (p) => p.evaluate(() => {
   const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; };
-  const heads = [...document.querySelectorAll(".lc-grid > .lc-pane:not([data-minimized]) .lc-pane-header-row1")].map((h) => ({ ...r(h), corner: h.closest(".lc-pane")?.getAttribute("data-corner") ?? null, pad: getComputedStyle(h).paddingLeft, padR: getComputedStyle(h).paddingRight, drag: h.hasAttribute("data-tauri-drag-region") && Boolean(h.querySelector(".crumb[data-tauri-drag-region]")) }));
+  const heads = [...document.querySelectorAll(".lc-grid > .lc-pane:not([data-minimized]) .lc-pane-header-row1")].map((h) => ({ ...r(h), corner: h.closest(".lc-pane")?.getAttribute("data-corner") ?? null, pad: getComputedStyle(h).paddingLeft, padR: getComputedStyle(h).paddingRight, drag: h.hasAttribute("data-tauri-drag-region") && Boolean(h.querySelector(".lc-ph-fill[data-tauri-drag-region]")) }));
   return {
     topBar: document.querySelectorAll(".lc-top-bar, [role='banner']").length,
     sidebar: r(document.querySelector("aside.lc-sidebar")),
@@ -28,6 +28,8 @@ const b155Chrome = (p) => p.evaluate(() => {
     topRowDrag: document.querySelector("[data-testid='sidebar-top-row']")?.hasAttribute("data-tauri-drag-region") ?? false,
     toggle: r(document.querySelector("[data-testid='sidebar-toggle']")),
     search: r(document.querySelector("[data-testid='sidebar-search']")),
+    // B911: what of the panel's first row stands in the traffic lights' corner (72 x 36 px)
+    underLights: [...document.querySelectorAll("[data-testid='sidebar-top-row'] button")].map(r).filter((b) => b.l < 76 && b.t < 36).length,
     cluster: r(document.querySelector("[data-testid='hidden-sidebar-cluster']")),
     caption: r(document.querySelector("[data-testid='window-caption-buttons']")),
     grid: r(document.querySelector(".lc-grid")),
@@ -47,10 +49,10 @@ for (const theme of ["dark", "light"]) {
       const g = await b155Chrome(p);
       console.log(`    b155-1 ${theme}: ${JSON.stringify(g)}`);
       if (g.topBar !== 0) throw new Error("b155-1: a top bar is drawn");
-      if (!g.topRow || g.topRow.t !== 0 || g.topRow.h !== 48) throw new Error(`b155-1: the sidebar's first row is not the window's top 48 px: ${JSON.stringify(g.topRow)}`);
+      if (!g.topRow || g.topRow.t !== 0) throw new Error(`b155-1: the sidebar's first row does not start at the window's top: ${JSON.stringify(g.topRow)}`);
       if (!g.topRowDrag) throw new Error("b155-1: the sidebar's first row does not drag the window");
-      if (g.toggle?.l !== 76) throw new Error(`b155-1: the sidebar toggle is not at x 76: ${JSON.stringify(g.toggle)}`);
-      if (Math.abs((g.toggle.t + g.toggle.h / 2) - 24) > 1) throw new Error(`b155-1: the toggle is off the y-24 line: ${JSON.stringify(g.toggle)}`);
+      // B911: search, new session and the fold at the panel's right end; the lights have its left corner to themselves
+      if (g.underLights !== 0 || !g.toggle || !g.search || g.toggle.r > g.sidebar.r - 4) throw new Error(`b155-1: the first row does not leave the lights their corner: ${JSON.stringify({ under: g.underLights, toggle: g.toggle, search: g.search })}`);
       if (!g.grid || g.grid.t !== 0) throw new Error(`b155-1: the grid does not start at the window's top: ${JSON.stringify(g.grid)}`);
       for (const h of g.heads.filter((x) => x.t < 60)) {
         const mid = h.t + h.h / 2;
@@ -65,6 +67,8 @@ for (const theme of ["dark", "light"]) {
       if (drags.headers !== 0 || drags.grips !== drags.panes) throw new Error(`b213: the pane drag is not on the grip alone: ${JSON.stringify(drags)}`);
       if (g.caption) throw new Error("b155-1: macOS draws Windows caption buttons");
       await footerOneRow(p);
+      // the lights' centre is y 24 (traffic_lights.rs, HEADER_CENTRE_Y): what stands beside them is on their line
+      if (Math.abs((g.toggle.t + g.toggle.h / 2) - 24) > 1) throw new Error(`b155-1: the toggle is off the y-24 line: ${JSON.stringify(g.toggle)}`);
     },
   });
 }
@@ -107,9 +111,11 @@ await step("177-b155-1-windows-dark", {
     console.log(`    b155-1 windows: ${JSON.stringify(g)}`);
     if (!g.caption) throw new Error("b155-1: no caption buttons on Windows");
     const tr = g.heads.find((h) => (h.corner ?? "").includes("tr"));
-    // B194: the buttons sit in a notch that covers the pane's edge, one pixel outside the header row
-    if (!tr || g.caption.r !== tr.r + 1 || g.caption.t !== tr.t - 1) throw new Error(`b155-1: the caption buttons are not on the top-right pane header's row, in the corner: ${JSON.stringify({ caption: g.caption, tr })}`);
-    if (g.toggle?.l !== 8) throw new Error(`b155-1: with no traffic lights the toggle starts at x 8: ${JSON.stringify(g.toggle)}`);
+    // B911: the buttons stand in the top-right pane's header, at its right end (no notch any more)
+    if (!tr || g.caption.r !== tr.r || g.caption.t < tr.t || g.caption.b > tr.b) throw new Error(`b155-1: the caption buttons are not on the top-right pane header's row, in the corner: ${JSON.stringify({ caption: g.caption, tr })}`);
+    // with no traffic lights the first row is one line: the count at its left, on the headers' centre line
+    const next = await p.evaluate(() => { const b = document.querySelector("[data-testid='next-waiting']").getBoundingClientRect(); return { l: Math.round(b.left), t: b.top, b: b.bottom }; });
+    if (next.l > 8 || Math.abs((next.t + next.b) / 2 - 24) > 1.5 || Math.abs(g.toggle.t + g.toggle.h / 2 - 24) > 1.5) throw new Error(`b155-1: with no traffic lights the first row is one line from x 6: ${JSON.stringify({ next, toggle: g.toggle })}`);
     const right = await p.evaluate(() => {
       const h = document.querySelector(".lc-pane[data-corner~='tr'] .lc-pane-header-row1");
       const last = h ? [...h.querySelectorAll("button")].pop()?.getBoundingClientRect() : null;
@@ -118,7 +124,7 @@ await step("177-b155-1-windows-dark", {
     // review finding 9: a clear gap (16 px) between the pane's × and the window's controls
     if (right === null || g.caption.l - right < 12) throw new Error(`b155-1: the top-right pane's close button (${right}) is not clear of the caption buttons (${g.caption.l})`);
     const sep = await p.evaluate(() => getComputedStyle(document.querySelector("[data-testid='window-caption-buttons']")).borderLeftWidth);
-    if (sep !== "1px") throw new Error(`b155-1: no notch edge before the caption buttons (${sep})`);
+    if (sep !== "1px") throw new Error(`b155-1: no line before the caption buttons (${sep})`);
   },
 });
 
@@ -130,39 +136,31 @@ window.__mockAccount = { display_name: "Owner", email: null, plan: "Max", initia
 const b155Sidebar = (p) => p.evaluate(() => {
   const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height), b: Math.round(b.bottom) }; };
   const aside = document.querySelector("aside.lc-sidebar");
-  const rows = [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((e) => ({ h: Math.round(e.getBoundingClientRect().height), min: e.getAttribute("data-minimized"), state: e.querySelector(".lc-sb-session-state")?.textContent ?? "", op: getComputedStyle(e).opacity, act: e.getAttribute("data-act") === "1" }));
+  const rows = [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((e) => { const s = e.querySelector(".lc-row-sign"); return { h: Math.round(e.getBoundingClientRect().height), min: e.getAttribute("data-minimized"), state: e.querySelector("[data-testid='sidebar-session-state']")?.textContent ?? "", one: e.closest(".lc-row").classList.contains("is-one"), off: s.hasAttribute("data-off"), signRing: getComputedStyle(s).boxShadow !== "none" }; });
   const prows = [...document.querySelectorAll("[data-testid='project-row']")].map((e) => ({ h: Math.round(e.getBoundingClientRect().height), text: e.textContent }));
-  const rrows = [...document.querySelectorAll(".lc-sb-recent [data-testid='resume-row']")].map((e) => Math.round(e.getBoundingClientRect().height));
-  const pill = document.querySelector("[data-testid='sidebar-limits'] .over-budget-pill");
+  const pill = document.querySelector("[data-testid='sidebar-limits'] [data-testid='pace-badge']");
   const pc = pill ? getComputedStyle(pill).color : null;
   return {
     aside: r(aside),
-    open: r(document.querySelector("[data-testid='sidebar-open-sessions']")),
+    top: r(document.querySelector("[data-testid='sidebar-top-row']")),
+    open: r(document.querySelector("[data-testid='session-inbox']")),
     rows,
-    // B628: the working rows fold into one row ("N working")
-    // mizar-running-list (his pick C, 27.11): Working is expanded by default, its rows are already
-    // rows; only a folded group hides them
-    folded: document.querySelector("[data-testid='inbox-fold-working'][aria-expanded='false']") ? Number((document.querySelector("[data-testid='inbox-fold-working']")?.textContent ?? "").match(/(\d+) working/)?.[1] ?? 0) : 0,
     count: document.querySelector("[data-testid='open-count']")?.textContent ?? null,
     prows,
-    addRows: document.querySelectorAll(".lc-sidebar-add").length,
-    projHeadButtons: document.querySelectorAll(".lc-sb-proj .lc-sb-head button").length,
-    rrows,
-    all: document.querySelector("[data-testid='recent-all']")?.textContent?.trim() ?? null,
-    day: document.querySelector("[data-testid='meter-day']")?.textContent ?? null,
+    projHeadButtons: document.querySelectorAll("[data-testid='sidebar-projects'] .lc-side-head button").length,
+    all: document.querySelector("[data-testid='recent-all']")?.innerText.replace(/\s+/g, " ").trim() ?? null,
     tick: Boolean(document.querySelector("[data-testid='pace-tick']")),
     pill: pill?.textContent?.trim() ?? null,
     pillColor: pc,
     limitsText: document.querySelector("[data-testid='sidebar-limits']")?.textContent ?? "",
     limitsStale: document.querySelector("[data-testid='sidebar-limits']")?.hasAttribute("data-stale") ?? false,
-    barOpacity: (() => { const b = document.querySelector("[data-testid='sidebar-limits'] .lc-sb-bar"); return b ? getComputedStyle(b).opacity : null; })(),
+    barOpacity: (() => { const b = document.querySelector("[data-testid='sidebar-limits'] .lc-bar"); return b ? getComputedStyle(b).opacity : null; })(),
     meterTitle: document.querySelector("[data-testid='meter-7d']")?.getAttribute("title") ?? "",
     rateLimited: /rate-limited/.test(document.body.textContent ?? ""),
-    // B203: each meter's bar (left, width) and value (right edge)
-    meters: [...document.querySelectorAll("[data-testid='sidebar-limits'] .lc-sb-meter")].map((m) => {
-      const b = m.querySelector(".lc-sb-bar")?.getBoundingClientRect();
-      const v = m.querySelector(".v")?.getBoundingClientRect();
-      return { barL: Math.round(b?.left ?? -1), barW: Math.round(b?.width ?? -1), vR: Math.round(v?.right ?? -1) };
+    // B203 / B911: the two meters in one line - each one's box, its bar and where its last part ends
+    meters: [...document.querySelectorAll("[data-testid='sidebar-limits'] .lc-meter")].map((m) => {
+      const k = [...m.querySelectorAll(":scope > :not(.lc-rate-card)")].map((x) => x.getBoundingClientRect());
+      return { ...r(m), barW: Math.round(m.querySelector(".lc-bar")?.getBoundingClientRect().width ?? -1), endR: Math.round(Math.max(...k.map((x) => x.right))) };
     }),
   };
 });
@@ -224,10 +222,10 @@ for (const [theme, platform, height] of [["dark", "win", 1112], ["light", "mac",
       await p.mouse.move(900, 400); // off Projects: the list above it keeps its height under the pointer (B866)
       await settle(p, 900);
       const g = await p.evaluate(() => {
-        const list = document.querySelector(".lc-sb-open-list");
-        const proj = document.querySelector(".lc-sb-proj")?.getBoundingClientRect();
+        const list = document.querySelector("[data-testid='session-inbox']");
+        const proj = document.querySelector("[data-testid='sidebar-project-list']")?.getBoundingClientRect();
         return { rows: document.querySelectorAll("[data-testid='sidebar-session-row']").length,
-          scrolls: !!list && list.scrollHeight > list.clientHeight + 1, projH: Math.round(proj?.height ?? 0) };
+          scrolls: list.scrollHeight > list.clientHeight + 1, projH: Math.round(proj?.height ?? 0) };
       });
       console.log(`    b232 ${theme}: ${JSON.stringify(g)}`);
       if (g.rows !== 9) throw new Error(`b232: ${g.rows} open-session rows, not 9`);
@@ -237,9 +235,9 @@ for (const [theme, platform, height] of [["dark", "win", 1112], ["light", "mac",
   });
 }
 
-// B227 (owner report 2026-10-18): Recent lists closed sessions only. The newest saved session is the
-// one open in a pane (also in the registry of sessions this launcher runs); it is under Open
-// sessions already, so Recent's three rows are closed ones and none says "running".
+// B227 (owner report 2026-10-18): Recent lists closed sessions only. B911: Recent is one line with the
+// number of the saved ones; the list behind it says of the one that runs that it does, and does not offer
+// to open it again.
 const B227_RECENT = B129_RECENT + `
 window.__mockResumables.unshift(
   { uuid: "mock-sess-1", cwd: "projects/alpha", mtime: Math.floor(Date.now() / 1000) - 30, preview: "open in a pane", ai_title: "Open pane session", message_count: 4 },
@@ -256,14 +254,13 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "win"]]) {
       await p.evaluate(() => { window.__mockActiveSessions = [{ session_id: "mock-sess-1", agent_id: "alpha", working_dir: "C:/mock/alpha", state: "running", spawned_at: new Date().toISOString() }]; });
       await spawnAndStream(convo.slice(0, 4), sid)(p);
       await settle(p, 900);
-      const r = await p.evaluate(() => ({
-        ids: [...document.querySelectorAll(".lc-sb-recent [data-testid='resume-row']")].map((e) => e.getAttribute("data-session-id")),
-        text: document.querySelector(".lc-sb-recent")?.textContent ?? "",
-      }));
-      console.log(`    b227 ${theme}: ${JSON.stringify(r)}`);
-      if (r.ids.length !== 3) throw new Error(`b227: Recent has ${r.ids.length} rows, not 3`);
-      if (r.ids.includes("mock-sess-1")) throw new Error(`b227: a running session is in Recent: ${JSON.stringify(r.ids)}`);
-      if (/running/.test(r.text)) throw new Error("b227: a Recent row says running");
+      const line = await p.locator("[data-testid='recent-all']").innerText();
+      await openRecent(p);
+      const r = await p.evaluate(() => [...document.querySelectorAll("[data-testid='recent-all-dialog'] [data-testid='resume-row']")].map((e) => ({ id: e.getAttribute("data-session-id"), off: e.disabled, running: /RUNNING/.test(e.textContent ?? "") })));
+      console.log(`    b227 ${theme}: ${JSON.stringify({ line, r })}`);
+      if (Number(line.match(/(\d+)\s*$/)?.[1]) !== r.length || r.length < 5) throw new Error(`b227: the line says "${line}", the list has ${r.length} rows`);
+      const live = r.filter((x) => x.off || x.running);
+      if (live.length !== 1 || live[0].id !== "mock-sess-1" || !live[0].off || !live[0].running) throw new Error(`b227: the running session, and it alone, is not to be opened again: ${JSON.stringify(live)}`);
     },
   });
 }
@@ -287,12 +284,14 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "win"]]) {
       await p.keyboard.press("Enter");
       await settle(p, 900);
       const r = await p.evaluate(() => ({
-        dots: [...document.querySelectorAll("[data-testid='project-row'] .dot")].map((d) => getComputedStyle(d).backgroundColor),
+        dots: [...document.querySelectorAll("[data-testid='project-row'] .dot:not(.is-hold)")].map((d) => getComputedStyle(d, "::before").backgroundColor),
+        held: document.querySelectorAll("[data-testid='project-row'] .dot.is-hold").length,
         files: Object.keys(window.__mockProjectFiles),
       }));
       console.log(`    b230 ${theme}: ${JSON.stringify(r)}`);
-      if (r.dots.length < 5 || new Set(r.dots).size !== r.dots.length) throw new Error(`b230: the project dots repeat: ${JSON.stringify(r.dots)}`);
-      if (r.files.length !== r.dots.length) throw new Error(`b230: ${r.files.length} project files for ${r.dots.length} projects`);
+      // a locked project's dot is an empty ring (it had its colour until B911)
+      if (r.dots.length + r.held < 5 || r.dots.length < 4 || new Set(r.dots).size !== r.dots.length) throw new Error(`b230: the project dots repeat: ${JSON.stringify(r.dots)}`);
+      if (r.files.length !== r.dots.length + r.held) throw new Error(`b230: ${r.files.length} project files for ${r.dots.length + r.held} projects`);
     },
   });
 }
@@ -344,47 +343,45 @@ for (const theme of ["dark", "light"]) {
       await settle(p, 800);
       const g = await b155Sidebar(p);
       console.log(`    b155-2 ${theme}: ${JSON.stringify(g)}`);
-      if (g.aside?.w !== 260) throw new Error(`b155-2: the sidebar is ${g.aside?.w} px, not 260`);
-      // B203 (owner pick A): both bars the same length, the values in one column, with the pace badge on
-      if (g.meters.length !== 2 || new Set(g.meters.map((m) => `${m.barL}/${m.barW}`)).size !== 1 || g.meters[0].vR !== g.meters[1].vR || !g.pill) throw new Error(`b203: the meters do not line up: ${JSON.stringify({ meters: g.meters, pill: g.pill })}`);
-      if (g.open?.t !== 48) throw new Error(`b155-2: Open sessions does not lead the panel (top ${g.open?.t})`);
-      // B437: a row with an activity line (working, asking, his turn, a subagent wait) is 44 px.
-      // B628 (his pick 2026-11-24, Inbox): every session is a row or inside the "N working" fold.
-      if (g.rows.length + g.folded !== 3 || g.rows.some((x) => x.h !== (x.act ? 44 : 32))) throw new Error(`b155-2: open-session rows: ${JSON.stringify({ rows: g.rows, folded: g.folded })}`);
+      if (g.aside?.w !== 248) throw new Error(`b155-2: the sidebar is ${g.aside?.w} px, not 248`);
+      // B203 / B911: the limits are one line of two equal halves, each with its bar and nothing past its own end
+      const [m5, m7] = g.meters;
+      if (g.meters.length !== 2 || m5.t !== m7.t || Math.abs(m5.w - m7.w) > 1 || m5.endR > m7.l || m7.endR > g.aside.l + g.aside.w - 2 || g.meters.some((m) => m.barW < 14 || m.endR > m.l + m.w + 1) || !g.pill) throw new Error(`b203: the meters do not share one line: ${JSON.stringify({ meters: g.meters, pill: g.pill })}`);
+      if (!g.open || Math.abs(g.open.t - g.top.b) > 1) throw new Error(`b155-2: the sessions do not lead the panel (top ${g.open?.t}, the first row ends at ${g.top?.b})`);
+      // B911: a session at rest is one line (24 px), one that works or waits two (44 px); every one has its row
+      if (g.rows.length !== 3 || g.rows.some((x) => x.h !== (x.one ? 24 : 44))) throw new Error(`b155-2: open-session rows: ${JSON.stringify(g.rows)}`);
       if (g.rows.some((x) => /ready/.test(x.state))) throw new Error("b155-2: a row still says ready");
       // B236 (F1): a long state never takes the name - the name stays whole, the state gives way
       const names = await p.evaluate(() => [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((r) => {
-        const n = r.querySelector(".lc-sb-session-agent")?.getBoundingClientRect();
-        const st = r.querySelector(".lc-sb-session-state")?.getBoundingClientRect();
-        const rb = r.getBoundingClientRect();
-        const ne = r.querySelector(".lc-sb-session-agent");
-        return { name: ne?.textContent ?? null, nameW: n ? Math.round(n.width) : null, cut: ne ? ne.scrollWidth > ne.clientWidth + 1 : null, stateRight: st ? Math.round(st.right) : null, rowRight: Math.round(rb.right) };
+        const ne = r.querySelector(".name");
+        const ends = [...r.querySelectorAll(".word, .time")].map((e) => e.getBoundingClientRect().right);
+        return { name: ne.textContent, cut: ne.scrollWidth > ne.clientWidth + 1, stateRight: ends.length ? Math.round(Math.max(...ends)) : null, rowRight: Math.round(r.getBoundingClientRect().right) };
       }));
       console.log(`    b236-f1 ${theme}: ${JSON.stringify(names)}`);
-      if (names.some((x) => x.name && x.cut)) throw new Error(`b236-f1: a row lost its name to its state: ${JSON.stringify(names)}`);
+      if (names.length !== 3 || names.some((x) => !x.name || x.cut)) throw new Error(`b236-f1: a row lost its name to its state: ${JSON.stringify(names)}`);
       if (names.some((x) => x.stateRight !== null && x.stateRight > x.rowRight - 6)) throw new Error(`b236-f1: a state runs to the row's edge: ${JSON.stringify(names)}`);
-      const min = g.rows.find((x) => x.min === "1");
-      if (!min || min.state !== "minimized ↥" || Number(min.op) > 0.7) throw new Error(`b155-2: the minimized row: ${JSON.stringify(min)}`);
+      // B911: a session that is not on the screen has its sign as an outline; the others' are filled
+      if (g.rows.filter((x) => x.min === "1").length !== 1 || g.rows.some((x) => x.off !== (x.min === "1") || x.signRing !== x.off)) throw new Error(`b155-2: the minimized row: ${JSON.stringify(g.rows)}`);
       if (g.count !== null) throw new Error(`b155-2: a session counter at 3 sessions: ${g.count}`);
-      if (g.prows.some((x) => x.h !== 28) || g.prows.some((x) => /\bopen\b|active/.test(x.text))) throw new Error(`b155-2: project rows: ${JSON.stringify(g.prows)}`);
-      if (g.addRows !== 0 || g.projHeadButtons !== 2) throw new Error(`b155-2: the Projects header / add rows: ${g.projHeadButtons} buttons, ${g.addRows} add rows`);
-      if (g.rrows.length !== 3 || g.rrows.some((h) => h !== 28) || !/^All ([4-9]|1\d)/.test(g.all ?? "")) throw new Error(`b155-2: Recent: ${JSON.stringify({ rows: g.rrows, all: g.all })}`);
-      if (g.day !== "day 3/7" || !g.tick) throw new Error(`b155-2: the 7d meter: day ${g.day}, tick ${g.tick}`);
+      if (!g.prows.length || g.prows.some((x) => x.h !== 26) || g.prows.some((x) => /\bopen\b|active/.test(x.text))) throw new Error(`b155-2: project rows: ${JSON.stringify(g.prows)}`);
+      if (g.projHeadButtons !== 3) throw new Error(`b155-2: the Projects header (its fold, settings, +): ${g.projHeadButtons} buttons`);
+      if (!/^Past conversations ([4-9]|1\d)$/.test(g.all ?? "")) throw new Error(`b155-2: Past conversations: ${g.all}`);
+      if (!/Today is day 3\/7 of the window/.test(g.meterTitle) || /day/.test(g.limitsText) || !g.tick) throw new Error(`b155-2: the 7d meter: ${JSON.stringify({ title: g.meterTitle, text: g.limitsText, tick: g.tick })}`);
       if (/\/43%/.test(g.limitsText)) throw new Error("b155-2: the meters still print /43%");
-      // Owner (stage 2 note): the pace badge stays as today - red with the warning icon, over pace.
+      // B911: past today's share by 5 points or more, the excess stands in red
       const rgb = (g.pillColor ?? "").match(/[\d.]+/g)?.map(Number) ?? [];
-      const red = rgb.length >= 3 && (g.pillColor.startsWith("rgb") ? rgb[0] > rgb[1] + 40 : true) && /^⚠?\s*\+20pp$|^\+20pp$/.test((g.pill ?? "").replace(/\s+/g, " ").trim());
-      if (!g.pill || !/\+20pp/.test(g.pill) || !red) throw new Error(`b155-2: the pace badge is not the red "+20pp": ${g.pill} ${g.pillColor}`);
+      if (g.pill !== "+20" || !g.pillColor.startsWith("rgb") || !(rgb[0] > rgb[1] + 40)) throw new Error(`b155-2: the pace badge is not the red "+20": ${g.pill} ${g.pillColor}`);
       if (g.limitsStale) throw new Error("b155-2: a fresh reading is dimmed");
       if (g.rateLimited) throw new Error("b155-2: a rate-limited badge is drawn");
       await footerOneRow(p);
       const row = await p.evaluate(() => {
         const r = document.querySelector("[data-testid='sidebar-util-row']")?.getBoundingClientRect();
         const kids = [...document.querySelectorAll("[data-testid='sidebar-util-row'] > *")].map((k) => k.getBoundingClientRect()).filter((b) => b.width > 0);
-        return { right: r ? Math.round(r.right) : null, lastRight: Math.round(Math.max(...kids.map((b) => b.right))), update: Boolean(document.querySelector("[data-testid='update-chip']")), search: Boolean(document.querySelector("[data-testid='app-bar-history-search']")) };
+        return { right: r ? Math.round(r.right) : null, lastRight: Math.round(Math.max(...kids.map((b) => b.right))), update: Boolean(document.querySelector("[data-testid='update-chip']")), settings: Math.round(document.querySelector("[data-testid='app-bar-settings']").getBoundingClientRect().right), search: Boolean(document.querySelector("[data-testid='sidebar-recent'] [data-testid='app-bar-history-search']")) };
       });
       console.log(`    b155-2 footer row: ${JSON.stringify(row)}`);
-      if (!row.search || !row.update || row.lastRight > row.right) throw new Error(`b155-2: the footer row (search + Update) does not fit: ${JSON.stringify(row)}`);
+      if (!row.search) throw new Error("b155-2: the search in what was said is not in the Past conversations line");
+      if (!row.update || row.lastRight > row.right) throw new Error(`b155-2: the footer row (with Update) does not fit: ${JSON.stringify(row)}`);
     },
   });
 }
@@ -398,7 +395,7 @@ await step("177-b155-2-sidebar-stale-dark", {
     await settle(p, 600);
     const g = await b155Sidebar(p);
     console.log(`    b155-2 stale: ${JSON.stringify({ stale: g.limitsStale, op: g.barOpacity, title: g.meterTitle.slice(-160), rl: g.rateLimited })}`);
-    if (!g.limitsStale || Number(g.barOpacity) > 0.5) throw new Error(`b155-2: a stale reading does not dim the bars: ${g.barOpacity}`);
+    if (!g.limitsStale || g.barOpacity === null || Number(g.barOpacity) > 0.5) throw new Error(`b155-2: a stale reading does not dim the bars: ${g.barOpacity}`);
     if (!/Read 23m ago/.test(g.meterTitle)) throw new Error(`b155-2: the tooltip does not say when the figures were read: ${g.meterTitle}`);
     if (g.rateLimited) throw new Error("b155-2: the rate-limited badge is back");
   },
@@ -491,14 +488,14 @@ await step("177-b155-2-sidebar-hover-dark", {
     console.log(`    b155-2 hover: ${JSON.stringify({ openedAfter, ...g })}`);
     if (openedAfter === null) throw new Error("b155-2: hovering the toggle did not open the overlay");
     if (openedAfter < 119) throw new Error(`b155-2: the overlay opened ${openedAfter} ms after the hover, before 120 ms`);
-    if (!g.o || g.o.l !== 0 || g.o.w !== 260 || g.gridLeft !== 0) throw new Error(`b155-2: the overlay is not 260 px over the panes: ${JSON.stringify(g)}`);
+    if (!g.o || g.o.l !== 0 || g.o.w !== 248 || g.gridLeft !== 0) throw new Error(`b155-2: the overlay is not 248 px over the panes: ${JSON.stringify(g)}`);
     const shadow = await p.evaluate(() => getComputedStyle(document.querySelector("[data-testid='sidebar-overlay']")).boxShadow);
     if (!shadow || shadow === "none") throw new Error("b155-2: the overlay has no shadow");
     await p.screenshot({ path: join(OUT, "177-b155-2-sidebar-hover-open-dark.png") });
     // the pointer leaves (crossing the overlay, as a real pointer does): it closes 120 ms after it
     // left (B286; was 300). The clock starts at the last step, just past the overlay's edge; the
     // lower bound is the unit test's (SidebarPeek.b286), the frame-exact time state 286-peek-pin's.
-    await p.mouse.move(250, 400, { steps: 6 });
+    await p.mouse.move(240, 400, { steps: 6 });
     await p.mouse.move(300, 400);
     await settle(p, 300);
     const closed = (await p.locator("[data-testid='sidebar-overlay']").count()) === 0;
@@ -516,7 +513,7 @@ await step("177-b155-2-sidebar-hover-dark", {
     await p.locator("[data-testid='hidden-sidebar-cluster'] [data-testid='sidebar-toggle']").click();
     await settle(p, 300);
     const pinned = await p.evaluate(() => ({ overlay: document.querySelectorAll("[data-testid='sidebar-overlay']").length, aside: document.querySelectorAll("aside.lc-sidebar").length, grid: Math.round(document.querySelector(".lc-grid")?.getBoundingClientRect().left ?? -1) }));
-    if (pinned.overlay !== 0 || pinned.aside !== 1 || pinned.grid !== 260) throw new Error(`b155-2: the toggle does not pin the overlay: ${JSON.stringify(pinned)}`);
+    if (pinned.overlay !== 0 || pinned.aside !== 1 || pinned.grid !== 248) throw new Error(`b155-2: the toggle does not pin the overlay: ${JSON.stringify(pinned)}`);
     // back to the hover frame for the shot
     await p.locator("[data-testid='sidebar-toggle']").click();
     await p.mouse.move(700, 400);
@@ -543,7 +540,7 @@ for (const width of [1100]) {
       await settle(p, 600);
       const g = await p.evaluate(() => ({ aside: document.querySelectorAll("aside.lc-sidebar").length, grid: Math.round(document.querySelector(".lc-grid")?.getBoundingClientRect().left ?? -1), panes: document.querySelectorAll(".lc-grid > .lc-pane").length, hscroll: document.documentElement.scrollWidth > innerWidth }));
       console.log(`    b155-2 narrow ${width}: ${JSON.stringify({ g0, g })}`);
-      if (g.aside !== 1 || g.grid !== 260 || g.panes !== 2 || g.hscroll) throw new Error(`b155-2: pinning by hand at ${width} px: ${JSON.stringify(g)}`);
+      if (g.aside !== 1 || g.grid !== 232 || g.panes !== 2 || g.hscroll) throw new Error(`b155-2: pinning by hand at ${width} px: ${JSON.stringify(g)}`);
     },
   });
 }
@@ -558,21 +555,17 @@ await step("177-b155-2-sidebar-many-dark", {
     await p.mouse.move(900, 400); // off Projects (B866)
     await settle(p, 800);
     const g = await p.evaluate(() => {
-      const list = document.querySelector("[data-testid='sidebar-open-list']");
+      const list = document.querySelector("[data-testid='session-inbox']");
       return {
         rows: document.querySelectorAll("[data-testid='sidebar-session-row']").length,
-        // mizar-running-list (his pick C, 27.11): Working is expanded by default, its rows are already
-    // rows; only a folded group hides them
-    folded: document.querySelector("[data-testid='inbox-fold-working'][aria-expanded='false']") ? Number((document.querySelector("[data-testid='inbox-fold-working']")?.textContent ?? "").match(/(\d+) working/)?.[1] ?? 0) : 0,
         count: document.querySelector("[data-testid='open-count']")?.textContent ?? null,
-        listH: list ? Math.round(list.clientHeight) : null,
-        scrolls: list ? list.scrollHeight > list.clientHeight : false,
+        listH: Math.round(list.clientHeight),
+        scrolls: list.scrollHeight > list.clientHeight,
       };
     });
     console.log(`    b155-2 many: ${JSON.stringify(g)}`);
-    if (g.rows + g.folded !== 10 || g.count !== "10/12") throw new Error(`b155-2: ten sessions: ${JSON.stringify(g)}`);
-    // B232 (owner 2026-10-18) replaces "scrolls from the 7th row": every open session shows (B628:
-    // as a row, or inside the "N working" fold), with no scroll
+    if (g.rows !== 10 || g.count !== "10 of 12 sessions open") throw new Error(`b155-2: ten sessions: ${JSON.stringify(g)}`);
+    // B232 (owner 2026-10-18) replaces "scrolls from the 7th row": every open session shows, with no scroll
     if (g.scrolls) throw new Error(`b232: the ten sessions do not all show without a scroll: ${JSON.stringify(g)}`);
   },
 });
@@ -603,8 +596,19 @@ const b155Attention = async (p) => {
   await settle(p, 2000);
 };
 
+/** The left panel's session rows: whose, their state, and the words they say of it. */
+const b155Rows = (p) => p.evaluate(() => [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((e) => ({
+  agent: e.querySelector(".name").textContent, attn: e.getAttribute("data-attention"), state: e.querySelector("[data-testid='sidebar-session-state']")?.textContent ?? "",
+  time: e.querySelector(".time")?.textContent ?? "", group: e.closest("section")?.getAttribute("aria-label") ?? null, lit: e.closest(".lc-row").classList.contains("is-lit"), trouble: e.closest(".lc-row").classList.contains("is-trouble"),
+})));
+
 const b155Panes = (p) => p.evaluate(() => {
   const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+  // the two strong colours of the look, as a pixel's rgb (the tokens are written in several spaces)
+  const probe = document.body.appendChild(document.createElement("i"));
+  const token = (name) => { probe.style.color = `var(${name})`; return getComputedStyle(probe).color; };
+  const wait = token("--wait"), trouble = token("--trouble");
+  probe.remove();
   return [...document.querySelectorAll(".lc-grid > .lc-pane:not([data-minimized])")].map((el) => {
     const cs = getComputedStyle(el);
     const sig = el.querySelector("[data-testid='pane-signal']");
@@ -618,8 +622,12 @@ const b155Panes = (p) => p.evaluate(() => {
       active: el.classList.contains("active"),
       text: sig?.textContent ?? null,
       kind: sig?.getAttribute("data-kind") ?? null,
-      pillBg: sig ? getComputedStyle(sig).backgroundColor : null,
-      border: cs.borderTopColor,
+      word: sig?.querySelector(".word")?.textContent ?? null,
+      chip: sig?.getAttribute("data-chip") ?? null,
+      chipBg: sig ? getComputedStyle(sig.querySelector(".word")).backgroundColor : null,
+      // B911: the top edge is the project's while nothing waits; the frame of a wait goes all round
+      frame: [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor],
+      wait, trouble,
       ring: cs.boxShadow,
       anim: cs.animationName,
       headH: head ? Math.round(head.height) : null,
@@ -637,46 +645,43 @@ for (const theme of ["dark", "light"]) {
     drive: async (p) => {
       await b155Attention(p);
       const panes = await b155Panes(p);
-      let rows = await p.evaluate(() => [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((e) => ({ agent: e.querySelector(".lc-sb-session-agent")?.textContent ?? "", attn: e.getAttribute("data-attention"), state: e.querySelector(".lc-sb-session-state")?.textContent ?? "" })));
+      const rows = await b155Rows(p);
       // B628 (his pick 2026-11-24, Inbox; replaces review finding 7's grid order): what came back to
-      // him first (the newest return on top, the failed one with no time last), the working fold under it
-      const back = rows.map((x) => x.agent);
-      const folded = await p.evaluate(() => document.querySelector("[data-testid='inbox-fold-working']")?.textContent ?? "");
-      // his pick C (27.11): Working is expanded by default, so its one row follows the three that came back
-      const expanded = await p.evaluate(() => document.querySelector("[data-testid='inbox-fold-working']")?.getAttribute("aria-expanded") !== "false");
-      if (back.length !== (expanded ? 4 : 3) || [...back.slice(0, 2)].sort().join(",") !== "alpha,beta" || back[2] !== "repo" || !/1 working/.test(folded)) throw new Error(`b155-3: the inbox's order: ${JSON.stringify({ rows, folded })}`);
-      // the checks below read every row: the working fold opened
-      await openInboxFolds(p);
-      rows = await p.evaluate(() => [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((e) => ({ agent: e.querySelector(".lc-sb-session-agent")?.textContent ?? "", attn: e.getAttribute("data-attention"), state: e.querySelector(".lc-sb-session-state")?.textContent ?? "" })));
+      // him first (the newest return on top, the failed one with no time last), Working under it
+      const back = rows.filter((x) => x.group === "Waiting for you").map((x) => x.agent);
+      if (rows.length !== 4 || back.length !== 3 || [...back.slice(0, 2)].sort().join(",") !== "alpha,beta" || back[2] !== "repo" || rows[3].agent !== "sandbox" || rows[3].group !== "Working") throw new Error(`b155-3: the inbox's order: ${JSON.stringify(rows)}`);
       console.log(`    b155-3 ${theme}: ${JSON.stringify(panes.map((x) => ({ ...x, accent: undefined })))} rows ${JSON.stringify(rows)}`);
       const by = (a) => panes.find((x) => x.agent === a);
       const al = by("AL"), be = by("BE"), sa = by("SA"), re = by("RE");
-      // B217: the words ("question · Xm", "your turn · Xm", "subagent m:ss · you can write")
-      if (!al || al.attn !== "needs-you" || al.why !== "decision" || !/^question/.test(al.text ?? "") || al.kind !== "decision") throw new Error(`b155-3: the decision pane: ${JSON.stringify(al)}`);
-      if (!be || be.attn !== "needs-you" || be.why !== "your-turn" || !/^your turn/.test(be.text ?? "")) throw new Error(`b155-3: the unseen your-turn pane: ${JSON.stringify(be)}`);
-      if (!sa || sa.attn !== "background" || !/^((subagent|background) .*· you can write|your turn)/.test(sa.text ?? "")) throw new Error(`b155-3: the background pane: ${JSON.stringify(sa)}`);
-      if (!re || re.attn !== "error" || re.text !== "error") throw new Error(`b155-3: the error pane: ${JSON.stringify(re)}`);
+      // B217 / B911: the words ("Question Xm", "Your turn Xm", "Subagent m:ss · you can write")
+      if (!al || al.attn !== "needs-you" || al.why !== "decision" || al.word !== "Question" || al.kind !== "decision") throw new Error(`b155-3: the decision pane: ${JSON.stringify(al)}`);
+      if (!be || be.attn !== "needs-you" || be.why !== "your-turn" || be.word !== "Your turn") throw new Error(`b155-3: the unseen your-turn pane: ${JSON.stringify(be)}`);
+      if (!sa || sa.attn !== "background" || !/^Subagent \d+:\d\d · you can write$/.test(sa.text ?? "")) throw new Error(`b155-3: the background pane: ${JSON.stringify(sa)}`);
+      if (!re || re.attn !== "error" || re.text !== "Error") throw new Error(`b155-3: the error pane: ${JSON.stringify(re)}`);
       // review: the error card's Restart is neutral - amber is reserved for "needs you"
       const restartBg = await p.evaluate(() => { const b = document.querySelector("[data-testid='error-restart']"); return b ? getComputedStyle(b).backgroundColor : null; });
       if (!restartBg || restartBg.replace(/\s/g, "") === (al?.accent ?? "").replace(/\s/g, "") || /oklch\(0\.66 0\.15 70\)/.test(restartBg)) throw new Error(`b155-3: the Restart button is amber: ${restartBg}`);
-      // B217: no amber frame and no pill - a waiting pane is warm (data-warm), its border the plain one;
-      // only the error keeps a frame of its own (red)
+      // B911 (replaces B217's "no frame, no pill"): what waits is warm, framed in amber all round, its word a
+      // filled chip; an error the same in red; the pane that waits for nothing has neither
       if (!al.warm || !be.warm) throw new Error(`b155-3: the waiting panes are not warm: ${al.warm} / ${be.warm}`);
-      const plain = panes.filter((x) => !x.active && x.attn !== "error");
-      if (!plain.length || new Set(plain.map((x) => `${x.border}|${x.ring}`)).size !== 1) throw new Error(`b155-3: a waiting pane has a frame / ring of its own: ${JSON.stringify(plain.map((x) => [x.agent, x.border, x.ring]))}`);
-      if (re.border === sa.border || re.border === al.border) throw new Error(`b155-3: the error frame is not its own (red): ${re.border}`);
-      if (al.pillBg && !/rgba\(0, 0, 0, 0\)|transparent/.test(al.pillBg)) throw new Error(`b155-3: the status word has a pill: ${al.pillBg}`);
+      for (const [x, colour, chip] of [[al, al.wait, "wait"], [be, be.wait, "wait"], [re, re.trouble, "error"]]) {
+        if (x.frame.some((c) => c !== colour) || x.chip !== chip || x.chipBg !== colour) throw new Error(`b155-3: the frame and the chip of ${x.agent} are not its colour (${colour}): ${JSON.stringify([x.frame, x.chip, x.chipBg])}`);
+      }
+      if (sa.warm || sa.chip || !/rgba\(0, 0, 0, 0\)/.test(sa.chipBg) || sa.frame.slice(1).some((c) => !/rgba\(0, 0, 0, 0\)|\/ 0\)/.test(c)) || sa.frame[0] === sa.wait) throw new Error(`b155-3: a pane that waits for nothing has a frame or a chip: ${JSON.stringify([sa.frame, sa.chip, sa.chipBg])}`);
       if (panes.some((x) => x.anim !== "none")) throw new Error(`b155-3: something animates: ${JSON.stringify(panes.map((x) => x.anim))}`);
       if (panes.some((x) => x.headH !== 32)) throw new Error(`b155-3: a pane header is not 32 px: ${JSON.stringify(panes.map((x) => x.headH))}`);
       // 6 px gaps: between the two columns and from the window's right edge
-      const mid = (260 + 1512) / 2; const left = panes.filter((x) => x.box.l < mid), right = panes.filter((x) => x.box.l >= mid);
+      const mid = (248 + 1512) / 2; const left = panes.filter((x) => x.box.l < mid), right = panes.filter((x) => x.box.l >= mid);
       const colGap = Math.min(...right.map((x) => x.box.l)) - Math.max(...left.map((x) => x.box.r));
       if (colGap !== 6 || Math.max(...right.map((x) => x.box.r)) !== 1512 - 6) throw new Error(`b155-3: the gaps are not 6 px: col ${colGap}, right edge ${Math.max(...right.map((x) => x.box.r))}`);
       // the sidebar rows use the same states
       const needs = rows.filter((x) => x.attn === "needs-you");
-      if (needs.length !== 2 || needs.some((x) => !/^(question|your turn)/.test(x.state))) throw new Error(`b155-3: the session rows: ${JSON.stringify(rows)}`);
-      // B585 (22): the sidebar row keeps "subagent m:ss" whole and drops the header's " · you can write"
-      if (!rows.some((x) => x.attn === "background" && x.state === (sa.text ?? "").replace(/ · you can write$/, "")) ||!rows.some((x) => x.attn === "error" && x.state === "error")) throw new Error(`b155-3: the session rows: ${JSON.stringify(rows)}`);
+      if (needs.length !== 2 || needs.some((x) => !/^(question|your turn)$/.test(x.state) || !x.lit || (x.state === "your turn" && !x.time))) throw new Error(`b155-3: the session rows: ${JSON.stringify(rows)}`);
+      // B585 (22): the row says "subagent" and how long, never the header's " · you can write"
+      if (!rows.some((x) => x.attn === "background" && x.state === "subagent" && x.time && !x.lit) || !rows.some((x) => x.attn === "error" && x.state === "error" && x.lit && x.trouble)) throw new Error(`b155-3: the session rows: ${JSON.stringify(rows)}`);
+      // the count in the panel's first row counts those that wait or failed
+      const n = await p.locator("[data-testid='next-waiting']").getAttribute("data-n");
+      if (n !== "3") throw new Error(`b155-3: the panel's count says ${n}, 3 rows wait`);
     },
   });
 }
@@ -749,8 +754,13 @@ const b155Composer = (p) => p.evaluate(() => {
         sendBg: send ? getComputedStyle(send).backgroundColor : null,
         sendEmpty: send?.classList.contains("is-empty") ?? null,
         park: pane.querySelectorAll(".lc-input-line > [data-testid='park-button'], .lc-input-line > button[aria-label='More send options']").length,
-        left: status?.querySelector(".left")?.innerText?.replace(/\s+/g, " ").trim() ?? "",
-        right: status?.querySelector(".right")?.innerText?.replace(/\s+/g, " ").trim() ?? "",
+        // the facts before the line's gap, what can be changed after it
+        ...(() => {
+          const kids = [...(status?.children ?? [])];
+          const at = kids.findIndex((k) => k.classList.contains("gap"));
+          const words = (list) => list.map((k) => k.innerText.replace(/\s+/g, " ").trim()).filter(Boolean).join(" | ");
+          return { left: at < 0 ? "" : words(kids.slice(0, at)), right: at < 0 ? "" : words(kids.slice(at + 1)), over: status ? status.scrollWidth > status.clientWidth + 1 : null };
+        })(),
         ctxClass: status?.querySelector("[data-testid='statusline-ctx'] .val")?.className ?? null,
       };
     }),
@@ -817,8 +827,8 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "mac"], ["dark", "wi
       if (g.panes.some((x) => x.sendBg && x.sendBg.replace(/\s/g, "") === g.accent.replace(/\s/g, ""))) throw new Error("b155-4: a send button is amber");
       if (!others.every((x) => x.sendEmpty)) throw new Error("b155-4: an empty composer's send button is not a ghost");
       const st = g.panes[0];
-      if (!/^main ctx \d+% msg \S+/.test(st.left)) throw new Error(`b155-4: the status line's left: "${st.left}"`);
-      if (/effort:|perms:/.test(st.right) || !/·/.test(st.right)) throw new Error(`b155-4: the status line's right: "${st.right}"`);
+      if (!/^main \| ctx \d+% \| msg \S+$/.test(st.left) || st.over) throw new Error(`b155-4: the status line's left: "${st.left}"`);
+      if (/effort|perms/.test(st.right) || st.right.split(" | ").length < 2) throw new Error(`b155-4: the status line's right: "${st.right}"`);
       if (!/v-plain/.test(st.ctxClass ?? "")) throw new Error(`b155-4: ctx below 70 % is coloured: ${st.ctxClass}`);
     },
   });

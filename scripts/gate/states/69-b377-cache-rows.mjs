@@ -1,8 +1,8 @@
 // Gate states: B377 (his voice notes 2026-10-24; delegated pick 2026-10-27, docs/redesign/b377/SPEC.md).
-// The Open sessions rows of three finished, seen sessions say when the last message was and whether
-// the prompt cache is warm: one 12 min ago ("12m · warm"), one 50 min ago (its last quarter-hour:
-// "50m · warm" in the footer's yellow), one 70 min ago ("1h 10m · cold"); the youngest minimized
-// keeps its arrow. The app's clock is moved, so the ages need no waiting. Dark wide, light narrow.
+// The left panel's rows of three finished, seen sessions say when the last message was, and their
+// tooltips whether the prompt cache is warm (B911: no longer in the row): 12 min ago (warm), 50 min
+// ago (warm until ...), 70 min ago (cold); the youngest minimized keeps its age, its sign an outline.
+// The app's clock is moved, so the ages need no waiting. Dark wide, light narrow.
 import { convo } from "../fixtures.mjs";
 import { step, spawnAgent, spawnAndStream, settle, ensureSidebar } from "../harness.mjs";
 import { emit } from "../helpers.mjs";
@@ -42,29 +42,22 @@ for (const [theme, width] of [["dark", 1512], ["light", 1100]]) {
       const pos = (r) => order.indexOf(r.closest("[data-row]")?.getAttribute("data-row") ?? "");
       return pos(a) - pos(b);
     }).map((r) => {
-          const st = r.querySelector("[data-testid='sidebar-session-state']");
-          return { text: st?.textContent ?? "", tone: st?.getAttribute("data-cache") ?? null, title: r.getAttribute("title") ?? "" };
+          return { time: r.querySelector(".time")?.textContent ?? "", title: r.getAttribute("title") ?? "" };
         }),
       );
-      console.log(`    b377 ${theme}: ${JSON.stringify(rows.map((r) => [r.text, r.tone]))}`);
-      const want = [["1h 10m · cold", "cold"], ["50m · warm", "ending"], ["12m · warm", "warm"]];
-      for (const [i, [text, tone]] of want.entries()) {
-        if (rows[i]?.text !== text || rows[i]?.tone !== tone) throw new Error(`b377: row ${i} reads ${JSON.stringify(rows[i])}, not ${text} (${tone})`);
+      console.log(`    b377 ${theme}: ${JSON.stringify(rows)}`);
+      // B911: the row says how long, its tooltip whether the prompt cache still holds
+      const want = [["1h", /Prompt cache cold since \d/], ["50m", /Prompt cache warm until \d/], ["12m", /Prompt cache warm until \d/]];
+      for (const [i, [time, cache]] of want.entries()) {
+        if (rows[i]?.time !== time || !cache.test(rows[i]?.title)) throw new Error(`b377: row ${i} reads ${JSON.stringify(rows[i])}, not ${time} (${cache})`);
       }
-      if (!/Prompt cache warm until \d/.test(rows[2].title)) throw new Error(`b377: the tooltip does not say until when: ${rows[2].title}`);
-      // the ending tone is the footer's yellow, readable on the sidebar
-      const c = await p.evaluate(() => {
-        const st = document.querySelectorAll("[data-testid='sidebar-session-state']")[1];
-        return st ? getComputedStyle(st).color : null;
-      });
-      console.log(`    b377 ${theme} ending colour: ${c}`);
-      // the youngest minimized: its words stay, with the arrow
+      // the youngest minimized: its age stays, its sign turns into an outline
       await p.locator(".lc-grid > .lc-pane").nth(2).click({ position: { x: 60, y: 60 }, force: true });
       await p.keyboard.press("Control+Shift+M");
       await settle(p, 900);
-      const min = await p.evaluate(() => [...document.querySelectorAll("[data-testid='sidebar-session-state']")].map((e) => e.textContent));
+      const min = await p.evaluate(() => [...document.querySelectorAll(".lc-row")].filter((e) => e.querySelector(".lc-row-sign[data-off]")).map((e) => [e.querySelector(".name").textContent, e.querySelector(".time")?.textContent ?? "", e.querySelector(".lc-row-main").title]));
       console.log(`    b377 ${theme} minimized: ${JSON.stringify(min)}`);
-      if (!min.includes("12m · warm ↥")) throw new Error(`b377: the minimized row should read "12m · warm ↥": ${JSON.stringify(min)}`);
+      if (min.length !== 1 || min[0][0] !== "repo" || min[0][1] !== "12m" || !/Not on the screen/.test(min[0][2])) throw new Error(`b377: the minimized row should read "repo 12m", off the screen: ${JSON.stringify(min)}`);
     },
   });
 }

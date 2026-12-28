@@ -81,11 +81,13 @@ for (const [what, rows] of Object.entries(SCREENS)) {
           const pane = card?.closest(".lc-pane");
           const r = card?.getBoundingClientRect();
           const pr = pane?.getBoundingClientRect();
-          const rowsText = [...document.querySelectorAll("[data-testid='sidebar-session-row'], .lc-sidebar-session")].map((e) => e.textContent ?? "");
+          const rowsText = [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((e) => e.textContent ?? "");
           const url = document.querySelector("[data-testid='login-url'] .lc-login-url-text");
           return {
             step: card?.getAttribute("data-step") ?? null,
             cards: document.querySelectorAll("[data-testid='login-card']").length,
+            // alpha's header, and only alpha's, says so
+            words: [...document.querySelectorAll(".lc-grid > .lc-pane")].map((el) => [el.querySelector(".agent")?.textContent ?? "", el.querySelector("[data-testid='pane-signal'] > .word")?.textContent ?? ""]),
             inside: r && pr ? r.left >= pr.left - 1 && r.right <= pr.right + 1 : null,
             methods: document.querySelectorAll("[data-testid='login-method']").length,
             url: url ? { text: url.textContent ?? "", scrollW: url.scrollWidth, clientW: url.clientWidth } : null,
@@ -101,7 +103,8 @@ for (const [what, rows] of Object.entries(SCREENS)) {
         if (g.step !== want) throw new Error(`b517 ${what}: the card's step is ${g.step}, want ${want}`);
         if (g.cards !== 1) throw new Error(`b517 ${what}: ${g.cards} login cards (beta must have none)`);
         if (g.inside === false) throw new Error(`b517 ${what}: the card runs out of alpha's pane`);
-        if (!/signed out/.test(g.body)) throw new Error(`b517 ${what}: no "signed out" word for alpha`);
+        if (g.words.some(([name, word]) => (name === "alpha") !== (word === "Signed out")) || !g.words.some(([name]) => name === "alpha")) throw new Error(`b517 ${what}: "Signed out" is not alpha's word, and its alone: ${JSON.stringify(g.words)}`);
+        if (g.rowsText.length && g.rowsText.filter((t) => /signed out/.test(t)).length !== 1) throw new Error(`b517 ${what}: alpha's row does not say "signed out": ${JSON.stringify(g.rowsText)}`);
         if (/cannot read this menu/.test(g.body)) throw new Error(`b517 ${what}: the generic "cannot read this menu" card is still up`);
         if (what === "method" && g.methods !== 3) throw new Error(`b517 method: ${g.methods} method rows, want 3`);
         if ((what === "browser" || what === "refused") && !g.url?.text.startsWith("https://claude.com/cai/oauth/authorize")) throw new Error(`b517 ${what}: no sign-in URL on the card`);

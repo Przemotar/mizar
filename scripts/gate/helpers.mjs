@@ -1,16 +1,16 @@
 // Drive and assertion helpers shared by several state areas.
 import { sid, convo, B61_NOW, T1760_EVENTS } from "./fixtures.mjs";
-import { spawnAndStream, settle } from "./harness.mjs";
+import { ensureSidebar, spawnAndStream, settle } from "./harness.mjs";
 
 // R51: an unknown reading says so in words (or carries its label) - never a bare "?" or "—"
 // standing alone in the pane footer or the sidebar gauges.
 export const noBareUnknown = async (p) => {
   const bare = await p.evaluate(() =>
-    [...document.querySelectorAll(".lc-pane-status *, .lc-sidebar-footer .field *")]
+    [...document.querySelectorAll(".lc-pane-status *, .lc-use *")]
       .filter((el) => el.children.length === 0 && el.getClientRects().length > 0)
       .map((el) => ({ text: (el.textContent ?? "").trim(), cls: el.className, parent: (el.parentElement?.textContent ?? "").trim().slice(0, 30) }))
-      // ctx / msg before the first reading are kept on purpose (s829 + B28: always shown, one line).
-      .filter((x) => (x.text === "?" || x.text === "—") && !/^(ctx|msg)/.test(x.parent)),
+      // B911: ctx and msg have no place in the line before their first reading, so none is spared
+      .filter((x) => x.text === "?" || x.text === "—"),
   );
   console.log(`    r51: ${JSON.stringify(bare)}`);
   if (bare.length) throw new Error(`r51: bare unknown markers: ${JSON.stringify(bare)}`);
@@ -157,9 +157,9 @@ export const mustNotAsk = async (p, tag) => {
   console.log(`    ${tag} header: ${JSON.stringify(got)}`);
   if (!got.found) throw new Error(`${tag}: no pane on screen to check`);
   if (got.signal === null) throw new Error(`${tag}: the pane header has no status word to check`);
-  if (/question/.test(got.signal ?? "")) throw new Error(`${tag}: the pane header says "${got.signal}" over a read-only report`);
+  if (/question/i.test(got.signal ?? "")) throw new Error(`${tag}: the pane header says "${got.signal}" over a read-only report`);
   if (got.why === "decision" || got.warmKind === "question") throw new Error(`${tag}: the pane glows as a question: ${JSON.stringify(got)}`);
-  if (got.rows.some((r) => /question/.test(r))) throw new Error(`${tag}: a left-panel row says question: ${JSON.stringify(got.rows)}`);
+  if (got.rows.some((r) => /question/i.test(r))) throw new Error(`${tag}: a left-panel row says question: ${JSON.stringify(got.rows)}`);
 };
 
 // Audit pick 2 (2026-11-20): a group shows its pictures on its header only while folded. Fold every
@@ -170,26 +170,35 @@ export const foldPictureGroups = async (p) => {
   await p.waitForTimeout(400);
 };
 
-/** B628: the Open sessions row of grid pane i. The Inbox orders rows by what came back to him and
- *  folds the working ones, so a row is found by its pane's tab id (opening a fold when it is in one). */
+/** The groups of the left panel that are folded (B911: Working is always open). */
+const FOLDS = ["old", "settled", "muted"];
+
+/** B628: the left panel's row of grid pane i. The list orders rows by what came back to him, so a
+ *  row is found by its pane's tab id (opening the folds when it is in one). */
 export const sessionRowOf = async (p, i) => {
   const tabId = await p.locator(".lc-grid > .lc-pane").nth(i).locator("[data-tab-id]").first().getAttribute("data-tab-id");
   const row = p.locator(`[data-testid='inbox-row'][data-row='${tabId}'] [data-testid='sidebar-session-row']`);
   if ((await row.count()) === 0) {
-    for (const f of ["working", "settled"]) {
-      const fold = p.locator(`[data-testid='inbox-fold-${f}'][aria-expanded='false']`);
-      if ((await fold.count()) > 0) await fold.first().click();
-    }
-    await settle(p, 200);
+    await openInboxFolds(p);
   }
   return row.first();
 };
 
-/** B628: open the Inbox's folds (working, settled), so every open session has its row. */
+/** B628: open the list's folds, so every open session has its row. */
 export const openInboxFolds = async (p) => {
-  for (const f of ["working", "settled"]) {
+  for (const f of FOLDS) {
     const fold = p.locator(`[data-testid='inbox-fold-${f}'][aria-expanded='false']`);
     if ((await fold.count()) > 0) await fold.first().click();
   }
   await settle(p, 200);
+};
+
+/** B911: the saved sessions are one line at the panel's bottom ("Past conversations N"); its list is
+ *  the "Recent sessions" dialog, opened here. */
+export const openRecent = async (p) => {
+  await ensureSidebar(p);
+  if ((await p.locator("[data-testid='recent-all-dialog']").count()) === 0) await p.locator("[data-testid='recent-all']").click();
+  await dialogAtRest(p, "[data-testid='recent-all-dialog']");
+  await p.waitForSelector("[data-testid='recent-all-dialog'] [data-testid='resume-row']", { timeout: 8000 });
+  await settle(p, 300);
 };

@@ -212,8 +212,9 @@ for (const [theme, width] of [["dark", 2048], ["light", 900]]) {
       }
       if ((await p.getByText("Welcome to Mizar").count()) > 0) throw new Error("b112: the welcome dialog opened over the steps page");
       // B236 (F4): with no projects the sidebar's footer still sits at the bottom of the window
-      const foot = await p.evaluate(() => { const f = document.querySelector(".lc-sidebar-footer"); const b = f?.getBoundingClientRect(); return b && b.width > 0 ? Math.round(innerHeight - b.bottom) : null; });
-      if (foot !== null && foot > 2) throw new Error(`b236-f4: the sidebar footer floats ${foot} px above the bottom`);
+      const foot = await p.evaluate(() => { const f = document.querySelector(".lc-foot"); const b = f?.getBoundingClientRect(); return b && b.width > 0 ? Math.round(innerHeight - b.bottom) : null; });
+      if (foot === null && width > 1200) throw new Error("b236-f4: no sidebar footer");
+      if (foot !== null && Math.abs(foot) > 2) throw new Error(`b236-f4: the sidebar footer floats ${foot} px above the bottom`);
     },
   });
 }
@@ -628,21 +629,22 @@ for (const [layout, theme] of [["sessions", "dark"], ["sessions", "light"]]) {
       await settle(p, 800);
       const g = await p.evaluate(() => {
         const aside = document.querySelector("aside.lc-sidebar")?.getBoundingClientRect();
-        const list = document.querySelector(".lc-resume-list")?.getBoundingClientRect();
-        const foot = document.querySelector(".lc-sidebar-footer")?.getBoundingClientRect();
+        const past = document.querySelector("[data-testid='sidebar-recent']").getBoundingClientRect();
+        const foot = document.querySelector(".lc-foot").getBoundingClientRect();
         return {
           width: aside ? Math.round(aside.width) : null,
           dock: document.querySelectorAll("[data-testid='pane-dock']").length,
           minimizedInPanel: document.querySelectorAll("[data-minimized='1'][data-testid='sidebar-session-row']").length,
           openRows: document.querySelectorAll("[data-testid='sidebar-session-row']").length,
-          gapUnderRecent: list && foot ? Math.round(foot.top - list.bottom) : null,
+          // B911: what stands on the panel's floor has no gap in it or under it
+          gaps: [Math.round(foot.top - past.bottom), Math.round(innerHeight - foot.bottom)],
         };
       });
       console.log(`    b129 ${layout}: ${JSON.stringify(g)}`);
       if (g.dock !== 0) throw new Error("b129: the dock strip is still drawn under the grid");
       if (g.minimizedInPanel !== 1) throw new Error(`b129: the minimized session is not in the panel (${g.minimizedInPanel})`);
       if (g.openRows !== 3) throw new Error(`b129: ${g.openRows} open-session rows, want 3`);
-      if (g.gapUnderRecent !== null && g.gapUnderRecent > 40) throw new Error(`b121: ${g.gapUnderRecent} px of nothing under the recent sessions`);
+      if (g.gaps.some((x) => x < -1 || x > 2)) throw new Error(`b121: a gap under the past conversations or the foot: ${JSON.stringify(g.gaps)}`);
     },
   });
 }

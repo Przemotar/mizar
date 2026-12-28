@@ -79,7 +79,8 @@ for (const [theme, width] of [["dark", 1100], ["light", 760]]) {
 
 // The gauges: three readings rising 50 -> 58 -> 66 over twenty minutes (48 %/h, 100 % in ~42 min,
 // the reset in 3 h) turn the 5h gauge yellow with the projection in its tooltip; 80 -> 88 -> 96
-// (within 30 min) red. The reset time ("→2:59") shows (B296). Dark Mac / light Windows.
+// (within 30 min) red. The reset time (B296) is in its tooltip and, since B911, only there and in its
+// card, not beside the figure. Dark Mac / light Windows.
 for (const [theme, platform, figures, want] of [["dark", "mac", [50, 58, 66], "yellow"], ["light", "win", [80, 88, 96], "red"]]) {
   await step(`297-feed-pace-${want}-${theme}`, {
     theme,
@@ -97,7 +98,7 @@ for (const [theme, platform, figures, want] of [["dark", "mac", [50, 58, 66], "y
         return {
           label: v?.textContent ?? null,
           tone: [...(v?.classList ?? [])].find((c) => c.startsWith("v-")) ?? null,
-          reset: m?.querySelector(".mu")?.textContent ?? null,
+
           // B434: the 5h row opens the rate card; its old tooltip is the row's label
           title: m?.getAttribute("aria-label") ?? "",
         };
@@ -105,8 +106,13 @@ for (const [theme, platform, figures, want] of [["dark", "mac", [50, 58, 66], "y
       console.log(`    b297 pace ${want} ${theme}: ${JSON.stringify(g)}`);
       if (g.tone !== `v-${want}`) throw new Error(`b297: the 5h gauge tone is ${g.tone}, not v-${want}`);
       if (!/At this pace \(\d+ %\/h over 3 readings\)/.test(g.title)) throw new Error(`b297: no pace sentence in the tooltip: ${g.title}`);
-      if (!/^→\d+:\d\d$/.test((g.reset ?? "").trim())) throw new Error(`b296: the reset time is missing on the 5h gauge: ${JSON.stringify(g.reset)}`);
       if (!/Resets in/.test(g.title)) throw new Error(`b296: the tooltip lacks the reset: ${g.title}`);
+      await p.locator("[data-testid='meter-5h']").hover();
+      await settle(p, 300);
+      const note = (await p.locator("[data-testid='meter-5h'] [data-testid='rate-card-note']").textContent({ timeout: 3000 }).catch(() => "")) ?? "";
+      if (!/New window in /.test(note)) throw new Error(`b296: the 5h card does not say when the window resets: "${note}"`);
+      await p.mouse.move(700, 400);
+      await settle(p, 200);
     },
   });
 }

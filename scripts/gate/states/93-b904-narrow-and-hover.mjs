@@ -3,6 +3,7 @@
 // covered half of its state.
 import { convo, sid } from "../fixtures.mjs";
 import { step, settle, spawnAndStream, spawnAgent } from "../harness.mjs";
+import { emit } from "../helpers.mjs";
 
 for (const platform of ["win", "mac"])
   await step(`93-b904-smallest-window-${platform}-dark`, {
@@ -34,15 +35,31 @@ await step("93-b904-row-hover-dark", {
   width: 1512,
   height: 760,
   drive: async (p) => {
-    await spawnAndStream(convo.slice(0, 4), sid)(p);
-    await settle(p, 500);
-    const row = p.locator("[data-testid='inbox-row']").first();
-    await row.hover();
-    await settle(p, 250);
-    const seen = await row.evaluate((r) => ({
-      state: getComputedStyle(r.querySelector(".lc-sb-session-state")).visibility,
-      buttons: r.querySelector(".lc-inbox-hacts").getBoundingClientRect().width > 0,
-    }));
-    if (seen.state !== "hidden" || !seen.buttons) throw new Error(`b904: the hover buttons over the state: ${JSON.stringify(seen)}`);
+    // one row at rest (alpha, seen), one that waits (beta): one line and two
+    await spawnAndStream(convo, sid)(p);
+    await p.locator(".lc-grid > .lc-pane [data-testid='transcript']").first().click({ position: { x: 40, y: 40 }, force: true });
+    await spawnAgent(p, "beta");
+    await spawnAgent(p, "sandbox");
+    await emit(p, "mock-sess-2", convo, 40);
+    await settle(p, 900);
+    for (const [name, kind] of [["alpha", "quiet"], ["beta", "needs-you"]]) {
+      const row = p.locator("[data-testid='inbox-row']", { hasText: name });
+      await row.hover();
+      await settle(p, 250);
+      const seen = await row.evaluate((r) => {
+        const acts = r.querySelector(".lc-row-acts"), a = acts.getBoundingClientRect();
+        // B911: the buttons lie over the row's end on a ground of their own; a word of the state is
+        // whole beside them or wholly under them, never half
+        const half = [...r.querySelectorAll(".word, .time")].filter((e) => {
+          const b = e.getBoundingClientRect();
+          const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          return b.width > 0 && w > 1 && h > 3 && b.left < a.left - 1;
+        }).map((e) => e.textContent);
+        return { attn: r.dataset.attention, said: [...r.querySelectorAll(".word, .time")].map((e) => e.textContent), half, buttons: a.width, ground: getComputedStyle(acts).backgroundColor };
+      });
+      console.log(`    b904 row ${name}: ${JSON.stringify(seen)}`);
+      if (seen.attn !== kind || !seen.said.length) throw new Error(`b904: the row of ${name} is not the one this checks: ${JSON.stringify(seen)}`);
+      if (seen.half.length || !seen.buttons || /rgba\(0, 0, 0, 0\)|transparent/.test(seen.ground)) throw new Error(`b904: the hover buttons over the state: ${JSON.stringify(seen)}`);
+    }
   },
 });

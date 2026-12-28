@@ -249,7 +249,7 @@ await step("52-b3-five-pane-mixed-footer-dark", {
         const s = status?.getBoundingClientRect();
         const input = el.querySelector(".lc-pane-input")?.getBoundingClientRect();
         // The lowest painted piece of the footer: its own box, or a wrapped line spilling out of it.
-        const parts = status ? [status, ...status.querySelectorAll(".field, .model-label, .lc-branch")] : [];
+        const parts = status ? [status, ...status.children] : [];
         const footerBottom = Math.max(...parts.map((n) => n.getBoundingClientRect().bottom));
         return {
           slot: el.getAttribute("data-slot"),
@@ -261,7 +261,7 @@ await step("52-b3-five-pane-mixed-footer-dark", {
           footerBottom: Number.isFinite(footerBottom) ? Math.round(footerBottom) : null,
           statusOverflow: status ? status.scrollHeight - status.clientHeight : null,
           inputBottom: input ? Math.round(input.bottom) : null,
-          fields: status ? status.querySelectorAll(".field").length : 0,
+          fields: status ? status.querySelectorAll(":scope > .part").length : 0,
         };
       }),
     );

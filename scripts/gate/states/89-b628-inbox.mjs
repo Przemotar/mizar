@@ -1,7 +1,7 @@
 // Gate states: B628 + B629 (his picks 2026-11-24: B628 variant 2, Inbox; B629 variant 2, every turn
 // end gated; the picked mockups) - one attention model.
-//  - 628-inbox-*: three panes - alpha finished and unseen (came back to you), beta working (folded
-//    into "1 working"), repo finished and seen (Seen). Dark at his width: the hover pair on alpha,
+//  - 628-inbox-*: three panes - alpha finished and unseen (came back to you, no heading since B911),
+//    beta working, repo finished and seen (Seen). Dark at his width: the hover buttons on alpha,
 //    then Settle - alpha moves to "1 settled" and the 5 s Undo shows. Light, narrow: E on the
 //    focused row settles it (D0033: only Settle).
 //  - 629-in-app-notice-*: beta's pane minimized while Mizar is in front; its turn ends - after the
@@ -44,17 +44,15 @@ const threeStates = async (p) => {
 const layout = (p) =>
   p.evaluate(() => {
     const box = document.querySelector("[data-testid='session-inbox']");
-    const rows = [...(box?.querySelectorAll("[data-testid='inbox-row']") ?? [])].map((r) => ({
-      name: r.querySelector(".lc-sb-session-agent")?.textContent ?? "",
-      state: r.querySelector("[data-testid='sidebar-session-state']")?.textContent ?? "",
-      waits: r.querySelector(".lc-sb-session")?.classList.contains("att-waits") ?? false,
-    }));
+    const names = (id) => [...(box?.querySelectorAll(`[data-testid='${id}'] .lc-row .name`) ?? [])].map((e) => e.textContent);
     return {
-      back: box?.querySelector("[data-testid='inbox-back-count']")?.textContent ?? null,
-      working: box?.querySelector("[data-testid='inbox-fold-working']")?.textContent ?? null,
-      settled: box?.querySelector("[data-testid='inbox-fold-settled']")?.textContent ?? null,
-      seenHead: [...(box?.querySelectorAll(".lc-inbox-subhead .label-eyebrow") ?? [])].map((e) => e.textContent),
-      rows,
+      count: document.querySelector("[data-testid='next-waiting']")?.getAttribute("data-n") ?? null,
+      back: names("inbox-back"),
+      lit: [...(box?.querySelectorAll(".lc-row.is-lit .name") ?? [])].map((e) => e.textContent),
+      working: names("inbox-working"),
+      seen: names("inbox-seen"),
+      heads: [...(box?.querySelectorAll(".lc-group") ?? [])].map((e) => e.innerText.replace(/\s+/g, " ").trim()),
+      state: box?.querySelector("[data-testid='inbox-back'] [data-testid='sidebar-session-state']")?.textContent ?? null,
       undo: document.querySelector("[data-testid='inbox-undo']")?.textContent ?? null,
     };
   });
@@ -71,9 +69,8 @@ for (const [theme, width] of [["dark", 1512], ["light", 1100]]) {
       await settle(p, 500);
       const before = await layout(p);
       console.log(`    b628 ${theme} before: ${JSON.stringify(before)}`);
-      if (before.back !== "1" || before.rows[0]?.name !== "alpha" || !before.rows[0]?.waits) fail("alpha does not lead 'Came back to you'", before);
-      if (!/1 working/.test(before.working ?? "")) fail("beta is not folded into '1 working'", before);
-      if (!before.seenHead.includes("Seen") || !before.rows.some((r) => r.name === "repo")) fail("repo is not under Seen", before);
+      if (before.count !== "1" || before.back.join() !== "alpha" || before.lit.join() !== "alpha" || before.state !== "your turn") fail("alpha does not lead the list, lit", before);
+      if (before.working.join() !== "beta" || before.seen.join() !== "repo" || before.heads.join() !== "Working 1,Seen 1") fail("beta is not under Working, repo under Seen", before);
       const alpha = p.locator("[data-testid='inbox-row']").first();
       if (theme === "light") {
         await alpha.locator("[data-testid='sidebar-session-row']").focus();
@@ -87,7 +84,7 @@ for (const [theme, width] of [["dark", 1512], ["light", 1100]]) {
       await settle(p, 400);
       const after = await layout(p);
       console.log(`    b628 ${theme} after Settle: ${JSON.stringify(after)}`);
-      if (after.back !== "0" || !/1 settled/.test(after.settled ?? "")) fail("Settle did not move alpha to the settled fold", after);
+      if (after.count !== "0" || after.back.length || !after.heads.includes("Settled 1")) fail("Settle did not move alpha to the settled fold", after);
       if (!/^Settled alpha/.test(after.undo ?? "")) fail("no Undo after Settle", after);
       await p.mouse.move(5, 5); // the shot: the Undo toast, no hover
     },
@@ -131,10 +128,10 @@ for (const theme of ["dark", "light"]) {
 }
 
 // mizar-running-list (his pick 2026-11-27: C, Working expanded): the sessions no pane shows join the
-// Inbox's groups - a background session waiting on him lights in Came back to you, a working one and
-// another program's sit in Working (expanded), a finished one he has seen under Seen, one quiet 37 h
-// in the fold (B928); every row has its last-message line and its dot (filled: this window; hollow: not
-// attached). Dark at his width; light at the narrow sidebar width the app allows.
+// list's groups - a background session waiting on him lights with what waits, a working one and
+// another program's sit in Working, a finished one he has seen under Seen, one quiet 37 h
+// in the fold (B928); every row has its title and its sign (filled: on the screen; an outline: not).
+// Dark at his width; light at the narrow sidebar width the app allows.
 const DETACHED = `(() => {
   const now = Date.now(), m = 60000, h = 3600000;
   const bg = (session_uuid, cwd, title, cc_state, idleMs, startedAgo) => ({ session_uuid, cwd, title, cc_state, started_at: now - startedAgo, claude_pid: 4100, host_pid: 4200, memory_bytes: null, exited: false, last_activity_ms: now - idleMs, in_cc_background: true });
@@ -161,18 +158,18 @@ const DETACHED = `(() => {
 const listed = (p) =>
   p.evaluate(() => {
     const box = document.querySelector("[data-testid='session-inbox']");
-    const rows = [...(box?.querySelectorAll("[data-testid='inbox-row'], [data-detached]") ?? [])].map((r) => ({
-      name: r.querySelector(".lc-sb-session-agent")?.textContent ?? "",
-      kind: r.getAttribute("data-kind") ?? "pane",
-      waits: r.querySelector(".lc-sb-session")?.classList.contains("att-waits") ?? false,
-      last: r.querySelector(".lc-detached-l2 .last")?.textContent ?? null,
-      dot: r.querySelector(".lc-sb-dot.is-off") ? "off" : r.querySelector(".lc-sb-dot.is-on") ? "on" : null,
-    }));
     return {
-      back: box?.querySelector("[data-testid='inbox-back-count']")?.textContent ?? null,
-      working: box?.querySelector("[data-testid='inbox-fold-working']")?.getAttribute("aria-expanded") ?? null,
       oldLists: !!document.querySelector("[data-testid='background-sessions'], [data-testid='outside-sessions']"),
-      rows,
+      rows: [...(box?.querySelectorAll(".lc-row") ?? [])].map((r) => ({
+        name: r.querySelector(".name").textContent,
+        kind: { "inbox-row": "pane", "background-session-row": "background", "outside-session-row": "outside" }[r.getAttribute("data-testid")],
+        group: r.closest("section")?.getAttribute("data-testid") ?? r.closest("section")?.getAttribute("aria-label"),
+        lit: r.classList.contains("is-lit"),
+        word: r.querySelector(".word")?.textContent ?? "",
+        title: r.querySelector(".title")?.textContent ?? null,
+        off: r.querySelector(".lc-row-sign").hasAttribute("data-off"),
+        text: r.textContent,
+      })),
     };
   });
 
@@ -185,29 +182,29 @@ for (const [theme, width] of [["dark", 1512], ["light", 1100]]) {
     drive: async (p) => {
       await threeStates(p);
       await ensureSidebar(p);
-      await p.waitForSelector("[data-detached]", { timeout: 20_000 }).catch(() => {});
+      await p.waitForSelector("[data-testid='background-session-row']", { timeout: 20_000 }).catch(() => {});
       await settle(p, 800);
       const got = await listed(p);
       console.log(`    running-list ${theme}: ${JSON.stringify(got)}`);
       if (got.oldLists) fail("the old Running in background / Elsewhere lists still show", got);
-      if (got.working !== "true") fail("Working is not expanded by default", got);
-      const gamma = got.rows.find((r) => r.name === "gamma");
-      if (!gamma?.waits || gamma.kind !== "background" || gamma.dot !== "off") fail("the waiting background session is not lit, hollow-dotted, in Came back to you", got);
-      if (!got.rows.some((r) => r.name === "x-ba" && r.kind === "outside")) fail("another program's session is not in the list", got);
+      const row = (name, kind) => got.rows.find((r) => r.name === name && r.kind === kind);
+      const gamma = row("gamma", "background");
+      if (!gamma?.lit || gamma.group !== "inbox-back" || gamma.word !== "needs you" || !gamma.off) fail("the waiting background session is not lit among what waits, its sign an outline", got);
+      const out = got.rows.find((r) => r.name === "x-ba");
+      if (out?.kind !== "outside" || out.group !== "inbox-working" || !out.off || out.lit) fail("another program's session is not under Working", got);
+      if (row("beta", "pane")?.group !== "inbox-working" || got.rows.some((r) => r.kind === "pane" && r.off)) fail("the panes' rows: beta works, and every pane's sign is filled", got);
       // I0034: compactAge spells 37 h as 1d
       const old = await p.locator("[data-testid='inbox-fold-old']").innerText({ timeout: 3000 }).catch(() => "");
-      if (!/Older than a day\s*1$/.test(old) || got.rows.some((r) => r.name === "repo" && r.kind === "background")) fail("the session quiet 37 h is not folded as older", { old, got });
-      if (!got.rows.some((r) => r.last === "Which hero image do you want, A or B?")) fail("no last-message line", got);
-      // B889: beta's background session has no last message yet; no row's text may reach the next row
-      if (!got.rows.some((r) => r.name === "much-longer-project-name" && r.kind === "background" && r.last === null)) fail("no background session without a last message", got);
-      const over = await p.evaluate(() => {
-        const rows = [...document.querySelectorAll("[data-testid='session-inbox'] .lc-sb-session")].map((e) => ({ name: e.querySelector(".lc-sb-session-agent")?.textContent, box: e.getBoundingClientRect(), text: Math.max(...[...e.children].map((c) => c.getBoundingClientRect().bottom)) }));
-        return rows.filter((r) => r.text > r.box.bottom + 1).map((r) => r.name);
-      });
-      // a detached row's state stands whole, and with few projects no session row is cut by the list's edge
+      if (!/Older than a day\s*1$/.test(old.trim()) || got.rows.some((r) => r.name === "repo" && r.kind === "background")) fail("the session quiet 37 h is not folded as older", { old, got });
+      // B911: a row says what the session is about, never a word of what was said in it
+      if (!got.rows.some((r) => r.name === "much-longer-project-name" && r.kind === "background" && r.title === "engine rebuild deploy") || gamma.title !== "site, live session") fail("a row without its title", got);
+      if (got.rows.some((r) => /hero image|hero section|no conflicts|release\.md/.test(r.text))) fail("a row tells the last message", got);
+      // B889: no row's text may reach the next row
+      const over = await p.evaluate(() => [...document.querySelectorAll("[data-testid='session-inbox'] .lc-row")].filter((e) => Math.max(...[...e.querySelector(".lc-row-main").children].map((c) => c.getBoundingClientRect().bottom)) > e.getBoundingClientRect().bottom + 1).map((e) => e.querySelector(".name").textContent));
+      // a row's state stands whole, and with few projects no session row is cut by the list's edge
       const cut = await p.evaluate(() => {
-        const list = document.querySelector("[data-testid='sidebar-open-list']");
-        const states = [...document.querySelectorAll(".is-detached .lc-sb-session-state")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
+        const list = document.querySelector("[data-testid='session-inbox']");
+        const states = [...list.querySelectorAll(".lc-row .word, .lc-row .time")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
         return { states, scrolls: list.scrollHeight > list.clientHeight + 1 };
       });
       if (cut.states.length || cut.scrolls) fail("a state is cut, or the list scrolls with room under it", cut);

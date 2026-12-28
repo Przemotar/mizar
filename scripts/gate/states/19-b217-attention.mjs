@@ -12,8 +12,10 @@
 // B241 (owner 2026-10-19, docs/redesign/b241/SPEC.md, the maintainer's pick "fresh eye"): working = the header's
 // band only (30 %, 3.5 s; no tint, no breathing); a wait never fades (level 1), the pane he is in
 // included, and a pane whose subagents run is never warm; seen = a scroll, press or key in the pane;
-// the Open sessions rows carry the same light (a warm row, a working row's band); the band never runs
-// under the hidden panel's corner.
+// the band never runs under the hidden panel's corner.
+//
+// B911 (the calm look): a wait has a frame of its own as well, amber all round the pane, and its word is
+// a filled chip; the left panel's rows carry the same light (a lit row), and no light runs along them.
 import { sid, convo, B30_SCREENS, B14_BG_START, sandboxSubagent } from "../fixtures.mjs";
 import { step, spawnAgent, spawnAndStream, settle } from "../harness.mjs";
 import { emit, sessionRowOf } from "../helpers.mjs";
@@ -103,20 +105,29 @@ const arrival = async (p) => {
   await p.waitForFunction(() => document.querySelectorAll(".lc-grid > .lc-pane")[1]?.hasAttribute("data-warm"), null, { timeout: 8000 }).catch(() => {});
 };
 
-/** Hold every animation at `ms` (the sweeps mid-pass, the breath at its start); the arrival's own
- *  two at `arriveMs` when given. */
+/** Hold every animation at `ms` (the sweeps mid-pass); the arrival's own (the glow's fade) at
+ *  `arriveMs` when given. */
 const hold = (p, ms = 1100, arriveMs = null) =>
   p.evaluate(([t, ta]) => {
     for (const a of document.getAnimations()) {
       a.pause();
-      a.currentTime = ta !== null && /lc-b217-arrive/.test(a.animationName ?? "") ? ta : t;
+      a.currentTime = ta !== null && a.animationName === "lc-fade" && a.effect?.target?.classList?.contains("lc-pane-split") ? ta : t;
     }
   }, [ms, arriveMs]);
 
 const panes = (p) =>
   p.evaluate(() => {
     const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom), w: Math.round(b.width) }; };
+    // the look's two strong colours as the browser computes them
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.color = "var(--wait)";
+    const wait = getComputedStyle(probe).color;
+    probe.style.color = "var(--trouble)";
+    const trouble = getComputedStyle(probe).color;
+    probe.remove();
     return [...document.querySelectorAll(".lc-grid > .lc-pane:not([data-minimized])")].map((el) => {
+      const cs = getComputedStyle(el);
+      const word = el.querySelector("[data-testid='pane-signal'] > .word");
       const row1 = el.querySelector(".lc-pane-header-row1");
       const split = el.querySelector(".lc-pane-split");
       const sig = el.querySelector("[data-testid='pane-signal']");
@@ -133,27 +144,29 @@ const panes = (p) =>
         settle: el.style.getPropertyValue("--warm-settle"),
         active: el.classList.contains("active"),
         text: sig?.textContent ?? null,
-        sigCls: sig?.className ?? null,
-        sigBg: sig ? getComputedStyle(sig).backgroundColor : null,
-        sigColor: sig ? getComputedStyle(sig).color : null,
-        ink: getComputedStyle(el).getPropertyValue("--fg-primary").trim(),
-        // B220: the sweep runs on the header's ::before (transform), the arrival on the row itself
+        chip: sig?.getAttribute("data-chip") ?? null,
+        wordBg: word ? getComputedStyle(word).backgroundColor : null,
+        // the words run past their own box: an ellipsis over the status
+        sigCut: sig ? sig.scrollWidth > sig.clientWidth + 1 : null,
+        wait, trouble,
+        // B220: the sweep runs on the sweep layer's ::before (transform), nothing on the row itself
         headAnim: row1 ? [getComputedStyle(el.querySelector(".lc-pane-sweep"), "::before").animationName, getComputedStyle(row1).animationName].filter((n) => n && n !== "none").join(", ") || "none" : null,
         headDur: row1 ? [[getComputedStyle(el.querySelector(".lc-pane-sweep"), "::before"), "::before"], [getComputedStyle(row1), ""]].filter(([c]) => c.animationName && c.animationName !== "none").map(([c]) => c.animationDuration).join(", ") || null : null,
         sweepBgPos: row1 ? /90deg/.test(getComputedStyle(row1).backgroundImage) : null,
         breath: before && before.content !== "none" && before.display !== "none" ? before.animationName : null,
         glow: after && after.content !== "none" ? { anim: after.animationName, opacity: after.opacity, shadow: after.boxShadow } : null,
-        border: getComputedStyle(el).borderTopColor,
-        ring: getComputedStyle(el).boxShadow,
+        // B911: the top edge is the project's line while nothing waits; the other three are the frame's
+        frame: [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor],
+        ring: cs.boxShadow,
         box: r(el),
         body: r(split),
         head: r(header),
         sig: r(sig),
-        // B414: the crumb is display: contents (no box); its end is the fill after the status
-        crumb: r(el.querySelector(".lc-pane-header .crumb-fill")),
         status: r(status),
-        muted: status ? getComputedStyle(status.querySelector(".label") ?? status).color : null,
-        ctrls: [...el.querySelectorAll(".lc-pane-header-row1 > button, .lc-pane-header-row1 > .ctrl, .lc-pane-header-row1 > [role='button'], .lc-pane-header-row1 .mode-compact")]
+        muted: status ? getComputedStyle(status).color : null,
+        // the controls that show now (a narrow header keeps them unseen until the pointer is on it)
+        ctrls: [...el.querySelectorAll(".lc-pane-header-row1 button")]
+          .filter((c) => Number(getComputedStyle(c).opacity) > 0.05)
           .map((c) => r(c))
           .filter((b) => b && b.w > 0),
       };
@@ -229,12 +242,13 @@ const pixelChecks = async (p, tag, warm, plain, { contrast = false } = {}) => {
 };
 
 const by = (list, agent) => list.find((x) => x.agent === agent);
-/** B241: the Open sessions rows - the warm fill and the working band. */
+/** B241 / B911: the left panel's rows - the light of a wait (a wash and a bar at the edge), and that
+ *  nothing moves in them. */
 const rows = (p) =>
   p.evaluate(() =>
-    [...document.querySelectorAll(".lc-sidebar .lc-sb-session")].map((el) => {
+    [...document.querySelectorAll("[data-testid='session-inbox'] .lc-row")].map((el) => {
       const cs = getComputedStyle(el), b = getComputedStyle(el, "::before");
-      return { text: el.textContent, cls: el.className, image: cs.backgroundImage, band: b.content !== "none" && b.display !== "none" ? b.animationName : null, anim: cs.animationName };
+      return { text: el.textContent, cls: el.className, lit: el.classList.contains("is-lit") && !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor) && b.content !== "none", bar: b.content !== "none", moves: cs.animationName !== "none" || (b.content !== "none" && b.animationName !== "none") };
     }),
   );
 const must = (cond, tag, what, data) => { if (!cond) throw new Error(`${tag}: ${what}: ${JSON.stringify(data)}`); };
@@ -245,31 +259,31 @@ const checkKinds = (tag, list) => {
     if (x.attn === "working") {
       must(x.headAnim === "lc-b217-sweep" && x.headDur === "3.5s" && !x.breath && !x.warm, tag, "working: the header band only (B241: no breathing)", x);
       must(x.sweepBgPos === false, tag, "B220: the sweep is a background layer again (a repaint per frame)", x);
-      must(/^working( \d+:\d\d)?$/.test(x.text ?? ""), tag, "working's word", x);
+      must(/^Working( \d+:\d\d)?$/.test(x.text ?? ""), tag, "working's word", x);
     }
     if (x.attn === "background") {
       must(/lc-b217-sweep/.test(x.headAnim ?? "") && /^5s/.test(x.headDur ?? "") && !x.breath, tag, "subagent: the slow header band, no breath", x);
       // B241: never warm while its subagents run
-      // B245: a background command alone reads "background", a subagent "subagent"
-      must(!x.why && /^(subagent|background)( \d+:\d\d)? · you can write$/.test(x.text ?? "") && !x.warm, tag, "the background word / no warmth", x);
+      must(!x.why && /^Subagent( \d+:\d\d)? · (you can write|writable)$/.test(x.text ?? "") && !x.warm, tag, "the background word / no warmth", x);
     }
     if (x.warm) {
       must(x.glow && /inset/.test(x.glow.shadow), tag, "a warm pane without its glow", x);
       must(x.settle === "1", tag, "B241: full strength, no settled level below it", x);
-      must(x.warmKind === "question" ? /^question/.test(x.text ?? "") : /^your turn/.test(x.text ?? ""), tag, "the warm pane's word", x);
+      must(x.warmKind === "question" ? /^Question/.test(x.text ?? "") : /^Your turn/.test(x.text ?? ""), tag, "the warm pane's word", x);
+      // B911: amber all round, and the word in a chip of the same colour
+      must(x.frame.every((c) => c === x.wait), tag, "a waiting pane without its whole frame", [x.agent, x.frame, x.wait]);
+      must(x.chip === "wait" && x.wordBg === x.wait, tag, "the waiting word is not a filled chip", [x.agent, x.chip, x.wordBg]);
     } else {
       must(!x.glow, tag, "a glow on a pane that is not warm", x);
+      // the frame, the chip and their colour belong to a wait alone (an error has the same in red)
+      if (x.attn !== "error") {
+        must(x.frame.slice(1).every((c) => /rgba\(0, 0, 0, 0\)|\/ 0\)/.test(c)) && x.frame[0] !== x.wait, tag, "a frame round a pane that does not wait", [x.agent, x.frame]);
+        must(!x.chip && (!x.text || /rgba\(0, 0, 0, 0\)|transparent/.test(x.wordBg ?? "")), tag, "a chip round a word that does not wait", [x.agent, x.chip, x.wordBg]);
+      }
     }
-    // the word: no pill, the full text colour (error red)
-    if (x.text) must(/rgba\(0, 0, 0, 0\)|transparent/.test(x.sigBg ?? "") && !/is-needs-you/.test(x.sigCls ?? ""), tag, "the status word has a pill", x);
   }
-  // no frame or ring of its own on a waiting pane: one shadow for every pane that is not an error,
-  // and every border neutral (no chroma - the B155 amber frame is gone; ready / active panes keep
-  // their stronger neutral line)
   const plain = list.filter((x) => x.attn !== "error");
   must(new Set(plain.map((x) => x.ring)).size <= 1, tag, "a pane has a ring of its own", plain.map((x) => [x.agent, x.ring]));
-  const chroma = (c) => { const m = /^oklch\(\s*[\d.]+%?\s+([\d.]+)/.exec(c ?? ""); if (m) return Number(m[1]); const r = (c ?? "").match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0]; return (Math.max(r[0], r[1], r[2]) - Math.min(r[0], r[1], r[2])) / 255; };
-  must(plain.every((x) => chroma(x.border) < 0.02), tag, "a pane has a coloured frame", plain.map((x) => [x.agent, x.border]));
 };
 
 const gridState = (name, { theme, platform = "win", width = 2048, height = 1112, drive = fourStates, extraInit = "", expect }) =>
@@ -299,19 +313,13 @@ for (const theme of ["dark", "light"]) {
       must(be && be.attn === "working", "b217-grid", "the working pane", be);
       must(sa && sa.attn === "background" && !sa.warm, "b217-grid", "the subagent pane", sa);
       // B250 B21: the seen pane says a quiet "idle" (owner pick 2026-10-19), still with no warmth.
-      must(re && re.attn === "quiet" && !re.warm && (re.text ?? "") === "idle", "b217-grid", "the seen your-turn pane is plain", re);
-      // B241: the rows carry the panes' light - alpha's warm (and dipping, a question), beta's band
-      // (B628: beta works, so its row sits in the "1 working" fold - opened to read it)
-      const fold = p.locator("[data-testid='inbox-fold-working'][aria-expanded='false']");
-      if ((await fold.count()) > 0) {
-        await fold.first().click();
-        await settle(p, 200);
-      }
+      must(re && re.attn === "quiet" && !re.warm && (re.text ?? "") === "Idle", "b217-grid", "the seen your-turn pane is plain", re);
+      // B241: the rows carry the panes' light - alpha's lit, beta's and repo's plain. B911: nothing moves in a row
       const rs = await rows(p);
       const rowOf = (name) => rs.find((r) => r.text.includes(name));
-      must(/gradient/.test(rowOf("alpha")?.image ?? "") && rowOf("alpha")?.anim === "lc-b241-dip", "b217-grid", "the question row is warm and dips", rowOf("alpha"));
-      must(rowOf("beta")?.band === "lc-b217-sweep" && !/gradient/.test(rowOf("beta")?.image ?? ""), "b217-grid", "the working row has the band, no warmth", rowOf("beta"));
-      must(rowOf("repo") && !/gradient/.test(rowOf("repo").image) && !rowOf("repo").band, "b217-grid", "the seen row is plain", rowOf("repo"));
+      must(rowOf("alpha")?.lit, "b217-grid", "the question row is lit", rowOf("alpha"));
+      for (const name of ["beta", "sandbox", "repo"]) must(rowOf(name) && !rowOf(name).lit && !rowOf(name).bar, "b217-grid", `the row of ${name} is plain`, rowOf(name));
+      must(rs.every((r) => !r.moves), "b217-grid", "a row of the list moves", rs);
       // alpha and sandbox share the left column; the right one is beta / repo
       await pixelChecks(p, `b217-grid-${theme}`, al, sa);
     },
@@ -336,14 +344,14 @@ for (const theme of ["dark", "light"]) {
     expect: async (p, list) => {
       for (const x of list) {
         if (!x.sig) continue;
-        must(x.sig.r <= x.crumb.r + 1, "b217-small", "the status word is cut off by its header", x);
+        must(!x.sigCut && x.sig.r <= x.head.r + 1, "b217-small", "the status word is cut off by its header", x);
         for (const c of x.ctrls) must(x.sig.r <= c.l || x.sig.l >= c.r, "b217-small", "the status word overlaps a header control", { sig: x.sig, c, agent: x.agent });
       }
+      // the subagent's tail has a shorter form in a header this narrow
       const sa = by(list, "SA");
-      if (sa && sa.attn === "background" && !sa.why) {
-        const short = await p.evaluate(() => { const t = document.querySelector(".lc-attn-tail"); return t ? [getComputedStyle(t).fontSize, getComputedStyle(t, "::after").content] : null; });
-        console.log(`    b217-small tail: ${JSON.stringify(short)} at ${sa.box.w} px`);
-      }
+      const short = await p.evaluate(() => { const t = document.querySelector(".lc-attn > .after[data-short]"); return t ? [getComputedStyle(t.querySelector("span")).display, getComputedStyle(t, "::after").content] : null; });
+      console.log(`    b217-small tail: ${JSON.stringify(short)} at ${sa?.box.w} px`);
+      must(sa && short && short[0] === "none" && /writable/.test(short[1]), "b217-small", "the subagent's status keeps its long tail", { short, w: sa?.box.w });
       await pixelChecks(p, `b217-small-${theme}`, by(list, "AL"), by(list, "SA"));
     },
   });
@@ -381,14 +389,16 @@ await step("190-b217-motion-off-dark", {
       const row1 = el.querySelector(".lc-pane-header-row1");
       const split = el.querySelector(".lc-pane-split");
       const sweep = getComputedStyle(el.querySelector(".lc-pane-sweep"), "::before");
-      return { attn: el.getAttribute("data-attn"), head: sweep.display !== "none" && sweep.animationName !== "none" ? sweep.animationName : getComputedStyle(row1).animationName, work: getComputedStyle(row1).getPropertyValue("--lc-work-a").trim(), breath: getComputedStyle(split, "::before").content === "none" ? "none" : getComputedStyle(split, "::before").display, glowAnim: getComputedStyle(split, "::after").animationName };
+      return { attn: el.getAttribute("data-attn"), head: sweep.display !== "none" && sweep.animationName !== "none" ? sweep.animationName : getComputedStyle(row1).animationName, still: sweep.content !== "none" && Number(sweep.opacity) > 0.1 && Number(sweep.opacity) < 1 && sweep.transform === "none", breath: getComputedStyle(split, "::before").content === "none" ? "none" : getComputedStyle(split, "::before").display, glowAnim: getComputedStyle(split, "::after").animationName };
     }));
     console.log(`    b217-motion-off: ${JSON.stringify(st)}`);
     for (const x of st) {
       must(x.head === "none" && (x.glowAnim === "none"), "b217-motion-off", "an animation runs with Motion off", x);
-      if (x.attn === "working") must(x.work === "14%" && x.breath === "none", "b217-motion-off", "working: the still 14 % header", x);
-      if (x.attn === "background") must(x.work === "7%", "b217-motion-off", "subagent: the still 7 % header", x);
+      // B911: the light stands still over the whole header, fainter
+      if (x.attn === "working" || x.attn === "background") must(x.still && x.breath === "none", "b217-motion-off", "working: the still light in the header", x);
+      else must(!x.still, "b217-motion-off", "a light in a header that does not work", x);
     }
+    must(st.some((x) => x.attn === "working") && st.some((x) => x.attn === "background"), "b217-motion-off", "one pane works, one runs a subagent", st);
     must(by(list, "AL")?.warm === "settled", "b217-motion-off", "the question pane", by(list, "AL"));
   },
 });
@@ -442,12 +452,12 @@ await step("190-b217-question-leave-dark", {
     await p.waitForTimeout(1600);
     const inIt = by(await panes(p), "AL");
     console.log(`    b217-question in it: ${JSON.stringify([inIt?.active, inIt?.warm, inIt?.text])}`);
-    must(inIt && inIt.active && inIt.warm && /^question/.test(inIt.text ?? ""), "b217-question", "B241: the question in the pane he is in is warm", inIt);
+    must(inIt && inIt.active && inIt.warm && /^Question/.test(inIt.text ?? ""), "b217-question", "B241: the question in the pane he is in is warm", inIt);
     await goTo(p, 3);
     await p.waitForTimeout(1600);
     const left = by(await panes(p), "AL");
     console.log(`    b217-question left: ${JSON.stringify([left?.active, left?.warm, left?.glow])}`);
-    must(left && !left.active && left.warm === "settled" && left.glow?.anim !== "lc-b217-arrive", "b217-question", "left unanswered: warm, no arrival", left);
+    must(left && !left.active && left.warm === "settled" && left.glow && left.glow.anim === "none", "b217-question", "left unanswered: warm, no arrival", left);
     await hold(p);
   },
 });
@@ -470,7 +480,7 @@ for (const theme of ["dark", "light"]) {
       console.log(`    b241-scroll before: ${JSON.stringify([before?.active, before?.warm, before?.text])}`);
       must(before && before.active && before.warm, "b241-scroll", "the active pane with an unseen turn is warm", before);
       const rowBefore = (await rows(p)).find((r) => r.text.includes("beta"));
-      must(/gradient/.test(rowBefore?.image ?? ""), "b241-scroll", "its sidebar row is warm", rowBefore);
+      must(rowBefore?.lit, "b241-scroll", "its sidebar row is lit", rowBefore);
       const b = before.body;
       await p.mouse.move((b.l + b.r) / 2, (b.t + b.b) / 2);
       await p.mouse.wheel(0, -120);
@@ -479,7 +489,7 @@ for (const theme of ["dark", "light"]) {
       console.log(`    b241-scroll after: ${JSON.stringify([after?.active, after?.warm, after?.text])}`);
       must(after && !after.warm, "b241-scroll", "a scroll in it picks it up", after);
       const rowAfter = (await rows(p)).find((r) => r.text.includes("beta"));
-      must(!/gradient/.test(rowAfter?.image ?? ""), "b241-scroll", "its sidebar row is plain again", rowAfter);
+      must(rowAfter && !rowAfter.lit && !rowAfter.bar, "b241-scroll", "its sidebar row is plain again", rowAfter);
       await hold(p);
     },
   });

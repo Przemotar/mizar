@@ -109,14 +109,14 @@ window.__mockClaudeHelp = "";`,
           set("[data-testid='statusline-ctx'] .val", "21%");
           set(".f-msg .val", "12m");
           // B155: the dropdowns show their value alone (no "effort:" / "perms:" label)
-          set(".f-effort .lc-mode-trigger > span:first-child", "high");
-          set(".f-perms .lc-mode-trigger > span:first-child", "skip");
+          set(".f-effort .ui-pick > span:first-child", "high");
+          set(".f-perms .ui-pick > span:first-child", "skip");
           set(".model-label", "opus-5-5");
         }
       });
       const bars = await p.evaluate(() =>
         [...document.querySelectorAll(".lc-grid > .lc-pane:not([data-minimized]) .lc-pane-status")].map((st) => {
-          const kids = [...st.querySelectorAll(".lc-branch, .field, .model-label, .psl-opt > *")].filter((k) => k.getClientRects().length > 0);
+          const kids = [...st.children].filter((k) => !k.classList.contains("gap") && k.getClientRects().length > 0);
           // B155: centres, not tops - the borderless dropdown values are a few px shorter than the fields
           const mids = kids.map((k) => { const b = k.getBoundingClientRect(); return (b.top + b.bottom) / 2; });
           const r = st.getBoundingClientRect();
@@ -148,8 +148,8 @@ window.__mockClaudeHelp = "";`,
 
 // B229 (owner report 2026-10-18, a 433 px pane): the "msg" age left the footer of a narrow pane, and
 // he wants it kept. It replaces B28's "msg goes": the branch ellipsizes, then folds to its icon, and
-// msg stays. Four panes in a small window (~420 px and ~320 px each), Mac dark and Windows light.
-for (const [theme, width, platform] of [["dark", 1100, "mac"], ["light", 900, "win"]]) {
+// msg stays. Four panes in a small window (~500 px and ~340 px each), Mac dark and Windows light.
+for (const [theme, width, platform] of [["dark", 1100, "mac"], ["light", 700, "win"]]) {
   await step(`71-b229-footer-msg-narrow-${theme}`, {
     theme,
     width,
@@ -174,18 +174,18 @@ window.__mockClaudeHelp = "";`,
           const set = (sel, t) => st.querySelectorAll(sel).forEach((n) => { n.textContent = t; });
           set("[data-testid='statusline-ctx'] .val", "32%");
           set(".f-msg .val", "6m");
-          set(".f-effort .lc-mode-trigger > span:first-child", "high");
-          set(".f-perms .lc-mode-trigger > span:first-child", "skip");
+          set(".f-effort .ui-pick > span:first-child", "high");
+          set(".f-perms .ui-pick > span:first-child", "skip");
           set(".model-label", "opus-5-5");
         }
       });
       await settle(p, 300);
       const bars = await p.evaluate(() =>
         [...document.querySelectorAll(".lc-grid > .lc-pane:not([data-minimized]) .lc-pane-status")].map((st) => {
-          const kids = [...st.querySelectorAll(".lc-branch, .field, .model-label, .psl-opt > *")].filter((k) => k.getClientRects().length > 0);
+          const kids = [...st.children].filter((k) => !k.classList.contains("gap") && k.getClientRects().length > 0);
           const mids = kids.map((k) => { const b = k.getBoundingClientRect(); return (b.top + b.bottom) / 2; });
           const r = st.getBoundingClientRect();
-          const msg = st.querySelector(".field.f-msg");
+          const msg = st.querySelector(".f-msg");
           const boxes = kids.map((k) => k.getBoundingClientRect()).sort((a, b) => a.left - b.left);
           return {
             w: Math.round(r.width),
@@ -519,8 +519,7 @@ const b88Check = async (p) => {
     return {
       panes: panes.map((el) => {
         const sig = el.querySelector("[data-testid='pane-signal']");
-        // B414: the crumb is display: contents (no box); its end is the fill after the status
-        const crumb = sig?.closest(".crumb")?.querySelector(".crumb-fill");
+
         const cs = getComputedStyle(el);
         const head = el.querySelector(".lc-pane-header");
         const hs = head ? getComputedStyle(head) : null;
@@ -531,9 +530,10 @@ const b88Check = async (p) => {
           fresh: el.getAttribute("data-attn") === "needs-you",
           anim: getComputedStyle(el).animationName,
           text: sig?.textContent?.replace(/\s+/g, " ").trim() ?? null,
-          mark: [cs.borderTopColor, cs.boxShadow, hs?.backgroundColor].join("|"),
+          mark: [cs.borderBottomColor, cs.boxShadow, hs?.backgroundColor].join("|"),
           headTint: hs?.backgroundColor ?? null,
-          clipped: sig && crumb ? sig.getBoundingClientRect().right > crumb.getBoundingClientRect().right + 1 : false,
+          // B911: the status is cut when its words run past its own box, or the box past the row
+          clipped: sig ? sig.scrollWidth > sig.clientWidth + 1 || sig.getBoundingClientRect().right > el.querySelector(".lc-pane-header-row1").getBoundingClientRect().right + 1 : false,
           width: Math.round(el.getBoundingClientRect().width),
         };
       }),
@@ -555,13 +555,14 @@ const b88Check = async (p) => {
     throw new Error(`b155: expected one working, one needs-you and one quiet pane, saw ${JSON.stringify(g.panes.map((x) => x.signal))}`);
   }
   if (!/working\s*5:0\d/i.test(working[0].text)) throw new Error(`b89: the working pane's clock: ${working[0].text}`);
-  if (!/^your turn · 5m$/.test(fresh[0].text ?? "")) throw new Error(`b155: the unseen wait: ${JSON.stringify(fresh[0])}`);
+  if (!/^Your turn 5m$/.test(fresh[0].text ?? "")) throw new Error(`b155: the unseen wait: ${JSON.stringify(fresh[0])}`);
   // B250 B21 (owner pick 2026-10-19): a seen wait says only the quiet "idle".
-  if (seen[0].text && seen[0].text !== "idle") throw new Error(`b155: the seen wait still says something: ${JSON.stringify(seen[0])}`);
-  // B217: the unseen wait is warm (no amber frame of its own); the seen one is plain
+  if (seen[0].text && seen[0].text !== "Idle") throw new Error(`b155: the seen wait still says something: ${JSON.stringify(seen[0])}`);
+  // B217: the unseen wait is warm; the seen one is plain. B911: and the wait has a frame of its own
   if (!fresh[0].warm || seen[0].warm || working[0].warm) throw new Error(`b217: warmth: ${JSON.stringify(g.panes.map((x) => [x.signal, x.warm]))}`);
   const frame = (x) => x.mark.split("|")[0];
-  if (frame(fresh[0]) !== frame(seen[0]) && frame(fresh[0]) !== frame(working[0])) throw new Error(`b217: the waiting pane has a frame of its own: ${fresh[0].mark}`);
+  const none = (c) => /rgba\(0, 0, 0, 0\)|\/ 0\)/.test(c);
+  if (none(frame(fresh[0])) || !none(frame(seen[0])) || !none(frame(working[0]))) throw new Error(`b217: the frame is the waiting pane's, and its alone: ${JSON.stringify(g.panes.map((x) => [x.signal, frame(x)]))}`);
   if (g.panes.some((x) => x.anim && x.anim !== "none")) throw new Error(`b155: a pane animates: ${JSON.stringify(g.panes.map((x) => x.anim))}`);
   if (g.dock !== "55m" || g.dockNew !== "1" || g.dockTone !== "warn") throw new Error(`b98: the dock chip: ${g.dock} new=${g.dockNew} tone=${g.dockTone}`);
   if (g.hscroll) throw new Error("b98: the page scrolls sideways");

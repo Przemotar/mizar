@@ -13,7 +13,7 @@ const seen = async (p, i) => {
   await settle(p, 300);
 };
 const rowState = (p) =>
-  p.evaluate(() => [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((r) => ({ waits: r.classList.contains("att-waits"), text: r.querySelector("[data-testid='sidebar-session-state']")?.textContent ?? "" })));
+  p.evaluate(() => [...document.querySelectorAll("[data-testid='sidebar-session-row']")].map((r) => ({ waits: r.closest(".lc-row").classList.contains("is-lit"), text: r.querySelector("[data-testid='sidebar-session-state']")?.textContent ?? "" })));
 
 for (const [theme, width] of [["dark", 1512], ["light", 1100]]) {
   await step(`371-mark-unread-${theme}`, {
@@ -30,7 +30,7 @@ for (const [theme, width] of [["dark", 1512], ["light", 1100]]) {
       await ensureSidebar(p);
       await settle(p, 600);
       const before = await rowState(p);
-      if (before.some((r) => r.waits)) throw new Error(`b371: a seen session already waits: ${JSON.stringify(before)}`);
+      if (before.length !== 2 || before.some((r) => r.waits)) throw new Error(`b371: a seen session already waits: ${JSON.stringify(before)}`);
       if (theme === "light") {
         await p.locator("[data-testid='sidebar-session-row']").nth(1).click({ button: "right" });
         await settle(p, 400);
@@ -50,8 +50,8 @@ for (const [theme, width] of [["dark", 1512], ["light", 1100]]) {
       await settle(p, 600);
       const after = await rowState(p);
       console.log(`    b371 ${theme}: header ${JSON.stringify(header.slice(0, 80))} rows ${JSON.stringify(after)}`);
-      if (!/your turn/.test(header)) throw new Error(`b371: the marked pane's header does not say "your turn": ${header}`);
-      if (!after[0]?.waits || !after[1]?.waits) throw new Error(`b371: both rows should wait after Mark as unread: ${JSON.stringify(after)}`);
+      if (!/Your turn/.test(header)) throw new Error(`b371: the marked pane's header does not say "your turn": ${header}`);
+      if (after.length !== 2 || after.some((r) => !r.waits || r.text !== "your turn")) throw new Error(`b371: both rows should wait after Mark as unread: ${JSON.stringify(after)}`);
     },
   });
 }

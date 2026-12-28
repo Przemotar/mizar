@@ -119,7 +119,7 @@ const BG = `(() => {
 // mizar-running-list (his pick 2026-11-27, C): the background rows live in the Inbox now (two lines:
 // the name, then "in background" and the last message); B551's one-line rows gave way to his pick's
 // last-message line. Kept from B378 / B523 / B540: the idle time, the pin (B928: on top, and a day of quiet in
-// the fold), where it runs, the session's own name.
+// the fold), where it runs, the session's own name. B911: no second line; where it runs is in the tooltip.
 for (const [theme, platform, width] of [["dark", "win", 1512], ["light", "mac", 1100]]) {
   await step(`378-idle-background-exit-${platform}-${theme}`, {
     width, height: 900, theme, platform,
@@ -132,21 +132,22 @@ for (const [theme, platform, width] of [["dark", "win", 1512], ["light", "mac", 
       await p.locator("[data-testid='inbox-fold-old']").click();
       await settle(p, 200);
       const g = await p.evaluate(() => [...document.querySelectorAll("[data-testid='background-session-row']")].map((r) => ({
-        id: r.getAttribute("data-session-id")?.slice(-1),
-        state: r.querySelector("[data-testid='background-session-state']")?.textContent?.trim() ?? null,
+        id: r.getAttribute("data-session")?.slice(-1),
+        time: r.querySelector(".time")?.textContent?.trim() ?? null,
         close: !!r.querySelector("[data-testid='inbox-close']"),
         pin: r.querySelector("[data-testid='inbox-pin']")?.getAttribute("aria-pressed") ?? null,
-        where: r.querySelector(".lc-detached-l2 .where")?.textContent ?? null,
-        title: r.querySelector(".lc-sb-session-title")?.textContent ?? "",
+        where: r.querySelector("[data-testid='background-session-open']").getAttribute("title"),
+        off: r.querySelector(".lc-row-sign").hasAttribute("data-off"),
+        title: r.querySelector(".title")?.textContent ?? "",
         over: r.scrollWidth > r.clientWidth + 1,
       })));
       console.log(`    b378 ${platform}: ${JSON.stringify(g)}`);
       const by = Object.fromEntries(g.map((r) => [r.id, r]));
       // I0034: compactAge spells 30 h as 1d
-      if (by["1"]?.state !== "1d" || g.at(-1)?.id !== "1") throw new Error(`b378: the 30 h idle row: ${JSON.stringify(g)}`);
+      if (by["1"]?.time !== "1d" || g.at(-1)?.id !== "1") throw new Error(`b378: the 30 h idle row: ${JSON.stringify(g)}`);
       if (g.some((r) => !r.close)) throw new Error(`b928: a row without its X: ${JSON.stringify(g)}`);
       if (g[0]?.id !== "3" || by["3"]?.pin !== "true") throw new Error(`b378: the pinned 8 d row: ${JSON.stringify(by["3"])}`);
-      if (g.some((r) => r.where !== "in background")) throw new Error(`b523: a row does not say where it runs: ${JSON.stringify(g)}`);
+      if (g.some((r) => !/^Runs in the background/m.test(r.where ?? "") || !r.off)) throw new Error(`b523: a row does not say where it runs: ${JSON.stringify(g)}`);
       if (by["2"]?.title !== "Brief delivery for the PC") throw new Error(`b540: the named row reads ${JSON.stringify(by["2"])}`);
       if (g.some((r) => r.over)) throw new Error("b378: a background row overflows the sidebar");
     },
@@ -169,13 +170,14 @@ await step("659-background-folder-not-project-dark", {
     await settle(p, 1200);
     await mustSee(p, "[data-testid='background-session-open']", "the background rows");
     const rows = await p.evaluate(() => [...document.querySelectorAll("[data-testid='background-session-open']")].map((b) => ({ disabled: b.disabled, title: b.getAttribute("title") ?? "" })));
-    console.log(`    b659: ${JSON.stringify(rows.map((r) => ({ ...r, title: r.title.split("\n").find((l) => l.startsWith("Not attached")) })))}`);
+    console.log(`    b659: ${JSON.stringify(rows)}`);
     const gamma = rows.find((r) => /gamma foundations/.test(r.title));
     const alpha = rows.find((r) => !/gamma/.test(r.title));
-    if (!gamma || gamma.disabled || !/add gamma to your projects/.test(gamma.title)) throw new Error(`b659: the folder's row: ${JSON.stringify(gamma)}`);
-    if (!alpha || alpha.disabled || !/attach it in a pane/.test(alpha.title)) throw new Error(`b659: a project's row: ${JSON.stringify(alpha)}`);
+    if (!alpha || alpha.disabled || !/a click opens it here/.test(alpha.title)) throw new Error(`b659: a project's row: ${JSON.stringify(alpha)}`);
     const over = await p.evaluate(() => [...document.querySelectorAll("[data-testid='background-session-row']")].some((r) => r.scrollWidth > r.clientWidth + 1));
     if (over) throw new Error("b659: a background row overflows the sidebar");
+    // the click adds the folder to his projects, so the row says so before he clicks
+    if (!gamma || gamma.disabled || !/add gamma to your projects|gamma .*(is |be )?added to your projects|adds? .*(folder|gamma)/i.test(gamma.title)) throw new Error(`b659: the folder's row does not say that a click adds it to the projects: ${JSON.stringify(gamma)}`);
   },
 });
 await step("378-idle-background-setting-dark", {

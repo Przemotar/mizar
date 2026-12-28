@@ -2,7 +2,7 @@
 // F10, F11, F12, F26, F33, F34, F35, F36, F37, F38). Each state is the surface the finding named, in
 // its real surroundings, with a check that fails on the old render.
 import { step, settle, ensureSidebar } from "../harness.mjs";
-import { mustSee } from "../helpers.mjs";
+import { mustSee, openRecent } from "../helpers.mjs";
 
 /** The visible text of the open dialog(s). */
 const dialogText = (p) => p.evaluate(() => [...document.querySelectorAll("[role='dialog']")].map((d) => d.innerText).join("\n"));
@@ -193,8 +193,8 @@ await step("236-copy-resume-list-dark", {
     { uuid: "0c1f4b2a-3333-4c1d-9e0a-cccccccccccc", cwd: "projects/beta", mtime: Math.floor(Date.now() / 1000) - 90000, preview: "fix: cache-miss badge flickers on resume", ai_title: "", message_count: 5 },
   ];`,
   drive: async (p) => {
-    await settle(p, 600);
-    const text = await p.evaluate(() => document.body.innerText);
+    await openRecent(p);
+    const text = await p.evaluate(() => document.querySelector("[data-testid='recent-all-dialog']").innerText);
     if (/\b\d+ (min|h|d)\b/.test(text)) throw new Error(`b236-f26: a spaced relative time on screen: ${text.match(/\b\d+ (min|h|d)\b/)[0]}`);
     if (!/\b7m\b/.test(text) || !/\b2h\b/.test(text)) throw new Error("b236-f26: the recent list's compact ages are not on screen");
     await hyphenIsPlain(p, "body", "resume list");

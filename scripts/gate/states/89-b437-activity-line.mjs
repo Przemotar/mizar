@@ -1,12 +1,10 @@
 // Gate states: B437 (the maintainer's pick 2026-11-02, variant 1 of docs/redesign/b437/mockups.html) - the
-// activity line. Six sessions in mixed states next to the pane grid, the sidebar at its 260 px:
-// alpha a long question (its text on line 2), beta working on a long command (the tool), sandbox
-// waiting on a subagent ("N subagents ·" and the dispatch), repo finished unseen ("✓" and the turn's
-// last tool), a minimized permission ("Allow?" and the command) and a minimized quiet one (one line).
-// Checks: rows with a line are 44 px, the quiet one 32 px; the state words are the header's as
-// before; a long line ends inside its row (an ellipsis, never wider than the sidebar); a new tool on
-// the working row swaps the words and keeps the height. The dock states hide the sidebar: the two
-// minimized chips carry the same line after a divider. Both themes, Mac and Windows.
+// activity line. Six sessions in mixed states next to the pane grid: alpha a long question, beta working
+// on a long command, sandbox waiting on a subagent, repo finished unseen, a minimized permission and a
+// minimized quiet one. B911 took the line out of the left panel (the title is the second line now), so its
+// states check that no row tells it: rows that work or wait are 44 px, the quiet one 24, the state words
+// whole, a new tool changes nothing. The dock states hide the sidebar: the two minimized chips carry the
+// line after a divider. Both themes, Mac and Windows.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { LAUNCHER } from "../env.mjs";
@@ -93,25 +91,27 @@ const sixSessions = async (p) => {
 
 const rowsNow = (p) =>
   p.evaluate(() =>
-    [...document.querySelectorAll(".lc-sidebar [data-testid='sidebar-session-row']")].sort((a, b) => {
-      // B628: the Inbox orders rows by what came back to him; these checks read them in grid order
+    [...document.querySelectorAll(".lc-sidebar .lc-row")].sort((a, b) => {
+      // B628: the list orders rows by what came back to him; these checks read them in grid order
       const order = [...document.querySelectorAll(".lc-grid > .lc-pane [data-tab-id]")].map((e) => e.getAttribute("data-tab-id"));
-      const pos = (r) => order.indexOf(r.closest("[data-row]")?.getAttribute("data-row") ?? "");
+      const pos = (r) => order.indexOf(r.getAttribute("data-row") ?? "");
       return pos(a) - pos(b);
     }).map((r) => {
       const b = r.getBoundingClientRect();
-      const act = r.querySelector("[data-testid='sidebar-session-act']");
-      const text = act?.querySelector(".lc-act-text");
-      const ab = act?.getBoundingClientRect();
+      const kids = [...r.querySelector(".lc-row-main").children].map((k) => k.getBoundingClientRect()).filter((k) => k.width > 0);
       return {
         h: Math.round(b.height),
         right: Math.round(b.right),
         state: r.querySelector("[data-testid='sidebar-session-state']")?.textContent ?? "",
-        act: act ? [...act.children].map((c) => c.textContent).join(" ") : null,
-        actRight: ab ? Math.round(ab.right) : null,
-        // line 2 sits right under line 1 and inside the row (a flex gap once pushed it out, clipped)
-        inside: ab ? Math.round(ab.top) === Math.round(r.querySelector(".lc-sb-session-l1").getBoundingClientRect().bottom) && ab.bottom <= b.bottom + 0.5 : true,
-        cut: text ? text.scrollWidth > text.clientWidth : false,
+        time: r.querySelector(".time")?.textContent ?? "",
+        title: r.querySelector(".title")?.textContent ?? null,
+        attn: r.getAttribute("data-attention"),
+        lit: r.classList.contains("is-lit"),
+        off: r.querySelector(".lc-row-sign").hasAttribute("data-off"),
+        opacity: getComputedStyle(r).opacity,
+        // every word of the row inside the row
+        inside: kids.every((k) => k.left >= b.left && k.right <= b.right && k.top >= b.top && k.bottom <= b.bottom + 0.5),
+        text: r.textContent ?? "",
       };
     }),
   );
@@ -143,70 +143,27 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "win"]]) {
       await openInboxFolds(p);
       await settle(p, 600);
       const rows = await rowsNow(p);
-      console.log(`    b437 ${theme}: ${JSON.stringify(rows.map((r) => [r.h, r.state, r.act, r.cut]))}`);
+      console.log(`    b437 ${theme}: ${JSON.stringify(rows.map((r) => ({ ...r, text: undefined })))}`);
       must(rows.length === 6, "six rows", rows);
       const sb = await p.evaluate(() => Math.round(document.querySelector("aside.lc-sidebar")?.getBoundingClientRect().right ?? 0));
       const [q, work, sub, turn, minAsk, minQuiet] = rows;
-      must(q.h === 44 && q.act?.startsWith("Merge the pane resize fix") && q.cut, "the question row: its text on line 2, cut by an ellipsis", q);
-      must(/^question/.test(q.state), "the question row keeps its state word", q);
-      must(work.h === 44 && work.act === `Bash ${LONG_CMD}` && work.cut, "the working row: the long command, cut", work);
-      must(/^working \d/.test(work.state), "the working row keeps its state word", work);
-      must(sub.h === 44 && /^\d+ subagents? · Agent Trace the shared clock under load$/.test(sub.act ?? ""), "the subagent row: the count and the dispatch", sub);
-      must(/^subagent/.test(sub.state), "the subagent row keeps its state word", sub);
-      must(turn.h === 44 && turn.act === "✓ Edit docs/guide.md", "his turn: a tick and the turn's last tool, relative to the session's folder", turn);
-      must(/^your turn/.test(turn.state), "his turn keeps its state word", turn);
-      must(minAsk.h === 44 && minAsk.act === "Allow? Bash echo one >> note-b.txt", "the minimized permission: Allow? and the command", minAsk);
-      must(minQuiet.h === 32 && minQuiet.act === null, "the minimized quiet row stays one line", minQuiet);
-      // B454: what waits stays lit, minimized too; a quiet minimized row keeps its dim. Read with motion
-      // off: a question row's breathing animation (B241) sets its opacity and hides the rule while it runs.
-      const dim = await p.evaluate(() => {
-        document.documentElement.setAttribute("data-motion", "off");
-        const out = [...document.querySelectorAll("[data-testid='sidebar-session-row']")].sort((a, b) => {
-      // B628: the Inbox orders rows by what came back to him; these checks read them in grid order
-      const order = [...document.querySelectorAll(".lc-grid > .lc-pane [data-tab-id]")].map((e) => e.getAttribute("data-tab-id"));
-      const pos = (r) => order.indexOf(r.closest("[data-row]")?.getAttribute("data-row") ?? "");
-      return pos(a) - pos(b);
-    }).map((r) => getComputedStyle(r).opacity);
-        document.documentElement.removeAttribute("data-motion");
-        return out;
-      });
-      console.log(`    b454 ${theme}: ${JSON.stringify(dim)}`);
-      must(dim[4] === "1", "the minimized row that asks is at full strength", dim);
-      must(dim[5] === "0.62", "the quiet minimized row stays dimmed", dim);
-      for (const r of rows) must(r.right <= sb && (r.actRight ?? 0) <= r.right, "no row or line wider than the sidebar", { r, sb });
-      for (const r of rows) must(r.inside, "line 2 right under line 1, inside its row", r);
-      // a new tool call: the words change, the height does not
+      // B911: the second line is the session's title; no question, command or tool is told in the list
+      must(q.h === 44 && q.state === "question" && q.lit, "the question row", q);
+      must(work.h === 44 && work.attn === "working" && work.state === "" && work.time && !work.lit, "the working row: its place and its time say it", work);
+      must(sub.h === 44 && sub.state === "subagent" && !sub.lit, "the subagent row", sub);
+      must(turn.h === 44 && turn.state === "your turn" && turn.lit, "his turn", turn);
+      must(minAsk.h === 44 && minAsk.state === "permission" && minAsk.off, "the minimized permission", minAsk);
+      must(minQuiet.h === 24 && minQuiet.state === "" && minQuiet.off && !minQuiet.lit, "the minimized quiet row stays one line", minQuiet);
+      must(rows.every((r) => !/Merge the pane|pnpm test|Trace the shared|docs\/guide|note-b/.test(r.text)), "a row tells what was asked or run", rows.map((r) => r.text));
+      // B454: what waits stays lit, minimized too
+      must(minAsk.lit && rows.every((r) => r.opacity === "1"), "the minimized row that asks is at full strength", rows.map((r) => [r.lit, r.opacity]));
+      for (const r of rows) must(r.right <= sb && r.inside, "no row or line wider than the sidebar, or outside its row", { r, sb });
+      // a new tool call moves nothing in the row
       await emit(p, "mock-sess-2", [toolResult("tu_b2", "ok"), toolUse("tu_b3", "b_3", "Edit", { file_path: "/mock/beta/src/app.ts", old_string: "a", new_string: "b" }, "/mock/beta")], 60);
       await settle(p, 500);
       const again = (await rowsNow(p))[1];
       console.log(`    b437 ${theme} next tool: ${JSON.stringify(again)}`);
-      must(again.h === 44 && again.act === "Edit src/app.ts", "the working row swaps its tool and keeps its height", again);
-      // and back to a long command for the shot (cut by its ellipsis)
-      await emit(p, "mock-sess-2", [toolResult("tu_b3", "ok"), toolUse("tu_b4", "b_4", "Bash", { command: LONG_CMD }, "/mock/beta")], 60);
-      await settle(p, 500);
-      if (theme === "light") {
-        // B573 (QA C28): repo's next turn ends on a command a hook refused - its line says Blocked in the
-        // error tone, never the ok tick (the dark shot keeps the tick, this one the refusal). No user
-        // record: one he did not send reads as a command expansion in the pane's shot.
-        await emit(p, "mock-sess-4", [
-          toolUse("tu_r3", "r_3", "Bash", { command: "echo forbidden" }, "/mock/repo"),
-          { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "tu_r3", is_error: true, content: 'PreToolUse:Bash hook error: [node "/mock/repo/.claude/hooks/block.js"]: Blocked by the hook' }] } },
-          { type: "assistant", cwd: "/mock/repo", message: { id: "r_4", role: "assistant", model: "claude-fable-5", content: [{ type: "text", text: "A hook blocked it." }] } },
-          done("mock-sess-4"),
-        ], 60);
-        await settle(p, 600);
-        const blocked = (await rowsNow(p))[3];
-        const tone = await p.evaluate(() => {
-          // B628: the rows in grid order (the Inbox orders them by what came back to him)
-          const order = [...document.querySelectorAll(".lc-grid > .lc-pane [data-tab-id]")].map((e) => e.getAttribute("data-tab-id"));
-          const pos = (r) => order.indexOf(r.closest("[data-row]")?.getAttribute("data-row") ?? "");
-          const lead = [...document.querySelectorAll(".lc-sidebar [data-testid='sidebar-session-row']")].sort((a, b) => pos(a) - pos(b))[3]?.querySelector(".lc-act-lead");
-          return lead ? { tone: lead.getAttribute("data-tone"), color: getComputedStyle(lead).color } : null;
-        });
-        console.log(`    b573 ${theme} blocked: ${JSON.stringify({ blocked, tone })}`);
-        must(blocked.h === 44 && blocked.act === "Blocked Bash echo forbidden" && /^your turn/.test(blocked.state), "a hook-blocked last call reads Blocked, not the tick", blocked);
-        must(tone?.tone === "error", "the Blocked lead is in the error tone", tone);
-      }
+      must(again.h === 44 && again.state === "" && again.title === work.title, "the working row changes with its tool", again);
       await hold(p);
     },
   });

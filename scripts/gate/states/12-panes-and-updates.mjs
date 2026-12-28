@@ -182,12 +182,14 @@ for (const theme of ["dark", "light"]) {
       await settle(p, 700);
       const g = await p.evaluate(() => ({
         badges: document.querySelectorAll("[data-testid='pane-agent-badge']").length,
-        tinted: [...document.querySelectorAll(".lc-pane-header")].filter((h) => getComputedStyle(h).boxShadow.includes("inset")).length,
-        rowBadges: document.querySelectorAll(".lc-sb-session .lc-agent-badge").length,
+        // B911: the colour is a line on the pane's top edge and a tint of its header; no two projects share one
+        lines: [...document.querySelectorAll(".lc-grid > .lc-pane")].map((el) => getComputedStyle(el).borderTopColor),
+        tints: [...document.querySelectorAll(".lc-pane-header")].map((h) => getComputedStyle(h).backgroundColor),
+        rowBadges: [...document.querySelectorAll(".lc-row .lc-row-sign")].filter((s) => /^[A-Z0-9]{1,3}$/i.test(s.textContent.trim())).length,
       }));
       console.log(`    b134 ${theme}: ${JSON.stringify(g)}`);
       if (g.badges !== 4) throw new Error(`b134: ${g.badges} initials badges, want 4`);
-      if (g.tinted < 4) throw new Error(`b134: ${g.tinted} headers carry the agent colour, want 4`);
+      if (new Set(g.lines).size !== 4 || new Set(g.tints).size !== 4) throw new Error(`b134: the panes do not carry four agent colours: ${JSON.stringify([g.lines, g.tints])}`);
       if (g.rowBadges < 4) throw new Error(`b134: ${g.rowBadges} session rows carry initials, want 4`);
     },
   });
@@ -382,12 +384,14 @@ for (const theme of ["light", "dark"]) {
         const c = document.querySelector("[data-testid='release-update-chip']");
         const r = c?.getBoundingClientRect();
         // the nearest drawn control to its right in the footer row (icons, buttons)
-        const right = r ? [...document.querySelectorAll(".lc-sidebar-footer button, .lc-sidebar-footer a")].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.left >= r.right - 1 && Math.abs(b.top + b.height / 2 - (r.top + r.height / 2)) < 12) : [];
+        const right = r ? [...document.querySelectorAll(".lc-foot-row button, .lc-foot-row a")].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.left >= r.right - 1 && Math.abs(b.top + b.height / 2 - (r.top + r.height / 2)) < 12) : [];
         const nextLeft = right.length ? Math.min(...right.map((b) => b.left)) : null;
-        return { cut: c ? c.scrollWidth > c.clientWidth + 1 : null, gap: r && nextLeft !== null ? Math.round(nextLeft - r.right) : null };
+        const row = document.querySelector(".lc-foot-row").getBoundingClientRect();
+        const past = [...document.querySelectorAll(".lc-foot-row button")].map((e) => e.getBoundingClientRect()).filter((b) => b.right > row.right + 1).length;
+        return { cut: c ? c.scrollWidth > c.clientWidth + 1 : null, gap: r && nextLeft !== null ? Math.round(nextLeft - r.right) : null, past };
       });
       console.log(`    b236-f3 ${theme}: ${JSON.stringify(fit)}`);
-      if (fit.cut || fit.gap === null || fit.gap < 4) throw new Error(`b236-f3: the ready chip is cut or touches the icons: ${JSON.stringify(fit)}`);
+      if (fit.cut || fit.gap === null || fit.gap < 4 || fit.past) throw new Error(`b236-f3: the ready chip is cut, touches the icons or pushes them out: ${JSON.stringify(fit)}`);
       await p.locator("[data-testid='release-update-chip']").first().click();
       await settle(p, 400);
       await mustSee(p, "[data-testid='update-popover']", "the ready popover");

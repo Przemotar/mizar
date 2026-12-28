@@ -12,7 +12,8 @@
 // (no jump), at the end. The first paint's own shot: <name>.first-paint.png beside the state's.
 import { join } from "node:path";
 import { OUT } from "../env.mjs";
-import { step, ensureSidebar, settle } from "../harness.mjs";
+import { step, settle } from "../harness.mjs";
+import { openRecent } from "../helpers.mjs";
 
 const UUID = "b493-0001-4c1d-9e0a-aaaaaaaaaaaa";
 const INIT = `(() => {
@@ -65,10 +66,10 @@ for (const [theme, width, platform] of [["dark", 1440, "win"], ["light", 760, "m
     theme, width, height: 900, platform,
     extraInit: INIT,
     drive: async (p) => {
-      await ensureSidebar(p);
       // his typing (input events) holds the list back behind the first paint
       await p.evaluate(() => { window.__typing = setInterval(() => window.dispatchEvent(new Event("input")), 100); });
-      await p.locator(".lc-sb-recent [data-testid='resume-row']").first().click({ force: true });
+      await openRecent(p);
+      await p.locator("[data-testid='resume-row']").first().click({ force: true });
       const lastRowBottom = () =>
         p.evaluate(() => {
           const pane = document.querySelector(".lc-grid > .lc-pane:not([data-minimized])");
