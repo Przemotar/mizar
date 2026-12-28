@@ -8,7 +8,7 @@ import { markUnread, noteSeen, restoreSeen, seenAt } from "@/stores/paneSignalSt
 /** How long a row action's Undo stays. */
 export const UNDO_MS = 5000;
 
-export type InboxFold = "working" | "old" | "settled";
+export type InboxFold = "working" | "old" | "settled" | "muted";
 
 export interface InboxUndo {
   id: number;
@@ -35,6 +35,8 @@ interface InboxState extends InboxMarks {
   markRowUnread: (tabId: string, name: string) => void;
   /** He opened a failed row: "failed" clears. */
   noteErrorSeen: (tabId: string) => void;
+  /** An action whose Undo is its own (B934: muting a project). */
+  offerUndo: (verb: string, name: string, revert: () => void) => void;
   runUndo: () => void;
   dropUndo: (id: number) => void;
   /** B928: the sessions out of the list while their close's Undo stands and their end runs. */
@@ -75,7 +77,7 @@ export const useInboxStore = create<InboxState>((set, get) => {
   return {
     ...NO_MARKS,
     // his pick 27.11 (2): Working expanded by default, one click folds it
-    open: { working: true, old: false, settled: false },
+    open: { working: true, old: false, settled: false, muted: false },
     undo: null,
     toggleFold: (f) => set((s) => ({ open: { ...s.open, [f]: !s.open[f] } })),
     settle: (tabId, name) => {
@@ -93,6 +95,7 @@ export const useInboxStore = create<InboxState>((set, get) => {
       markUnread(tabId);
     },
     noteErrorSeen: (tabId) => set((s) => (s.errorSeen[tabId] ? s : { errorSeen: { ...s.errorSeen, [tabId]: true } })),
+    offerUndo: (verb, name, revert) => set({ undo: { id: undoId++, verb, name, revert } }),
     runUndo: () => {
       const u = get().undo;
       const close = get().closes.at(-1);

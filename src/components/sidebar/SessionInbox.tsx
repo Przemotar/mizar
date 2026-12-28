@@ -7,10 +7,12 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Check, ChevronRight, Mail, SquareArrowOutUpRight } from "lucide-react";
+import { Bell, BellOff, Check, ChevronRight, Mail, SquareArrowOutUpRight } from "lucide-react";
 import clsx from "clsx";
 import { inkOn, tabInitials } from "@/lib/agent-initials";
-import { arrangeInbox, detachedAttention } from "@/lib/sidebar-inbox";
+import { arrangeInbox, asksHim, detachedAttention } from "@/lib/sidebar-inbox";
+import { isMuted, useQuietRulesStore } from "@/lib/quiet-rules";
+import { useAgentsStore } from "@/stores/agentsStore";
 import type { AttentionState } from "@/lib/attention-state";
 import { seenAt, useSeenVersionStore } from "@/stores/paneSignalStore";
 import { UNDO_MS, useInboxStore, type InboxClose, type InboxFold, type InboxUndo } from "@/stores/inboxStore";
@@ -21,7 +23,7 @@ import { canMarkUnread, focusSession, joinedSessions, SessionRowButton, type Ses
 import { useDetachedSessionsStore } from "@/stores/detachedSessionsStore";
 import { idleMsOf, type DetachedRow } from "@/lib/detached-rows";
 import { closeFromList, closeRow, sessionOf, type Closable } from "@/lib/list-close";
-import { paneSessionIds } from "@/lib/background-sessions";
+import { muteKeyOf, paneSessionIds } from "@/lib/background-sessions";
 import { closeTabWithConfirm } from "@/lib/close-guard";
 import { usePinStore } from "@/stores/pinStore";
 import { RowActions } from "./RowActions";
@@ -30,7 +32,7 @@ import "./session-inbox.css";
 
 type Menu = { tabId: string; x: number; y: number };
 /** One Inbox row: a pane's (`row`) or a session no pane shows (`d`); both group by the same rules. */
-type Item = { key: string; attention?: AttentionState; seenAt: number; pinned: boolean; idleMs: number | null; onScreen?: boolean; row?: SessionRow; d?: DetachedRow };
+type Item = { key: string; attention?: AttentionState; seenAt: number; pinned: boolean; project: string; muted: boolean; idleMs: number | null; onScreen?: boolean; row?: SessionRow; d?: DetachedRow };
 
 /** The row's name in the Undo: the project, then the session's own title when it has one. */
 const nameOf = (row: SessionRow) => {
@@ -53,6 +55,8 @@ export function SessionInbox({
   const marks = useInboxStore();
   const pins = usePinStore((s) => s.pins);
   const pinInfo = usePinStore((s) => s.info);
+  const agents = useAgentsStore((s) => s.agents);
+  const rules = useQuietRulesStore((s) => s.byProject);
   useSeenVersionStore((s) => s.v); // a pick-up moves a row to Seen at once
   const activeTabId = useTabsStore((s) => s.activeTabId);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -78,6 +82,8 @@ export function SessionInbox({
       attention: r.attention,
       seenAt: seenAt(r.tab.tabId),
       pinned: pins.has(sessionOf(r.tab) ?? ""),
+      project: r.tab.agentId,
+      muted: isMuted(rules[r.tab.agentId]),
       // the last request, not the restore's own stamp on an old conversation
       idleMs: r.cache?.lastMs != null ? now - r.cache.lastMs : (r.attention?.ageMs ?? null),
       onScreen: !r.minimized,
@@ -87,7 +93,10 @@ export function SessionInbox({
       .filter((d) => !marks.closing[d.uuid])
       // another program's session: its last request, when its transcript says one
       .map((d) => [d, d.lastActivityMs === null && lastRequest[d.uuid] ? { ...d, lastActivityMs: lastRequest[d.uuid]! } : d] as const)
-      .map(([d, timed]) => ({ key: d.key, attention: detachedAttention(d.state, d.lastActivityMs, seenAt(d.uuid), now), seenAt: seenAt(d.uuid), pinned: pins.has(d.uuid), idleMs: idleMsOf(timed, now), d: timed })),
+      .map(([d, timed]) => {
+        const project = muteKeyOf(agents, d.cwd);
+        return { key: d.key, attention: detachedAttention(d.state, d.lastActivityMs, seenAt(d.uuid), now), seenAt: seenAt(d.uuid), pinned: pins.has(d.uuid), project, muted: isMuted(rules[project]), idleMs: idleMsOf(timed, now), d: timed };
+      }),
   ];
   const lay = arrangeInbox(items, marks, now);
   const isSettled = (key: string) => lay.settled.some((r) => r.key === key);
@@ -96,10 +105,21 @@ export function SessionInbox({
     else marks.settle(key, name);
     keepFocus();
   };
-  const renderDetached = (r: DetachedRow, lit = false) => (
-    <DetachedRowButton key={r.key} row={r} color={color} lastLine={lastLine[r.uuid]} now={now} lit={lit} settled={isSettled(r.key)} onSettle={(name) => settleOrNot(r.key, name)} />
-  );
-  const render = (it: Item, lit = false, extra?: string) => (it.row ? renderRow(it.row, extra) : renderDetached(it.d!, lit));
+  /** B934: the whole project goes to the Muted row, or comes back from it. */
+  const muteOrNot = (project: string, name: string) => {
+    const was = rules[project] ?? { mode: "all" as const };
+    const set = useQuietRulesStore.getState().setRule;
+    set(project, { mode: isMuted(was) ? "all" : "muted" });
+    marks.offerUndo(isMuted(was) ? "Unmuted" : "Muted", name, () => set(project, was));
+    keepFocus();
+  };
+  const render = (it: Item, lit = false, extra?: string) => {
+    if (it.row) return renderRow(it.row, it.muted, extra);
+    const d = it.d!;
+    return (
+      <DetachedRowButton key={d.key} row={d} color={color} lastLine={lastLine[d.uuid]} now={now} lit={lit} settled={isSettled(d.key)} onSettle={(name) => settleOrNot(d.key, name)} muted={it.muted} inMuted={extra === "is-muted"} onMute={(name) => muteOrNot(it.project, name)} />
+    );
+  };
   const byId = (id: string) => rows.find((r) => r.tab.tabId === id);
   const menuRow = menu ? byId(menu.tabId) : undefined;
   const joinedNow = Date.now();
@@ -121,7 +141,7 @@ export function SessionInbox({
   };
   const menuAt = (row: SessionRow, x: number, y: number) => setMenu({ tabId: row.tab.tabId, x, y });
 
-  const renderRow = (row: SessionRow, extra?: string) => {
+  const renderRow = (row: SessionRow, muted: boolean, extra?: string) => {
     const sid = sessionOf(row.tab);
     return (
     <div key={row.tab.tabId} className={clsx("lc-inbox-row", extra)} data-testid="inbox-row" data-row={row.tab.tabId}>
@@ -143,6 +163,8 @@ export function SessionInbox({
           uuid={sid}
           info={{ cwd: row.tab.session?.working_dir ?? row.tab.overrides?.working_dir_override ?? null, title: row.tab.sessionTitle ?? null }}
           settled={isSettled(row.tab.tabId)}
+          muted={muted}
+          onMute={() => muteOrNot(row.tab.agentId, row.tab.label)}
           onSettle={() => settleOrNot(row.tab.tabId, nameOf(row))}
           onClose={() => {
             if (sid) closeRow({ uuid: sid, name: nameOf(row), tab: row.tab }, liveOf(row)?.cc_state ?? null);
@@ -191,7 +213,7 @@ export function SessionInbox({
             <span className="lc-sb-head-fill" />
             <span className="lc-sb-count">{lay.pinned.length}</span>
           </div>
-          <div className="lc-sb-sessions">{lay.pinned.map((r) => render(r, r.attention?.kind === "needs-you"))}</div>
+          <div className="lc-sb-sessions">{lay.pinned.map((r) => render(r, r.muted ? asksHim(r.attention) : r.attention?.kind === "needs-you", r.muted && !asksHim(r.attention) ? "is-muted" : undefined))}</div>
         </>
       )}
       <div className="lc-sb-head">
@@ -248,6 +270,11 @@ export function SessionInbox({
           {fold("settled", <Check size={12} aria-hidden />, `${lay.settled.length} settled`, "", lay.settled, "is-settled")}
         </div>
       )}
+      {lay.muted.length > 0 && (
+        <div className="lc-sb-sessions lc-inbox-tail">
+          {fold("muted", <BellOff size={12} aria-hidden />, "Muted", lay.muted.length, lay.muted, "is-muted")}
+        </div>
+      )}
       {menu && menuRow && (
         <DropdownMenu.Root open onOpenChange={(o) => !o && setMenu(null)}>
           <DropdownMenu.Trigger asChild>
@@ -270,6 +297,10 @@ export function SessionInbox({
                 <Check size={14} aria-hidden />
                 <span>{isSettled(menu.tabId) ? "Unsettle" : "Settle"}</span>
                 <kbd className="lc-inbox-kbd">E</kbd>
+              </DropdownMenu.Item>
+              <DropdownMenu.Item className="lc-menu-item" data-testid="inbox-menu-mute" onSelect={() => muteOrNot(menuRow.tab.agentId, menuRow.tab.label)}>
+                {isMuted(rules[menuRow.tab.agentId]) ? <Bell size={14} aria-hidden /> : <BellOff size={14} aria-hidden />}
+                <span>{isMuted(rules[menuRow.tab.agentId]) ? "Unmute project" : "Mute project"}</span>
               </DropdownMenu.Item>
               {canMarkUnread(menuRow) && (
                 <DropdownMenu.Item className="lc-menu-item" data-testid="sidebar-mark-unread" onSelect={() => marks.markRowUnread(menu.tabId, nameOf(menuRow))}>

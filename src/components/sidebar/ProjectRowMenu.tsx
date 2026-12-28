@@ -3,7 +3,8 @@
 // the shared confirm says so) and Project settings. Opens at the pointer, or under the row from the
 // keyboard (Shift+F10 / the menu key); Esc, a click outside or a scroll closes it.
 // B433 (the maintainer's pick 2026-11-02, variant 2): a Notifications submenu - the project's quiet rule (All /
-// Only when it asks / Silent for 1 hour / Silent). It stops toasts and sounds only.
+// Only when it asks / Silent for 1 hour / Silent). It stops toasts and sounds only; Muted (B934) also
+// keeps the project's sessions in the list's Muted row.
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -29,6 +30,7 @@ const SUB_W = 260;
 /** B433: what the Notifications row says about the rule in force. */
 function ruleWord(r: QuietRule, now: number): string {
   if (r.mode === "asks") return "Asks only";
+  if (r.mode === "muted") return "Muted";
   if (r.mode === "silent") return r.until !== undefined ? `Silent ${minutesLeft(r.until, now)}m` : "Silent";
   return "All";
 }
@@ -98,7 +100,7 @@ export function ProjectRowMenu({ x, y, projectId, label, onRemove, onSettings, o
   const top = Math.max(8, Math.min(y, window.innerHeight - 136));
   // B433: the submenu opens beside its row - on the right, or on the left where the window ends.
   const subLeft = left + W + 4 + SUB_W <= window.innerWidth - 8 ? left + W + 4 : Math.max(8, left - SUB_W - 4);
-  const subTop = Math.max(8, Math.min(top + 34, window.innerHeight - 196));
+  const subTop = Math.max(8, Math.min(top + 34, window.innerHeight - 236));
   useEffect(() => {
     if (subOpen) subBox.current?.querySelector<HTMLButtonElement>("[aria-checked='true']")?.focus();
   }, [subOpen]);
@@ -184,6 +186,7 @@ export function ProjectRowMenu({ x, y, projectId, label, onRemove, onSettings, o
         >
           {choice("quiet-all", "All", "questions, permissions, finished turns", rule.mode === "all", () => ({ mode: "all" }))}
           {choice("quiet-asks", "Only when it asks", "no toast or sound for a finished turn", rule.mode === "asks", () => ({ mode: "asks" }))}
+          {choice("quiet-muted", "Muted", "one quiet row in the list, lit only for a question", rule.mode === "muted", () => ({ mode: "muted" }))}
           <div className="lc-ctx-div" role="separator" />
           {choice(
             "quiet-hour",

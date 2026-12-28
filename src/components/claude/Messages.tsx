@@ -328,7 +328,7 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
   const before = useGroupsBeforeTurn(units, groupsLive);
   const groupsMode = useConversationStyleStore((s) => s.actionGroups);
   // the line he reads is kept only when a fold is coming: the default mode and a group of this turn
-  const foldPending = groupsMode === "done" && before !== null && units.some((u) => u.kind === "group" && !before.has(u.id));
+  const foldPending = groupsMode !== "open" && before !== null && units.some((u) => u.kind === "group" && !before.has(u.id));
   useTranscriptScroll({ virtuosoRef, atBottomRef, scrollParent, messages, unitCount: units.length, turnInProgress, scrollToEndKey, listRef, sessionId, foldPending, onAway });
 
   const outerGap = 8;
@@ -361,9 +361,12 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
     const ownRow = unit.kind === "message" && isOwnSentRow(unit.msg, notificationGroups);
     const fresh = (fadeReplies || ownRow) && freshRows.isFresh(unitKey, Date.now());
     const settled = !isTranscriptMode && unit.kind === "group" && (before === null || before.has(unit.id));
+    // B935: the running turn's last group is where Claude is now
+    const now = !isTranscriptMode && !settled && unit.kind === "group" && idx === units.length - 1;
     const deps = [
       fresh,
       settled,
+      now,
       ...unitDeps(unit),
       effectiveVerbose,
       isTranscriptMode,
@@ -382,20 +385,20 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
       unit.kind === "message" && rewindSt?.msgId === unit.msg.id ? rewindSt : null,
       unit.kind === "message" && isRewindable(unit.msg) ? openRewind : null,
     ];
-    return cachedRow(unitKey, deps, () => buildUnit(unit, unitKey, fresh, settled, dimFrom >= 0 && idx > dimFrom));
+    return cachedRow(unitKey, deps, () => buildUnit(unit, unitKey, fresh, settled, now, dimFrom >= 0 && idx > dimFrom));
   };
-  const buildUnit = (unit: Unit, unitKey: string, fresh: boolean, settled: boolean, gone = false) => {
-    const built = buildUnitRow(unit, unitKey, fresh, settled);
+  const buildUnit = (unit: Unit, unitKey: string, fresh: boolean, settled: boolean, now: boolean, gone = false) => {
+    const built = buildUnitRow(unit, unitKey, fresh, settled, now);
     // B633: what a conversation rewind would take away, dimmed while its card is open
     return gone ? <div key={unitKey} className="lc-rw-gone" data-testid="rewind-gone">{built}</div> : built;
   };
-  const buildUnitRow = (unit: Unit, unitKey: string, fresh: boolean, settled: boolean) => {
+  const buildUnitRow = (unit: Unit, unitKey: string, fresh: boolean, settled: boolean, now: boolean) => {
     // Per-item bottom padding replaces the outerGap flex (Virtuoso items are absolutely positioned).
     const itemStyle = { paddingBottom: outerGap };
     if (unit.kind === "group") {
       return (
         <div key={unitKey} style={itemStyle}>
-          <NewActionGroup items={unit.items} groupId={unit.id} settled={settled} />
+          <NewActionGroup items={unit.items} groupId={unit.id} settled={settled} now={now} />
         </div>
       );
     }

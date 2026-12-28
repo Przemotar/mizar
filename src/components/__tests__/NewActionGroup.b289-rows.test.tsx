@@ -6,7 +6,7 @@
 // (28 rows 394 ms/s, 336 rows 614). A row now renders once when it mounts and again only when its
 // own facts change: its block, its duration, its result size, the files its script read.
 
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, cleanup, act } from "@testing-library/react";
 
 vi.mock("@/lib/tauri", async (orig) => ({
@@ -30,6 +30,7 @@ vi.mock("@/lib/conversation-new", async (orig) => {
 import { NewActionGroup } from "@/components/conversation/NewConversation";
 import type { GroupItem } from "@/lib/action-grouping";
 import { PaneSessionContext } from "@/components/claude/pane-session-context";
+import { useConversationStyleStore } from "@/stores/conversationStyleStore";
 import { useObservabilityStore } from "@/stores/observabilityStore";
 import type { ObservabilityEvent } from "@/lib/tauri";
 
@@ -53,6 +54,8 @@ const toolEvent = (n: number, timestamp: number): ObservabilityEvent =>
 const resultEvent = (n: number, timestamp: number, bytes: number): ObservabilityEvent =>
   ({ kind: "tool_result", session_id: S, tool_use_id: `tu_${n}`, bytes, is_error: false, turn: 1, timestamp }) as ObservabilityEvent;
 
+// open while it runs: the rows are what this counts (the default folds it, B935)
+beforeEach(() => useConversationStyleStore.getState().setActionGroups("done"));
 afterEach(() => {
   cleanup();
   rowTitleCalls.mockClear();

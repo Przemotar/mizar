@@ -114,6 +114,10 @@ export function agentForSessionCwd<A extends Pick<AgentConfig, "id" | "label" | 
   return agentForCwd(agents, cwd.replace(/[\\/]\.claude[\\/]worktrees[\\/][^\\/]+/, ""));
 }
 
+/** B934: what a session's project is muted by: its project's id, or its folder where no project holds it. */
+export const muteKeyOf = (agents: readonly Pick<AgentConfig, "id" | "label" | "working_dir">[], cwd: string | null): string =>
+  agentForSessionCwd(agents, cwd)?.id ?? `folder:${normPath(cwd ?? "")}`;
+
 /** B459: Claude Code keeps this session in its own background: a resume attaches, nothing is ended. */
 export const inCcBackground = (m: Pick<MachineSession, "kind">) => m.kind === "bg" || m.kind === "background";
 

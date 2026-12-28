@@ -27,7 +27,7 @@ import { rowsFromTexts } from "@/lib/new-diff";
 import type { RenderedMessage } from "@/lib/claude-session";
 import { PaneSessionContext } from "@/components/claude/pane-session-context";
 import { useObservabilityStore } from "@/stores/observabilityStore";
-import { __resetConversationStyleStoreForTests } from "@/stores/conversationStyleStore";
+import { __resetConversationStyleStoreForTests, useConversationStyleStore } from "@/stores/conversationStyleStore";
 import type { ToolBlock } from "@/lib/conversation-new";
 import { resultImages } from "@/lib/tool-result-images";
 
@@ -55,6 +55,7 @@ beforeEach(() => {
   __clearHandMemoryForTests(); // a row remembers its toggle by its call id (B879)
   cleanup();
   __resetConversationStyleStoreForTests();
+  useConversationStyleStore.getState().setActionGroups("done"); // open while it runs: what this reads (the default folds it, B935)
   useObservabilityStore.setState({ eventsBySession: { [S]: [] } });
 });
 

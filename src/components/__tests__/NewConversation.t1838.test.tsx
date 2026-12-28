@@ -22,7 +22,7 @@ import { NewActionGroup, NewActionRow } from "@/components/conversation/NewConve
 import { PaneSessionContext } from "@/components/claude/pane-session-context";
 import { useObservabilityStore } from "@/stores/observabilityStore";
 import { useTabsStore } from "@/stores/tabsStore";
-import { __resetConversationStyleStoreForTests } from "@/stores/conversationStyleStore";
+import { __resetConversationStyleStoreForTests, useConversationStyleStore } from "@/stores/conversationStyleStore";
 import { __clearHandMemoryForTests } from "@/stores/paneExpandStore";
 import type { GroupItem } from "@/lib/action-grouping";
 import type { RenderedMessage } from "@/lib/claude-session";
@@ -93,6 +93,7 @@ beforeEach(() => {
   __clearHandMemoryForTests(); // a row remembers its toggle by its call id (B879)
   cleanup();
   __resetConversationStyleStoreForTests();
+  useConversationStyleStore.getState().setActionGroups("done"); // open while it runs: what this reads (the default folds it, B935)
   useObservabilityStore.setState({ eventsBySession: { [S]: EVENTS } });
   useTabsStore.setState({
     tabs: [

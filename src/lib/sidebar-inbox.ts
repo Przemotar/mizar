@@ -6,7 +6,9 @@
 //  - N working: folded into one row that carries the band;
 //  - Seen: quiet rows, the most recently looked-at first;
 //  - Older than a day (B928): quiet that long and not on screen, folded;
-//  - settled: folded at the end.
+//  - settled: folded at the end;
+//  - Muted (B934, D0101): the sessions of the projects he muted, folded last; one that asks him
+//    something joins Came back to you as any other.
 // "your turn" and "failed" clear once he has seen the row; a permission or a question stays until
 // answered. Settle takes a row out of the list until it comes back to him again (D0033: only Settle;
 // the same rules for a session with and without a pane). Pure; stores/inboxStore.ts holds the marks.
@@ -52,6 +54,8 @@ export interface InboxItem {
   pinned?: boolean;
   /** How long nothing happened in it (ms); null = unknown. */
   idleMs?: number | null;
+  /** B934: its project is muted. */
+  muted?: boolean;
   /** Its pane is in the grid: never folded away as old. */
   onScreen?: boolean;
 }
@@ -66,14 +70,19 @@ export interface InboxLayout<T> {
   working: T[];
   seen: T[];
   settled: T[];
+  muted: T[];
 }
+
+/** B934: what a muted project may light for: a question or a permission, nothing else. */
+export const asksHim = (a: AttentionState | undefined): boolean => a?.kind === "needs-you" && a.why === "decision";
 
 /** The rows in their groups and orders. Working keeps the given (grid) order. */
 export function arrangeInbox<T extends InboxItem>(rows: readonly T[], marks: InboxMarks, now: number): InboxLayout<T> {
-  const out: InboxLayout<T> = { pinned: [], back: [], working: [], seen: [], old: [], settled: [] };
+  const out: InboxLayout<T> = { pinned: [], back: [], working: [], seen: [], old: [], settled: [], muted: [] };
   for (const r of rows) {
     const group = inboxGroup(r.attention, marks.errorSeen[r.key] === true);
     if (r.pinned) out.pinned.push(r);
+    else if (r.muted && !asksHim(r.attention)) out.muted.push(r);
     else if (isSettled(marks.settled[r.key], r.attention, now)) out.settled.push(r);
     else if (group === "seen" && !r.onScreen && (r.idleMs ?? 0) >= OLD_MS) out.old.push(r);
     else out[group].push(r);

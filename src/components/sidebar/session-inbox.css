@@ -23,6 +23,10 @@
 .lc-inbox-row:not([data-armed]):is(:hover, :focus-within) .lc-sb-session-state { visibility: hidden; }
 .lc-icon-btn.is-xs { width: 22px; height: 22px; }
 .lc-inbox-row.is-settled .lc-sb-session { opacity: 0.62; }
+/* B934 (D0101): a muted project's rows never light, whatever their state */
+.lc-sidebar .lc-inbox-row.is-muted .lc-sb-session { opacity: 0.62; background: transparent; animation: none; }
+.lc-sidebar .lc-inbox-row.is-muted .lc-sb-session::before { display: none; }
+.lc-sidebar .lc-inbox-row.is-muted .lc-sb-session:hover { background: var(--bg-hover); }
 .lc-inbox-empty { margin: 2px 16px 6px; font-size: 12px; color: var(--fg-muted); }
 .lc-inbox-fold {
   position: relative;

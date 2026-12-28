@@ -46,14 +46,14 @@ export function blockOpen(hand: HandToggle | null, all: PaneExpandAll | undefine
 /**
  * B415 (owner's pick 2026-11-01): a group's default before any hand toggle or pane command. In the
  * "done" mode a group whose turn has finished folds to its summary line; the running turn's groups
- * stay open. "open" keeps every group open.
+ * stay open. "open" keeps every group open. B935: "now" folds the running turn's groups too.
  */
-export function groupDefaultOpen(mode: "done" | "open", settled: boolean, hookBlocked = false, oneStep = false): boolean {
+export function groupDefaultOpen(mode: "now" | "done" | "open", settled: boolean, hookBlocked = false, oneStep = false): boolean {
   // B585 (18), QA5 C28: a call a hook refused stays open, as Claude Code shows it (the command, "Not
   // run" and the hook's reason) - folded it read "Hook blocked a command · 1 error" and nothing more.
   // B858a review: a group of one step stays open too - folding it saves no room, it only hides the
   // step's file name and reason behind a header (a failed Read: "Read 1 file · 1 error").
-  return mode === "open" || !settled || hookBlocked || oneStep;
+  return mode === "open" || (mode === "done" && !settled) || hookBlocked || oneStep;
 }
 
 /**

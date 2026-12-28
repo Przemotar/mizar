@@ -1,12 +1,14 @@
-// B928 (D0096): the actions a session's row shows on hover: the star, Settle, the X.
+// B928 (D0096): the actions a session's row shows on hover: the star, Mute (B934), Settle, the X.
 
-import { Check, Star, X } from "lucide-react";
+import { Bell, BellOff, Check, Star, X } from "lucide-react";
 import { usePinStore, type PinInfo } from "@/stores/pinStore";
 
 export function RowActions({
   uuid,
   info,
   settled,
+  muted,
+  onMute,
   onSettle,
   onClose,
 }: {
@@ -15,6 +17,9 @@ export function RowActions({
   /** What its pin keeps of it. */
   info: PinInfo;
   settled: boolean;
+  /** B934: its project is muted; the button mutes and unmutes the whole project. */
+  muted: boolean;
+  onMute: () => void;
   onSettle?: () => void;
   onClose?: () => void;
 }) {
@@ -27,6 +32,9 @@ export function RowActions({
           <Star size={13} aria-hidden fill={pinned ? "currentColor" : "none"} />
         </button>
       )}
+      <button type="button" className="lc-icon-btn is-xs" data-testid="inbox-mute" aria-label={muted ? "Unmute project" : "Mute project"} title={muted ? "Unmute project" : "Mute project: one quiet row, lit only for a question"} onClick={onMute}>
+        {muted ? <Bell size={13} aria-hidden /> : <BellOff size={13} aria-hidden />}
+      </button>
       {onSettle && (
         <button type="button" className="lc-icon-btn is-xs" data-testid="inbox-settle" title={settled ? "Unsettle (E)" : "Settle (E)"} aria-label="Settle" onClick={onSettle}>
           <Check size={13} aria-hidden />

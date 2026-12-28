@@ -28,6 +28,9 @@ export function DetachedRowButton({
   now,
   lit,
   settled = false,
+  muted = false,
+  inMuted = false,
+  onMute,
   onSettle,
 }: {
   row: DetachedRow;
@@ -39,6 +42,10 @@ export function DetachedRowButton({
   /** D0033: Settle, as on a pane's row (E on the row, the check on hover). */
   settled?: boolean;
   onSettle?: (name: string) => void;
+  /** B934: its project is muted; `inMuted`: the row stands in the Muted fold. */
+  muted?: boolean;
+  inMuted?: boolean;
+  onMute: (project: string) => void;
 }) {
   const agents = useAgentsStore((s) => s.agents);
   const openWatch = useTabsStore((s) => s.openWatch);
@@ -77,7 +84,7 @@ export function DetachedRowButton({
   const close = () => (row.ended ? usePinStore.getState().toggle(row.uuid) : closeRow({ uuid: row.uuid, name }, row.state));
 
   return (
-    <div className={clsx("lc-inbox-row is-detached", settled && "is-settled")} data-testid={row.kind === "background" ? "background-session-row" : "outside-session-row"} data-detached="1" data-kind={row.kind} data-session-id={row.uuid} data-state={row.state ?? undefined} data-armed={armed ? "1" : undefined}>
+    <div className={clsx("lc-inbox-row is-detached", settled && "is-settled", inMuted && "is-muted")} data-testid={row.kind === "background" ? "background-session-row" : "outside-session-row"} data-detached="1" data-kind={row.kind} data-session-id={row.uuid} data-state={row.state ?? undefined} data-armed={armed ? "1" : undefined}>
       <button
         type="button"
         data-testid={row.kind === "background" ? "background-session-open" : "outside-session-open"}
@@ -109,7 +116,7 @@ export function DetachedRowButton({
         </span>
       </button>
       <span className="lc-inbox-hacts">
-        <RowActions uuid={row.uuid} info={{ cwd: row.cwd, title: row.title }} settled={settled} onSettle={onSettle && (() => onSettle(name))} onClose={row.kind === "background" ? close : undefined} />
+        <RowActions uuid={row.uuid} info={{ cwd: row.cwd, title: row.title }} settled={settled} muted={muted} onMute={() => onMute(project)} onSettle={onSettle && (() => onSettle(name))} onClose={row.kind === "background" ? close : undefined} />
         {row.kind === "outside" && row.machine && <TakeOverActions session={row.machine} hasProject={!!agent} />}
       </span>
     </div>

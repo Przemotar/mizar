@@ -1,7 +1,7 @@
 // Gate states: B415 (owner's pick 2026-11-01, report 2026-11-01-1741: "shouldn't these actions be
 // collapsed by default rather than expanded - do we have this in the options?"). The groups of the
 // turn that runs stay open; once it ends they fold to their summary line; Settings > Conversation
-// has "Action groups: Folded when done / Always open"; a group toggled by hand keeps the maintainer's choice; a
+// has "Action groups: One line (the default, B935) / Folded when done / Always open"; a group toggled by hand keeps the maintainer's choice; a
 // reader up in the turn keeps the line he reads when its groups fold.
 //
 //   85-b415-running-*   a finished turn's group folded above the running turn's open group
@@ -141,7 +141,7 @@ for (const [theme, platform, width] of VARIANTS) {
     theme,
     platform,
     width: Math.max(width, 1000),
-    actionGroups: "done",
+    actionGroups: "now",
     drive: async (p) => {
       await p.keyboard.press(platform === "mac" ? "Meta+Comma" : "Control+Comma");
       await settle(p, 400);
@@ -151,7 +151,7 @@ for (const [theme, platform, width] of VARIANTS) {
         p.evaluate(() => [...document.querySelectorAll("[data-testid='action-groups-choice'] [role='radio']")].map((r) => `${r.textContent}:${r.getAttribute("aria-checked")}`));
       const before = await radios();
       console.log(`    b415 setting ${platform}: ${JSON.stringify(before)}`);
-      if (JSON.stringify(before) !== JSON.stringify(["Folded when done:true", "Always open:false"])) throw new Error(`b415: the setting row reads ${JSON.stringify(before)}`);
+      if (JSON.stringify(before) !== JSON.stringify(["One line:true", "Folded when done:false", "Always open:false"])) throw new Error(`b415: the setting row reads ${JSON.stringify(before)}`);
     },
   });
 }

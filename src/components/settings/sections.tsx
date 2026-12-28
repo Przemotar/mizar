@@ -507,6 +507,7 @@ export function BackendToggleRow({ label, description, get, set }: { label: stri
 /** B415 (owner's pick 2026-11-01): the action groups of a finished turn fold to their summary line,
  *  or every group stays open. */
 const ACTION_GROUP_CHOICES: ReadonlyArray<{ value: ActionGroupsMode; label: string }> = [
+  { value: "now", label: "One line" },
   { value: "done", label: "Folded when done" },
   { value: "open", label: "Always open" },
 ];
@@ -520,8 +521,9 @@ export function ConversationSection() {
         <div>
           <div className="lc-set-label">Action groups</div>
           <div className="lc-set-desc">
-            Folded when done: the steps of a running turn stay open while Claude works, then fold to one summary line. A
-            click on a group, or the pane menu&apos;s Expand all, opens it. Default Folded when done.
+            One line: while Claude works you see the step it is at, then a summary; a failed step stays in view until the
+            turn ends. Folded when done: the steps stay open while Claude works. A click on a group, or the pane
+            menu&apos;s Expand all, opens it. Default One line.
           </div>
         </div>
         <Segmented ariaLabel="Action groups" testId="action-groups-choice" options={ACTION_GROUP_CHOICES} value={mode} onChange={setMode} />

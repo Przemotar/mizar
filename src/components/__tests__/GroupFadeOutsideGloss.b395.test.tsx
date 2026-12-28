@@ -10,9 +10,13 @@ import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
 import { NewActionGroup } from "@/components/conversation/NewConversation";
 import { PaneSessionContext } from "@/components/claude/pane-session-context";
+import { useConversationStyleStore } from "@/stores/conversationStyleStore";
 import type { GroupItem } from "@/lib/action-grouping";
 
-beforeEach(() => document.documentElement.removeAttribute("data-motion"));
+beforeEach(() => {
+  document.documentElement.removeAttribute("data-motion");
+  useConversationStyleStore.getState().setActionGroups("done"); // open while it runs: what this reads (the default folds it, B935)
+});
 afterEach(() => cleanup());
 
 const S = "s-b395-fade";

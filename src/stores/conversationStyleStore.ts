@@ -11,11 +11,13 @@ import { create } from "zustand";
 /** T1838 SPEC v2 (s853): the Context panel's tabs - the turn list (default) and the session-wide ranking. */
 export type ContextTab = "turns" | "heavy" | "requests";
 
-/** B415 (owner's pick 2026-11-01): how the conversation's action groups sit. "done": the groups of
+/** B935 (D0101, his pick 2026-12-28): how the conversation's action groups sit. "now", the default:
+ *  while Claude works a group is one line, the step it is at (a failed step stays under it), and it
+ *  reads as its summary once Claude goes on. B415 (owner's pick 2026-11-01): "done": the groups of
  *  the turn that runs stay open (he watches it work) and fold to their summary line when the turn
  *  ends, as Claude Code's own ctrl+o and the Claude app do; "open": every group stays open (the look
  *  before B415, T1759's "Action cards expanded by default"). */
-export type ActionGroupsMode = "done" | "open";
+export type ActionGroupsMode = "now" | "done" | "open";
 
 // B264: the row density choice is gone (Compact is the one look); main.tsx clears a stored value.
 const K_TAB = "claude-launcher:context-tab";
@@ -51,17 +53,18 @@ interface ConversationStyleState {
   repoExpanded: Record<string, boolean>;
   setRepoExpanded: (sessionId: string, on: boolean) => void;
   setContextTab: (t: ContextTab) => void;
-  /** B415: Settings > Conversation, "Action groups". Default "done". */
+  /** B415: Settings > Conversation, "Action groups". Default "now" (B935). */
   actionGroups: ActionGroupsMode;
   setActionGroups: (mode: ActionGroupsMode) => void;
 }
 
 function readState(): Pick<ConversationStyleState, "contextTab" | "heavyGrouped" | "actionGroups"> {
   const tab = read(K_TAB);
+  const groups = read(K_ACTION_GROUPS);
   return {
     contextTab: tab === "heavy" || tab === "requests" ? tab : "turns",
     heavyGrouped: read(K_HEAVY_GROUPED) !== "0",
-    actionGroups: read(K_ACTION_GROUPS) === "open" ? "open" : "done",
+    actionGroups: groups === "open" || groups === "done" ? groups : "now",
   };
 }
 

@@ -199,11 +199,11 @@ const pinPlatform = (platform) => {
     Object.defineProperty(navigator, "userAgent", { get: () => ${JSON.stringify(ua)}, configurable: true });`;
 };
 
-/** B415: the app's default folds a finished turn's action groups ("done"). The states written before
- *  it photograph and check the rows inside those groups, so the gate seeds "Always open" unless a
- *  state asks for the app's default with `actionGroups: "done"` (the B415 states do). */
+/** B415 / B935: the app folds action groups, by default to one line even while a turn runs ("now"). The
+ *  states written before check the rows inside those groups, so the gate seeds "Always open" unless a
+ *  state asks for "done" (the B415 states) or for the app's default, "now". */
 const actionGroupsInit = (mode) =>
-  mode === "done" ? `window.localStorage.removeItem("claude-launcher:action-groups");` : `window.localStorage.setItem("claude-launcher:action-groups", "open");`;
+  mode === "now" ? `window.localStorage.removeItem("claude-launcher:action-groups");` : `window.localStorage.setItem("claude-launcher:action-groups", "${mode}");`;
 
 async function shot(name, { width = 1440, height = 900, theme = "dark", drive, extraInit = "", platform = "mac", actionGroups = "open" } = {}) {
   // `--dsf 2`: a look at Retina density (comparison pages shown 1:1 on a Mac); the gate itself runs at 1.

@@ -44,6 +44,7 @@ import {
   toolDurationMs,
   toolResultBytes,
   toolScriptReads,
+  type RowTitle,
   type ToolBlock,
 } from "@/lib/conversation-new";
 import { formatKb } from "@/lib/format-bytes";
@@ -76,6 +77,17 @@ const NO_READS: readonly string[] = [];
 function Chevron({ open }: { open: boolean }) {
   const C = open ? ChevronDown : ChevronRight;
   return <C size={12} className="lc-nc-ch" aria-hidden />;
+}
+
+/** A step's words: the verb, then what it acts on. R48: a command is data - monospace, so '--short'
+ *  does not read as '- -short'. */
+function StepWords({ title, command }: { title: RowTitle; command: boolean }) {
+  return (
+    <>
+      {title.verb} {title.name && <b className={command ? "lc-nc-cmd" : undefined}>{title.name}</b>}
+      {title.suffix && <span className="lc-nc-suffix"> {title.suffix}</span>}
+    </>
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -151,13 +163,7 @@ export const NewActionRow = memo(function NewActionRow({
         <span className="lc-nc-t lc-nc-split">
           <span className="lc-nc-tn">
             {(() => {
-              /* R48: a command is data - monospace, so '--short' does not read as '- -short'. */
-              const words = (
-                <>
-                  {title.verb} {title.name && <b className={kind === "command" ? "lc-nc-cmd" : undefined}>{title.name}</b>}
-                  {title.suffix && <span className="lc-nc-suffix"> {title.suffix}</span>}
-                </>
-              );
+              const words = <StepWords title={title} command={kind === "command"} />;
               // B484: a one-step card is this row alone; while its step runs the row carries the
               // gloss the card's header had.
               return live ? <Shimmer className="lc-nc-ghshim">{words}</Shimmer> : words;
@@ -310,6 +316,17 @@ function StatView({ stat }: { stat: NonNullable<ReturnType<typeof rowStat>> }) {
 // A group
 // ---------------------------------------------------------------------------
 
+type ToolItem = Extract<GroupItem, { kind: "tool" }>;
+
+/** A step that failed by itself: a declined call (B324) and one he stopped are not errors. */
+const isFailed = (b: ToolBlock) => Boolean(b.result?.isError) && !isDeclined(b) && !isStoppedByUser(b);
+
+/** B935: the step Claude is at: the newest one still running, else the last. */
+function presentStep(items: readonly GroupItem[]): ToolBlock | null {
+  const tools = items.filter((i): i is ToolItem => i.kind === "tool");
+  return ([...tools].reverse().find((t) => !t.block.result) ?? tools.at(-1))?.block ?? null;
+}
+
 /**
  * B415 (owner's pick 2026-11-01; it was T1759's "Action cards expanded by default", a constant since
  * B264): a group of the turn that runs shows its steps; once its turn has finished (`settled`) it
@@ -320,7 +337,13 @@ function StatView({ stat }: { stat: NonNullable<ReturnType<typeof rowStat>> }) {
  *   3. the default (`groupDefaultOpen`).
  * `settled` defaults to false (a group rendered on its own, outside a pane's list, shows its steps).
  */
-export function NewActionGroup({ items, groupId, settled = false }: { items: GroupItem[]; groupId?: string; settled?: boolean }) {
+export function NewActionGroup({ items, groupId, settled = false, now = false }: {
+  items: GroupItem[];
+  groupId?: string;
+  settled?: boolean;
+  /** B935: Claude is in this group now (the running turn's last one). */
+  now?: boolean;
+}) {
   const sessionId = usePaneSessionId();
   // T1876 item 4: the pane's "all" command overrides the default for this pane only.
   const all = usePaneExpandStore((s) => (sessionId ? s.bySession[sessionId] : undefined));
@@ -340,7 +363,9 @@ export function NewActionGroup({ items, groupId, settled = false }: { items: Gro
   const [lightbox, setLightbox] = useState<{ images: LightboxImage[]; index: number; origin: DOMRect | null; tabId?: string } | null>(null);
   const hookBlocked = useMemo(() => items.some((i) => i.kind === "tool" && hookBlockOf(i.block) !== null), [items]);
   const oneStep = items.length === 1 && items[0]!.kind === "tool";
-  const open = blockOpen(hand, all, groupDefaultOpen(mode, settled, hookBlocked, oneStep));
+  // B879: a row he opened stays in view when the next step makes it a listed one
+  const rowOpened = mode === "now" && items.some((i) => i.kind === "tool" && rememberedHand(sessionId, `row:${i.block.toolUseId}`)?.open);
+  const open = blockOpen(hand, all, rowOpened || groupDefaultOpen(mode, settled, hookBlocked, oneStep));
   const ref = useRef<HTMLDivElement>(null);
   const header = useMemo(() => buildGroupHeader(items), [items]);
   // B183 (6): when the group finishes, its gloss fades out over 120 ms instead of being cut
@@ -350,7 +375,15 @@ export function NewActionGroup({ items, groupId, settled = false }: { items: Gro
   // group shows; a group that mounts or scrolls back in with its count plays nothing. B263: the fade
   // restarts on the same element (liveFadeClass), not a keyed remount - this summary changes with
   // every tool row of a streaming group, and the remount cost ~15 ms of main-thread time per row.
-  const summary = useLiveChange(header.phrases.map((ph) => ph.text).join(" · "));
+  // B935: folded while Claude works, the header is the step it is at (the newest one still running,
+  // else the last), with what failed so far under it; the summary comes when Claude goes on.
+  const folded = mode === "now" && !settled && !open;
+  const step = folded && (now || header.running) ? presentStep(items) : null;
+  const failed = folded ? items.filter((i): i is ToolItem => i.kind === "tool" && isFailed(i.block) && i.block !== step) : [];
+  const approvalText = useContext(PendingApprovalContext);
+  const approvalCall = useContext(PendingApprovalCallContext);
+  const stepTitle = step && rowTitle(step, { awaitingApproval: awaitsApproval(step, approvalText, approvalCall) });
+  const summary = useLiveChange(stepTitle ? `${stepTitle.verb} ${stepTitle.name}` : header.phrases.map((ph) => ph.text).join(" · "));
   const ids = useMemo(
     () => items.filter((i): i is Extract<GroupItem, { kind: "tool" }> => i.kind === "tool").map((i) => i.block.toolUseId),
     [items],
@@ -371,7 +404,7 @@ export function NewActionGroup({ items, groupId, settled = false }: { items: Gro
   const durationMs = useObservabilityStore((s) => groupDurationMs(sessionEvents(s, sessionId), ids));
   const firstErrorId = useMemo(() => {
     // B324: a declined call is not an error - "N errors" opens at the first real one.
-    const hit = items.find((i) => i.kind === "tool" && i.block.result?.isError && !isDeclined(i.block) && !isStoppedByUser(i.block));
+    const hit = items.find((i) => i.kind === "tool" && isFailed(i.block));
     return hit && hit.kind === "tool" ? hit.block.toolUseId : null;
   }, [items]);
   const openAtError = () => {
@@ -415,7 +448,11 @@ export function NewActionGroup({ items, groupId, settled = false }: { items: Gro
             count is a button, and its copy inside the gloss would be a second one */}
         <span className="lc-nc-ghtext">
           {(() => {
-            const phrases = (
+            const phrases = stepTitle ? (
+              <span className={isFailed(step!) ? "lc-nc-t lc-nc-now is-failed" : "lc-nc-t lc-nc-now"} data-testid="nc-group-now" title={stepTitle.full}>
+                <StepWords title={stepTitle} command={actionKind(step!) === "command"} />
+              </span>
+            ) : (
               <span data-testid="nc-group-summary">
                 {header.phrases.map((p, i) => (
                   <span key={i}>
@@ -463,7 +500,7 @@ export function NewActionGroup({ items, groupId, settled = false }: { items: Gro
           })()}
           {/* B395 (review): the error count is the header's tail, kept whole in a narrow pane - the
               phrases ellipsize before it (one ellipsis, the tail readable). */}
-          {header.errors > 0 && (
+          {header.errors > 0 && failed.length === 0 && !stepTitle && (
             <span className="lc-nc-gtail" data-testid="nc-group-tail">
               {" · "}
                   <span
@@ -574,6 +611,13 @@ export function NewActionGroup({ items, groupId, settled = false }: { items: Gro
             })}
           </div>
         </Reveal>
+      )}
+      {failed.length > 0 && (
+        <div className="lc-nc-items" data-testid="nc-group-failed">
+          {failed.map((it) => (
+            <NewActionRow key={it.block.toolUseId} block={it.block} />
+          ))}
+        </div>
       )}
       {lightbox && (
         <ImageLightbox

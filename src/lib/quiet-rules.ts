@@ -7,10 +7,12 @@
 import { create } from "zustand";
 import type { AttentionEvent } from "@/lib/attention";
 
-/** "all" = as today; "asks" = only questions / permissions speak; "silent" = nothing speaks.
+/** "all" = as today; "asks" = only questions / permissions speak; "silent" = nothing speaks;
+ *  "muted" (B934, D0101) = the project is run elsewhere (from his phone): its sessions wait in the
+ *  list's Muted row and only a question speaks or lights a row.
  *  `until` (ms epoch) makes "silent" end on its own ("Silent for 1 hour"). */
 export interface QuietRule {
-  mode: "all" | "asks" | "silent";
+  mode: "all" | "asks" | "silent" | "muted";
   until?: number;
 }
 
@@ -32,6 +34,7 @@ export function quietSilences(rule: QuietRule | undefined, event: AttentionEvent
   if (event === "quota") return false;
   const r = activeRule(rule, now);
   if (r.mode === "silent") return true;
+  if (r.mode === "muted") return event !== "decision";
   if (r.mode === "asks") return event === "turn_done" || event === "worker_done";
   return false;
 }
@@ -41,6 +44,7 @@ export function quietSilences(rule: QuietRule | undefined, event: AttentionEvent
 export function quietMark(rule: QuietRule | undefined, now: number): { icon: "bell" | "bellOff"; left: string | null; title: string } | null {
   const r = activeRule(rule, now);
   if (r.mode === "all") return null;
+  if (r.mode === "muted") return { icon: "bellOff", left: null, title: "Muted: its sessions light only for a question" };
   if (r.mode === "asks") return { icon: "bell", left: null, title: "Notifications: only when it asks" };
   if (r.until === undefined) return { icon: "bellOff", left: null, title: "Notifications: silent" };
   const left = minutesLeft(r.until, now);
@@ -52,6 +56,9 @@ export function minutesLeft(until: number, now: number): number {
   return Math.max(1, Math.ceil((until - now) / 60_000));
 }
 
+/** Is this project muted (B934)? */
+export const isMuted = (rule: QuietRule | undefined): boolean => rule?.mode === "muted";
+
 const KEY = "cl-quiet-rules-v1";
 
 function load(): Record<string, QuietRule> {
@@ -61,7 +68,7 @@ function load(): Record<string, QuietRule> {
     const parsed = JSON.parse(raw) as Record<string, QuietRule>;
     const out: Record<string, QuietRule> = {};
     for (const [id, r] of Object.entries(parsed ?? {})) {
-      if (r && (r.mode === "asks" || r.mode === "silent")) out[id] = typeof r.until === "number" ? { mode: r.mode, until: r.until } : { mode: r.mode };
+      if (r && (r.mode === "asks" || r.mode === "silent" || r.mode === "muted")) out[id] = typeof r.until === "number" ? { mode: r.mode, until: r.until } : { mode: r.mode };
     }
     return out;
   } catch {

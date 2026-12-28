@@ -54,6 +54,7 @@ beforeEach(() => {
   cleanup();
   window.localStorage.clear();
   __resetConversationStyleStoreForTests();
+  useConversationStyleStore.getState().setActionGroups("done"); // the choice under test; the default is B935's
   __clearHandMemoryForTests();
   usePaneExpandStore.setState({ bySession: {} });
   vi.useFakeTimers();
@@ -208,13 +209,14 @@ describe("B415 the turn's start", () => {
 });
 
 describe("B415 Settings > Conversation", () => {
-  it("offers 'Folded when done' (the default) and 'Always open', and stores the pick", () => {
+  it("offers 'One line' (the default, B935), 'Folded when done' and 'Always open', and stores the pick", () => {
+    __resetConversationStyleStoreForTests();
     render(<ConversationSection />);
     const choice = screen.getByTestId("action-groups-choice");
     const radios = [...choice.querySelectorAll("[role='radio']")];
-    expect(radios.map((r) => r.textContent)).toEqual(["Folded when done", "Always open"]);
+    expect(radios.map((r) => r.textContent)).toEqual(["One line", "Folded when done", "Always open"]);
     expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(radios[1]!);
+    fireEvent.click(radios[2]!);
     expect(useConversationStyleStore.getState().actionGroups).toBe("open");
     expect(window.localStorage.getItem(K_ACTION_GROUPS)).toBe("open");
   });
