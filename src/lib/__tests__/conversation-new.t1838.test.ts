@@ -56,9 +56,16 @@ describe("group header lists the actions (owner 14:52)", () => {
       item(tool("Bash", "b1", { command: "python3 tools/tally.py" })),
       item(tool("Bash", "b2", { command: "pnpm vitest run" })),
     ]);
-    expect(h.phrases.map((p) => p.text)).toEqual(["Read 2 files", "edited 1 file", "ran a script and tests"]);
+    expect(h.phrases.map((p) => p.text)).toEqual(["Read Sheet.tsx and Sheet.test.tsx", "edited Sheet.tsx", "ran a script and tests"]);
     expect(h.phrases[1]!.diff).toEqual({ added: 2, removed: 1 });
     expect(h.errors).toBe(0);
+  });
+
+  it("names up to three files, counts more, and counts two of one name", () => {
+    const reads = (...paths: string[]) => buildGroupHeader(paths.map((p, i) => item(tool("Read", `r${i}`, { file_path: p })))).phrases[0]!.text;
+    expect(reads("/a/one.ts", "/a/two.ts", "/a/three.ts")).toBe("Read one.ts, two.ts and three.ts");
+    expect(reads("/a/one.ts", "/a/two.ts", "/a/three.ts", "/a/four.ts")).toBe("Read 4 files");
+    expect(reads("/a/index.ts", "/b/index.ts")).toBe("Read 2 files");
   });
 
   it("counts errors for the red 'N error' and knows a running group", () => {

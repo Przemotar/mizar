@@ -134,7 +134,7 @@ describe("T1783 — the stream's scroll container is the pane, the cap is inside
     const block = screen.getByTestId("content-width-block");
     expect(scroller.contains(block)).toBe(true);
     expect(block).not.toBe(scroller);
-    expect(block.style.maxWidth).toBe("800px");
+    expect(block.style.maxWidth).toBe("1080px");
     expect(block.style.margin).toBe("0px auto");
     // the rows really are inside the capped block, not beside it
     expect(block.contains(screen.getByTestId("virtuoso-stub"))).toBe(true);

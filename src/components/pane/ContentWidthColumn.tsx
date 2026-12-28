@@ -11,9 +11,8 @@
 
 import type { ReactNode } from "react";
 
-/** T1770 F3: the session view's max content width, in px. B168 (owner 2026-10-13): fixed at the
- *  value he had set (the Display panel's "Session width" is gone). */
-export const CONTENT_MAX_WIDTH = 800;
+/** The widest the text of a conversation gets, in px (B911: a pane alone was a narrow strip at 800). */
+export const CONTENT_MAX_WIDTH = 1080;
 
 export function ContentWidthColumn({ children }: { children: ReactNode }) {
   return (

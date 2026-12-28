@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { type AuqMenu, isChatExitOption, isFreeTextOption } from "@/lib/pty-auq";
 import { wholeOnScreen } from "@/lib/pty-auto-write";
+import { noteAnswer } from "@/lib/answer-lands";
 import { PRODUCT } from "@/lib/product";
 import type { PendingWriteFile } from "../conversation/pending-approval";
 import { AutoDenyClock } from "./AutoDenyDrain";
@@ -93,8 +94,9 @@ export function PtyAuqPrompt({ menu, onSelect, onSubmitText, onSubmit, streamHas
   const turning = useQuestionTurn(tab, several, [body, rows]);
   // what the card sent for each question of several: its review, when the terminal's own list is not on the screen
   const sent = useRef(new Map<string, string>());
-  const remember = (answer: string) => {
+  const remember = (answer: string, row: Element | null = null) => {
     if (several && menu.header) sent.current.set(menu.header, answer);
+    if (menu.header && !menu.permission) noteAnswer(menu.header, answer, row);
   };
 
   const unreadable = menu.source === "unreadable";
@@ -132,7 +134,7 @@ export function PtyAuqPrompt({ menu, onSelect, onSubmitText, onSubmit, streamHas
     if (cursor.browse && pos !== cursor.focus && !exit) return cursor.move(pos);
     if (!cursor.browse) cursor.setAt(pos);
     if (!menu.multiSelect) {
-      if (!exit) remember(o.label);
+      if (!exit) remember(o.label, rows.current?.querySelector(`[data-auq-index="${o.index}"] .words`) ?? null);
       answered.mark(o.index);
     }
     onSelect(pos);

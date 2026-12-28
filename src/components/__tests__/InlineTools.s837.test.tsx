@@ -45,7 +45,7 @@ describe("s837 point 1 — the answered question card", () => {
   it("the options button opens the full option list with descriptions", () => {
     render(<AskUserQuestionToolUI input={input} result={result} />);
     expect(screen.queryByTestId("auq-options")).toBeNull();
-    fireEvent.click(screen.getByText(/2 options/));
+    fireEvent.click(screen.getByTestId("auq-card-header"));
     const options = screen.getByTestId("auq-options");
     expect(options.textContent).toContain("launcher batch 1");
     expect(options.textContent).toContain("release notes");

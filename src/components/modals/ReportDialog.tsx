@@ -100,25 +100,8 @@ function paneStateOf(tab: Tab): ReportPaneState {
     programStatus: tab.session?.session_id
       ? (useProgramStatusStore.getState().bySession[tab.session.session_id] ?? null)
       : null,
-    // B817: what Claude Code drew (the hidden terminal) and the spinner row's heights, read at the
-    // moment the dialog opens, the same moment as the window capture
+    // what Claude Code drew (the hidden terminal), read the moment the dialog opens, as the window's picture is
     screen: tab.session?.session_id ? (readScreen(tab.session.session_id)?.lines ?? null) : null,
-    spinner: spinnerFacts(el ?? null),
-  };
-}
-
-/** B817: the pane's spinner row - its height, the height it holds (B801) and its rows' own. */
-function spinnerFacts(pane: Element | null): ReportPaneState["spinner"] {
-  const row = pane?.querySelector<HTMLElement>("[data-testid='spinner-row']");
-  if (!row) return null;
-  const content = row.querySelector("[data-testid='spinner-row-content']");
-  const held = Number.parseFloat(row.style.minHeight);
-  const at = Number(row.dataset.heldAt);
-  return {
-    rowPx: Math.round(row.getBoundingClientRect().height),
-    heldPx: Number.isFinite(held) ? Math.round(held) : null,
-    contentPx: Math.round(content?.getBoundingClientRect().height ?? 0),
-    heldForMs: Number.isFinite(at) && at > 0 ? Math.max(0, Date.now() - at) : null,
   };
 }
 

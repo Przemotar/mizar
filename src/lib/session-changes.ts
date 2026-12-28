@@ -55,6 +55,29 @@ function countsOf(b: Extract<RenderedMessage["contentBlocks"][number], { type: "
   return c;
 }
 
+/** A file a turn wrote or edited, with the lines of all its calls. */
+export interface TurnFile {
+  path: string;
+  created: boolean;
+  added: number;
+  removed: number;
+}
+
+export interface TurnFiles {
+  files: TurnFile[];
+  added: number;
+  removed: number;
+}
+
+/** One finished call that changed a file of the working dir, or null. */
+function changeOf(b: RenderedMessage["contentBlocks"][number], cwd: string | undefined): (TurnFile & { key: string }) | null {
+  // B573 (c): a call that waits for the user's approval has written nothing yet, only one with a result counts
+  if (b.type !== "tool_use" || !FILE_TOOLS.has(b.toolName) || !b.result || b.result.isError) return null;
+  const path = typeof b.input.file_path === "string" ? b.input.file_path : typeof b.input.notebook_path === "string" ? b.input.notebook_path : "";
+  if (!path || !inside(path, cwd)) return null;
+  return { key: normPath(path), path, created: b.toolName === "Write" && !b.result.meta?.originalFile, ...countsOf(b) };
+}
+
 /** The chip's numbers from the parsed messages (the sum of each call's own +/-). */
 export function touchedSummary(messages: readonly RenderedMessage[], cwd: string | undefined): ChangesSummary {
   const all = new Set<string>();
@@ -63,19 +86,39 @@ export function touchedSummary(messages: readonly RenderedMessage[], cwd: string
   for (const m of messages) {
     if (m.role !== "assistant") continue;
     for (const b of m.contentBlocks) {
-      if (b.type !== "tool_use" || !FILE_TOOLS.has(b.toolName)) continue;
-      // B573 (c), audit QA C03/C04: a call still waiting for his approval has written nothing yet -
-      // the transcript holds the tool_use before the prompt (B571) - so only a call with a result counts.
-      if (!b.result || b.result.isError) continue;
-      const path = typeof b.input.file_path === "string" ? b.input.file_path : typeof b.input.notebook_path === "string" ? b.input.notebook_path : "";
-      if (!path || !inside(path, cwd)) continue;
-      all.add(normPath(path));
-      const c = countsOf(b);
+      const c = changeOf(b, cwd);
+      if (!c) continue;
+      all.add(c.key);
       added += c.added;
       removed += c.removed;
     }
   }
   return { files: all.size, added, removed };
+}
+
+/** The last line of a turn ("✻ Baked for 3s · done 3:34 PM"), which every finished turn has. */
+const isTurnEnd = (m: RenderedMessage): boolean => m.role === "system" && m.contentBlocks.some((b) => b.type === "system" && b.text.startsWith("✻ "));
+
+/** What each finished turn changed, by the id of its last line; a turn that changed nothing has no entry. The files with
+ *  the most changed lines come first. */
+export function changesByTurn(messages: readonly RenderedMessage[], cwd: string | undefined): Map<string, TurnFiles> {
+  const out = new Map<string, TurnFiles>();
+  let now = new Map<string, TurnFile>();
+  for (const m of messages) {
+    if (m.role === "assistant") {
+      for (const b of m.contentBlocks) {
+        const c = changeOf(b, cwd);
+        if (!c) continue;
+        const was = now.get(c.key);
+        now.set(c.key, { path: c.path, created: was?.created ?? c.created, added: (was?.added ?? 0) + c.added, removed: (was?.removed ?? 0) + c.removed });
+      }
+    } else if (isTurnEnd(m)) {
+      const files = [...now.values()].sort((a, b) => b.added + b.removed - a.added - a.removed);
+      if (files.length) out.set(m.id, { files, added: files.reduce((n, f) => n + f.added, 0), removed: files.reduce((n, f) => n + f.removed, 0) });
+      now = new Map();
+    }
+  }
+  return out;
 }
 
 export function sameSummary(a: ChangesSummary | undefined, b: ChangesSummary): boolean {

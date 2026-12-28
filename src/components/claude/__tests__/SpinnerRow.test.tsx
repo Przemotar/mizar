@@ -7,6 +7,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup, fireEvent, screen } from "@testing-library/react";
 import { SpinnerRow } from "../SpinnerRow";
+import { PresentStepContext } from "../../conversation/present-step";
 
 afterEach(cleanup);
 
@@ -75,29 +76,35 @@ describe("SpinnerRow (live per-pane activity — T630/T617)", () => {
       />,
     );
     expect(container.textContent).toContain("running 2 shell commands");
+    fireEvent.click(screen.getByTestId("live-work-toggle"));
     expect(container.textContent).toContain("sed -n '1,50p'");
   });
 
-  // T1770 F13 (s846 11:49): CC draws the detail block ABOVE its spinner line, then the spinner,
-  // then the Tip (not mirrored since B168). The launcher drew the spinner first - this asserts the
-  // DOM order matches CC's.
-  it("orders the detail block above the spinner line", () => {
+  // B911: one line whatever Claude Code reports, so the conversation above it never moves
+  it("the step it is at stands in the line itself, the others are counted", () => {
+    const step = (id: string, command: string) => ({ type: "tool_use" as const, toolUseId: id, toolName: "Bash", input: { command } });
     const { container } = render(
-      <SpinnerRow
-        startedAt={Date.now()}
-        phase="working"
-        liveVerb="Hullaballooing"
-        liveWork="Thinking for 6s, running 2 shell commands"
-        liveWorkDetail={"$ ls -t"}
-      />,
+      <PresentStepContext.Provider value={[step("b", "pnpm test"), step("a", "pnpm lint")]}>
+        <SpinnerRow startedAt={Date.now()} liveVerb="Hatching" liveWork="Running 2 shell commands" liveActivity="12s" />
+      </PresentStepContext.Provider>,
     );
-    // B801: the row's content sits in its held-height wrapper
-    const row = container.querySelector("[data-testid='spinner-row-content']")!;
-    const children = [...row.children];
-    const detailIdx = children.findIndex((c) => c.textContent?.includes("running 2 shell commands"));
-    const spinnerIdx = children.findIndex((c) => c.textContent?.includes("Hullaballooing"));
-    expect(detailIdx).toBeGreaterThanOrEqual(0);
-    expect(spinnerIdx).toBeGreaterThan(detailIdx);
+    const row = container.querySelector("[data-testid='spinner-row']")!;
+    expect(row.children).toHaveLength(1);
+    expect(row.textContent).toContain("Running pnpm test");
+    expect(row.textContent).toContain("and 1 more");
+    expect(row.textContent).toContain("(12s)");
+    expect(row.textContent).not.toMatch(/Hatching|2 shell commands/);
+  });
+
+  it("a sentence of Claude's comes first, the step beside it", () => {
+    const { container } = render(
+      <PresentStepContext.Provider value={[{ type: "tool_use", toolUseId: "a", toolName: "Read", input: { file_path: "/w/a.ts" } }]}>
+        <SpinnerRow startedAt={Date.now()} liveWork="Looking for the slow part" liveWorkSentence />
+      </PresentStepContext.Provider>,
+    );
+    expect(screen.getByTestId("live-work").textContent).toBe("Looking for the slow part");
+    expect(screen.getByTestId("spinner-step").textContent).toContain("Reading a.ts");
+    expect(container.querySelectorAll(".lc-status > *")).toHaveLength(1);
   });
 
   it("renders nothing extra when Claude Code reports no activity", () => {
@@ -113,26 +120,21 @@ describe("SpinnerRow (live per-pane activity — T630/T617)", () => {
   });
 });
 
-describe("B470 the live row's detail opens on a click", () => {
-  const row = (rest?: string) => <SpinnerRow startedAt={Date.now()} liveWork="A sentence" liveWorkSentence liveWorkDetail="$ first row" liveWorkDetailRest={rest} />;
-
-  it("shows one line, then every row, then one line again", () => {
-    render(row("second row"));
-    const el = screen.getByTestId("live-work-detail");
-    expect(el.textContent).toBe("$ first row");
-    fireEvent.click(el);
-    expect(el.getAttribute("aria-expanded")).toBe("true");
-    expect(el.textContent).toContain("second row");
-    fireEvent.click(el);
-    expect(el.textContent).toBe("$ first row");
+describe("B470 the whole of what runs opens on a click", () => {
+  it("shows every row, then none again", () => {
+    render(<SpinnerRow startedAt={Date.now()} liveWork="A sentence" liveWorkSentence liveWorkDetail="$ first row" liveWorkDetailRest="second row" />);
+    const toggle = screen.getByTestId("live-work-toggle");
+    expect(screen.queryByTestId("live-work-detail")).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("live-work-detail").textContent).toBe("$ first row\nsecond row");
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId("live-work-detail")).toBeNull();
   });
 
   it("offers nothing when there is nothing more to see", () => {
-    render(row());
-    const el = screen.getByTestId("live-work-detail");
-    expect(el.getAttribute("role")).toBeNull();
-    fireEvent.click(el);
-    expect(el.getAttribute("aria-expanded")).toBeNull();
+    render(<SpinnerRow startedAt={Date.now()} liveWork="A sentence" liveWorkSentence />);
+    expect(screen.queryByTestId("live-work-toggle")).toBeNull();
   });
 });
 

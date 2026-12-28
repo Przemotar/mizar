@@ -91,7 +91,7 @@ describe("B250 A17 - the plan Claude Code saves is not a project file", () => {
   });
   it("the group header leaves it out of the created files", () => {
     expect(headerText([item(planWrite)])).toBe("Saved the plan");
-    expect(headerText([item(planWrite), item(projectWrite)])).toBe("Created 1 file · saved the plan");
+    expect(headerText([item(planWrite), item(projectWrite)])).toBe("Created plan-out.txt · saved the plan");
   });
   // B786 (qa-run C15 on 2.1.332): Claude Code draws "Entered plan mode" for the call; the group named
   // the tool ("Saved the plan · EnterPlanMode")

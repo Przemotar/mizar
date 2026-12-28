@@ -159,7 +159,7 @@ describe("the group header", () => {
   it("lists the actions, shows the error in red and opens the group AT the error on click", () => {
     render(inPane(<NewActionGroup items={[read("t1"), read("t2", true)]} />));
     const header = screen.getByTestId("nc-group-header");
-    expect(header.textContent).toContain("Read 1 file");
+    expect(header.textContent).toContain("Read Sheet.tsx");
     expect(header.textContent).toContain("ran lint");
     // A group opens with its steps showing; a click on the header folds it.
     fireEvent.click(header);

@@ -2164,8 +2164,6 @@ html[data-motion="off"] .lc-recap-away { animation: none; }
 .lc-bstack .lc-bg-chip { min-height: 26px; border-radius: 6px; background: var(--bg-elevated); padding: 2px 10px; }
 
 /* B544 (his pick A, 2026-11-19): Claude Code's corner before the line under the live row */
-.lc-live-detail-corner { flex: none; color: var(--fg-muted); opacity: .7; margin-right: 4px; font-family: var(--font-mono); }
-.lc-live-detail-corner::before { content: "⎿"; }
 .lc-rc-link { margin: 10px 0 2px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-base); font: 11px var(--font-mono); color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
 
 /* Owner pick D (2026-11-20): parked messages above the composer - no count chip; a muted pause mark

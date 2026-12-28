@@ -34,7 +34,6 @@ export interface ReportPaneState {
   screen?: string[] | null;
   /** B817: the spinner row under a running turn: its height, the height it holds (B801) and that of
    *  its rows now, and how long ago the held height was set (`null`: no spinner row). */
-  spinner?: { rowPx: number; heldPx: number | null; contentPx: number; heldForMs: number | null } | null;
 }
 
 /** B817: how many of the screen's last rows a report keeps. */
@@ -262,17 +261,6 @@ export function buildReportMarkdown(raw: ReportContext, opts: { conversation?: b
         `- View: ${p.solo ? "full window" : p.minimized ? "minimized to the dock" : "in the grid"}`,
         `- Side panels: ${p.sidePanels.length ? p.sidePanels.join(", ") : "none"}`,
         `- Pane on screen (CSS px): ${rect}`,
-        ...(p.spinner !== undefined
-          ? [
-              `- Spinner row: ${
-                p.spinner
-                  ? `${p.spinner.rowPx} px; its rows ${p.spinner.contentPx} px; held height ${
-                      p.spinner.heldPx === null ? "none" : `${p.spinner.heldPx} px`
-                    }${p.spinner.heldForMs === null ? "" : `, set ${(p.spinner.heldForMs / 1000).toFixed(1)} s before the report`}`
-                  : "none (no turn running in the pane)"
-              }`,
-            ]
-          : []),
       ]
     : ["- No pane was active when the report was opened."];
   const transcript = ctx.transcriptPath

@@ -384,7 +384,7 @@ function doneTitle(block: ToolBlock): RowTitle {
     case "agent": {
       const type = inputString(block, "subagent_type") || "agent";
       const desc = inputString(block, "description");
-      return { verb: "Started subagent", name: type, suffix: desc || undefined, full: `${type}${desc ? ` - ${desc}` : ""}` };
+      return { verb: "Started helper", name: desc || type, suffix: desc ? type : undefined, full: `${type}${desc ? ` - ${desc}` : ""}` };
     }
     case "skill": {
       const name = inputString(block, "skill");
@@ -824,6 +824,13 @@ function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : `${n} ${many}`;
 }
 
+/** Up to three files by name, more by their number; a call that named none stands in the set as "?<its id>". */
+function filesText(paths: ReadonlySet<string>): string {
+  const names = [...paths].map(baseName);
+  const named = names.length <= 3 && new Set(names).size === names.length && [...paths].every((p) => !p.startsWith("?"));
+  return named ? joinAnd(names) : plural(paths.size, "1 file", "files");
+}
+
 function joinAnd(parts: string[]): string {
   if (parts.length <= 1) return parts.join("");
   return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
@@ -907,16 +914,16 @@ export function buildGroupHeader(items: readonly GroupItem[]): GroupHeader {
     const path = inputString(b, "file_path") || inputString(b, "notebook_path");
     switch (kind) {
       case "read":
-        readPaths.add(path || b.toolUseId);
+        readPaths.add(path || `?${b.toolUseId}`);
         break;
       case "image":
         images += 1;
         break;
       case "create":
-        created.add(path || b.toolUseId);
+        created.add(path || `?${b.toolUseId}`);
         break;
       case "edit": {
-        edited.add(path || b.toolUseId);
+        edited.add(path || `?${b.toolUseId}`);
         const s = editStats(b);
         if (s) {
           added += s.added;
@@ -968,12 +975,12 @@ export function buildGroupHeader(items: readonly GroupItem[]): GroupHeader {
     }
   }
   const phrases: HeaderPhrase[] = [];
-  if (readPaths.size) phrases.push({ text: `read ${plural(readPaths.size, "1 file", "files")}` });
+  if (readPaths.size) phrases.push({ text: `read ${filesText(readPaths)}` });
   if (images) phrases.push({ text: `viewed ${plural(images, "an image", "images")}` });
-  if (created.size) phrases.push({ text: `created ${plural(created.size, "1 file", "files")}` });
+  if (created.size) phrases.push({ text: `created ${filesText(created)}` });
   if (edited.size) {
     phrases.push({
-      text: `edited ${plural(edited.size, "1 file", "files")}`,
+      text: `edited ${filesText(edited)}`,
       diff: added > 0 || removed > 0 ? { added, removed } : undefined,
     });
   }
@@ -998,7 +1005,7 @@ export function buildGroupHeader(items: readonly GroupItem[]): GroupHeader {
   else if (planUpdated) phrases.push({ text: "updated the plan" });
   if (searches) phrases.push({ text: `searched ${plural(searches, "once", "times")}` });
   if (web) phrases.push({ text: `browsed the web${web > 1 ? ` ${web} times` : ""}` });
-  if (agents) phrases.push({ text: `started ${plural(agents, "a subagent", "subagents")}` });
+  if (agents) phrases.push({ text: `started ${plural(agents, "a helper", "helpers")}` });
   if (skills.length) {
     phrases.push({ text: skills.length === 1 ? `loaded skill ${skills[0]}` : `loaded ${skills.length} skills` });
   }

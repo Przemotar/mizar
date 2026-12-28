@@ -46,7 +46,7 @@ function estimateRowHeight(row: ListRow, units: readonly RenderUnit[], width: nu
 }
 
 // (1b): measured heights, per session, at the width they were measured at.
-const STORE_PREFIX = "lc-row-heights-v1:";
+const STORE_PREFIX = "lc-row-heights-v2:";
 const KEEP_ROWS = 600;
 const KEEP_SESSIONS = 16;
 const INDEX_KEY = `${STORE_PREFIX}index`;

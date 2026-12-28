@@ -182,16 +182,13 @@ describe("A14 / A19 - a question left to chat, and the record's options button",
   const CHAT =
     "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:\nThe user wants to clarify these questions.";
 
-  it("C11: a neutral dot and ONE sentence (B585 21: no 'moved to chat' chip, no 'Show details')", () => {
+  it("C11: the question once, said to be left to chat (B585 21: no 'moved to chat' chip, no 'Show details')", () => {
     const { container } = render(<AskUserQuestionToolUI input={INPUT} result={{ content: CHAT, isError: true }} />);
-    expect(container.textContent).toContain("Left the question to chat");
+    expect(container.textContent).toBe("Which tools?Left to chat");
     expect(container.textContent).not.toContain("let's talk about it");
     expect(container.textContent).not.toContain("no answer");
     expect(container.textContent).not.toContain("moved to chat");
     expect(container.textContent).not.toContain("Show details");
-    expect(screen.queryByTestId("auq-answer")).toBeNull();
-    const dot = container.querySelector("[data-testid='tool-header'] span") as HTMLElement;
-    expect(dot.style.color).not.toBe("var(--lc-error)");
   });
 
   it("C10: the record's button says what it does, not 'click'", () => {
@@ -202,6 +199,6 @@ describe("A14 / A19 - a question left to chat, and the record's options button",
       />,
     );
     expect(container.textContent).not.toContain("click");
-    expect(container.textContent).toContain("show 3 options");
+    expect(screen.getByTestId("auq-card-header").title).toBe("Show the other answers");
   });
 });

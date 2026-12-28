@@ -21,6 +21,9 @@ import { buildDisplayRows, collapseBackgroundTurns, runningBackgroundKey, type L
 import { useGroupsBeforeTurn, useHeldRunning } from "@/lib/live-groups";
 import { useConversationStyleStore } from "@/stores/conversationStyleStore";
 import { BackgroundTurnRow } from "./BackgroundTurnRow";
+import { changesByTurn, type TurnFiles } from "@/lib/session-changes";
+import { TurnChanges } from "./messages/TurnChanges";
+import { PresentStepContext, runningSteps } from "../conversation/present-step";
 import { NewActionGroup, NewActionRow } from "@/components/conversation/NewConversation";
 import { settleInterruptRows } from "@/lib/conversation-new";
 import { isRecapRow } from "@/lib/recap";
@@ -170,7 +173,7 @@ function useListWidth(scrollParent: HTMLElement | null | undefined): { width: nu
  *  too short on a loaded machine; the cover shows the same rows, so holding it longer costs nothing. */
 const BRIDGE_MAX_MS = 3000;
 
-function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParent, footer, scrollToEndKey, onAway, turnInProgress = false, turnPaused = false, sessionId, isBackground = false, fadeReplies = true, staticScreen = false, onReach, rewindable = false, coverSlot = null }: Props) {
+function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParent, footer, scrollToEndKey, onAway, turnInProgress = false, turnPaused = false, sessionId, isBackground = false, fadeReplies = true, staticScreen = false, onReach, rewindable = false, coverSlot = null, cwd }: Props) {
   // T1748: a finished worker's report is a `user` record with `<task-notification>` XML; its header
   // comes from the DISPATCH and notifications for one agent stack, so both derive from the whole list.
   const notificationGroups = useMemo(() => taskNotificationGroups(messages), [messages]);
@@ -331,6 +334,14 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
   const foldPending = groupsMode !== "open" && before !== null && units.some((u) => u.kind === "group" && !before.has(u.id));
   useTranscriptScroll({ virtuosoRef, atBottomRef, scrollParent, messages, unitCount: units.length, turnInProgress, scrollToEndKey, listRef, sessionId, foldPending, onAway });
 
+  const turns = useMemo(() => (isTranscriptMode ? new Map<string, TurnFiles>() : changesByTurn(messages, cwd)), [messages, cwd, isTranscriptMode]);
+  const lastTurn = [...turns.keys()].at(-1);
+
+  // the group Claude is in, and its steps that still run: the status line under the list says those
+  const last = units.at(-1);
+  const nowGroup = !isTranscriptMode && footer && before && last?.kind === "group" && !before.has(last.id) ? last.id : null;
+  const steps = useMemo(() => (nowGroup && last?.kind === "group" ? runningSteps(last.items) : []), [nowGroup, last]);
+
   const outerGap = 8;
 
   // T524: virtualised (react-virtuoso, customScrollParent): only the visible rows exist.
@@ -361,10 +372,13 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
     const ownRow = unit.kind === "message" && isOwnSentRow(unit.msg, notificationGroups);
     const fresh = (fadeReplies || ownRow) && freshRows.isFresh(unitKey, Date.now());
     const settled = !isTranscriptMode && unit.kind === "group" && (before === null || before.has(unit.id));
-    // B935: the running turn's last group is where Claude is now
-    const now = !isTranscriptMode && !settled && unit.kind === "group" && idx === units.length - 1;
+    // the running turn's last group is where Claude is now
+    const now = unit.kind === "group" && unit.id === nowGroup;
+    const changed = unit.kind === "message" ? turns.get(unit.msg.id) : undefined;
     const deps = [
       fresh,
+      changed && JSON.stringify(changed),
+      changed && lastTurn === (unit as { msg: RenderedMessage }).msg.id,
       settled,
       now,
       ...unitDeps(unit),
@@ -422,6 +436,7 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
       const enter = fresh ? (isOwnSentRow(unit.msg, notificationGroups) ? "lc-msg-enter-own" : "lc-msg-enter") : undefined;
       return (
         <div key={unitKey} style={itemStyle} className={enter}>
+          {turns.has(unit.msg.id) && <TurnChanges turn={turns.get(unit.msg.id)!} last={lastTurn === unit.msg.id} />}
           <MessageDispatch
             msg={unit.msg}
             verbose={effectiveVerbose}
@@ -581,15 +596,18 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
       ));
       staticRowsRef.current = rows;
       return (
-        <div ref={listRef}>
-          <div data-testid="transcript-last-screen">
-            {rows}
-            <VirtuosoFooter context={{ footer }} />
+        <PresentStepContext.Provider value={steps}>
+          <div ref={listRef}>
+            <div data-testid="transcript-last-screen">
+              {rows}
+              <VirtuosoFooter context={{ footer }} />
+            </div>
           </div>
-        </div>
+        </PresentStepContext.Provider>
       );
     }
     return (
+      <PresentStepContext.Provider value={steps}>
       <div ref={listRef}>
         {bridging && coverSlot && createPortal(
           <div
@@ -636,15 +654,18 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
           components={{ Footer: VirtuosoFooter }}
         />
       </div>
+      </PresentStepContext.Provider>
     );
   }
 
   // Fallback non-virtualized: transcript export (an export wants ALL content in the DOM), or
   // the scrollParent ref is not present (e.g. isolated tests).
   return (
-    <div style={{ display: "flex", flexDirection: "column" }}>
-      {units.map((unit, idx) => renderUnit(idx, unit))}
-      {footer}
-    </div>
+    <PresentStepContext.Provider value={steps}>
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        {units.map((unit, idx) => renderUnit(idx, unit))}
+        {footer}
+      </div>
+    </PresentStepContext.Provider>
   );
 }

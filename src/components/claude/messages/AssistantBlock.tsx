@@ -53,10 +53,8 @@ export function AssistantBlock({
       <AssistantThinkingMessage
         thinking={block.thinking}
         durationMs={block.durationMs ?? null}
-        addMargin={isFirst}
         verbose={verbose}
         isTranscriptMode={isTranscriptMode}
-        plain
       />
     );
   }

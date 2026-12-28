@@ -55,14 +55,14 @@ describe("B250 A4 - a call with no result yet is not drawn as done", () => {
     const echo = block("Bash", "b1", { command: "echo qa > note-a.txt" }, { content: "", isError: false });
     expect(headerText([item(echo)])).toBe("Ran a command");
     const sed = block("Bash", "b2", { command: "sed -i 's/a/b/' notes/plan.md" }, { content: "", isError: false });
-    expect(headerText([item(sed)])).toBe("Edited 1 file · ran a command");
+    expect(headerText([item(sed)])).toBe("Edited plan.md · ran a command");
     const failed = block("Bash", "b4", { command: "sed -i 's/a/b/' notes.txt" }, { content: 'Exit code 1\nsed: 1: "notes.txt": extra characters', isError: true });
     expect(headerText([item(failed)])).toMatch(/^Ran a command/);
     // review: a file the group also created, or named as `./x`, is not a second file
     const write = block("Write", "w1", { file_path: "/mock/qa/note-a.txt", content: "qa" }, { content: "File created", isError: false });
-    expect(headerText([item(echo), item(write)])).toBe("Created 1 file · ran a command");
+    expect(headerText([item(echo), item(write)])).toBe("Created note-a.txt · ran a command");
     const dot = block("Bash", "b3", { command: "echo x > ./notes/plan.md" }, { content: "", isError: false });
-    expect(headerText([item(sed), item(dot)])).toBe("Edited 1 file · ran 2 commands");
+    expect(headerText([item(sed), item(dot)])).toBe("Edited plan.md · ran 2 commands");
   });
 });
 
@@ -90,7 +90,7 @@ describe("B250 A11 - a failed edit is not an edit", () => {
   it("the group's totals leave the failed edit out", () => {
     const h = buildGroupHeader([item(nbFailed), item(nbOk)]);
     expect(h.errors).toBe(1);
-    expect(h.phrases).toEqual([{ text: "Edited 1 file", diff: { added: 1, removed: 1 } }]);
+    expect(h.phrases).toEqual([{ text: "Edited nb.ipynb", diff: { added: 1, removed: 1 } }]);
   });
   it("holds for Edit and Write too: a failed one has no counts and stays out of the totals", () => {
     const edit = block("Edit", "e1", { file_path: "/mock/qa/a.txt", old_string: "x\ny", new_string: "z" }, {

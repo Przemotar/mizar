@@ -66,7 +66,7 @@ describe("T1783 — the capped column no longer contains the stream", () => {
   it("the composer and the bottom bar keep their F3 alignment INSIDE it", () => {
     mount();
     const col = screen.getByTestId("content-width-column");
-    expect(col.style.maxWidth).toBe("calc(800px + var(--lc-col-pad-l) + var(--lc-col-pad-r))");
+    expect(col.style.maxWidth).toBe("calc(1080px + var(--lc-col-pad-l) + var(--lc-col-pad-r))");
     expect(col.contains(screen.getByTestId("stub-composer"))).toBe(true);
     expect(col.contains(screen.getByTestId("stub-statusbar"))).toBe(true);
   });

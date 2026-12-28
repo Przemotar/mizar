@@ -45,10 +45,10 @@ afterEach(cleanup);
 describe("a thinking block folds to one labelled line", () => {
   // L15 point 8c' (owner s845 09:44, the maintainer's words, translated): "Fold it the way it used to be - one
   // line saying 'Thinking' and as much of the thinking text as fits on it".
-  it("says THINKING and shows the text on that same line", async () => {
+  it("says Thinking and shows the text on that same line", async () => {
     render(<AssistantThinkingMessage thinking={SUMMARY} />);
     const row = screen.getByTestId("thinking-toggle").textContent ?? "";
-    expect(row).toContain("THINKING");
+    expect(row).toContain("Thinking");
     expect(row).toContain("I am weighing approach 0");
   });
 
@@ -56,7 +56,7 @@ describe("a thinking block folds to one labelled line", () => {
     setting.current = true;
     render(<AssistantThinkingMessage thinking={SUMMARY} />);
     await waitFor(() =>
-      expect(screen.getByTestId("thinking-toggle").textContent).toContain("THINKING"),
+      expect(screen.getByTestId("thinking-toggle").textContent).toContain("Thinking"),
     );
     expect(screen.queryByTestId("thinking-body")).toBeNull();
   });

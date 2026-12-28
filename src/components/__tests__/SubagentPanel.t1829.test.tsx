@@ -115,7 +115,7 @@ describe("T1829 the panel follows the session width limit", () => {
     );
     const block = screen.getByTestId("content-width-block");
     const column = screen.getByTestId("content-width-column");
-    expect(block.style.maxWidth).toBe("800px");
+    expect(block.style.maxWidth).toBe("1080px");
     // T1841: the column's cap is the same token plus the insets it carries as padding, so the
     // INNER boxes are the same width (measured on the audit instance: equal edges).
     expect(column.style.maxWidth).toBe(`calc(${block.style.maxWidth} + var(--lc-col-pad-l) + var(--lc-col-pad-r))`);

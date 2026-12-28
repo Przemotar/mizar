@@ -1,0 +1,89 @@
+/* The inside of a conversation (B911): its status line, its notes, what a turn changed, the questions and their answers.
+   The steps and their groups: conversation/new-conversation.css. */
+
+/* ---------------------------------------------------------------- what the session does now: one line, whatever its text */
+.lc-status { margin: 6px 0; color: var(--fg-muted); font: 13.5px/20px var(--font-body); }
+.lc-status .line { display: flex; align-items: baseline; gap: 6px; min-width: 0; min-height: 24px; white-space: nowrap; }
+.lc-status .mark { flex: none; width: 16px; font-size: 15px; text-align: center; color: var(--fg-primary); }
+.lc-status .line > :is(.now, .said) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fg-secondary); }
+.lc-status .line > .said { flex-shrink: 0.4; font-weight: 550; color: var(--fg-primary); }
+.lc-status .now b { font-weight: 550; color: var(--fg-primary); }
+.lc-status .lc-spinner-verb { flex: none; font-weight: 550; color: var(--fg-primary); }
+.lc-status .more { flex: none; }
+.lc-status .time { flex: 0 100 auto; min-width: 5ch; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-variant-numeric: tabular-nums; }
+.lc-status .ui-ib { align-self: center; width: 20px; height: 20px; }
+.lc-status .whole { margin: 2px 0 4px 22px; max-height: 180px; overflow: auto; font: 12.5px/19px var(--font-mono); color: var(--fg-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.lc-status .retry { margin-left: 22px; color: var(--trouble-text); overflow-wrap: anywhere; }
+.lc-status .track { align-self: center; flex: 0 1 260px; height: 3px; border-radius: 2px; background: var(--border-strong); overflow: hidden; }
+.lc-status .track i { display: block; height: 100%; background: var(--fg-primary); transform-origin: 0 50%; }
+
+/* ---------------------------------------------------------------- notes: how long it took, what a command printed */
+.lc-sysnote { margin: 2px 0; color: var(--fg-muted); font-size: 13px; line-height: 20px; }
+.lc-sysnote .link { padding: 0; border: 0; border-bottom: 1px dotted var(--fg-muted); background: none; color: var(--fg-secondary); font: inherit; cursor: pointer; }
+.lc-sysnote .link:hover { color: var(--fg-primary); }
+.lc-printed { margin: 6px 0; padding: 8px 10px; max-height: none; overflow: auto; border-radius: 7px; background: color-mix(in oklch, var(--fg-muted) 8%, transparent); color: var(--fg-secondary); font: 12px/18px var(--font-mono); white-space: pre-wrap; }
+.lc-printed.is-part { margin: 0; max-height: 320px; }
+.lc-printed em { font-family: var(--font-body); color: var(--fg-muted); }
+.lc-fold-row { display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--fg-muted); font: 13px/20px var(--font-body); cursor: pointer; }
+.lc-fold-row:hover { color: var(--fg-secondary); }
+.lc-fold-list { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 2px; padding-left: 14px; }
+.lc-fold-list .of { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 2px; font-size: 12px; color: var(--fg-muted); }
+.lc-fold-list .of .ok { color: var(--fg-ok); }
+.lc-fold-list .of .bad, .lc-printed.is-bad { color: var(--fg-danger); }
+.lc-signed { margin: 6px 0; padding: 8px 12px; border-left: 2px solid var(--border-strong); border-radius: 0 7px 7px 0; background: var(--bg-surface); color: var(--fg-secondary); font-size: 13px; line-height: 20px; }
+.lc-signed > .who { margin-bottom: 3px; font-size: 12px; color: var(--fg-muted); }
+
+/* ---------------------------------------------------------------- what the turn changed: a click opens the changes */
+.lc-turn-changes { display: block; width: 100%; margin: 2px 0 6px; padding: 5px 12px; border: 0; border-radius: 9px; background: none; box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--fg-secondary); font: 13px/22px var(--font-body); text-align: left; cursor: pointer; }
+.lc-turn-changes:hover { background: var(--bg-hover); }
+.lc-turn-changes:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.lc-turn-changes > span { display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap; }
+.lc-turn-changes b { flex: none; font-weight: 600; color: var(--fg-primary); }
+.lc-turn-changes .num { flex: none; display: inline-flex; gap: 5px; font-weight: 550; font-variant-numeric: tabular-nums; }
+.lc-turn-changes .add { color: var(--lc-diff-added); }
+.lc-turn-changes .del { color: var(--lc-diff-removed); }
+.lc-turn-changes .names { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fg-muted); }
+.lc-turn-changes .see { flex: none; margin-left: auto; color: var(--fg-muted); }
+.lc-turn-changes:hover .see { color: var(--fg-primary); }
+/* a tall pane has room for a row a file; a short one says their names in the line */
+.lc-turn-changes .file { display: none; }
+.lc-turn-changes .file .kind { flex: none; width: 1.2em; color: var(--fg-muted); font-weight: 600; }
+.lc-turn-changes .file .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fg-primary); }
+.lc-turn-changes .file .num { margin-left: auto; font-weight: 450; }
+.lc-pane:not([data-short]) .lc-turn-changes .file { display: flex; }
+.lc-pane:not([data-short]) .lc-turn-changes .names { visibility: hidden; }
+@container lc-stream (max-width: 520px) { .lc-turn-changes .see { display: none; } }
+
+/* ---------------------------------------------------------------- an answered question stays with its answer */
+.lc-answered { max-width: 620px; margin: 2px 0; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--fg-secondary); font: 13.5px/20px var(--font-body); }
+.lc-answered + .lc-answered { margin-top: 8px; }
+.lc-answered > button { display: block; width: 100%; padding: 8px 12px 9px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lc-answered > button:disabled { opacity: 1; cursor: default; }
+.lc-answered > button:not(:disabled):hover { background: var(--bg-hover); }
+.lc-answered > button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.lc-answered .q { display: block; overflow-wrap: anywhere; }
+.lc-answered .a { display: flex; align-items: flex-start; gap: 8px; margin-top: 1px; color: var(--fg-primary); font-weight: 560; font-size: 14px; overflow-wrap: anywhere; }
+.lc-answered .a > span { flex: 1; min-width: 0; }
+.lc-answered .a.is-none { font-weight: 400; font-size: 13.5px; color: var(--fg-muted); }
+.lc-answered .a > svg { flex: none; margin-top: 3px; color: var(--fg-muted); transition: transform var(--motion-fast) var(--ease-out); }
+.lc-answered > button[aria-expanded="true"] .a > svg { transform: rotate(90deg); }
+.lc-answered .note { display: block; font-size: 13px; color: var(--fg-muted); }
+.lc-answered ul { display: grid; gap: 5px; margin: 0; padding: 2px 12px 10px; list-style: none; }
+.lc-answered li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 0 8px; }
+.lc-answered li svg { margin-top: 3px; color: var(--fg-primary); }
+.lc-answered li b { font-weight: 500; }
+.lc-answered li[data-chosen] b { color: var(--fg-primary); font-weight: 560; }
+.lc-answered li small { grid-column: 2; font-size: 13px; color: var(--fg-muted); }
+
+/* ---------------------------------------------------------------- what it thought: one line, whole on a click */
+.lc-think { color: var(--fg-thinking); font: 13.5px/20px var(--font-body); }
+.lc-think > button { display: flex; align-items: center; gap: 7px; width: 100%; min-width: 0; padding: 1px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lc-think > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; border-radius: 4px; }
+.lc-think svg { flex: none; transition: transform var(--motion-fast) var(--ease-out); }
+.lc-think > button[aria-expanded="true"] svg { transform: rotate(90deg); }
+.lc-think .word { flex: none; font-weight: 550; }
+.lc-think .long { flex: none; font-variant-numeric: tabular-nums; }
+.lc-think .start { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; color: var(--fg-muted); }
+.lc-think > .all { padding: 6px 0 0 19px; font-style: italic; }
+.lc-fold-list .of .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-secondary); }
+.lc-fold-list .of .limit { flex: none; }

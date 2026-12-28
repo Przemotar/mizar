@@ -68,9 +68,4 @@ describe("B817 - Claude Code's screen and the spinner's heights in a report", ()
     expect(md).not.toContain("row 9\n");
   });
 
-  it("the pane state names the spinner row's heights and how long it has held one", () => {
-    const md = buildReportMarkdown(ctx(pane({ spinner: { rowPx: 65, heldPx: 65, contentPx: 24, heldForMs: 12_300 } })));
-    expect(md).toContain("- Spinner row: 65 px; its rows 24 px; held height 65 px, set 12.3 s before the report");
-    expect(buildReportMarkdown(ctx(pane({ spinner: null })))).toContain("- Spinner row: none (no turn running in the pane)");
-  });
 });

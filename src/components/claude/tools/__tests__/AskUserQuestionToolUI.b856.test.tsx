@@ -4,8 +4,8 @@
 // answered, Claude Code's screen read "● Answered Claude's questions: ⎿ · Which fruit? → Pear" and
 // went on with the turn, while the conversation kept "Question(Fruit) ⎿ Waiting for your answer -
 // the question is in the card below the conversation." with no card below, until the turn ended
-// (the tool_result reaches the transcript only then). The row now follows the card: waiting while
-// it is up, "Answered" once the screen took it away, the Q&A card when the tool_result lands.
+// (the tool_result reaches the transcript only then). The row follows the card: nothing while it is up,
+// the answer given in this window once the screen took it away, the record's own when the result lands.
 //
 // FAILS BEFORE: the waiting line stood with no card on screen.
 
@@ -14,6 +14,7 @@ import { render } from "@testing-library/react";
 import { AskUserQuestionToolUI } from "../AskUserQuestionToolUI";
 import { questionWait, QuestionWaitContext, type QuestionWait } from "@/components/conversation/pending-approval";
 import { auqReduce, AUQ_INITIAL, type AuqEvent, type AuqLifecycleState } from "@/lib/auq-lifecycle";
+import { noteAnswer } from "@/lib/answer-lands";
 import type { AuqMenu } from "@/lib/pty-auq";
 
 // C07's question, as the prompt asked Claude Code to call it.
@@ -49,15 +50,13 @@ function row(wait: QuestionWait | null, result?: { content: string; isError: boo
 const q = (c: HTMLElement, id: string) => c.querySelector(`[data-testid='${id}']`);
 
 describe("B856a - the question row follows its card", () => {
-  it("C07 02: the card is up - the row waits for the answer", () => {
+  it("C07 02: the card is up - nothing beside it", () => {
     const s = run([{ kind: "assistant", auq: { id: ID, input: INPUT } }, { kind: "buffer-menu", menu: screenCard }]);
     expect(questionWait(s)).toEqual({ cardUp: true, answeredId: null });
-    const c = row(questionWait(s));
-    expect(q(c, "auq-waiting")).not.toBeNull();
-    expect(q(c, "auq-answered-pending")).toBeNull();
+    expect(row(questionWait(s)).innerHTML).toBe("");
   });
 
-  it("C07 04: the screen took the card away, no tool_result yet - Answered, no waiting line", () => {
+  it("C07 04: the screen took the card away, no tool_result yet - the answer picked here, else 'Answered'", () => {
     const s = run([
       { kind: "assistant", auq: { id: ID, input: INPUT } },
       { kind: "buffer-menu", menu: screenCard },
@@ -65,12 +64,9 @@ describe("B856a - the question row follows its card", () => {
       { kind: "turn-result" },
     ]);
     expect(questionWait(s)).toEqual({ cardUp: false, answeredId: ID });
-    const c = row(questionWait(s));
-    expect(q(c, "auq-waiting")).toBeNull();
-    expect(q(c, "auq-answered-pending")?.textContent).toBe("Answered");
-    expect(c.textContent).not.toContain("card below");
-    // the answers come with the tool_result: no "no answer" pill meanwhile
-    expect(q(c, "auq-answer")).toBeNull();
+    expect(q(row(questionWait(s)), "auq-answer")?.textContent).toBe("Answered"); // given in the terminal
+    noteAnswer("Which fruit?", "Pear");
+    expect(q(row(questionWait(s)), "auq-answer")?.textContent).toBe("Pear");
   });
 
   it("B763 order (the record lands after the answer): Answered at once", () => {
@@ -92,17 +88,10 @@ describe("B856a - the question row follows its card", () => {
       meta: { questions: INPUT.questions, answers: { "Which fruit?": "Pear" }, annotations: {} },
     });
     expect(q(c, "auq-answer")?.textContent).toBe("Pear");
-    expect(q(c, "auq-answered-pending")).toBeNull();
   });
 
   it("no card and nothing proves an answer (a new turn reset it): no line pointing at a card", () => {
-    const c = row({ cardUp: false, answeredId: null });
-    expect(q(c, "auq-waiting")).toBeNull();
-    expect(q(c, "auq-answered-pending")).toBeNull();
-  });
-
-  it("a pane that does not know (a replay, no provider) keeps the waiting line", () => {
-    expect(q(row(null), "auq-waiting")).not.toBeNull();
+    expect(row({ cardUp: false, answeredId: null }).innerHTML).toBe("");
   });
 
   it("a permission card on screen is not a question card", () => {

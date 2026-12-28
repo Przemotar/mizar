@@ -30,7 +30,7 @@ describe("every thinking block folds to one line (L15 point 8c')", () => {
     expect(screen.queryByTestId("thinking-inline")).toBeNull();
     expect(screen.queryByTestId("thinking-eyebrow")).toBeNull();
     const row = screen.getByTestId("thinking-toggle").textContent ?? "";
-    expect(row).toContain("THINKING");
+    expect(row).toContain("Thinking");
     expect(row).toContain("I am checking the guard first");
     // folded = the body is not in the document until it is clicked
     expect(screen.queryByTestId("thinking-body")).toBeNull();

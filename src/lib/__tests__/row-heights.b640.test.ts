@@ -58,7 +58,7 @@ describe("B640 part 3 - row heights before the list measures (E11)", () => {
     flushRowHeights();
     const ls = globalThis.localStorage;
     const keys = Array.from({ length: ls.length }, (_, i) => ls.key(i) ?? "");
-    const kept = keys.filter((k) => k.startsWith("lc-row-heights-v1:") && !k.endsWith("index"));
+    const kept = keys.filter((k) => k.startsWith("lc-row-heights-v2:") && !k.endsWith("index"));
     expect(kept.length).toBeGreaterThan(0);
     expect(kept.length).toBeLessThanOrEqual(16);
   });

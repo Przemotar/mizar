@@ -2,7 +2,7 @@
 //
 // T1876 follow-up (owner s852 13:36, screenshot "conversation-thinking-box.png"; spec: T1876 § Status
 // s851 + mock v8): the New conversation style's leftovers against the agreed mock.
-//   1. thinking is a plain "› THINKING" line, not Classic's dashed box;
+//   1. thinking is a plain "› Thinking" line, not Classic's dashed box;
 //   2. a side-by-side diff next to the unified one;
 //   3. readable labels in the Context panel's Start tab (not "total_tokens_remi…", "environment");
 
@@ -39,13 +39,12 @@ const THINKING: RenderedMessage[] = [
 ];
 
 describe("1. thinking in the New style is a plain line", () => {
-  it("New: no dashed rule and no tint; the THINKING label and the preview stay", () => {
+  it("New: no dashed rule and no tint; the Thinking label and the preview stay", () => {
     render(<Messages messages={THINKING} />);
     const block = screen.getByTestId("thinking-block");
-    expect(block.getAttribute("data-plain")).toBe("true");
     expect(block.style.borderLeft).toBe("");
     expect(block.style.background).toBe("");
-    expect(block.textContent).toContain("THINKING");
+    expect(block.textContent).toContain("Thinking");
     expect(block.textContent).toContain("I need to print the confirmation line first.");
   });
 

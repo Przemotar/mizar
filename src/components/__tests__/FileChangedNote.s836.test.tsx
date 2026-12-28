@@ -59,7 +59,6 @@ describe("the file-change note", () => {
   it("is drawn muted - it is the launcher talking, not the conversation", () => {
     render(<Messages messages={messages} />);
     const note = screen.getByTestId("system-note") as HTMLElement;
-    expect(note.style.color).toContain("--fg-muted");
-    expect(Number(note.style.opacity)).toBeLessThan(1);
+    expect(note.className).toBe("lc-sysnote"); // its muted ink: messages.css
   });
 });

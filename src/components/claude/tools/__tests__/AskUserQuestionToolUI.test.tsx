@@ -68,49 +68,31 @@ describe("AskUserQuestionToolUI", () => {
     expect(answers[1]!.textContent).toContain("The last line");
   });
 
-  // V1-b (s849, audit F8): an OPEN question is answered in the composer's card; the transcript row
-  // is one waiting line - no second copy of the question, no check mark before an answer exists.
-  it("a pending question (no result yet) renders one waiting line, not an answer row", () => {
-    const { container } = render(<AskUserQuestionToolUI input={INPUT} />);
-    expect(container.querySelectorAll("[data-testid='auq-answer']")).toHaveLength(0);
-    expect(container.querySelector("[data-testid='auq-waiting']")).not.toBeNull();
-    expect(container.textContent).not.toContain("no answer");
-    expect(container.textContent).not.toContain("\u2713");
-    // The check mark is a lucide icon since audit M3 (s850): the text check alone proves nothing.
-    expect(container.querySelector("[aria-label='answered']")).toBeNull();
+  it("an open question draws nothing here: its card stands right below", () => {
+    expect(render(<AskUserQuestionToolUI input={INPUT} />).container.innerHTML).toBe("");
   });
 
-  // T1759 (owner's pick s845 10:08, design nr 1): an ANSWERED call has no tool header at all - it
-  // is his own words, and it renders as the Q&A card. One card per question of a multi-question
-  // call, each carrying its own header in the eyebrow.
+  // an answered call is the user's own words: one card per question, no tool header
   it("answered: one Q&A card per question, no tool header above them", () => {
     const many = render(
       <AskUserQuestionToolUI input={INPUT} result={{ content: "", isError: false, meta: META }} />,
     );
     expect(many.container.querySelectorAll("[data-testid=\"auq-question-card\"]")).toHaveLength(2);
     expect(many.container.textContent).not.toContain("(2 questions)");
-    expect(many.container.textContent).toContain("Navigation");
     many.unmount();
-  });
-
-  it("running: the header is still what says what is happening", () => {
-    const running = render(<AskUserQuestionToolUI input={INPUT} />);
-    expect(running.container.textContent).toContain("(2 questions)");
   });
 
   // T1770 F1 (s846 10:44): "Chat about this" rejects the tool use - CC's own tool-rejection text
   // must not print as a raw red error block.
-  it("a rejected AskUserQuestion ('Chat about this') renders one neutral line, not the red error block", () => {
+  it("a rejected AskUserQuestion ('Chat about this') keeps the question, not the red error block", () => {
     const rejectionText =
       "Error: The user doesn't want to proceed with this tool use. The tool use was rejected " +
       "(eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to " +
       "proceed, the user said:\nThe user wants to clarify these questions.";
-    const { container, getByText } = render(
+    const { container } = render(
       <AskUserQuestionToolUI input={INPUT} result={{ content: rejectionText, isError: true }} />,
     );
-    expect(container.querySelector("[data-testid='auq-chat-about-this']")).toBeTruthy();
-    expect(getByText("Left the question to chat")).toBeTruthy();
-    // The raw text is present but collapsed, not shown as the red block.
+    expect(container.textContent).toContain("Left to chat");
     expect(container.textContent).not.toContain("Error: The user doesn't want to proceed");
   });
 
@@ -124,8 +106,14 @@ describe("AskUserQuestionToolUI", () => {
     const { container } = render(
       <AskUserQuestionToolUI input={INPUT} result={{ content: declined, isError: true }} />,
     );
-    expect(container.textContent).toContain("You declined the question");
+    expect(container.querySelector("[data-testid='auq-answer']")!.textContent).toBe("Declined");
     expect(container.textContent).not.toContain("let's talk about it");
+  });
+
+  it("the words he declined it with are said", () => {
+    const said = "The user doesn't want to proceed with this tool use. To tell you how to proceed, the user said:\nask me tomorrow";
+    const { container } = render(<AskUserQuestionToolUI input={INPUT} result={{ content: said, isError: true }} />);
+    expect(container.querySelector("[data-testid='auq-answer']")!.textContent).toBe("Declined: ask me tomorrow");
   });
 
   it("isChatAboutThisRejection detects both trigger phrases", () => {

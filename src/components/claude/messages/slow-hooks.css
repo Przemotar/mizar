@@ -1,8 +1,0 @@
-/* B929 (D0096): the start hooks Claude Code stopped, one quiet row (SystemTextMessage.tsx) */
-.lc-slow-hooks { margin: 4px 0; font-size: 12px; color: var(--fg-muted); }
-.lc-slow-hooks > button { display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: transparent; color: inherit; font-size: inherit; cursor: pointer; }
-.lc-slow-hooks > button:hover { color: var(--fg-secondary); }
-.lc-slow-hooks ul { margin: 6px 0 0; padding: 0 0 0 14px; list-style: none; max-width: 520px; color: var(--fg-secondary); }
-.lc-slow-hooks li { display: flex; gap: 16px; padding: 2px 0; }
-.lc-slow-hooks .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lc-slow-hooks .limit { margin-left: auto; flex: none; color: var(--fg-muted); }
