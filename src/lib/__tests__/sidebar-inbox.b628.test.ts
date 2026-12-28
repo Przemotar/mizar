@@ -35,6 +35,30 @@ describe("B628 the inbox's groups", () => {
   });
 });
 
+describe("B928 pinned on top, older than a day folded", () => {
+  const D = 24 * 3600_000;
+  it("a pin holds whatever the state; a day of quiet folds a row off the grid, never a waiting or a visible one", () => {
+    const l = arrangeInbox(
+      [
+        { ...row("pin", st("working", 1_000)), pinned: true },
+        { ...row("pin-old", st("quiet", 1_000)), pinned: true, idleMs: 9 * D },
+        { ...row("old", st("quiet", 1_000)), idleMs: 4 * D },
+        { ...row("yesterday", st("quiet", 1_000)), idleMs: D },
+        { ...row("visible", st("quiet", 1_000)), idleMs: 4 * D, onScreen: true },
+        { ...row("asks", st("needs-you", 1_000, "decision")), idleMs: 4 * D },
+        { ...row("today", st("quiet", 1_000)), idleMs: D - 1 },
+        { ...row("unknown", st("quiet", null)), idleMs: null },
+      ],
+      NO_MARKS,
+      NOW,
+    );
+    expect(keys(l.pinned)).toEqual(["pin", "pin-old"]);
+    expect(keys(l.old)).toEqual(["yesterday", "old"]);
+    expect(keys(l.back)).toEqual(["asks"]);
+    expect(keys(l.seen).sort()).toEqual(["today", "unknown", "visible"]);
+  });
+});
+
 describe("B628 settle", () => {
   it("a settled row leaves the list and comes back when the session comes back to him again", () => {
     const marks: InboxMarks = { ...NO_MARKS, settled: { done: NOW - 10_000 } };

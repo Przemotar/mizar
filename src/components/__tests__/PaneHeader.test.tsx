@@ -80,7 +80,7 @@ describe("PaneHeader (per-pane header render — T630 coverage)", () => {
         onChipClick={vi.fn()}
       />,
     );
-    const close = document.querySelector("[title='Close session']") as HTMLElement;
+    const close = document.querySelector("[aria-label='Close session']") as HTMLElement;
     expect(close).toBeTruthy();
     close.click();
     expect(onClose).toHaveBeenCalledTimes(1);

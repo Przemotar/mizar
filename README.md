@@ -218,7 +218,7 @@ project, never a session's title, id or content), and refuses any request made b
 
 0.2 is the first public release. Windows is where Mizar was built and is tested most; macOS has an
 installer since 0.2.2 and is tested less; Linux is **experimental** and is not tested before
-each release yet. Problems and ideas: the app's **Report a problem** button, or an issue here.
+each release yet. Problems and ideas: the app's **Feedback** button, or an issue here.
 
 **Known limits.**
 - The installers carry no paid certificate: Smart App Control blocks Mizar on Windows, and macOS asks at

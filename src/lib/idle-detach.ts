@@ -8,7 +8,11 @@
 // session's id, in the restored pane's place (the last slot), its draft carried.
 // Only docked panes: a pane on screen is one he looks at.
 
+import { readIdlePins } from "@/lib/background-sessions";
+import { readDraft } from "@/lib/draft-store";
 import { closeSession } from "@/lib/ipc/sessions";
+import { seenAt } from "@/stores/paneSignalStore";
+import { lastRequestAt, useLastRequestStore } from "@/stores/lastRequestStore";
 import { reopenTab } from "@/lib/reopen-tab";
 import { subscribeClock } from "@/lib/shared-clock";
 import { busyOrSending, waitingForAgents, type PaneActivity } from "@/stores/paneActivityStore";
@@ -20,6 +24,14 @@ import { isSessionTab, useTabsStore, type Tab } from "@/stores/tabsStore";
 const IDLE_DETACH_MS = 30 * 60_000;
 /** How often the docked panes are looked at. */
 const CHECK_EVERY_MS = 60_000;
+/** B928 (D0096): an asleep pane quiet this long, and not pinned, leaves the list; Recent keeps its conversation. */
+const FORGET_MS = 3 * 24 * 3600_000;
+
+/** B928: the asleep pane may leave the list. `f.last` = its last request, or his last look when later;
+ *  an unknown one keeps it, and so do a pin and unsent words. */
+export function shouldForget(tab: Tab, f: { last: number | null; pinned: boolean; draft: boolean; now: number }): boolean {
+  return Boolean(tab.minimized && tab.asleep) && !f.pinned && !f.draft && f.last !== null && f.now - f.last >= FORGET_MS;
+}
 
 interface SleepFacts {
   /** when this pane was first seen in the dock (ms) */
@@ -81,6 +93,12 @@ export function startIdleDetach(): () => void {
       if (!dockedAt.has(tab.tabId)) dockedAt.set(tab.tabId, now);
       const facts = { dockedAt: dockedAt.get(tab.tabId)!, activity: act.byTab[tab.tabId], menuOpen: Boolean(act.menuOpenByTab[tab.tabId]), queued: queue[tab.tabId]?.length ?? 0, now };
       if (shouldSleep(tab, facts)) void sleep(tab);
+      const uuid = tab.session?.session_id ?? tab.overrides?.resume_uuid;
+      if (!uuid || !tab.asleep) continue;
+      const request = lastRequestAt(useLastRequestStore.getState().byKey, tab.tabId, uuid);
+      const last = request === null ? null : Math.max(request, seenAt(uuid), seenAt(tab.tabId));
+      const draft = readDraft(tab.tabId).trim().length > 0 || facts.queued > 0;
+      if (shouldForget(tab, { last, pinned: readIdlePins().has(uuid), draft, now })) void useTabsStore.getState().closeTab(tab.tabId, { keep: true });
     }
   });
   const offTabs = useTabsStore.subscribe((state) => {

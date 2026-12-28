@@ -17,7 +17,6 @@ import { CcVersionBanner, LaunchWarningBanner } from "@/components/app/CcVersion
 import { InAppNotices } from "@/components/app/InAppNotices";
 import { LiveProfilingBanner } from "@/components/app/LiveProfilingBanner";
 import { CrashRecoveredBanner } from "@/components/app/CrashRecoveredBanner";
-import { StallNotice } from "@/components/app/StallNotice";
 import { UiDriverBridge } from "@/components/app/UiDriverBridge";
 import { EmptyState } from "@/components/app/EmptyState";
 import { PlanModeBanners } from "@/components/app/PlanModeBanners";
@@ -449,7 +448,6 @@ function MainShell() {
         <CcVersionBanner /><LaunchWarningBanner />
         <LiveProfilingBanner />
         <CrashRecoveredBanner />
-        <StallNotice />
         {/* B629: a session not on screen finished or asks while Mizar is in front */}
         <InAppNotices />
         {/* Always PanelGroup -> Panel{main}: switching between a PanelGroup and bare content changed

@@ -9,6 +9,8 @@ export interface InAppNotice {
   title: string;
   sub: string | null;
   body: string;
+  /** B932: what the notice offers in place of Open (a closed pane's Undo). */
+  action?: { label: string; run: () => void };
 }
 
 interface NoticeState {

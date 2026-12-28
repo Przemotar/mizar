@@ -16,7 +16,7 @@ export function RecordingRow() {
   return (
     <BackendToggleRow
       label="Record performance on this computer"
-      description="Keeps a small rolling file of what slowed Mizar down (slow frames, slow calls, memory) in its log folder, at most 8 MB. It never leaves this computer: only a Report a problem you write carries its last five minutes, and you see the report before you send it. Off by default; takes effect at the next start."
+      description="Keeps a small rolling file of what slowed Mizar down (slow frames, slow calls, memory) in its log folder, at most 8 MB. It never leaves this computer: only feedback you write carries its last five minutes, and you see the report before you send it. Off by default; takes effect at the next start."
       {...RECORDING}
     />
   );

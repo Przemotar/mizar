@@ -1,9 +1,10 @@
+import { endTabWithConfirm } from "@/lib/close-guard";
 import { openResumePicker } from "@/components/session/ResumeModal";
 import { useState, useRef, useEffect } from "react";
 import { tabInitials, tabAgentName, inkOn } from "@/lib/agent-initials";
 import {
   Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Download, Ellipsis, Folder, Smartphone,
-  Gauge, GitBranch, GripVertical, Mail, Maximize2, Minimize2, Minus, Settings2, Slash, SquareArrowOutUpRight, SquareTerminal, X,
+  Gauge, GitBranch, GripVertical, Mail, Maximize2, Minimize2, Minus, Settings2, Power, Slash, SquareArrowOutUpRight, SquareTerminal, X,
   AppWindow, Columns2, PanelBottom, PanelRight,
 } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -256,7 +257,7 @@ export function PaneHeader({
           remote={remote}
         />
         {/* L004 finding 19 (audit s853): a span could not be reached with Tab and had no name. */}
-        <button type="button" className="ctrl ctrl-target" onClick={onClose} title="Close session" aria-label="Close session">
+        <button type="button" className="ctrl ctrl-target" onClick={onClose} title="Close the pane" aria-label="Close session">
           <X size={14} aria-hidden />
         </button>
       </div>
@@ -461,6 +462,7 @@ function PaneOverflowMenu({
               {agent!.quick_actions!.map((cmd) => item(<Slash size={14} />, cmd, () => onChipClick?.(cmd), `qa-${cmd}`))}
             </>
           )}
+          {tab.session && <>{separator}{item(<Power size={14} />, "End session", () => endTabWithConfirm(tab.tabId), "end-session")}</>/* B932: the X leaves it running, this ends it */}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

@@ -106,7 +106,7 @@ export function handleGlobalShortcut(e: KeyboardEvent, ctx: ShortcutContext): vo
   // action back - never inside a text field or a terminal (their own undo keeps the key)
   if (appModifier(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z" && !inTextField()) {
     const inbox = useInboxStore.getState();
-    if (inbox.undo) {
+    if (inbox.undo || inbox.closes.length > 0) {
       e.preventDefault();
       inbox.runUndo();
       return;

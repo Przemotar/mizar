@@ -205,7 +205,7 @@ export const MOCK = `
     // B276: the /resume dialog's per-row stats (turns, model, size); none by default.
     resume_session_stats: () => window.__mockResumeStats ?? [],
     // mizar-running-list: the first line of each session's last message (unset = none known)
-    session_last_lines: (args) => (args?.items ?? []).map(([, uuid]) => ({ uuid, line: window.__mockLastLines?.[uuid] ?? null })),
+    session_last_lines: (args) => (args?.items ?? []).map(([, uuid]) => ({ uuid, line: window.__mockLastLines?.[uuid] ?? null, last_request_ms: window.__mockLastRequests?.[uuid] ?? null })),
     // B276: Claude Code's settings default model (null = unread, as before).
     cc_default_model: () => window.__mockCcDefaultModel ?? null,
     backfill_observability_from_transcript: () => 0,

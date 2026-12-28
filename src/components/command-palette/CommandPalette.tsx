@@ -274,11 +274,11 @@ export function CommandPalette({
     }
     // R47: the report is reachable from the palette too - with the sidebar collapsed its flag button
     // is in the top bar, and the palette is where a keyboard user looks.
-    if (!query || scoreMatch(aliasFor("report", "report problem bug issue flag screenshot"), query)) {
+    if (!query || scoreMatch(aliasFor("report", "feedback idea report problem bug issue flag screenshot"), query)) {
       out.push({
         kind: "action-report",
         key: "report:open",
-        label: "Report a problem",
+        label: "Feedback",
         subtitle: "Your words + a screenshot + the active pane's session details, saved as a file",
       });
     }

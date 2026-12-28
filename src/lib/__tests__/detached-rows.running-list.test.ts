@@ -1,7 +1,7 @@
 // mizar-running-list (his pick 2026-11-27, C): where a session no pane shows joins the Inbox, from
-// Claude Code's own status (claude agents --json: blocked / working / done), and when it offers Close?.
+// Claude Code's own status (claude agents --json: blocked / working / done).
 import { describe, expect, it } from "vitest";
-import { closeOfferAge, detachedRows, offersClose, type DetachedRow } from "@/lib/detached-rows";
+import { detachedRows, idleMsOf, type DetachedRow } from "@/lib/detached-rows";
 import type { HostedSession, MachineSession } from "@/lib/tauri";
 
 const NOW = 1_800_000_000_000;
@@ -17,16 +17,11 @@ const row = (state: string | null, idleMs: number | null, kind: DetachedRow["kin
   startedAt: NOW - 10 * H,
 });
 
-describe("Close? past 6 h", () => {
-  it("only a background session quiet over 6 h, never a working one or an unknown time", () => {
-    expect(offersClose(row("idle", 7 * H), NOW)).toBe(true);
-    expect(offersClose(row("idle", 5 * H), NOW)).toBe(false);
-    expect(offersClose(row("working", 7 * H), NOW)).toBe(false);
-    expect(offersClose(row("idle", null), NOW)).toBe(false);
-    expect(offersClose(row("idle", 7 * H, "outside"), NOW)).toBe(false);
-  });
-  it("I0040: a pane row quiet over 6 h offers it by the same rule", () => {
-    expect([closeOfferAge(7 * H), closeOfferAge(5 * H), closeOfferAge(null)]).toEqual([7 * H, null, null]);
+describe("B928: how long nothing happened in it", () => {
+  it("its last activity; a time not known is not the time it started", () => {
+    expect(idleMsOf(row("idle", 7 * H), NOW)).toBe(7 * H);
+    expect(idleMsOf(row("idle", null, "outside"), NOW)).toBeNull();
+    expect(idleMsOf(row("idle", null), NOW)).toBeNull();
   });
 });
 

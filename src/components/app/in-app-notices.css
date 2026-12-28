@@ -25,3 +25,23 @@
 @keyframes lc-inapp-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .lc-inapp-notice, .lc-inapp-notice-drain { animation: none; } }
 html[data-motion="off"] .lc-inapp-notice, html[data-motion="off"] .lc-inapp-notice-drain { animation: none; }
+/* B929 (D0096): the freeze of the window, a small toast in the same stack (StallNotice.tsx) */
+.lc-stall-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  padding: 8px 8px 8px 12px;
+  border-radius: 8px;
+  background: var(--lc-float-pop);
+  border: 1px solid var(--lc-float-edge);
+  box-shadow: var(--lc-float-shadow);
+  font-size: 12px;
+  color: var(--fg-secondary);
+  animation: lc-stall-in var(--motion-fast) var(--ease-out);
+}
+.lc-stall-toast > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lc-stall-toast > button { flex: none; }
+@keyframes lc-stall-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .lc-stall-toast { animation: none; } }
+html[data-motion="off"] .lc-stall-toast { animation: none; }

@@ -69,10 +69,9 @@
 .lc-inbox-tail { margin-top: 6px; }
 .lc-inbox-kbd { margin-left: auto; padding-left: 12px; font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); }
 .lc-inbox-sep { height: 1px; margin: 4px 0; background: var(--border); }
+.lc-inbox-undos { position: sticky; bottom: 8px; z-index: 40; }
 .lc-inbox-undo {
-  position: sticky;
-  bottom: 8px;
-  z-index: 40;
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -103,7 +102,7 @@ html[data-motion="off"] .lc-inbox-undo, html[data-motion="off"] .lc-inbox-undo-d
 .lc-sb-row-menu .lc-menu-item.lc-inbox-sub { padding-left: 30px; }
 .lc-inbox:focus { outline: none; }
 /* mizar-running-list (his pick 2026-11-27, C): the attached / not attached dot, the last-message
-   line, the rows no pane shows, and Close? on a row quiet over 6 h. */
+   line, the rows no pane shows. */
 .lc-sb-dot { flex: none; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; }
 .lc-sb-dot.is-on { background: var(--lc-success); }
 .lc-sb-dot.is-off { box-shadow: inset 0 0 0 1.5px var(--fg-muted); }
@@ -114,23 +113,8 @@ html[data-motion="off"] .lc-inbox-undo, html[data-motion="off"] .lc-inbox-undo-d
 .lc-detached-l2 .where + .last { margin-left: 0; }
 .lc-detached-l2 .err { flex: none; color: var(--lc-error); }
 .lc-sb-session.is-detached:disabled { cursor: progress; }
-.lc-close-offer {
-  position: absolute;
-  right: 12px;
-  top: 16px;
-  transform: translateY(-50%);
-  height: 20px;
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg-surface);
-  color: var(--fg-secondary);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  cursor: pointer;
-}
-.lc-close-offer:hover, .lc-close-offer:focus-visible { background: var(--bg-hover); color: var(--fg-primary); }
-/* the hover actions step left of Close? instead of covering it */
-.lc-inbox-row.has-close .lc-inbox-hacts { right: 84px; }
 .lc-detached-l2 .sep { flex: none; white-space: pre; }
-.lc-inbox-row.has-close .lc-sb-session-l1 { padding-right: 64px; }
+/* B928 (D0096): the star that holds, and the close of every old session at once */
+.lc-inbox-hacts [data-testid="inbox-pin"][aria-pressed="true"] { color: var(--fg-primary); }
+.lc-inbox-all { margin: 4px 16px 6px; height: 26px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--fg-secondary); font-size: 12px; cursor: pointer; }
+.lc-inbox-all:hover { background: var(--bg-hover); color: var(--fg-primary); }

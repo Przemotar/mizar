@@ -8,7 +8,7 @@
 
 pub(crate) const MINIMIZE_ID: &str = "lc-window-minimize";
 pub(crate) const CLOSE_WINDOW_ID: &str = "lc-window-close";
-/// B782 (Mac pass 2.12, HIG): Settings in the app menu and Report a Problem in Help - a Mac app's
+/// B782 (Mac pass 2.12, HIG): Settings in the app menu and Feedback in Help - a Mac app's
 /// own places for them (the page already opens both by key; the menu showed neither).
 pub(crate) const SETTINGS_ID: &str = "lc-app-settings";
 pub(crate) const REPORT_ID: &str = "lc-help-report";
@@ -48,7 +48,7 @@ pub(crate) fn build<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Resu
         &[&MenuItem::with_id(
             app,
             REPORT_ID,
-            "Report a Problem…",
+            "Feedback…",
             true,
             None::<&str>,
         )?],

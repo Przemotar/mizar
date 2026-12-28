@@ -26,6 +26,8 @@ interface DetachedState {
   read: boolean;
   /** The first line of each session's last message, by session id; absent = not read yet. */
   lastLine: Record<string, string | null>;
+  /** Each session's newest request (ms), read with its last line. */
+  lastRequest: Record<string, number>;
   /** B651: what each session seen here was (its folder, who started it, a run or not), kept after it
    *  ends so its spend in the last minutes still names its owner; the newest `ORIGINS_MAX`. */
   origins: Record<string, SessionOrigin>;
@@ -48,6 +50,7 @@ export const useDetachedSessionsStore = create<DetachedState>((set, get) => ({
   machine: [],
   read: false,
   lastLine: {},
+  lastRequest: {},
   origins: {},
   now: Date.now(),
   kept: {},
@@ -81,7 +84,10 @@ async function readDue(): Promise<void> {
   due = new Map();
   const lines = await sessionLastLines(items).catch(() => null);
   if (!Array.isArray(lines)) return; // no lines: the rows show without them, never a made-up line
-  useDetachedSessionsStore.setState((s) => ({ lastLine: { ...s.lastLine, ...Object.fromEntries(lines.map((l) => [l.uuid, l.line])) } }));
+  useDetachedSessionsStore.setState((s) => ({
+    lastLine: { ...s.lastLine, ...Object.fromEntries(lines.map((l) => [l.uuid, l.line])) },
+    lastRequest: { ...s.lastRequest, ...Object.fromEntries(lines.flatMap((l) => (l.last_request_ms ? [[l.uuid, l.last_request_ms]] : []))) },
+  }));
   // B682: the transcript's newest request is the clock of every pane that shows the session
   for (const l of lines) for (const t of useTabsStore.getState().tabs) if (t.session?.session_id === l.uuid) useLastRequestStore.getState().note(t.tabId, l.uuid, l.last_request_ms);
 }

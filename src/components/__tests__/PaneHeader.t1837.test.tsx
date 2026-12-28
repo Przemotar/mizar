@@ -46,14 +46,14 @@ describe("T1837 - the header's always-visible controls", () => {
     expect(screen.getByTestId("pane-popout")).toBeTruthy();
     expect(screen.getByTestId("pane-fullwindow")).toBeTruthy();
     expect(document.querySelector("[title='More actions']")).toBeTruthy();
-    expect(document.querySelector("[title='Close session']")).toBeTruthy();
+    expect(document.querySelector("[aria-label='Close session']")).toBeTruthy();
     expect(document.querySelector("[title='Toggle right panel']")).toBeNull();
     // the order on the row
     const row = document.querySelector(".lc-pane-header-row1")!;
-    const order = [...row.querySelectorAll("[data-testid='pane-minimize'],[data-testid='pane-popout'],[data-testid='pane-fullwindow'],[title='More actions'],[title='Close session']")].map(
+    const order = [...row.querySelectorAll("[data-testid='pane-minimize'],[data-testid='pane-popout'],[data-testid='pane-fullwindow'],[title='More actions'],[aria-label='Close session']")].map(
       (e) => e.getAttribute("data-testid") ?? e.getAttribute("title"),
     );
-    expect(order).toEqual(["pane-minimize", "pane-popout", "pane-fullwindow", "More actions", "Close session"]);
+    expect(order).toEqual(["pane-minimize", "pane-popout", "pane-fullwindow", "More actions", "Close the pane"]);
   });
 
   it("pop out and full window are real buttons wired to detach and solo", () => {

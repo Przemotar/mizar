@@ -385,8 +385,8 @@ export function AppBar({
           className="lc-icon-btn"
           data-testid="app-bar-report"
           onClick={() => openReportForCurrentPane()}
-          title={`Report a problem (${formatShortcut("Mod+Alt+R")})`}
-          aria-label="Report a problem"
+          title={`Feedback (${formatShortcut("Mod+Alt+R")})`}
+          aria-label="Feedback"
         >
           <Flag size={16} strokeWidth={1.8} aria-hidden />
         </button>

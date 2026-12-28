@@ -51,3 +51,48 @@ export function appendStartHook(prev: RenderedMessage[], hook: StartHook): Rende
 export function charsLabel(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1)}k chars` : `${n} chars`;
 }
+
+/** B929 (D0096): the start hooks Claude Code stopped at their limit, ONE folded row. */
+export const SLOW_HOOKS_TITLE = "slow-start-hooks";
+
+export interface SlowHook {
+  /** The script's file, or the event when no command came with the record. */
+  name: string;
+  command: string;
+  limitMs: number | null;
+}
+
+/** The hook's own name: the first script its command runs, else its program. Pure. */
+export function hookName(command: string, fallback: string): string {
+  const files = command.match(/[^\s"'\\/]+\.(?:py|sh|mjs|cjs|js|ts|ps1|cmd|bat|exe)(?=["'\s]|$)/gi) ?? [];
+  const name = files.find((f) => !/\.exe$/i.test(f)) ?? files[0] ?? fallback;
+  return command.includes("${CLAUDE_PLUGIN_ROOT}") ? `${name} (plugin)` : name;
+}
+
+export function slowHooksOf(text: string): SlowHook[] {
+  try {
+    const v = JSON.parse(text) as unknown;
+    return Array.isArray(v) ? (v as SlowHook[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The list with this stopped hook added: onto the start's row when it is the last row, else a new row. */
+export function appendSlowHook(prev: RenderedMessage[], hook: SlowHook): RenderedMessage[] {
+  const last = prev[prev.length - 1];
+  const b = last?.role === "system" ? last.contentBlocks[0] : undefined;
+  if (last && b?.type === "system" && b.title === SLOW_HOOKS_TITLE) {
+    return [...prev.slice(0, -1), { ...last, contentBlocks: [{ ...b, text: JSON.stringify([...slowHooksOf(b.text), hook]) }] }];
+  }
+  return [
+    ...prev,
+    {
+      id: `slow-hooks-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      role: "system",
+      contentBlocks: [{ type: "system", text: JSON.stringify([hook]), title: SLOW_HOOKS_TITLE }],
+      timestamp: Date.now(),
+      finalized: true,
+    },
+  ];
+}

@@ -1,6 +1,9 @@
 // The launcher with no pane open: the next click (add a project, or pick one), up to four project
 // cards, the last run's panes to restore, and the key hints. B83: moved out of App.tsx.
 
+import { asleepAtStart } from "@/lib/start-asleep";
+import { useLastRequestStore } from "@/stores/lastRequestStore";
+import type { TabSnapshot } from "@/stores/tabs-snapshot";
 import { useColorOverrides } from "@/stores/projectFileStore";
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
@@ -92,6 +95,8 @@ export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] }
     // absent loads no history (B793)
     const missing = sessionsSurvive ? await survivorsWithoutTranscript(candidates, sessionLastLines) : null;
     const onDisk = sessionsSurvive ? null : await uuidsWithTranscript(candidates, listResumableSessions);
+    const dirOf = (s: TabSnapshot) => candidates[snapshot.indexOf(s)]?.workingDir;
+    const asleep = await asleepAtStart(snapshot, dirOf, sessionLastLines);
     const transcriptOnDisk = (uuid: string | undefined) => !!uuid && (missing ? !missing.has(uuid) : !!onDisk?.has(uuid));
     try {
       // B640: every pane is placed at once (openTab inserts its placeholder before its first await),
@@ -104,13 +109,19 @@ export function EmptyState({ agentsExt: given }: { agentsExt?: AgentExtended[] }
         // s829 (backlog #4): carry a USER rename across the restore. `openTab` resolves void, so the
         // new pane is identified by diffing the tab ids around its synchronous placement.
         const before = new Set(useTabsStore.getState().tabs.map((t) => t.tabId));
-        const spawned = openTab(snap.agentId, snap.label, restoreOverrides(snap, sessionsSurvive, transcriptOnDisk(snap.sessionUuid)), carryFromPreviousRun(snap.tabId), { after: previous })
+        const lastRequest = snap.sessionUuid ? asleep.get(snap.sessionUuid) : undefined;
+        const dir = dirOf(snap);
+        const overrides = lastRequest === undefined
+          ? restoreOverrides(snap, sessionsSurvive, transcriptOnDisk(snap.sessionUuid))
+          : { ...restoreOverrides(snap, true, true), ...(dir ? { working_dir_override: dir } : {}) };
+        const spawned = openTab(snap.agentId, snap.label, overrides, carryFromPreviousRun(snap.tabId), lastRequest === undefined ? { after: previous } : { asleep: true })
           .catch((err) => console.warn(`restore: openTab(${snap.agentId}) failed`, err));
         spawns.push(spawned);
-        previous = spawned;
+        if (lastRequest === undefined) previous = spawned;
         const created = useTabsStore
           .getState()
           .tabs.find((t) => !before.has(t.tabId) && t.agentId === snap.agentId);
+        if (created && lastRequest !== undefined) useLastRequestStore.getState().note(created.tabId, snap.sessionUuid, lastRequest);
         if (created && snap.titleIsUserSet && snap.sessionTitle) {
           useTabsStore.getState().renameTab(created.tabId, snap.sessionTitle);
         }

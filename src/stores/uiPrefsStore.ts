@@ -25,7 +25,7 @@ const asRecapAway = (v: string | null): number => {
 
 /** B518 (the maintainer's pick 2026-11-17): what a pane's close does with a session that can keep running. */
 export type PaneCloseChoice = "ask" | "keep" | "end";
-const asPaneClose = (v: string | null): PaneCloseChoice => (v === "keep" || v === "end" ? v : "ask");
+const asPaneClose = (v: string | null): PaneCloseChoice => (v === "ask" || v === "end" ? v : "keep");
 
 const read = (key: string): string | null => {
   try {
@@ -46,7 +46,7 @@ interface UiPrefsState {
   /** B112 (the maintainer's pick "Folded"): the sidebar's launch options are open (the chips) or folded - remembered. */
   launchOptionsOpen: boolean;
   setLaunchOptionsOpen: (open: boolean) => void;
-  /** B518: ask (the default), or the remembered answer of the pane's close. */
+  /** B932: keep running, no question (the default), ask, or end the session. */
   paneClose: PaneCloseChoice;
   setPaneClose: (choice: PaneCloseChoice) => void;
   /** B546: minutes away before "blurred" (0 at once, -1 never). */

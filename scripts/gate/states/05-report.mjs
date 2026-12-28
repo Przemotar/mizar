@@ -4,7 +4,7 @@ import { sid, convo } from "../fixtures.mjs";
 import { step, ensureSidebar, spawnAgent, spawnAndStream, settle } from "../harness.mjs";
 import { mustSee, mustSeeText } from "../helpers.mjs";
 
-// R36 / R56: the report dialog - its button says what it does ("Save report", a local file) and
+// R36 / R56: the report dialog - its button says what it does ("Save", a local file) and
 // the intro says where it goes. Opened from the sidebar's flag button; both themes.
 for (const theme of ["dark", "light"]) {
   await step(`76-r36-report-dialog-${theme}`, {
@@ -18,7 +18,7 @@ for (const theme of ["dark", "light"]) {
       await mustSee(p, "[data-testid='report-words']", "the report dialog");
       await p.locator("[data-testid='report-words']").fill("The footer wrapped onto two rows after the update.");
       const label = (await p.locator("[data-testid='report-send']").innerText()).trim();
-      if (label !== "Save report") throw new Error(`r36: the button says "${label}"`);
+      if (label !== "Save") throw new Error(`r36: the button says "${label}"`);
       await mustSeeText(p, "working on Mizar can read it", "who reads the saved report");
     },
   });
@@ -307,13 +307,13 @@ for (const [theme, platform] of [["dark", "win"], ["light", "mac"]]) {
       const s = await p.evaluate(() => {
         const row = document.querySelector("[data-testid='stall-notice']");
         const b = row.getBoundingClientRect();
-        const corner = document.querySelector(".lc-pane[data-corner~='tr']");
-        return { text: row.textContent, sw: row.scrollWidth, cw: row.clientWidth, bottom: Math.round(b.bottom), corner: corner ? Math.round(corner.getBoundingClientRect().top) : null };
+        return { text: row.textContent, sw: row.scrollWidth, cw: row.clientWidth, right: Math.round(innerWidth - b.right), bottom: Math.round(innerHeight - b.bottom), h: Math.round(b.height) };
       });
       console.log(`    b624 freeze row ${theme} ${platform}: ${JSON.stringify(s)}`);
       if (!/Mizar froze for 7\.2 s at .* while running TimerHandler:setTimeout index\.js\. Sessions kept running\./.test(s.text)) throw new Error(`b624: the freeze row says ${s.text}`);
       if (s.sw > s.cw + 1) throw new Error(`b624: the freeze row overflows ${JSON.stringify(s)}`);
-      if (s.corner !== null && s.corner < s.bottom) throw new Error(`b624: a pane runs under the freeze row ${JSON.stringify(s)}`);
+      // B929 (D0096): a small toast in the corner's stack of notices, not a bar across the window
+      if (s.right !== 16 || s.bottom !== 76 || s.h > 90) throw new Error(`b929: the freeze toast sits ${JSON.stringify(s)}`);
     },
   });
 }

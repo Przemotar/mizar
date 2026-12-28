@@ -10,11 +10,12 @@ import { hasCellGlyphs, withCellGlyphs } from "@/lib/cell-glyphs";
 import { PLUGIN_NOTICE_TITLE } from "@/lib/plugin-notice";
 import { RECAP_TITLE } from "@/lib/recap";
 import { OPEN_BACKGROUND_EVENT, splitStillRunning } from "@/lib/background-redirect";
-import { START_HOOKS_TITLE, charsLabel, type StartHook } from "@/lib/start-hooks";
+import { START_HOOKS_TITLE, SLOW_HOOKS_TITLE, slowHooksOf, charsLabel, type StartHook } from "@/lib/start-hooks";
 import { hookStatusOk, hooksCountLabel, isEmptyAnswer, shownHooks, type TurnHook, type TurnHooks } from "@/lib/turn-hooks";
 import { useState } from "react";
 import { ExpandCaret } from "@/components/ui/icons";
 import { BoxAwareMarkdown } from "./BoxAwareMarkdown";
+import "./slow-hooks.css";
 
 interface Props {
   text: string;
@@ -32,6 +33,8 @@ export function SystemTextMessage({ text, title, hooks }: Props) {
   if (title?.startsWith(PLUGIN_NOTICE_TITLE)) return <PluginNoticeCard name={title.slice(PLUGIN_NOTICE_TITLE.length)} text={text} />;
   // B487: what the start's hooks added to the model's context, one quiet folded row
   if (title === START_HOOKS_TITLE) return <StartHooksRow text={text} />;
+  // B929: the start hooks Claude Code stopped at their limit, the same quiet folded row
+  if (title === SLOW_HOOKS_TITLE) return <SlowHooksRow text={text} />;
   // B534: a recap draws no row (Messages drops it; the card above the input reads it)
   if (title === RECAP_TITLE) return null;
   if (text.includes("\n")) {
@@ -282,6 +285,32 @@ function DoneLineWithHooks({ text, hooks }: { text: string; hooks: TurnHook[] })
             </div>
           ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** B929 (D0096): "4 start hooks were too slow and were skipped", folded; open, each one's name and limit. */
+function SlowHooksRow({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const hooks = slowHooksOf(text);
+  if (hooks.length === 0) return null;
+  const n = hooks.length;
+  return (
+    <div className="lc-slow-hooks" data-testid="slow-hooks">
+      <button type="button" data-testid="slow-hooks-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)} title="Claude Code stops a start hook at its time limit; the session starts without what it would have added.">
+        <ExpandCaret expanded={open} />
+        <span>{n === 1 ? "1 start hook was too slow and was skipped" : `${n} start hooks were too slow and were skipped`}</span>
+      </button>
+      {open && (
+        <ul>
+          {hooks.map((h, i) => (
+            <li key={i} data-testid="slow-hook" title={h.command || undefined}>
+              <span className="name">{h.name}</span>
+              {h.limitMs !== null && <span className="limit">limit {h.limitMs / 1000} s</span>}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

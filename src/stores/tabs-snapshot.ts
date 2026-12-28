@@ -68,6 +68,8 @@ export function saveSnapshot(tabs: Tab[]): void {
           : {}),
         ...(t.session?.session_id ? { sessionUuid: t.session.session_id } : {}),
         ...(t.session?.working_dir ? { workingDir: t.session.working_dir } : {}),
+        // B928: a pane asleep since the start has no session yet, only the one it will open
+        ...(!t.session && t.asleep ? { sessionUuid: t.overrides.resume_uuid, workingDir: t.overrides.working_dir_override } : {}),
         ...(t.minimized ? { minimized: true } : {}),
         tabId: t.tabId,
       }));

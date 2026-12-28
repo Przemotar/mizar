@@ -242,18 +242,18 @@ function PaneCloseSection() {
     <Section
       title="Closing a pane"
       badge={<ScopeBadge scope="app" />}
-      hint="For a session that can keep running without its pane (in Claude Code's background, or a session host): ask each time, keep it running (its row stays in the sidebar, and your phone or claude agents can open it), or end it."
+      hint="For a session that can keep running without its pane (in Claude Code's background, or a session host): keep it running (it finishes its work, and Claude Code ends it after about an hour idle; the conversation stays), ask each time, or end it."
     >
       <Segmented
         ariaLabel="When a pane closes"
         testId="settings-pane-close"
         options={[
-          { value: "ask", label: "Ask" },
           { value: "keep", label: "Keep running" },
+          { value: "ask", label: "Ask" },
           { value: "end", label: "End session" },
         ]}
         value={choice}
-        onChange={(v) => setChoice(v === "keep" || v === "end" ? v : "ask")}
+        onChange={(v) => setChoice(v === "ask" || v === "end" ? v : "keep")}
       />
     </Section>
   );
@@ -703,7 +703,7 @@ export function ReportsSection() {
       badge={<ScopeBadge scope="app" />}
       hint={
         <>
-          Report a problem (the flag button in the sidebar, or <Kbd keys="Mod+Alt+R" />) saves a Markdown file and a
+          Feedback (the flag button in the sidebar, or <Kbd keys="Mod+Alt+R" />) saves a Markdown file and a
           screenshot here: reports/ in {PRODUCT}&apos;s source checkout, or in the app-data folder for an installed copy.
         </>
       }

@@ -41,6 +41,6 @@ The list behind the short one in the [README](../README.md).
   to bring that pane forward. Read-only; slot 1 is the first pane in the grid. Session ids and
   titles come back only with the control token (see [CONTRIBUTING](../CONTRIBUTING.md)).
 - **The small things** - light and dark themes, export to Markdown, a waiting room for messages you
-  are not ready to send, search across past sessions, and "Report a problem", which opens a
+  are not ready to send, search across past sessions, and "Feedback", which opens a
   prefilled GitHub issue (no conversation, log, session title or folder in it: those stay in the
   report file on your machine).

@@ -64,9 +64,11 @@ await step("193-close-prompt-three-win-narrow-dark", {
   },
 });
 
-// B518 (the maintainer's pick 2026-11-17): a pane's × on a session that can keep running asks Cancel / End
+// B518 (the maintainer's pick 2026-11-17): a pane's × on a session that can keep running, with Settings on Ask (B932: the
+// default asks nothing), asks Cancel / End
 // session / Keep running in background (focused), with "Remember my choice" under the buttons.
 const KEEPABLE = `{
+  window.localStorage.setItem("cl-pane-close-v1", "ask");
   const inner = window.__TAURI_INTERNALS__.invoke;
   window.__TAURI_INTERNALS__.invoke = (cmd, args) =>
     cmd === "spawn_session" ? Promise.resolve(inner(cmd, args)).then((info) => ({ ...info, keepable: true })) : inner(cmd, args);

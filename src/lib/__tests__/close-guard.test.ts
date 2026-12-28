@@ -185,6 +185,40 @@ describe("B518 closing a pane whose session can keep running", () => {
     expect(closeTab).toHaveBeenCalledWith("tab-2", { keep: true });
   });
 
+  it("B932: by default it keeps running without a question; the corner notice's Undo opens it again", async () => {
+    const { useUiPrefsStore } = await import("@/stores/uiPrefsStore");
+    const { useInAppNoticeStore } = await import("@/stores/inAppNoticeStore");
+    expect(useUiPrefsStore.getInitialState().paneClose).toBe("keep");
+    useUiPrefsStore.setState({ paneClose: "keep" });
+    const closeTab = vi.fn(() => {
+      useTabsStore.setState({ tabs: [] });
+      return Promise.resolve();
+    });
+    const openTab = vi.fn(() => Promise.resolve());
+    useTabsStore.setState({ tabs: [TAB], closeTab, openTab } as never);
+    closeTabWithConfirm("tab-2");
+    await flush();
+    expect(useConfirmStore.getState().pending).toBeNull();
+    expect(closeTab).toHaveBeenCalledWith("tab-2", { keep: true });
+    const n = useInAppNoticeStore.getState().notices.at(-1)!;
+    expect([n.title, n.action?.label]).toEqual(["alpha closed", "Undo"]);
+    n.action!.run();
+    await vi.waitFor(() => expect(openTab).toHaveBeenCalledOnce());
+    expect(openTab.mock.calls[0]).toMatchObject(["alpha", "alpha", { resume_uuid: TAB.session!.session_id }, undefined, { at: 0 }]);
+  });
+
+  it("B932: unsent words of a session that cannot be opened again are asked about, not dropped", async () => {
+    const { useUiPrefsStore } = await import("@/stores/uiPrefsStore");
+    useUiPrefsStore.setState({ paneClose: "keep" });
+    const closeTab = vi.fn(() => Promise.resolve());
+    useTabsStore.setState({ tabs: [TAB], closeTab } as never);
+    useQueueStore.setState({ byTab: { "tab-2": [{ id: "q1", text: "a long note" }] } } as never);
+    closeTabWithConfirm("tab-2");
+    await flush();
+    expect(useConfirmStore.getState().pending?.message).toContain("unsent text");
+    expect(closeTab).not.toHaveBeenCalled();
+  });
+
   it("a session that cannot keep running closes as before", async () => {
     const closeTab = vi.fn(() => Promise.resolve());
     useTabsStore.setState({ tabs: [{ ...TAB, session: { session_id: "11111111-2222-4333-8444-555555555555" } }], closeTab } as never);

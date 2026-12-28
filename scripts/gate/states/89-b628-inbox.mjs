@@ -132,8 +132,8 @@ for (const theme of ["dark", "light"]) {
 
 // mizar-running-list (his pick 2026-11-27: C, Working expanded): the sessions no pane shows join the
 // Inbox's groups - a background session waiting on him lights in Came back to you, a working one and
-// another program's sit in Working (expanded), a finished one he has seen and one quiet 37 h (Close?)
-// under Seen; every row has its last-message line and its dot (filled: this window; hollow: not
+// another program's sit in Working (expanded), a finished one he has seen under Seen, one quiet 37 h
+// in the fold (B928); every row has its last-message line and its dot (filled: this window; hollow: not
 // attached). Dark at his width; light at the narrow sidebar width the app allows.
 const DETACHED = `(() => {
   const now = Date.now(), m = 60000, h = 3600000;
@@ -166,7 +166,6 @@ const listed = (p) =>
       kind: r.getAttribute("data-kind") ?? "pane",
       waits: r.querySelector(".lc-sb-session")?.classList.contains("att-waits") ?? false,
       last: r.querySelector(".lc-detached-l2 .last")?.textContent ?? null,
-      close: r.querySelector(".lc-close-offer")?.textContent ?? null,
       dot: r.querySelector(".lc-sb-dot.is-off") ? "off" : r.querySelector(".lc-sb-dot.is-on") ? "on" : null,
     }));
     return {
@@ -196,7 +195,8 @@ for (const [theme, width] of [["dark", 1512], ["light", 1100]]) {
       if (!gamma?.waits || gamma.kind !== "background" || gamma.dot !== "off") fail("the waiting background session is not lit, hollow-dotted, in Came back to you", got);
       if (!got.rows.some((r) => r.name === "x-ba" && r.kind === "outside")) fail("another program's session is not in the list", got);
       // I0034: compactAge spells 37 h as 1d
-      if (!got.rows.some((r) => r.name === "repo" && r.kind === "background" && /Close\? 1d/.test(r.close ?? ""))) fail("no Close? on the session quiet 37 h", got);
+      const old = await p.locator("[data-testid='inbox-fold-old']").innerText({ timeout: 3000 }).catch(() => "");
+      if (!/Older than a day\s*1$/.test(old) || got.rows.some((r) => r.name === "repo" && r.kind === "background")) fail("the session quiet 37 h is not folded as older", { old, got });
       if (!got.rows.some((r) => r.last === "Which hero image do you want, A or B?")) fail("no last-message line", got);
       // B889: beta's background session has no last message yet; no row's text may reach the next row
       if (!got.rows.some((r) => r.name === "much-longer-project-name" && r.kind === "background" && r.last === null)) fail("no background session without a last message", got);

@@ -8,6 +8,7 @@ import { X } from "lucide-react";
 import { focusSession } from "@/components/sidebar/SidebarSessions";
 import { useTabsStore } from "@/stores/tabsStore";
 import { useInAppNoticeStore, type InAppNotice } from "@/stores/inAppNoticeStore";
+import { StallNotice } from "@/components/app/StallNotice";
 import "./in-app-notices.css";
 
 /** How long a notice stays. */
@@ -33,7 +34,20 @@ function Notice({ n }: { n: InAppNotice }) {
         {n.sub && <div className="s">{n.sub}</div>}
       </div>
       <div className="lc-inapp-notice-acts">
-        {hasPane && (
+        {n.action && (
+          <button
+            type="button"
+            className="btn-ghost"
+            data-testid="in-app-notice-action"
+            onClick={() => {
+              n.action!.run();
+              dismiss(n.id);
+            }}
+          >
+            {n.action.label}
+          </button>
+        )}
+        {hasPane && !n.action && (
           <button type="button" className="btn-ghost" data-testid="in-app-notice-open" onClick={open}>
             Open
           </button>
@@ -49,9 +63,9 @@ function Notice({ n }: { n: InAppNotice }) {
 
 export function InAppNotices() {
   const notices = useInAppNoticeStore((s) => s.notices);
-  if (notices.length === 0) return null;
   return (
     <div className="lc-inapp-notices" data-testid="in-app-notices">
+      <StallNotice />
       {notices.map((n) => (
         <Notice key={n.id} n={n} />
       ))}

@@ -118,9 +118,9 @@ interface TabsState {
     carry?: ComposerCarry,
     /** B337: `title` = the session's own title (Claude Code's `ai-title`, as a Recent row shows it),
      *  so a resumed pane names it from its first frame; not a rename, a later `ai-title` replaces it. */
-    /** B815: `at` = the tab's index in `tabs` (a reopen keeps the slot of the pane it replaces); absent = the
-     *  last slot (B133). */
-    opts?: { title?: string | null; after?: Promise<unknown>; at?: number },
+    /** B815: `at` = its index in `tabs` (a reopen keeps the slot); absent = the last one (B133). B928:
+     *  `asleep` = minimized, no process until he opens it (idle-detach.ts). */
+    opts?: { title?: string | null; after?: Promise<unknown>; at?: number; asleep?: boolean },
   ) => Promise<void>;
   /** T1371: adopt an ALREADY-RUNNING session (e.g. spawned into a detached window) as a grid tab, no
    *  new spawn. A duplicate session_id focuses the existing tab. Returns the tabId. */
@@ -263,6 +263,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
       spawnStartedAt: Date.now(),
       // B337: a resume names its session from the first frame.
       ...(opts?.title?.trim() ? { sessionTitle: opts.title.trim() } : {}),
+      ...(opts?.asleep ? { status: "ready" as const, minimized: true, asleep: true } : {}),
     };
     // T1805: the cap is re-checked with no await before the insert (two concurrent calls both
     // passed the early check).
@@ -277,17 +278,16 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     set((state) => {
       const at = opts?.at === undefined ? state.tabs.length : Math.max(0, Math.min(state.tabs.length, opts.at));
       const tabs = [...state.tabs.slice(0, at), placeholder, ...state.tabs.slice(at)];
-      return { tabs, activeTabId: tabId, arrivedTabId: tabId, arrivedSeq: state.arrivedSeq + 1 };
+      return opts?.asleep ? { tabs } : { tabs, activeTabId: tabId, arrivedTabId: tabId, arrivedSeq: state.arrivedSeq + 1 };
     });
+    if (opts?.asleep) return;
     try {
       // B640: `after` = the spawn waits its turn (a restore places every pane at once, so the grid
       // takes its final shape in one step, and spawns them one by one).
       if (opts?.after) await opts.after.catch(() => undefined);
       const session = await spawnSession(agentId, effectiveOverrides);
       set((state) => ({
-        tabs: state.tabs.map((t) =>
-          t.tabId === tabId ? { ...t, session, status: "ready" } : t,
-        ),
+        tabs: state.tabs.map((t) => (t.tabId === tabId ? { ...t, session, status: "ready" } : t)),
       }));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

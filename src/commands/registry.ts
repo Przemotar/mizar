@@ -60,7 +60,7 @@ export const SHORTCUTS: readonly ShortcutDescriptor[] = [
 
   // --- Sessions ---
   { id: "session.solo-pane", combo: ["Ctrl", "M"], label: "Maximize the active pane (solo)", notes: "The other sessions keep running - press again to restore the grid", category: "Sessions" },
-  { id: "session.report", combo: ["Ctrl", "Alt", "R"], label: "Report a problem", notes: "Screenshot + your words + the active pane's session details, saved to the reports folder (Settings > Interface > Reports); also the flag button in the sidebar", category: "Sessions" },
+  { id: "session.report", combo: ["Ctrl", "Alt", "R"], label: "Feedback", notes: "A problem or an idea: a screenshot + your words + the active pane's session details, saved to the reports folder (Settings > Interface > Reports); also the flag button in the sidebar", category: "Sessions" },
   { id: "session.close-tab", combo: ["Ctrl", "W"], label: "Close the active pane", category: "Sessions" },
   { id: "session.spawn", combo: ["Ctrl", "Shift", "T"], label: "Start another session in the active pane's project", notes: "With the model, effort and permission chosen in the active pane", category: "Sessions" },
   // B327: Control, not the platform modifier - on a Mac ⇧⌘↵ parks (composer-keys.ts checks Park

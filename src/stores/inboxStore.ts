@@ -8,7 +8,7 @@ import { markUnread, noteSeen, restoreSeen, seenAt } from "@/stores/paneSignalSt
 /** How long a row action's Undo stays. */
 export const UNDO_MS = 5000;
 
-export type InboxFold = "working" | "settled";
+export type InboxFold = "working" | "old" | "settled";
 
 export interface InboxUndo {
   id: number;
@@ -17,6 +17,13 @@ export interface InboxUndo {
   /** The row's name, after the verb. */
   name: string;
   revert: () => void;
+}
+
+/** B928: sessions closed from the list. Each close has its own Undo; the end runs by the store's clock,
+ *  whether or not the list is drawn. */
+export interface InboxClose extends InboxUndo {
+  uuids: readonly string[];
+  commit: () => void;
 }
 
 interface InboxState extends InboxMarks {
@@ -30,6 +37,12 @@ interface InboxState extends InboxMarks {
   noteErrorSeen: (tabId: string) => void;
   runUndo: () => void;
   dropUndo: (id: number) => void;
+  /** B928: the sessions out of the list while their close's Undo stands and their end runs. */
+  closing: Record<string, true>;
+  setClosing: (uuids: readonly string[], on: boolean) => void;
+  closes: InboxClose[];
+  offerClose: (name: string, uuids: readonly string[], revert: () => void, commit: () => void) => void;
+  undoClose: (id: number) => void;
 }
 
 let undoId = 1;
@@ -62,7 +75,7 @@ export const useInboxStore = create<InboxState>((set, get) => {
   return {
     ...NO_MARKS,
     // his pick 27.11 (2): Working expanded by default, one click folds it
-    open: { working: true, settled: false },
+    open: { working: true, old: false, settled: false },
     undo: null,
     toggleFold: (f) => set((s) => ({ open: { ...s.open, [f]: !s.open[f] } })),
     settle: (tabId, name) => {
@@ -82,10 +95,37 @@ export const useInboxStore = create<InboxState>((set, get) => {
     noteErrorSeen: (tabId) => set((s) => (s.errorSeen[tabId] ? s : { errorSeen: { ...s.errorSeen, [tabId]: true } })),
     runUndo: () => {
       const u = get().undo;
+      const close = get().closes.at(-1);
+      if (close && close.id > (u?.id ?? 0)) return get().undoClose(close.id);
       if (!u) return;
       set({ undo: null });
       u.revert();
     },
     dropUndo: (id) => set((s) => (s.undo?.id === id ? { undo: null } : s)),
+    closing: {},
+    setClosing: (uuids, on) =>
+      set((s) => {
+        const closing = { ...s.closing };
+        for (const u of uuids) if (on) closing[u] = true; else delete closing[u];
+        return { closing };
+      }),
+    closes: [],
+    offerClose: (name, uuids, revert, commit) => {
+      const id = undoId++;
+      get().setClosing(uuids, true);
+      set((s) => ({ closes: [...s.closes, { id, verb: "Closed", name, uuids, revert, commit }] }));
+      setTimeout(() => {
+        if (!get().closes.some((x) => x.id === id)) return;
+        set((s) => ({ closes: s.closes.filter((x) => x.id !== id) }));
+        commit();
+      }, UNDO_MS);
+    },
+    undoClose: (id) => {
+      const close = get().closes.find((x) => x.id === id);
+      if (!close) return;
+      set((s) => ({ closes: s.closes.filter((x) => x.id !== id) }));
+      get().setClosing(close.uuids, false);
+      close.revert();
+    },
   };
 });

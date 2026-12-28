@@ -118,8 +118,8 @@ const BG = `(() => {
 })();`;
 // mizar-running-list (his pick 2026-11-27, C): the background rows live in the Inbox now (two lines:
 // the name, then "in background" and the last message); B551's one-line rows gave way to his pick's
-// last-message line. Kept from B378 / B523 / B540: the idle time (Close? past 6 h, never on a pinned
-// one), the pin, where it runs, the session's own name.
+// last-message line. Kept from B378 / B523 / B540: the idle time, the pin (B928: on top, and a day of quiet in
+// the fold), where it runs, the session's own name.
 for (const [theme, platform, width] of [["dark", "win", 1512], ["light", "mac", 1100]]) {
   await step(`378-idle-background-exit-${platform}-${theme}`, {
     width, height: 900, theme, platform,
@@ -128,10 +128,14 @@ for (const [theme, platform, width] of [["dark", "win", 1512], ["light", "mac", 
       await ensureSidebar(p);
       await settle(p, 1200);
       await mustSee(p, "[data-testid='background-session-row']", "the background rows in the Inbox");
+      // B928 (D0096): the one quiet for a day waits in its fold
+      await p.locator("[data-testid='inbox-fold-old']").click();
+      await settle(p, 200);
       const g = await p.evaluate(() => [...document.querySelectorAll("[data-testid='background-session-row']")].map((r) => ({
         id: r.getAttribute("data-session-id")?.slice(-1),
-        close: r.querySelector("[data-testid='detached-row-close']")?.textContent?.trim() ?? null,
-        pin: r.querySelector("[data-testid='background-session-pin']")?.getAttribute("aria-pressed") ?? null,
+        state: r.querySelector("[data-testid='background-session-state']")?.textContent?.trim() ?? null,
+        close: !!r.querySelector("[data-testid='inbox-close']"),
+        pin: r.querySelector("[data-testid='inbox-pin']")?.getAttribute("aria-pressed") ?? null,
         where: r.querySelector(".lc-detached-l2 .where")?.textContent ?? null,
         title: r.querySelector(".lc-sb-session-title")?.textContent ?? "",
         over: r.scrollWidth > r.clientWidth + 1,
@@ -139,9 +143,9 @@ for (const [theme, platform, width] of [["dark", "win", 1512], ["light", "mac", 
       console.log(`    b378 ${platform}: ${JSON.stringify(g)}`);
       const by = Object.fromEntries(g.map((r) => [r.id, r]));
       // I0034: compactAge spells 30 h as 1d
-      if (by["1"]?.close !== "Close? 1d") throw new Error(`b378: the 30 h idle row: ${JSON.stringify(by["1"])}`);
-      if (by["2"]?.close !== null) throw new Error(`b378: the 2 h row offers Close?: ${JSON.stringify(by["2"])}`);
-      if (by["3"]?.close !== null || by["3"]?.pin !== "true") throw new Error(`b378: the pinned 8 d row: ${JSON.stringify(by["3"])}`);
+      if (by["1"]?.state !== "1d" || g.at(-1)?.id !== "1") throw new Error(`b378: the 30 h idle row: ${JSON.stringify(g)}`);
+      if (g.some((r) => !r.close)) throw new Error(`b928: a row without its X: ${JSON.stringify(g)}`);
+      if (g[0]?.id !== "3" || by["3"]?.pin !== "true") throw new Error(`b378: the pinned 8 d row: ${JSON.stringify(by["3"])}`);
       if (g.some((r) => r.where !== "in background")) throw new Error(`b523: a row does not say where it runs: ${JSON.stringify(g)}`);
       if (by["2"]?.title !== "Brief delivery for the PC") throw new Error(`b540: the named row reads ${JSON.stringify(by["2"])}`);
       if (g.some((r) => r.over)) throw new Error("b378: a background row overflows the sidebar");

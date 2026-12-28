@@ -71,7 +71,7 @@ export function useSessionRows(): SessionRow[] {
   return tabs
     .filter(isSessionTab)
     .map((tab) => {
-      const sid = tab.session?.session_id;
+      const sid = tab.session?.session_id ?? (tab.asleep ? tab.overrides.resume_uuid : undefined);
       const atLimit = Boolean(sid && ccBySession[sid]?.usageLimit);
       const asks = asksDecision({ menuOpenByTab, reportOnlyByTab }, tab.tabId);
       const attention = attentionState({

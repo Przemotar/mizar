@@ -15,7 +15,7 @@ import { ptyClearInputLine } from "@/lib/pty-auto-write";
 import { NOT_READY_NOTICE } from "@/lib/startup-notice";
 import { conversationClearedNotice, takeLocalClear, conversationBranchedNotice } from "@/lib/conversation-cleared";
 import { appendPluginNotice, parsePluginNotice } from "@/lib/plugin-notice";
-import { appendStartHook } from "@/lib/start-hooks";
+import { appendSlowHook, appendStartHook, hookName } from "@/lib/start-hooks";
 import { rearmed, turnEndScreen, turnSignal } from "./pane-machine";
 import { readScreen } from "@/lib/pty-screen-registry";
 
@@ -425,6 +425,13 @@ export function handleAttachmentEvent(ctx: StreamEventContext, evt: StreamJsonEv
   // without what the hook should have added, the second explains a tool call that never ran.
   if (kind === "hook_cancelled") {
     const hook = String(att.hookName ?? att.hookEvent ?? "hook");
+    // B929: a start runs many hooks at once, and a busy machine stops several: one row for them all
+    if (att.timedOut === true && att.hookEvent === "SessionStart") {
+      const command = String(att.command ?? "");
+      const limitMs = typeof att.timeoutMs === "number" ? att.timeoutMs : null;
+      ctx.setMessages((prev) => appendSlowHook(prev, { name: hookName(command, hook), command, limitMs }));
+      return;
+    }
     const ms = typeof att.durationMs === "number" ? att.durationMs : null;
     const secs = ms !== null ? ` after ${(ms / 1000).toFixed(1)} s` : "";
     appendSystemMsg(att.timedOut === true ? `⚠ ${hook} hook timed out${secs} and was stopped` : `⚠ ${hook} hook was cancelled${secs}`);

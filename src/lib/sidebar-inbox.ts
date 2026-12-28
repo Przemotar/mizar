@@ -1,9 +1,11 @@
 // B628 (T3 plan, his pick 2026-11-24: variant 2, Inbox; the picked mockup): the Open sessions
 // list answers "what came back to me". Groups, in this order:
+//  - Pinned (B928, D0096): what he starred, whatever its state, in the list's order;
 //  - Came back to you: what waits for him (a permission, a question, his turn, an error, a limit),
 //    the newest return first, one status word each (the header's words, B217);
 //  - N working: folded into one row that carries the band;
 //  - Seen: quiet rows, the most recently looked-at first;
+//  - Older than a day (B928): quiet that long and not on screen, folded;
 //  - settled: folded at the end.
 // "your turn" and "failed" clear once he has seen the row; a permission or a question stays until
 // answered. Settle takes a row out of the list until it comes back to him again (D0033: only Settle;
@@ -47,9 +49,19 @@ export interface InboxItem {
   attention?: AttentionState;
   /** When he last looked at it (ms). */
   seenAt: number;
+  pinned?: boolean;
+  /** How long nothing happened in it (ms); null = unknown. */
+  idleMs?: number | null;
+  /** Its pane is in the grid: never folded away as old. */
+  onScreen?: boolean;
 }
 
+/** B928: a quiet session leaves the open list for the "Older than a day" fold. */
+const OLD_MS = 24 * 3600_000;
+
 export interface InboxLayout<T> {
+  pinned: T[];
+  old: T[];
   back: T[];
   working: T[];
   seen: T[];
@@ -58,13 +70,17 @@ export interface InboxLayout<T> {
 
 /** The rows in their groups and orders. Working keeps the given (grid) order. */
 export function arrangeInbox<T extends InboxItem>(rows: readonly T[], marks: InboxMarks, now: number): InboxLayout<T> {
-  const out: InboxLayout<T> = { back: [], working: [], seen: [], settled: [] };
+  const out: InboxLayout<T> = { pinned: [], back: [], working: [], seen: [], old: [], settled: [] };
   for (const r of rows) {
-    if (isSettled(marks.settled[r.key], r.attention, now)) out.settled.push(r);
-    else out[inboxGroup(r.attention, marks.errorSeen[r.key] === true)].push(r);
+    const group = inboxGroup(r.attention, marks.errorSeen[r.key] === true);
+    if (r.pinned) out.pinned.push(r);
+    else if (isSettled(marks.settled[r.key], r.attention, now)) out.settled.push(r);
+    else if (group === "seen" && !r.onScreen && (r.idleMs ?? 0) >= OLD_MS) out.old.push(r);
+    else out[group].push(r);
   }
   out.back.sort((a, b) => since(b.attention, now) - since(a.attention, now));
   out.seen.sort((a, b) => b.seenAt - a.seenAt);
+  out.old.sort((a, b) => (a.idleMs ?? 0) - (b.idleMs ?? 0));
   return out;
 }
 

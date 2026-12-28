@@ -1,10 +1,10 @@
 // B628 (T3 plan, his pick 2026-11-24: variant 2, Inbox; the picked mockup): the Open sessions
 // list as an inbox - Came back to you (newest return first), N working (folded, the band on the
-// fold), Seen, then settled folded at the end. Settle floats on a row's hover, sits in its
+// fold), Seen, then Older than a day and settled folded at the end. B928 (D0096): the pinned ones on
+// top, the X closes from the list. Settle floats on a row's hover, sits in its
 // right-click menu and on its key (E); every row action shows a 5 s Undo (Ctrl+Z / Cmd+Z). D0033:
 // only Settle, and a session no pane shows joins the groups by the same rules (sidebar-inbox.ts).
 
-import { compactAge } from "@/lib/relative-time";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronRight, Mail, SquareArrowOutUpRight } from "lucide-react";
@@ -13,20 +13,24 @@ import { inkOn, tabInitials } from "@/lib/agent-initials";
 import { arrangeInbox, detachedAttention } from "@/lib/sidebar-inbox";
 import type { AttentionState } from "@/lib/attention-state";
 import { seenAt, useSeenVersionStore } from "@/stores/paneSignalStore";
-import { UNDO_MS, useInboxStore, type InboxFold } from "@/stores/inboxStore";
+import { UNDO_MS, useInboxStore, type InboxClose, type InboxFold, type InboxUndo } from "@/stores/inboxStore";
 import { useTabsStore } from "@/stores/tabsStore";
 import { formatShortcut } from "@/lib/platform-keys";
 import { formatClock } from "@/lib/pane-signal";
 import { canMarkUnread, focusSession, joinedSessions, SessionRowButton, type SessionRow } from "./SidebarSessions";
 import { useDetachedSessionsStore } from "@/stores/detachedSessionsStore";
-import { closeOfferAge, type DetachedRow } from "@/lib/detached-rows";
+import { idleMsOf, type DetachedRow } from "@/lib/detached-rows";
+import { closeFromList, closeRow, sessionOf, type Closable } from "@/lib/list-close";
+import { paneSessionIds } from "@/lib/background-sessions";
 import { closeTabWithConfirm } from "@/lib/close-guard";
+import { usePinStore } from "@/stores/pinStore";
+import { RowActions } from "./RowActions";
 import { DetachedRowButton } from "./DetachedRow";
 import "./session-inbox.css";
 
 type Menu = { tabId: string; x: number; y: number };
 /** One Inbox row: a pane's (`row`) or a session no pane shows (`d`); both group by the same rules. */
-type Item = { key: string; attention?: AttentionState; seenAt: number; row?: SessionRow; d?: DetachedRow };
+type Item = { key: string; attention?: AttentionState; seenAt: number; pinned: boolean; idleMs: number | null; onScreen?: boolean; row?: SessionRow; d?: DetachedRow };
 
 /** The row's name in the Undo: the project, then the session's own title when it has one. */
 const nameOf = (row: SessionRow) => {
@@ -47,14 +51,43 @@ export function SessionInbox({
   detached?: DetachedRow[];
 }) {
   const marks = useInboxStore();
+  const pins = usePinStore((s) => s.pins);
+  const pinInfo = usePinStore((s) => s.info);
   useSeenVersionStore((s) => s.v); // a pick-up moves a row to Seen at once
   const activeTabId = useTabsStore((s) => s.activeTabId);
   const [menu, setMenu] = useState<Menu | null>(null);
   const now = rows[0]?.now ?? Date.now();
   const lastLine = useDetachedSessionsStore((s) => s.lastLine);
+  const lastRequest = useDetachedSessionsStore((s) => s.lastRequest);
+  const hosted = useDetachedSessionsStore((s) => s.hosted);
+  const listRead = useDetachedSessionsStore((s) => s.read);
+  // an asleep pane holds no process, but its session can run in the background (opened from the
+  // phone, or it outlived a restart): then the row says what that one does
+  const liveOf = (r: SessionRow) => (r.tab.asleep ? hosted.find((h) => h.session_uuid === sessionOf(r.tab) && !h.exited) : undefined);
+  const shown = rows.map((r): SessionRow => {
+    const live = liveOf(r);
+    return live ? { ...r, attention: detachedAttention(live.cc_state ?? null, live.last_activity_ms, seenAt(live.session_uuid), now) } : r;
+  });
+  const known = new Set([...paneSessionIds(rows.map((r) => r.tab)), ...detached.map((d) => d.uuid)]);
+  const ended = listRead
+    ? [...pins].filter((u) => pinInfo[u] && !known.has(u)).map((u): DetachedRow => ({ key: u, uuid: u, kind: "background", cwd: pinInfo[u]!.cwd, title: pinInfo[u]!.title, state: null, lastActivityMs: lastRequest[u] ?? null, startedAt: now, ended: true }))
+    : [];
   const items: Item[] = [
-    ...rows.map((r) => ({ key: r.tab.tabId, attention: r.attention, seenAt: seenAt(r.tab.tabId), row: r })),
-    ...detached.map((d) => ({ key: d.key, attention: detachedAttention(d.state, d.lastActivityMs, seenAt(d.uuid), now), seenAt: seenAt(d.uuid), d })),
+    ...shown.map((r) => ({
+      key: r.tab.tabId,
+      attention: r.attention,
+      seenAt: seenAt(r.tab.tabId),
+      pinned: pins.has(sessionOf(r.tab) ?? ""),
+      // the last request, not the restore's own stamp on an old conversation
+      idleMs: r.cache?.lastMs != null ? now - r.cache.lastMs : (r.attention?.ageMs ?? null),
+      onScreen: !r.minimized,
+      row: r,
+    })),
+    ...[...detached, ...ended]
+      .filter((d) => !marks.closing[d.uuid])
+      // another program's session: its last request, when its transcript says one
+      .map((d) => [d, d.lastActivityMs === null && lastRequest[d.uuid] ? { ...d, lastActivityMs: lastRequest[d.uuid]! } : d] as const)
+      .map(([d, timed]) => ({ key: d.key, attention: detachedAttention(d.state, d.lastActivityMs, seenAt(d.uuid), now), seenAt: seenAt(d.uuid), pinned: pins.has(d.uuid), idleMs: idleMsOf(timed, now), d: timed })),
   ];
   const lay = arrangeInbox(items, marks, now);
   const isSettled = (key: string) => lay.settled.some((r) => r.key === key);
@@ -89,11 +122,9 @@ export function SessionInbox({
   const menuAt = (row: SessionRow, x: number, y: number) => setMenu({ tabId: row.tab.tabId, x, y });
 
   const renderRow = (row: SessionRow, extra?: string) => {
-    const sid = row.tab.session?.session_id;
-    // his pick 27.11 (5): a pane quiet over 6 h offers Close? (the pane's own close, with its question)
-    const idle = row.attention?.kind === "quiet" ? closeOfferAge(row.attention.ageMs) : null;
+    const sid = sessionOf(row.tab);
     return (
-    <div key={row.tab.tabId} className={clsx("lc-inbox-row", extra, idle !== null && "has-close")} data-testid="inbox-row" data-row={row.tab.tabId}>
+    <div key={row.tab.tabId} className={clsx("lc-inbox-row", extra)} data-testid="inbox-row" data-row={row.tab.tabId}>
       <SessionRowButton
         row={row}
         lastLine={sid ? lastLine[sid] : undefined}
@@ -107,15 +138,17 @@ export function SessionInbox({
         onMenu={({ x, y }) => menuAt(row, x, y)}
         onKey={(k) => k === "e" && settleOrNot(row.tab.tabId, nameOf(row))}
       />
-      {idle !== null && (
-        <button type="button" className="lc-close-offer" data-testid="inbox-row-close" onClick={() => closeTabWithConfirm(row.tab.tabId)} title={`Nothing for ${compactAge(idle)}: close this pane`}>
-          Close? {compactAge(idle)}
-        </button>
-      )}
       <span className="lc-inbox-hacts">
-        <button type="button" className="lc-icon-btn is-xs" data-testid="inbox-settle" title={isSettled(row.tab.tabId) ? "Unsettle (E)" : "Settle (E)"} aria-label="Settle" onClick={() => settleOrNot(row.tab.tabId, nameOf(row))}>
-          <Check size={13} aria-hidden />
-        </button>
+        <RowActions
+          uuid={sid}
+          info={{ cwd: row.tab.session?.working_dir ?? row.tab.overrides?.working_dir_override ?? null, title: row.tab.sessionTitle ?? null }}
+          settled={isSettled(row.tab.tabId)}
+          onSettle={() => settleOrNot(row.tab.tabId, nameOf(row))}
+          onClose={() => {
+            if (sid) closeRow({ uuid: sid, name: nameOf(row), tab: row.tab }, liveOf(row)?.cc_state ?? null);
+            else closeTabWithConfirm(row.tab.tabId);
+          }}
+        />
       </span>
     </div>
     );
@@ -139,11 +172,28 @@ export function SessionInbox({
     </>
   );
 
-  if (rows.length === 0 && detached.length === 0) return null;
+  // another program's session is not the list's to close
+  const closable = lay.old.flatMap((r): Closable[] => {
+    if (r.d) return r.d.kind === "background" && !r.d.ended ? [{ uuid: r.d.uuid, name: r.d.title ?? r.d.uuid }] : [];
+    const uuid = r.row && sessionOf(r.row.tab);
+    return uuid ? [{ uuid, name: nameOf(r.row!), tab: r.row!.tab }] : [];
+  });
+
+  if (items.length === 0 && marks.closes.length === 0 && !marks.undo) return null;
   const working = lay.working.length;
   const longest = lay.working.reduce((m, r) => Math.max(m, r.row ? (r.attention?.ageMs ?? 0) : 0), 0);
   return (
     <div className="lc-inbox" data-testid="session-inbox" ref={box} tabIndex={-1}>
+      {lay.pinned.length > 0 && (
+        <>
+          <div className="lc-sb-head" data-testid="inbox-pinned">
+            <span className="label-eyebrow">Pinned</span>
+            <span className="lc-sb-head-fill" />
+            <span className="lc-sb-count">{lay.pinned.length}</span>
+          </div>
+          <div className="lc-sb-sessions">{lay.pinned.map((r) => render(r, r.attention?.kind === "needs-you"))}</div>
+        </>
+      )}
       <div className="lc-sb-head">
         <span className="label-eyebrow">Came back to you</span>
         <span className="lc-sb-head-fill" />
@@ -182,6 +232,16 @@ export function SessionInbox({
             {lay.seen.map((r) => render(r))}
           </div>
         </>
+      )}
+      {lay.old.length > 0 && (
+        <div className="lc-sb-sessions lc-inbox-tail">
+          {fold("old", null, "Older than a day", lay.old.length, lay.old, "is-settled")}
+          {marks.open.old && closable.length > 1 && (
+            <button type="button" className="lc-inbox-all" data-testid="inbox-close-old" onClick={() => closeFromList(closable)}>
+              Close all older
+            </button>
+          )}
+        </div>
       )}
       {lay.settled.length > 0 && (
         <div className="lc-sb-sessions lc-inbox-tail">
@@ -232,34 +292,48 @@ export function SessionInbox({
   );
 }
 
-/** The row action's Undo: 5 s, then gone. Ctrl+Z / Cmd+Z while it shows is a global shortcut
+/** The row actions' Undos, 5 s each: every close has its own (the store ends the session when its time
+ *  is up), the other actions share the newest. Ctrl+Z / Cmd+Z takes the newest back
  *  (lib/app-shell/global-shortcuts.ts). */
 function InboxUndoToast({ onDone }: { onDone: () => void }) {
   const undo = useInboxStore((s) => s.undo);
-  const runUndo = useInboxStore((s) => s.runUndo);
+  const closes = useInboxStore((s) => s.closes);
+  const undoClose = useInboxStore((s) => s.undoClose);
   const dropUndo = useInboxStore((s) => s.dropUndo);
   useEffect(() => {
     if (!undo) return;
     const t = setTimeout(() => dropUndo(undo.id), UNDO_MS);
     return () => clearTimeout(t);
   }, [undo, dropUndo]);
-  if (!undo) return null;
+  const isClose = (u: InboxUndo): u is InboxClose => "commit" in u;
+  const all: InboxUndo[] = [...closes, ...(undo ? [undo] : [])].sort((a, b) => a.id - b.id).slice(-3);
+  if (all.length === 0) return null;
   return (
-    <div className="lc-inbox-undo" role="status" data-testid="inbox-undo" key={undo.id}>
-      <span className="what">
-        {undo.verb} <span className="name">{undo.name}</span>
-      </span>
-      <button
-        type="button"
-        className="lc-inbox-undo-btn"
-        data-testid="inbox-undo-button"
-        onClick={() => {
-          runUndo();
-          onDone();
-        }} title={`Undo (${formatShortcut("Mod+Z")})`}>
-        Undo
-      </button>
-      <span className="lc-inbox-undo-drain" style={{ animationDuration: `${UNDO_MS}ms` }} aria-hidden />
+    <div className="lc-inbox-undos">
+      {all.map((u) => (
+        <div className="lc-inbox-undo" role="status" data-testid="inbox-undo" key={u.id}>
+          <span className="what">
+            {u.verb} <span className="name">{u.name}</span>
+          </span>
+          <button
+            type="button"
+            className="lc-inbox-undo-btn"
+            data-testid="inbox-undo-button"
+            onClick={() => {
+              if (isClose(u)) undoClose(u.id);
+              else {
+                dropUndo(u.id);
+                u.revert();
+              }
+              onDone();
+            }}
+            title={`Undo (${formatShortcut("Mod+Z")})`}
+          >
+            Undo
+          </button>
+          <span className="lc-inbox-undo-drain" style={{ animationDuration: `${UNDO_MS}ms` }} aria-hidden />
+        </div>
+      ))}
     </div>
   );
 }

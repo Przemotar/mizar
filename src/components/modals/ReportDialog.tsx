@@ -364,7 +364,7 @@ export function ReportDialogHost() {
   return (
     <Dialog
       onClose={close}
-      ariaLabel="Report a problem"
+      ariaLabel="Feedback"
       closeOnBackdrop={false}
       panelTestId="report-dialog"
       panelStyle={{ width: 560, maxHeight: "90vh" }}
@@ -372,7 +372,7 @@ export function ReportDialogHost() {
       {state.phase === "done" ? (
         <>
           <DialogHeader
-            title="Report saved"
+            title="Feedback saved"
             onClose={close}
             closeLabel="Close the report"
             icon={
@@ -447,7 +447,7 @@ export function ReportDialogHost() {
         </>
       ) : (
         <>
-          <DialogHeader title="Report a problem" onClose={close} closeLabel="Cancel the report" />
+          <DialogHeader title="Feedback" onClose={close} closeLabel="Cancel" />
           <div
             className="lc-dialog-body is-form"
             onPaste={onPaste}
@@ -458,7 +458,7 @@ export function ReportDialogHost() {
           >
             <div className="lc-dialog-group">
               <p className="lc-dialog-text is-sm">
-                Describe what you saw. The report adds{" "}
+                A problem or an idea, in your words. The report adds{" "}
                 {/* B59: say WHICH pane - the wrong one went unnoticed until the report was read. */}
                 {state.draft.pane ? (
                   <>
@@ -502,7 +502,7 @@ export function ReportDialogHost() {
                     void send(state.draft);
                   }
                 }}
-                placeholder={state.draft.freeze ? "Optional: what you were doing when it froze" : "What went wrong? What did you expect?"}
+                placeholder={state.draft.freeze ? "Optional: what you were doing when it froze" : "What is wrong, or what would be better?"}
                 autoFocus
                 rows={5}
                 style={{ resize: "vertical" }}
@@ -605,7 +605,7 @@ export function ReportDialogHost() {
               title={formatShortcut("Mod+Enter")}
             >
               {/* R36: it writes a file in the folder shown above - it sends nothing anywhere. */}
-              {state.sending ? "Saving…" : "Save report"}
+              {state.sending ? "Saving…" : "Save"}
             </button>
           </div>
         </>

@@ -2,7 +2,7 @@
 //
 // The Inbox row of a session no pane shows (mizar-running-list, his pick C), with the actions the
 // old Running in background and Elsewhere lists had (their tests moved here when the lists went,
-// consolidate I0031): T1872 End and Open, B378 Pin and nothing typed from the list, B459 / B462
+// consolidate I0031): T1872 Open, B928 the star and the X, B378 Pin and nothing typed from the list, B459 / B462
 // watch on click and Take over (idle at once, working after its turn, Now, Cancel, the failures).
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -26,6 +26,7 @@ import { detachedRows } from "@/lib/detached-rows";
 import { readIdlePins } from "@/lib/background-sessions";
 import { cancelTakeOver, takeoverTick, useTakeover } from "@/lib/take-over";
 import { useAgentsStore } from "@/stores/agentsStore";
+import { UNDO_MS, useInboxStore } from "@/stores/inboxStore";
 import { useTabsStore } from "@/stores/tabsStore";
 
 const NOW = Date.now();
@@ -84,29 +85,34 @@ afterEach(() => {
 });
 
 describe("T1872 / B378: a session in the background", () => {
-  it("says how long it has been quiet; past 6 h it offers Close?, and nothing is typed from the list", () => {
-    showBackground(hosted("bg-fresh", 2 * H));
-    expect(screen.getByTestId("background-session-state").textContent).toContain("2h");
-    cleanup();
+  it("says how long it has been quiet, and nothing is typed from the list", () => {
     showBackground(hosted("bg-old", 30 * H));
-    expect(screen.getByTestId("detached-row-close").textContent).toBe("Close? 1d"); // I0034: compactAge
+    expect(screen.getByTestId("background-session-state").textContent).toContain("1d"); // I0034: compactAge
     expect(exitBackground).not.toHaveBeenCalled();
   });
 
-  it("the pin is stored, and a pinned session is not offered to close", () => {
+  it("B928: the star is stored with the sessions never ended for being idle", () => {
     showBackground(hosted("bg-old", 30 * H));
-    const pin = screen.getByTestId("background-session-pin");
+    const pin = screen.getByTestId("inbox-pin");
     expect(pin.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(pin);
     expect(pin.getAttribute("aria-pressed")).toBe("true");
     expect(readIdlePins().has("bg-old")).toBe(true);
-    expect(screen.queryByTestId("detached-row-close")).toBeNull();
   });
 
-  it("End ends the session", async () => {
+  it("B928: the X takes it off the list; it ends once its Undo is gone, and Undo keeps it", async () => {
+    vi.useFakeTimers();
     showBackground(hosted("bg-fresh", 2 * H));
-    fireEvent.click(screen.getByTestId("background-session-end"));
-    await waitFor(() => expect(endBackground).toHaveBeenCalledWith("bg-fresh"));
+    fireEvent.click(screen.getByTestId("inbox-close"));
+    expect(useInboxStore.getState().closing).toEqual({ "bg-fresh": true });
+    act(() => useInboxStore.getState().runUndo());
+    expect(useInboxStore.getState().closing).toEqual({});
+    fireEvent.click(screen.getByTestId("inbox-close"));
+    expect(endBackground).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_MS + 1));
+    expect(endBackground).toHaveBeenCalledExactlyOnceWith("bg-fresh");
+    expect(useInboxStore.getState().closing).toEqual({});
+    vi.useRealTimers();
   });
 
   it("a click attaches it in a pane of its project", async () => {

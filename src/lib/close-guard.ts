@@ -7,7 +7,8 @@
 // IMPORTANT: only USER-facing entry points call this; programmatic closes (model-restart,
 // resume-replace, manual Restart) go straight to `closeTab` and must never prompt.
 
-import { useTabsStore } from "@/stores/tabsStore";
+import { useTabsStore, type Tab } from "@/stores/tabsStore";
+import { useInAppNoticeStore } from "@/stores/inAppNoticeStore";
 import { useQueueStore } from "@/stores/queueStore";
 import { usePaneActivityStore, writeState, asksDecision } from "@/stores/paneActivityStore";
 import { confirmInApp, useConfirmStore } from "@/stores/confirmStore";
@@ -18,6 +19,8 @@ import { readDraft } from "@/lib/draft-store";
 export interface CloseGuardVerdict {
   needsConfirm: boolean;
   message: string;
+  /** B932: his unsent words have no conversation to be kept with: even a close that keeps the session asks. */
+  losesWords?: boolean;
 }
 
 const KEPT = " (kept for when you open this session again)";
@@ -72,6 +75,7 @@ export function closeGuardVerdict(
   }
   return {
     needsConfirm: true,
+    losesWords: !draftKept && (queueLen > 0 || draftLen > 0),
     message: `Close "${label}"? ${parts.join(" and ")} — closing kills the process${
       queueLen > 0 && !draftKept ? " and discards the queue" : ""
     }.`,
@@ -83,9 +87,29 @@ export function closeGuardVerdict(
  * Returns true when the tab was closed.
  */
 export function closeTabWithConfirm(tabId: string): boolean {
-  const tabs = useTabsStore.getState();
-  const tab = tabs.tabs.find((t) => t.tabId === tabId);
-  if (!tab) return false;
+  const tab = useTabsStore.getState().tabs.find((t) => t.tabId === tabId);
+  const verdict = closeVerdict(tabId);
+  if (!tab || !verdict) return false;
+  // B518: a session that can keep running without the pane (Claude Code's background, a session
+  // host). B932 (his pick 2026-12-28): it does, without a question. A pane whose session already
+  // ended closes as before.
+  if (tab.session?.keepable && tab.status !== "ended" && tab.status !== "error") {
+    void closeKeepable(tab, verdict);
+    return false;
+  }
+  return closeEnding(tabId, verdict);
+}
+
+/** B932: End session in the pane's menu, and a close from the list that would lose work. */
+export function endTabWithConfirm(tabId: string): void {
+  const verdict = closeVerdict(tabId);
+  if (verdict) closeEnding(tabId, verdict);
+}
+
+/** What closing this pane would lose now; null = no such pane. */
+export function closeVerdict(tabId: string): CloseGuardVerdict | null {
+  const tab = useTabsStore.getState().tabs.find((t) => t.tabId === tabId);
+  if (!tab) return null;
   const queueLen = useQueueStore.getState().get(tabId).length;
   const activity = usePaneActivityStore.getState().byTab[tabId];
   // B853: a send Claude Code has not taken yet is closed over as a running turn is
@@ -93,7 +117,7 @@ export function closeTabWithConfirm(tabId: string): boolean {
   const paneState = writeState(tab.status, activity, now);
   // B323: a read-only report (/usage) on screen is no prompt waiting for an answer.
   const menuOpen = asksDecision(usePaneActivityStore.getState(), tabId);
-  const verdict = closeGuardVerdict(
+  return closeGuardVerdict(
     tab.status,
     paneState,
     queueLen,
@@ -103,14 +127,6 @@ export function closeTabWithConfirm(tabId: string): boolean {
     // B902: a session without a first message has no conversation to open again
     Boolean(tab.session) && (Boolean(tab.overrides?.resume_uuid) || loadHistory(tabId).length > 0),
   );
-  // B518 (the maintainer's pick 2026-11-17): a session that can keep running without the pane (Claude Code's
-  // background, a session host) is asked about first: Cancel / End session / Keep running in
-  // background, with "remember my choice". A pane whose session already ended closes as before.
-  if (tab.session?.keepable && tab.status !== "ended" && tab.status !== "error") {
-    void closeKeepable(tabId, tab.sessionTitle ?? tab.label, verdict);
-    return false;
-  }
-  return closeEnding(tabId, verdict);
 }
 
 /** B518: the words of the pane's close ask (pure: the dialog test reads them). */
@@ -123,11 +139,35 @@ export const KEEP_ASK = {
   remember: "Remember my choice (Settings > New sessions changes it)",
 } as const;
 
-async function closeKeepable(tabId: string, name: string, verdict: CloseGuardVerdict): Promise<void> {
+/** B932: the pane goes at once; a corner notice says what its session does, with Undo. */
+async function closeKept(tab: Tab): Promise<void> {
+  const at = useTabsStore.getState().tabs.findIndex((t) => t.tabId === tab.tabId);
+  const busy = writeState(tab.status, usePaneActivityStore.getState().byTab[tab.tabId], Date.now()) === "busy";
+  const closed = useTabsStore.getState().closeTab(tab.tabId, { keep: true });
+  useInAppNoticeStore.getState().push({
+    tabId: `closed-${tab.tabId}`,
+    title: `${tab.label} closed`,
+    sub: null,
+    body: busy ? "It finishes its work in the background." : "It ends by itself when idle.",
+    action: {
+      label: "Undo",
+      run: () => void import("@/lib/list-close").then(async ({ reopen }) => {
+        await closed;
+        await reopen({ ...tab, minimized: false }, tab.session!.session_id, at);
+      }),
+    },
+  });
+  await closed;
+}
+
+async function closeKeepable(tab: Tab, verdict: CloseGuardVerdict): Promise<void> {
+  const { tabId } = tab;
+  const name = tab.sessionTitle ?? tab.label;
   const pref = useUiPrefsStore.getState().paneClose;
   if (pref === "keep") {
-    await useTabsStore.getState().closeTab(tabId, { keep: true });
-    return;
+    const words = "you have unsent text here, and a session without a first message cannot be opened again";
+    if (verdict.losesWords && !(await confirmInApp(`Close "${name}"? ${words} - closing discards it.`, { danger: true }))) return;
+    return closeKept(tab);
   }
   if (pref === "end") {
     closeEnding(tabId, verdict);

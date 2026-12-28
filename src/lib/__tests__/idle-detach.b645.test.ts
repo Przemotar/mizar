@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 const closeSession = vi.fn((_id: string, _keep?: boolean) => Promise.resolve());
 vi.mock("@/lib/ipc/sessions", () => ({ closeSession: (id: string, keep?: boolean) => closeSession(id, keep) }));
 
-import { shouldSleep, startIdleDetach } from "@/lib/idle-detach";
+import { shouldForget, shouldSleep, startIdleDetach } from "@/lib/idle-detach";
 
 /** the module's threshold: 30 min docked and idle */
 const IDLE_DETACH_MS = 30 * 60_000;
@@ -57,6 +57,20 @@ describe("E3 B645: when a docked pane lets its session go", () => {
     expect(shouldSleep(tab({ status: "spawning" }), facts())).toBe(false);
     expect(shouldSleep(tab({ status: "ended" }), facts())).toBe(false);
     expect(shouldSleep(tab({ kind: "terminal" }), facts())).toBe(false);
+  });
+});
+
+describe("B928: an asleep pane leaves the list after three days", () => {
+  const D = 24 * 3600_000;
+  it("never a pinned one, one with unsent words or an unknown last request, or one that still holds its session", () => {
+    const asleep = tab({ asleep: true });
+    const f = { last: NOW - 3 * D, pinned: false, draft: false, now: NOW };
+    expect(shouldForget(asleep, f)).toBe(true);
+    expect(shouldForget(asleep, { ...f, last: NOW - 3 * D + 1 })).toBe(false);
+    expect(shouldForget(asleep, { ...f, pinned: true })).toBe(false);
+    expect(shouldForget(asleep, { ...f, draft: true })).toBe(false);
+    expect(shouldForget(asleep, { ...f, last: null })).toBe(false);
+    expect(shouldForget(tab(), f)).toBe(false);
   });
 });
 
