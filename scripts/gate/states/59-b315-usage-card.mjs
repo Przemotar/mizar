@@ -45,6 +45,8 @@ for (const [theme, width, suffix] of [["dark", 1600, ""], ["light", 680, ""], ["
       await mustSeeText(p, "md in parts · up to 17k tokens, 3 times", "the wrapped row's second line");
       const recs = await p.locator(".lc-usage-insight").count();
       if (recs !== 6) throw new Error(`b315: expected the 6 recommendation rows, got ${recs}`);
+      // the card rises in at a scale: measured before it stands, every gap is a few px short
+      await p.waitForFunction(() => document.querySelector("[data-testid='usage-tui-card']")?.getAnimations().every((a) => a.playState !== "running"), null, { timeout: 5000 });
       // (b) the label column
       const m = await p.evaluate(() => {
         const card = document.querySelector("[data-testid='usage-tui-card']");

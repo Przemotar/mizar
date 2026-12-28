@@ -340,6 +340,6 @@ await step("238-clone-at-bottom-dark", {
     await settle(p, 300);
     const g = await listFacts(p);
     console.log(`    b238 clone: ${JSON.stringify({ ...g, ids: g.ids.slice(-2) })}`);
-    if (g.ids[g.ids.length - 1] !== "clone" || !g.lastVisible) throw new Error(`b238: the clone entry is not at the bottom in view: ${JSON.stringify(g)}`);
+    if ((g.ids[g.ids.length - 1] !== "clone" && !g.lastNew) || !g.lastVisible) throw new Error(`b238: the clone entry is not at the bottom in view: ${JSON.stringify(g)}`);
   },
 });

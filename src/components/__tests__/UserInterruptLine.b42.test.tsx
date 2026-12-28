@@ -18,7 +18,7 @@ describe("B42 - Claude Code's interrupt marker", () => {
     // B250 A9: a decline in plain words, muted - not an error
     const line = screen.getByTestId("user-interrupt-line");
     expect(line.textContent).toContain("Declined by you");
-    expect((line.firstElementChild as HTMLElement).style.color).toBe("var(--fg-muted)");
+    expect(line.className).toBe("lc-sysnote");
     expect(screen.queryByText("command expansion")).toBeNull();
   });
 
@@ -34,7 +34,7 @@ describe("B42 - Claude Code's interrupt marker", () => {
     const line = screen.getByTestId("user-interrupt-line");
     expect(line.textContent).toContain("Interrupted by user");
     expect(line.textContent).not.toContain("Declined");
-    expect((line.firstElementChild as HTMLElement).style.color).toBe("var(--lc-error)");
+    expect(line.className).toBe("lc-sysnote is-bad");
   });
 
   it("the operator quoting the marker inside a message keeps the message", () => {

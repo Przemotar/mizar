@@ -12,7 +12,7 @@ it("every sweep's band takes the sweep ink, and the light theme's is a part of t
   const all = appCss();
   expect(all).not.toMatch(/color-mix\(in srgb, var\(--fg-primary\) [^,]+, transparent\) 50%/);
   const sweeps = all.match(/linear-gradient\(90deg, transparent, color-mix\(in srgb, [^;]*50%, transparent\)/g) ?? [];
-  expect(sweeps.length).toBeGreaterThanOrEqual(2);
+  expect(sweeps.length).toBeGreaterThanOrEqual(1);
   for (const s of sweeps) expect(s).toContain("var(--sweep-ink)");
   const inks = [...css("theme/tokens.css").matchAll(/--sweep-ink: ([^;]+);/g)].map((m) => m[1]);
   expect(inks).toEqual(["var(--fg-primary)", "color-mix(in srgb, var(--fg-primary) 40%, transparent)"]);

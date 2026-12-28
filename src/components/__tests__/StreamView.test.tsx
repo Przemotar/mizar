@@ -370,7 +370,7 @@ describe("StreamView — the T607 stuck-turn watchdog", () => {
       await Promise.resolve();
     });
     localUserMsg("long one");
-    expect(screen.queryByText(/running a long time/i)).toBeNull();
+    expect(screen.queryByTestId("stuck-turn")).toBeNull();
 
     await act(async () => {
       // Date.now() is mocked with the timers, so advancing moves BOTH the interval and the clock
@@ -380,7 +380,7 @@ describe("StreamView — the T607 stuck-turn watchdog", () => {
       // broken when it is merely coarse.
       vi.advanceTimersByTime(126_000);
     });
-    expect(screen.queryByText(/running a long time/i)).not.toBeNull();
+    expect(screen.queryByTestId("stuck-turn")).not.toBeNull();
     r.unmount();
   });
 
@@ -400,7 +400,7 @@ describe("StreamView — the T607 stuck-turn watchdog", () => {
     await act(async () => {
       vi.advanceTimersByTime(40_000);
     });
-    expect(screen.queryByText(/running a long time/i)).toBeNull();
+    expect(screen.queryByTestId("stuck-turn")).toBeNull();
   });
 });
 
@@ -453,7 +453,7 @@ describe("StreamView — T1849: no stuck banner under an open question card", ()
       vi.advanceTimersByTime(126_000);
     });
     expect(screen.queryAllByText("Which color?").length).toBeGreaterThan(0);
-    expect(screen.queryByText(/running a long time/i)).toBeNull();
+    expect(screen.queryByTestId("stuck-turn")).toBeNull();
     __resetComposerStore();
     slot.remove();
   });

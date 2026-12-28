@@ -88,15 +88,13 @@ describe("UserTextMessage", () => {
     expect(screen.getByText("injected context")).toBeTruthy();
     const bubble = container.firstChild as HTMLElement;
     // The blue token IS the claim "he said this" — an injected turn must not carry it.
-    expect(bubble.style.background).not.toContain("--user-msg-bg");
-    expect(bubble.style.border).toContain("dashed");
+    expect(bubble.hasAttribute("data-injected")).toBe(true); // its look: messages.css
   });
 
   it("a turn the operator typed keeps his bubble and gets no badge", () => {
     const { container } = render(<UserTextMessage text="do something" originLabel={null} />);
     const bubble = container.firstChild as HTMLElement;
-    expect(bubble.style.background).toContain("--user-msg-bg");
-    expect(bubble.style.border).toBeFalsy();
+    expect(bubble.hasAttribute("data-injected")).toBe(false);
   });
 
   // s825-fix2 C6 — `!` bash mode. Verbatim rows from the sweep's transcript; the rich view used to

@@ -19,11 +19,11 @@ const TABLE = [
   "│ beta  │ lib   │ 3 kB  │",
   "└───────┴───────┴───────┘",
 ];
-// Wider than the 80 % bubble at either width (~110 columns at ~7.2 px): it scrolls inside its bubble.
-const WIDE_CELL = "─".repeat(34);
+// Wider than the 80 % bubble at either width (~130 columns at ~7.2 px): it scrolls inside its bubble.
+const WIDE_CELL = "─".repeat(42);
 const WIDE = [
   `┌${WIDE_CELL}┬${WIDE_CELL}┬${WIDE_CELL}┐`,
-  `│ ${"wide column one".padEnd(33)}│ ${"wide column two".padEnd(33)}│ ${"wide column three".padEnd(33)}│`,
+  `│ ${"wide column one".padEnd(41)}│ ${"wide column two".padEnd(41)}│ ${"wide column three".padEnd(41)}│`,
   `└${WIDE_CELL}┴${WIDE_CELL}┴${WIDE_CELL}┘`,
 ];
 // character columns of the inner verticals and of the right edge

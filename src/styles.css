@@ -748,7 +748,6 @@ span.lc-shim { display: inline-block; }
    reading width (assumption, rule 5 - he asked for text "to the end"; a cap would stop it ~210 px
    short in a wide pane). Assistant text left-aligned with every other row (s827). */
 :root { --msg-font-size: 13px; }
-.lc-assistant-msg { max-width: 100%; }
 /* The copy controls: two icons on their own background over the end of the reply's last line,
    inside the message box (never past the pane's edge - the bug the old gutter was fixing). */
 .lc-copy-md-btn {
@@ -787,11 +786,6 @@ span.lc-shim { display: inline-block; }
   opacity: 1;
   pointer-events: auto;
 }
-/* T604 #12: user-message on-hover timestamp ("X min temu"). */
-.lc-user-msg:hover .lc-user-time {
-  opacity: 0.85 !important;
-}
-
 /* ===== T1367 attention mechanics (s668, user-ratified: variant-D mechanics, grid-only) ===== */
 
 /* T1818: pending "wait until they finish" (neutral - amber is reserved for "waiting for you"). */

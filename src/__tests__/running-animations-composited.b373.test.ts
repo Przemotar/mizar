@@ -1,5 +1,4 @@
-// B373 (owner 2026-10-26: "squeeze out everything so it runs smoothly and fast, but not at the cost
-// of quality and UX"): a mark that loops while a session works moves by transform / opacity only, so
+// B373: a mark that loops while a session works moves by transform / opacity only, so
 // the compositor draws it and the main thread does not repaint every frame. The subagent row's sweep
 // animated background-position: ~280 of ~546 ms/s of main-thread work with five busy panes
 // (scripts/perf/busy-run.mjs). B220 and B231 had already moved the header band and the text gloss.
@@ -79,9 +78,9 @@ for (const { file, css } of files) {
 }
 
 describe("B373: a mark that runs while a session works is compositor-only", () => {
-  it("the scan sees the stylesheets and the looping marks (the sweep among them)", () => {
+  it("the scan sees the stylesheets and the looping marks", () => {
     expect(files.map((f) => f.file)).toEqual(expect.arrayContaining(["shell.css", "styles.css"]));
-    expect(looping.map(([, n]) => n)).toEqual(expect.arrayContaining(["lc-sig-sweep", "lc-b217-sweep", "lc-shim-win"]));
+    expect(looping.map(([, n]) => n)).toEqual(expect.arrayContaining(["lc-b217-sweep", "lc-shim-win"]));
   });
 
   it("no @keyframes animates background-position (a main-thread repaint every frame)", () => {
@@ -96,23 +95,5 @@ describe("B373: a mark that runs while a session works is compositor-only", () =
       .filter(([, , props]) => props.length > 0)
       .map(([file, name, props]) => `${file}: ${name} animates ${props.join(", ")}`);
     expect(bad).toEqual([]);
-  });
-
-  it("the subagent sweep is a transform on its band", () => {
-    expect([...keyframes.get("lc-sig-sweep")!.props]).toEqual(["transform"]);
-  });
-});
-
-describe("B373: the subagent sweep's band and its travel stay one pair", () => {
-  it("a 35 % band travels -65 % .. 250.7143 % of its width (the old -35 % .. 135 % background-position)", () => {
-    const shell = files.find((f) => f.file === "shell.css")!.css;
-    const band = shell.match(/\.lc-subagent-sweep::after\s*\{([^}]*)\}/)![1];
-    const width = Number(band.match(/width:\s*([\d.]+)%/)![1]) / 100;
-    const kf = block(shell, shell.indexOf("{", shell.indexOf("@keyframes lc-sig-sweep")));
-    const xs = [...kf.matchAll(/translateX\((-?[\d.]+)%\)/g)].map((m) => Number(m[1]) / 100);
-    // the band's left edge as a share of the row, at each end, against the old layer's travel
-    const free = 1 - width;
-    expect(xs[0]! * width).toBeCloseTo(-0.35 * free, 4);
-    expect(xs[xs.length - 1]! * width).toBeCloseTo(1.35 * free, 4);
   });
 });

@@ -26,8 +26,7 @@ describe("the mid-turn bubble is HIS bubble with a note (s836 point 6)", () => {
     expect(screen.getByTestId("mid-turn-badge").textContent).toBe("sent mid-turn");
     // His voice: the right-hugging user bubble, not the full-width injected strip.
     const bubble = container.querySelector(".lc-user-msg") as HTMLElement;
-    expect(bubble.style.marginLeft).toBe("auto");
-    expect(bubble.style.border).toBe("");
+    expect(bubble.hasAttribute("data-injected")).toBe(false);
     // The label appears ONCE (the strip used to print it as an uppercase header as well).
     expect(container.textContent!.match(/sent mid-turn/g)).toHaveLength(1);
   });
@@ -61,7 +60,7 @@ describe("the mid-turn bubble is HIS bubble with a note (s836 point 6)", () => {
       <UserTextMessage text="system-reminder body" originLabel="injected context" />,
     );
     const bubble = container.querySelector(".lc-user-msg") as HTMLElement;
-    expect(bubble.style.marginLeft).toBe("0px");
+    expect(bubble.hasAttribute("data-injected")).toBe(true);
     expect(screen.queryByTestId("mid-turn-badge")).toBeNull();
   });
 });

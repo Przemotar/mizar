@@ -53,8 +53,8 @@ describe("B485 - a plugin's prompt", () => {
     expect(LONG.length).toBeGreaterThan(PLUGIN_PROMPT_FOLD_CHARS);
     render(<UserTextMessage text={LONG} originLabel={LABELS.plugin} />);
     const body = screen.getByTestId("plugin-prompt-body");
-    expect(body.style.maxHeight).not.toBe("");
+    expect(body.className).toBe("first-lines");
     fireEvent.click(screen.getByTestId("plugin-prompt-toggle"));
-    expect(screen.getByTestId("plugin-prompt-body").style.maxHeight).toBe("");
+    expect(screen.getByTestId("plugin-prompt-body").className).toBe("");
   });
 });

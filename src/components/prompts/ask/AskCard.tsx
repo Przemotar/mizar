@@ -1,7 +1,7 @@
 // The one card for everything that waits for the user's answer (B911): its head names the kind in amber, then the matter;
 // it folds to one line so the conversation can be read; below it the title, what the answer is about, the answers as rows.
 // What is sent stays with the card that uses it.
-import { forwardRef, useState, type HTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, CircleHelp, Info, ListChecks, ShieldCheck } from "lucide-react";
 
 export type AskKind = "Question" | "Permission" | "Plan" | "Notice";
@@ -22,15 +22,27 @@ interface Props extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   children: ReactNode;
 }
 
-export const AskCard = forwardRef<HTMLDivElement, Props>(function AskCard({ kind, kindText, tag, meta, short, folded, onFold, children, className, ...rest }, ref) {
+export const AskCard = forwardRef<HTMLDivElement, Props>(function AskCard({ kind, kindText, tag, meta, short, folded, onFold, children, className, onKeyDown, ...rest }, ref) {
   // a card that need not know folds by itself
   const [own, setOwn] = useState(false);
   const shut = folded ?? own;
   const fold = onFold ?? setOwn;
+  /** A folded card answers nothing: its answers are out of sight, Enter brings them back. A button of the card takes its
+   *  own Enter; the answers' rows are the card's. */
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    const inCard = e.target !== e.currentTarget;
+    if (folded === undefined && shut) {
+      if (e.key !== "Enter" || inCard) return;
+      e.preventDefault();
+      return fold(false);
+    }
+    if (e.key === "Enter" && inCard && (e.target as Element).closest("button:not(.lc-ask-row)")) return;
+    onKeyDown?.(e);
+  };
   const Icon = ICON[kind];
   const name = kindText ?? kind;
   return (
-    <div ref={ref} className={`lc-ask lc-enter-card${className ? ` ${className}` : ""}`} data-kind={kind} data-collapsed={shut ? "1" : "0"} {...rest}>
+    <div ref={ref} className={`lc-ask lc-enter-card${className ? ` ${className}` : ""}`} data-kind={kind} data-collapsed={shut ? "1" : "0"} {...rest} onKeyDown={keys}>
       {shut ? (
         <button type="button" className="lc-ask-line" data-testid="pty-auq-fold" aria-expanded={false} onClick={() => fold(false)} title="Show the question again">
           <Icon size={14} aria-hidden /> <span className="kind">{name}</span> <span className="what">{short || tag}</span> <u>Show</u>

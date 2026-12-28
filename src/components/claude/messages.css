@@ -87,3 +87,26 @@
 .lc-think > .all { padding: 6px 0 0 19px; font-style: italic; }
 .lc-fold-list .of .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-secondary); }
 .lc-fold-list .of .limit { flex: none; }
+
+/* ---------------------------------------------------------------- what is said */
+.lc-msg-row { display: flex; align-items: flex-start; width: 100%; }
+.lc-msg-row > div { flex: 1; min-width: 0; }
+.lc-msg-row > .dot { flex: none; min-width: 16px; user-select: none; }
+.lc-msg-row[data-selected] { background: var(--bg-hover); }
+:is(.lc-msg-row, .lc-user-msg, .lc-plugin-prompt)[data-first] { margin-top: 12px; }
+.lc-assistant-msg { position: relative; padding: 2px 0; font-size: var(--msg-font-size, 13px); line-height: 1.55; }
+.lc-sysnote.is-bad { color: var(--lc-error); }
+
+/* the user's own words. The ground is 99 % opaque, never whole (B409, measured): on a ground known to be opaque Chromium
+   keeps sub-pixel text, which gives this row and every row after it a layer of its own, 291 in four busy panes in place of 35 */
+.lc-user-msg { position: relative; width: fit-content; max-width: 80%; margin-left: auto; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--user-msg-bg, var(--bg-elevated)) 99%, transparent); color: var(--user-msg-fg, var(--fg-primary)); font-size: var(--msg-font-size, 13px); line-height: 1.55; }
+.lc-user-msg > .command { font-family: var(--font-mono); font-weight: 590; }
+.lc-user-msg > .state { margin-top: 4px; font-size: 12px; line-height: 17px; opacity: 0.9; } /* the bubble's own ink: muted is 2.97:1 on it */
+.lc-user-msg > .is-late { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.lc-user-time { position: absolute; top: 100%; right: 4px; margin-top: 2px; font-size: 11px; color: var(--fg-muted); white-space: nowrap; opacity: 0; transition: opacity var(--motion-fast); pointer-events: none; }
+.lc-user-msg:hover .lc-user-time { opacity: 1; }
+/* what nobody typed: a strip across the column */
+.lc-user-msg[data-injected] { width: auto; max-width: none; margin-left: 0; border: 1px dashed var(--border); background: color-mix(in srgb, var(--bg-elevated) 99%, transparent); color: var(--fg-secondary); }
+.lc-plugin-prompt { padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: color-mix(in srgb, var(--bg-elevated) 99%, transparent); font-size: var(--msg-font-size, 13px); line-height: 1.55; }
+.lc-plugin-prompt .first-lines { max-height: 6.2em; overflow: hidden; mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+.lc-sent-by { display: flex; align-items: center; gap: 10px; margin-bottom: 3px; font-size: 12px; color: var(--fg-muted); }

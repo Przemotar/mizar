@@ -22,7 +22,7 @@ afterEach(cleanup);
 
 describe("B164 - the reply runs to the edge; copy floats over its last line", () => {
   it("no reserved gutter and no measure on the reply", () => {
-    expect(rule(".lc-assistant-msg")).toMatch(/max-width:\s*100%/);
+    expect(rule(".lc-assistant-msg")).not.toMatch(/max-width/);
     expect(css).not.toMatch(/--lc-right-gutter/);
     expect(css).not.toMatch(/--prose-measure/);
   });

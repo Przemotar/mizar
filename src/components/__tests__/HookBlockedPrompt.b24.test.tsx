@@ -90,7 +90,7 @@ describe("B24 - a prompt a hook blocked", () => {
 
   it("the bubble says it was not sent", () => {
     render(<UserTextMessage text="hello" deliveryState="blocked" />);
-    expect(screen.getByTestId("delivery-blocked").textContent).toContain("not sent - blocked by a hook");
+    expect(screen.getByTestId("delivery-blocked").textContent).toContain("Not sent: blocked by a hook");
   });
 
   it("a message Claude Code already confirmed is not re-labelled", () => {

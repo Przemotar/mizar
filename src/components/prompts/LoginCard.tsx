@@ -36,7 +36,9 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
   const cardRef = useRef<HTMLDivElement>(null);
   const caret = Math.max(0, menu?.options.findIndex((o) => o.selected) ?? 0);
   const [focus, setFocus] = useState(caret);
-  useEffect(() => setFocus(caret), [caret, step]);
+  // another list of methods is another question: the keys start where Claude Code's cursor is
+  const listed = menu?.options.map((o) => o.label).join("|");
+  useEffect(() => setFocus(caret), [caret, step, listed]);
   useEffect(() => {
     if (!copied) return;
     const t = window.setTimeout(() => setCopied(false), 1500);
@@ -62,7 +64,7 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
     if (!menu || step === null) {
       if (e.key === "Enter") {
         e.preventDefault();
-        onSignIn();
+        if (!busy) onSignIn();
       }
       return;
     }
@@ -73,7 +75,7 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
       setFocus((f) => Math.min(n - 1, Math.max(0, f + (e.key === "ArrowDown" ? 1 : -1))));
     } else if (/^[1-9]$/.test(e.key) && Number(e.key) <= n) {
       e.preventDefault();
-      setFocus(Number(e.key) - 1);
+      if (!busy) onPick(Number(e.key) - 1);
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (!busy) onPick(focus);
@@ -220,7 +222,7 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
           {!menu
             ? "Enter sends /login to this session"
             : step === "method"
-              ? `↑↓ or 1–${menu.options.length} · Enter chooses · Esc cancels the login`
+              ? `1–${menu.options.length} chooses · or ↑↓ and Enter · Esc cancels the login`
               : step === "browser"
                 ? "Paste the code, then Enter · Esc cancels the login"
                 : ""}
