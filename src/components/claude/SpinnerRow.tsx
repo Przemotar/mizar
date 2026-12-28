@@ -54,7 +54,10 @@ export function SpinnerRow(p: Props) {
   const drawn = useRef({ turn, verb: pickSpinnerVerb() });
   if (drawn.current.turn !== turn) drawn.current = { turn, verb: pickSpinnerVerb() };
   const steps = useContext(PresentStepContext);
-  const [open, setOpen] = useState(false);
+  // what is open is one step's, or one sentence's: the next one starts closed
+  const what = steps[0]?.toolUseId ?? p.liveWork ?? "";
+  const [opened, setOpened] = useState<string | null>(null);
+  const open = opened === what;
 
   if (p.compact) return <CompactProgressRow progress={p.compact} />;
   if (p.sending && !p.liveVerb && !p.liveActivity && !p.liveWork) {
@@ -99,7 +102,7 @@ export function SpinnerRow(p: Props) {
           )})
         </span>
         {whole && (
-          <button type="button" className="ui-ib" data-testid="live-work-toggle" aria-expanded={open} aria-label={open ? "Hide the whole command" : "Show the whole command"} title={open ? undefined : whole} onClick={() => setOpen(!open)}>
+          <button type="button" className="ui-ib" data-testid="live-work-toggle" aria-expanded={open} aria-label={open ? "Hide the whole command" : "Show the whole command"} title={open ? undefined : whole} onClick={() => setOpened(open ? null : what)}>
             <Chevron size={13} aria-hidden />
           </button>
         )}

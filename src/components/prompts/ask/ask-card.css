@@ -78,7 +78,7 @@
 .lc-pane:not(.active) .lc-ask-row > .lc-kbd { visibility: hidden; }
 .lc-ask-rec { display: inline-block; margin-left: 9px; padding: 0 7px; border-radius: 5px; background: var(--ask-rec-bg); color: var(--ask-rec); font-size: 12px; line-height: 18px; font-weight: 550; vertical-align: 1px; }
 .lc-ask-row[data-exit="1"] { font-weight: 400; color: var(--fg-secondary); }
-.lc-ask-row[data-answered] { background: var(--fg-primary); color: var(--ask-bg); transition: none; } /* at once: words over a ground half-way there cannot be read */
+.lc-ask .lc-ask-rows .lc-ask-row[data-answered] { background: var(--fg-primary); color: var(--ask-bg); transition: none; } /* at once: words over a ground half-way there cannot be read */
 .lc-ask-row[data-answered] :is(small, .lc-ask-key) { color: inherit; opacity: 0.75; }
 [data-answering] .lc-ask-row:not([data-answered]) { opacity: 0.35; cursor: default; }
 /* the user's own answer is a field, and looks like one */

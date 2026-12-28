@@ -1,0 +1,76 @@
+/* The bottom panel (B911): what runs beside a conversation, and the messages that wait. */
+.lc-runs { margin: 4px 0 6px; border-radius: 9px; overflow: hidden; background: var(--box-bg); box-shadow: inset 0 0 0 1px var(--box-edge); color: var(--fg-secondary); font: 13px/19px var(--font-body); container-type: inline-size; }
+.lc-runs[hidden], .lc-runs > .body[hidden] { display: none; }
+.lc-runs ul { margin: 0; padding: 0; list-style: none; }
+.lc-runs svg { flex: none; color: var(--fg-muted); }
+.lc-runs .chev { transition: transform var(--motion-fast) var(--ease-out); }
+.lc-runs [aria-expanded="true"] > .chev { transform: rotate(90deg); }
+
+.lc-runs > .head { display: flex; align-items: center; }
+.lc-runs .toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 29px; padding: 0 10px; border: 0; background: none; color: inherit; font: inherit; font-size: 12.75px; text-align: left; cursor: pointer; }
+.lc-runs .toggle:disabled { opacity: 1; cursor: default; }
+.lc-runs .toggle:not(:disabled):hover { background: var(--bg-hover); }
+.lc-runs .toggle:focus-visible, .lc-runs .row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.lc-runs .toggle:disabled .chev { display: none; }
+.lc-runs .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--fg-muted); }
+.lc-runs[data-live] .dot { background: var(--subagent); box-shadow: none; }
+.lc-runs .sum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lc-runs .sum b { font-weight: 600; color: var(--fg-primary); }
+.lc-runs .act { flex: none; color: var(--fg-muted); }
+.lc-runs > .head > .ui-ib { margin-right: 6px; }
+
+.lc-runs > .body { padding: 0 4px 4px; max-height: min(170px, 34vh); overflow: hidden auto; scrollbar-width: thin; }
+.lc-runs .row { display: flex; align-items: center; gap: 9px; width: 100%; height: 27px; padding: 0 7px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.lc-runs .row:disabled { opacity: 1; cursor: default; }
+.lc-runs .row:not(:disabled):hover { background: var(--bg-hover); }
+.lc-runs .row .name { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; font-weight: 550; color: var(--fg-primary); }
+.lc-runs code.name { font: 500 12.5px/19px var(--font-mono); }
+.lc-runs .row .doing { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fg-muted); }
+.lc-runs .row .time { flex: none; min-width: 34px; text-align: right; font-size: 12.5px; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.lc-runs .row.is-fold { color: var(--fg-muted); }
+.lc-runs .helper { position: relative; }
+.lc-runs .helper:not([data-running]) .name { font-weight: 450; color: var(--fg-secondary); }
+.lc-runs .helper[data-dot="failed"] :is(svg, .doing) { color: var(--trouble-text); }
+.lc-runs .helper > .ui-ib { position: absolute; right: 4px; top: 2px; opacity: 0; background: var(--bg-elevated); }
+.lc-runs .helper:is(:hover, :focus-within) > .ui-ib { opacity: 1; }
+
+.lc-runs .tasks .name { max-width: none; flex: 1 1 0; }
+.lc-runs .tasks .bar { flex: none; width: 64px; height: 3px; border-radius: 2px; overflow: hidden; background: var(--border-strong); }
+.lc-runs .tasks .bar i { display: block; height: 100%; background: var(--fg-primary); transform-origin: 0 50%; transition: transform var(--motion-move) var(--ease-out); }
+.lc-runs .tasks ul { padding: 1px 0 5px 7px; }
+.lc-runs .tasks ul li { display: flex; align-items: center; gap: 9px; min-height: 23px; }
+.lc-runs .tasks ul li > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-runs .tasks [data-status="in_progress"] { color: var(--fg-primary); }
+.lc-runs .tasks [data-status="completed"] { color: var(--fg-muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 50%, transparent); }
+
+.lc-runs .output { padding: 1px 7px 6px 30px; font-size: 12.5px; color: var(--fg-muted); }
+.lc-runs .output p { margin: 0 0 3px; }
+.lc-runs .output pre { margin: 0 0 3px; max-height: 220px; overflow: auto; padding: 6px 9px; border-radius: 6px; background: var(--ask-well); color: var(--fg-secondary); font: 12px/17px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* a message that waits: its text, when it goes; its actions take the place of "when" under the pointer and the keyboard */
+.lc-wait-row { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 27px; padding: 0 7px; border-radius: 6px; color: var(--fg-primary); }
+.lc-wait-row:is(:hover, :focus-within) { background: var(--bg-hover); }
+.lc-wait-row[data-kind="parked"], .lc-wait-fold { color: var(--fg-secondary); }
+.lc-wait-fold { border: 0; background: none; font: inherit; cursor: pointer; }
+.lc-wait-mark { flex: none; display: inline-flex; }
+.lc-wait-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.lc-wait-row[data-full] { flex-wrap: wrap; padding-block: 6px; }
+.lc-wait-row[data-full] .lc-wait-text { flex-basis: calc(100% - 24px); max-height: 180px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; cursor: text; }
+.lc-wait-end { flex: none; margin-left: auto; }
+.lc-wait-when { flex: none; font-size: 12.5px; color: var(--fg-muted); white-space: nowrap; }
+.lc-wait-acts { display: none; gap: 2px; }
+.lc-wait-row:is(:hover, :focus-within, [data-full]) .lc-wait-acts { display: flex; }
+.lc-wait-row:is(:hover, :focus-within, [data-full]) .lc-wait-end > .lc-wait-when { display: none; }
+.lc-wait-acts button { height: 22px; padding: 0 8px; border: 0; border-radius: 5px; background: none; color: var(--fg-secondary); font: 12.5px var(--font-body); white-space: nowrap; cursor: pointer; }
+.lc-wait-acts button:hover:not(:disabled) { background: var(--bg-elevated); color: var(--fg-primary); }
+.lc-wait-acts button:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
+.lc-wait-acts button:disabled { opacity: 0.45; cursor: default; }
+
+/* little room: the name and the time; a click on a waiting message brings its actions */
+@container (max-width: 380px) {
+  .lc-runs .row .doing, .lc-runs .tasks .bar { display: none; }
+  .lc-runs .row .name { flex: 1 1 0; max-width: none; }
+  .lc-runs > .body { max-height: 90px; }
+  .lc-wait-row:not([data-full]) .lc-wait-acts { display: none; }
+  .lc-wait-row:not([data-full]) .lc-wait-end > .lc-wait-when { display: inline; }
+}

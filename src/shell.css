@@ -278,29 +278,6 @@
   box-shadow: var(--shadow-lg);
   pointer-events: none;
 }
-/* (5) a working subagent row carries the working pane's sweep, along its bottom edge. */
-.lc-subagent-sweep {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  border-radius: 1px;
-  overflow: hidden;
-  pointer-events: none;
-}
-.lc-subagent-sweep::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 35%;
-  background: linear-gradient(90deg, transparent 0%, var(--fg-muted) 50%, transparent 100%);
-  /* drawn only by the working / stopping rules below; a track shown in any other state stays dark */
-  opacity: 0;
-  pointer-events: none;
-}
 /* (6) menus and popovers scale in from where they open (every Radix menu: Display, effort, mode,
    the pane menu), and the model picker with them. */
 [data-radix-menu-content][data-state="open"] {
@@ -802,42 +779,10 @@ input[type="radio"] {
 /* B217 review: the chip's age is part of the words ("your turn · 55m"), not a pill; the cache's
    last stretch stays in the tooltip, as in the header */
 .lc-dock-chip-age { font-variant-numeric: tabular-nums; color: inherit; }
-.lc-subagents-head-sweep { position: absolute; inset: 0; pointer-events: none; }
-.lc-subagents-head-sweep::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sweep-ink) 20%, transparent) 50%, transparent);
-  transform: translateX(-103.89%);
-  animation: lc-b217-sweep 5s ease-in-out infinite;
-  will-change: transform;
-}
-.lc-pane:not(.active) .lc-subagents-head-sweep::before { animation: none; }
-@media (prefers-reduced-motion: reduce) { .lc-subagents-head-sweep { display: none; } }
-html[data-motion="off"] .lc-subagents-head-sweep { display: none; }
-
-/* B103 (5): with motion off a working subagent row keeps a steady line instead of the sweep. */
-html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after { animation: none; width: 100%; transform: none; background: var(--fg-muted); opacity: 0.3; }
 
 /* ---------------------------------------------------------------- B129: the left panel's three
    layouts (Settings > Interface > Left panel). Owner 2026-10-12: "maybe narrower, showing the
    minimized sessions, and giving value when it is actually active". */
-
-
-/* ---------------------------------------------------------------- B127: above the input box -
-   the background chip and the subagents line share one row; an open panel takes the line under it. */
-.lc-bstack { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
-.lc-bstack > .lc-bstack-bg:empty, .lc-bstack > .lc-bstack-agents:empty { display: none; }
-.lc-bstack > .lc-bstack-bg { flex: 0 0 auto; min-width: 0; max-width: 100%; }
-.lc-bstack > .lc-bstack-agents { flex: 1 1 260px; min-width: 0; }
-.lc-bstack > .lc-bstack-agents:has(.lc-subagents-panel) { flex-basis: 100%; }
-/* B151 (owner 2026-10-13, his ~600 px pane): the chip kept its whole description and the line wrapped
-   into two rows. Beside the subagents line the chip takes at most 45% and its description
-   truncates (the popover has it in full). */
-.lc-bstack:has(> .lc-bstack-agents:not(:empty):not([hidden])) > .lc-bstack-bg { flex: 0 1 auto; min-width: 0; max-width: 45%; }
 
 /* ---------- B143: release updates - the chip, its popover, the corner card, Settings > Updates ----------
    One body for all of them (components/updates/UpdateParts.tsx): a head (icon, title, "from -> to ·
@@ -1920,17 +1865,17 @@ html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after
 
 /* ---------------------------------------------------------------- the one honey action per surface:
    the button that commits the decision. Never on selection, focus, eyebrows, toggles or links. */
-:is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-host-banner, .lc-bg-popover, .lc-keys, .lc-lightbox-bar) {
+:is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-host-banner, .lc-keys, .lc-lightbox-bar) {
   --bg-overlay: var(--lc-float-pop);
   --bg-elevated: var(--lc-float-raise);
   --bg-hover: var(--lc-float-hover);
   --border: var(--lc-float-hairline);
   --fg-muted: var(--lc-float-muted);
 }
-:root.dark :is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-host-banner, .lc-bg-popover, .lc-keys, .lc-lightbox-bar) {
+:root.dark :is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-host-banner, .lc-keys, .lc-lightbox-bar) {
   --border-strong: var(--lc-float-border-strong);
 }
-:is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-host-banner, .lc-bg-popover) {
+:is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-host-banner) {
   background-color: var(--lc-float-panel-bot);
   background-image: linear-gradient(to bottom, var(--lc-float-panel-top), var(--lc-float-panel-bot) 70%);
   border-color: var(--lc-float-edge);
@@ -2144,24 +2089,6 @@ html[data-motion="off"] .lc-esc-confirm { animation: none; }
 @keyframes lc-recap-away-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lc-recap-away { animation: none; } }
 html[data-motion="off"] .lc-recap-away { animation: none; }
-/* B525 (his pick S1): the row above the input - background commands, subagents, tasks - folds to
-   one line of items sized to their content; an open subagents panel or task list is the one drawer,
-   drawn under the row (order), in the conversation's width. */
-.lc-bstack > .lc-bstack-tasks:empty { display: none; }
-.lc-bstack > .lc-bstack-tasks { flex: 0 1 auto; min-width: 0; max-width: 100%; }
-.lc-bstack > .lc-bstack-agents:not(:has(.lc-subagents-panel)) { flex: 0 1 auto; }
-.lc-bstack > .lc-bstack-agents:has(.lc-subagents-panel),
-.lc-bstack > .lc-bstack-tasks:has(.lc-tasks-panel) { order: 9; flex-basis: 100%; }
-.lc-bstack:has(> .lc-bstack-tasks:not(:empty)) > .lc-bstack-bg { flex: 0 1 auto; min-width: 0; max-width: 45%; }
-.lc-tasks-chip .lc-subagents-head { max-width: 100%; min-width: 0; }
-.lc-tasks-progress { flex: none; width: 48px; height: 3px; border-radius: 2px; background: var(--border-strong); overflow: hidden; }
-.lc-tasks-progress > i { display: block; height: 100%; background: var(--fg-ok); }
-.lc-tasks-current { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--chip-on); text-transform: none; letter-spacing: 0; display: inline-flex; align-items: center; gap: 5px; }
-.lc-tasks-current > svg { flex: none; }
-.lc-tasks-panel > .lc-subagents-head { margin-bottom: 2px; }
-/* B525 (S1): the background chip takes the row's shape - the folded lines' height, radius and fill */
-.lc-bstack .lc-bg-anchor { padding: 3px 0; }
-.lc-bstack .lc-bg-chip { min-height: 26px; border-radius: 6px; background: var(--bg-elevated); padding: 2px 10px; }
 
 /* B544 (his pick A, 2026-11-19): Claude Code's corner before the line under the live row */
 .lc-rc-link { margin: 10px 0 2px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-base); font: 11px var(--font-mono); color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
@@ -2169,7 +2096,6 @@ html[data-motion="off"] .lc-recap-away { animation: none; }
 /* Owner pick D (2026-11-20): parked messages above the composer - no count chip; a muted pause mark
    leads each row; Send / Edit / Delete show on hover or keyboard focus (as the sidebar's rows); from
    three messages the rows fold behind one "N parked" row. */
-.lc-wait { container-type: inline-size; margin: 8px 0; border: 1px solid var(--border-strong); border-radius: 8px; max-height: min(242px, 40vh); overflow: hidden auto; font-size: 13px; } .lc-wait ul { list-style: none; margin: 0; padding: 0; }
 .lc-wait-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 30px; padding: 0 10px; box-shadow: 0 -1px 0 var(--border); color: var(--fg-primary); }
 .lc-wait-row:hover, .lc-wait-row:focus-within { background: var(--bg-hover); }
 .lc-wait-row[data-kind="parked"], .lc-wait-fold { color: var(--fg-secondary); }

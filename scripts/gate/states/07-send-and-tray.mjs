@@ -369,11 +369,11 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
         { type: "user", origin: { kind: "human" }, message: { role: "user", content: "What questions could there be? I thought the task was clear enough." } },
       ], sid)(p);
       await settle(p, 600);
-      // B358 (b): the question row says "You declined the question"; no second line under it says so again
+      // B358 (b): the question row says "Declined"; no second line under it says so again
       if ((await p.locator("[data-testid='user-interrupt-line']").count()) > 0) throw new Error("b358 b: a 'Declined by you' line repeats the declined question");
       if ((await p.getByText("command expansion", { exact: false }).count()) > 0) throw new Error("b42: a command expansion card is still drawn");
       await mustSeeText(p, "What questions could there be?", "the operator's next message");
-      await mustSeeText(p, "You declined the question", "the question row says it was declined");
+      await mustSeeText(p, "Declined", "the question row says it was declined");
       if ((await p.getByText("let's talk about it", { exact: false }).count()) > 0) throw new Error("b42: a declined question claims 'let's talk about it'");
     },
   });

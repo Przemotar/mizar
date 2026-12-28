@@ -134,7 +134,7 @@ for (const [theme, width] of [["dark", 1440], ["light", 760]]) {
       await mustSee(p, "[data-testid='nc-group-errors']", "the group's error count");
       const summary = (await p.locator("[data-testid='nc-group-summary']").last().innerText()).trim();
       // sed -i edits notes.txt: two files; the failed notebook edit adds no +1 of its own.
-      if (!/Edited 2 files \(\+1 -1\)/.test(summary)) throw new Error(`b250 a11: the header's totals: "${summary}"`);
+      if (!/Edited nb\.ipynb and notes\.txt \(\+1 -1\)/.test(summary)) throw new Error(`b250 a11: the header's totals: "${summary}"`);
       const rows = await p.locator("[data-testid='nc-action-row'] > button").allInnerTexts();
       const flat = rows.map((r) => r.replace(/\s+/g, " ").trim());
       const has = (re, what) => {

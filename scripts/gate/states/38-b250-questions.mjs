@@ -181,19 +181,10 @@ for (const [theme, width] of [["dark", 1440], ["light", 640]]) {
         { type: "assistant", message: { id: "msg_a14b", role: "assistant", model: "claude-haiku-5-5", content: [{ type: "text", text: "What would you like to clarify about \"Which tools?\" (Hammer, Saw, Drill)? I can change the options before asking again." }] } },
         { type: "result", result: "done", total_cost_usd: 0, duration_ms: 3000, session_id: sid },
       ], sid)(p);
-      await mustSee(p, "[data-testid='auq-chat-about-this']", "the chat-left record");
+      await mustSee(p, "[data-testid='auq-question-card']", "the chat-left record");
       const pane = await p.evaluate(() => document.querySelector(".lc-pane")?.textContent ?? "");
-      if (!/Left the question to chat/.test(pane)) throw new Error("b250-a14: the record does not say the question was left to chat");
-      if (/let's talk about it|no answer|· click/.test(pane)) throw new Error("b250-a14: the old wording is back");
-      // B585 (21): one sentence - no "moved to chat" chip, no "Show details", no command-expansion label.
-      if (/moved to chat|Show details/.test(pane) || /command expansion/i.test(pane)) throw new Error(`b585-21: the record repeats itself or carries a label: ${pane}`);
-      if (pane.split("Left the question to chat").length !== 2) throw new Error("b585-21: the sentence is not there exactly once");
-      const dot = await p.evaluate(() => {
-        const rec = document.querySelector("[data-testid='auq-chat-about-this']")?.closest("div:has([data-testid='tool-header'])");
-        const d = rec?.querySelector("[data-testid='tool-header'] span");
-        return d ? d.getAttribute("style") ?? "" : "";
-      });
-      if (/lc-error/.test(dot)) throw new Error("b250-a14: the record's dot is the error red");
+      if (pane.split("Left to chat").length !== 2) throw new Error(`b585-21: the record does not say once that the question was left to chat: ${pane}`);
+      if (/let's talk about it|No answer|moved to chat|Show details/.test(pane)) throw new Error("b250-a14: the old wording is back");
     },
   });
 }

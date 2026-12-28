@@ -752,7 +752,7 @@ const b155Composer = (p) => p.evaluate(() => {
         h: line ? Math.round(line.height) : null,
         hint: pane.querySelector(".lc-input-hint")?.textContent?.trim() ?? null,
         sendBg: send ? getComputedStyle(send).backgroundColor : null,
-        sendEmpty: send?.classList.contains("is-empty") ?? null,
+        sendEmpty: send ? send.getAttribute("aria-disabled") === "true" : null,
         park: pane.querySelectorAll(".lc-input-line > [data-testid='park-button'], .lc-input-line > button[aria-label='More send options']").length,
         // the facts before the line's gap, what can be changed after it
         ...(() => {

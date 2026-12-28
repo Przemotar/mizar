@@ -1,9 +1,6 @@
-// T1875 (owner ruling s851 09:58-10:01) / C2 (pick A, 2026-12-20): the messages that wait, as one list
-// above the composer (pane-input/WaitRow). This part draws the two kinds that go by themselves: Claude
-// Code's queue on top (it goes into the CURRENT turn at the next pause), then what Mizar holds (a new
-// message after this turn). The parked ones, which the composer keeps, are portaled into the slot
-// under them, so the pane has one list. All neutral; amber stays for "waiting for you".
-
+// The messages that wait, as rows of the bottom panel (dock/Dock.tsx): Claude Code's own queue on top (it goes into the
+// running turn at the next pause), then what Mizar holds (a new message after this turn). The parked ones belong to the
+// message box, which draws them into the place under these.
 import type { RenderedMessage } from "@/lib/claude-session";
 import { WaitRow } from "@/components/pane-input/WaitRow";
 import { CC_QUEUED_LABEL, CC_SEND_NOW_TITLE, HELD_LABEL, STARTUP_HELD_LABEL, messageText } from "@/lib/mid-turn-queue";
@@ -43,13 +40,9 @@ export function MidTurnTray({ tabId, sessionId, ccItems, ccQueueOnScreen, onCcSe
   // B183 (5): a send queued just now rises into the tray; what was there when it mounted does not.
   const keys = [...ccItems.map((m) => `cc:${m.id}`), ...held.map((q) => `held:${q.id}`)];
   const arrived = useLiveArrivals(keys);
-  if (ccItems.length === 0 && held.length === 0) return null;
-  // B183 (17): the tray itself fades in when it opens for a send queued just now (all it holds
-  // arrived live); a tray there at mount, or already open, stays still.
-  const opening = keys.every((k) => arrived(k));
   const ccKeysOff = !sessionId || !ccQueueOnScreen;
   return (
-    <div data-testid="mid-turn-tray" className={`lc-wait${opening ? " lc-enter-fade" : ""}`}>
+    <div data-testid="mid-turn-tray" data-n={ccItems.length + held.length}>
       <ul aria-label="Messages that wait">
         {ccItems.map((m) => {
           // B251: a message Claude Code never took (no enqueue record) is not in its queue, so its Up

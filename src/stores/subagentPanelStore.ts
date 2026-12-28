@@ -1,8 +1,5 @@
-// T1829 (owner s849) — the subagent panel's fold, remembered PER PANE (keyed by the pane's session
-// id, which the recovery Restore carries back, so a relaunch opens each pane the way he left it).
-//
-// A session with no entry follows the app-wide default (`messageStyleStore.subagentsCollapsed`,
-// T1769), so the fold he set before this change still applies until he touches a pane.
+// The bottom panel of each pane (dock/Dock.tsx): folded or open as the user left it, by the pane's session, so a restart
+// opens each as it was; and what it listed when it was closed with its X. Without a choice it follows what runs.
 
 import { create } from "zustand";
 
@@ -26,20 +23,12 @@ function load(): Record<string, boolean> {
 interface SubagentPanelState {
   collapsedBySession: Record<string, boolean>;
   setCollapsed: (sessionId: string, collapsed: boolean) => void;
-  /** T1873: the panel closed with its ×, per pane - the agent ids it listed at that moment. A
-   *  subagent not in this list (a new dispatch) brings the panel back. In memory only. */
+  /** Closed with its X, the ids it listed at that moment: something not among them brings it back. In memory only. */
   hiddenBySession: Record<string, string[]>;
   hide: (sessionId: string, agentIds: string[]) => void;
-  /** B525 (owner 2026-11-18, the maintainer's pick S1): the task list's drawer, per pane (in memory). One drawer
-   *  at a time under the row: an open task list folds the subagents panel (without storing that as
-   *  his fold) and opening the subagents closes the task list. */
-  tasksOpenBySession: Record<string, boolean>;
-  setTasksOpen: (key: string, open: boolean) => void;
 }
 
 export const useSubagentPanelStore = create<SubagentPanelState>((set) => ({
-  tasksOpenBySession: {},
-  setTasksOpen: (key, open) => set((st) => ({ tasksOpenBySession: { ...st.tasksOpenBySession, [key]: open } })),
   hiddenBySession: {},
   hide: (sessionId, agentIds) =>
     set((st) => ({ hiddenBySession: { ...st.hiddenBySession, [sessionId]: agentIds } })),

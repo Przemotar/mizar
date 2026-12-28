@@ -68,15 +68,14 @@ await step("89-b856a-answered-question-row-dark", {
       if (k >= 2 && (await p.locator("[data-testid='pty-auq-card']").count()) > 0) break;
     }
     await p.waitForSelector("[data-testid='pty-auq-card']", { timeout: 8000 });
-    if ((await p.locator("[data-testid='auq-waiting']").count()) !== 1) throw new Error("b856a: no waiting line while the card is up");
+    if ((await p.locator("[data-testid='auq-question-card']").count()) !== 0) throw new Error("b856a: the question stands twice while its card is up");
     // the answer as Claude Code takes it: the card goes, its "Answered" row, the turn goes on; no tool_result yet
     for (let k = 0; k < 3; k++) {
       await paint(p, ANSWERED);
       await settle(p, 500);
     }
     if ((await p.locator("[data-testid='pty-auq-card']").count()) !== 0) throw new Error("b856a: the card did not go");
-    if ((await p.locator("[data-testid='auq-waiting']").count()) !== 0) throw new Error("b856a: the row still waits for an answer given on the screen");
-    if ((await p.locator("[data-testid='auq-answered-pending']").count()) !== 1) throw new Error("b856a: the row does not say Answered");
+    if ((await p.locator("[data-testid='auq-question-card'] [data-testid='auq-answer']").allTextContents()).join() !== "Answered") throw new Error("b856a: the question does not say Answered");
   },
 });
 

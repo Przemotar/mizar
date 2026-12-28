@@ -1,8 +1,5 @@
-// T1825: the waiting room (T1756, L16 point 1) - the messages parked from this composer, each with
-// Send now / Edit / Remove. C2 (pick A, 2026-12-20): they are the last rows of the pane's one list of
-// waiting messages - portaled under the queued and held ones when there are any (MidTurnTray's slot),
-// a list of their own otherwise. A plain function, not a component: PaneInput calls it every render,
-// so the element tree is the one it rendered before.
+// The messages parked from this message box, each to send, edit or drop: nothing here goes by itself. They are the last
+// rows of the bottom panel's waiting messages (MidTurnTray's place for them). A plain function: PaneInput calls it every render.
 
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { createPortal } from "react-dom";
@@ -126,7 +123,7 @@ export function renderWaitingRoom({
   );
   if (slot) return createPortal(<div data-testid="waiting-room">{rows}</div>, slot);
   return (
-    <div data-testid="waiting-room" className="lc-wait">
+    <div data-testid="waiting-room" className="lc-runs">
       {rows}
     </div>
   );

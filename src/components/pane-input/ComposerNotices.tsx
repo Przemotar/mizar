@@ -39,7 +39,7 @@ export function renderStashChip({ tab, stashDepth, setStashDepth, setText, input
       }}
       title={`Restore the most recently stashed draft (${key} on an empty field does the same)`}
     >
-      <Archive size={13} aria-hidden /> {`${stashDepth} stashed · ${key}`}
+      <Archive size={13} aria-hidden />{`${stashDepth} stashed · ${key}`}
     </button>
   );
 }

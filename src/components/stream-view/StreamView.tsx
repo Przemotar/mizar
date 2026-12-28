@@ -33,9 +33,8 @@ import { ConversationExportButton } from "@/components/session/ConversationExpor
 import { Messages } from "../claude/Messages";
 import { PtyLiveStatus } from "../terminal/PtyLiveStatus";
 import { CC_NOTICE_PREFIX } from "./handle-system-event";
-import { TaskChecklist } from "@/components/claude/TaskChecklist";
-import { SubagentStrip } from "@/components/claude/SubagentStrip";
-import { BackgroundCommandsChip } from "@/components/claude/BackgroundCommandsChip";
+import { Dock } from "@/components/dock/Dock";
+import { useQueueStore } from "@/stores/queueStore";
 import { createPortal } from "react-dom";
 import { visibleSelectionText } from "@/lib/visible-selection";
 import { selectionPlainText, visibleSelectionHtml } from "@/lib/selection-text";
@@ -457,6 +456,9 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
 
   // the hidden screen reader's turn signals (use-pane-turn.ts)
   const screenTurn = screenTurnSignals(tab.tabId, fullScreenViewRef, setPtyActivity, setStuckTurn);
+  const heldCount = useQueueStore((q) => q.byTab[tab.tabId]?.length ?? 0);
+  const parkedCount = useComposerStore((c) => c.parkedByTab[tab.tabId] ?? 0);
+
   return (
     <>
     {/* L12 point 5: the card lives where the input box was - a portal, not a second card. */}
@@ -711,35 +713,6 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
           onDismiss={() => setTuiComposer(null)}
         />
       )}
-      {/* B6: running background commands (hidden when none) and the subagent panel, in the SAME
-          width block as the conversation (B14, T1829). B64: the panel steps aside while a question
-          card waits (hidden, not unmounted). B127: chip and panel share one line; an open panel
-          wraps under it ("Row"). */}
-      <ContentWidthBlock testId="bottom-stack-width-block">
-        <div className="lc-bstack">
-          <div data-testid="background-chip-width-block" className="lc-bstack-bg">
-            <BackgroundCommandsChip messages={messages} onRunningChange={setBgCommandsRunning} processStartedAt={tab.session?.process_started_at ?? null} sessionId={sessionId ?? null} cwd={tab.session?.working_dir ?? null} />
-          </div>
-          <div data-testid="subagents-width-block" className="lc-bstack-agents" hidden={(Boolean(ptyMenu) && !pluginTui && !usageTui) || undefined}>
-            <SubagentStrip
-              onRunningChange={setSubagentsRunning}
-              messages={messages}
-              sessionId={sessionId}
-              {...paneEffortForStrip}
-              paneModel={paneModelForStrip}
-              restoredReports={restoredReports}
-              restoredClosedDispatches={restoredClosedDispatches}
-              restoredAgents={restoredAgents}
-              workingDir={tab.session?.working_dir ?? transcriptDir ?? undefined}
-              tabId={tab.tabId}
-            />
-          </div>
-          {/* B525 (the maintainer's pick S1): the task list joins the row, in the conversation's width */}
-          <div data-testid="tasks-width-block" className="lc-bstack-tasks">
-            <TaskChecklist messages={messages} older={olderHistoricRef.current} drawerKey={sessionId ?? tab.tabId} />
-          </div>
-        </div>
-      </ContentWidthBlock>
       {survey && sessionId && (
         <ContentWidthBlock testId="session-survey-width-block">
           <SessionSurveyRow
@@ -762,16 +735,36 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
           <RecapAwayCard recap={openRecap} />
         </ContentWidthBlock>
       )}
-      <ContentWidthBlock testId="mid-turn-tray-width-block">
-        <MidTurnTray
-          tabId={tab.tabId}
+      <ContentWidthBlock testId="dock-width-block">
+        <Dock
+          messages={messages}
+          older={olderHistoricRef.current}
           sessionId={sessionId}
-          ccItems={ccQueued}
-          ccQueueOnScreen={ccQueueScreen !== null}
-          onCcSendNow={ccSendNow}
-          onCcEdit={ccEdit}
-          onCcRemove={ccRemove}
-          inCcQueue={(m) => (sessionId ? ledgerHas(sessionId, messageText(m)) : false)}
+          tabId={tab.tabId}
+          processStartedAt={tab.session?.process_started_at}
+          cwd={tab.session?.working_dir}
+          workingDir={tab.session?.working_dir ?? transcriptDir ?? undefined}
+          {...paneEffortForStrip}
+          paneModel={paneModelForStrip}
+          restoredReports={restoredReports}
+          restoredClosedDispatches={restoredClosedDispatches}
+          restoredAgents={restoredAgents}
+          onHelpersRunning={setSubagentsRunning}
+          onCommandsRunning={setBgCommandsRunning}
+          asking={Boolean(ptyMenu) && !pluginTui && !usageTui}
+          waits={ccQueued.length + heldCount + parkedCount}
+          waiting={
+            <MidTurnTray
+              tabId={tab.tabId}
+              sessionId={sessionId}
+              ccItems={ccQueued}
+              ccQueueOnScreen={ccQueueScreen !== null}
+              onCcSendNow={ccSendNow}
+              onCcEdit={ccEdit}
+              onCcRemove={ccRemove}
+              inCcQueue={(m) => (sessionId ? ledgerHas(sessionId, messageText(m)) : false)}
+            />
+          }
         />
       </ContentWidthBlock>
     </div>

@@ -201,7 +201,7 @@ await step("51b-b108-live-reply-same-look-light", {
       const para = box?.querySelector("p") ?? box;
       // B843: the room between the reply's last line and the spinner's words under it
       const last = [...(box?.querySelectorAll("p, li") ?? [])].at(-1) ?? box;
-      const spin = document.querySelector("[data-testid='spinner-row-content']");
+      const spin = document.querySelector("[data-testid='spinner-line']");
       const gap = box && spin ? Math.round(spin.getBoundingClientRect().top - last.getBoundingClientRect().bottom) : null;
       return box ? { x: Math.round(para.getBoundingClientRect().left), rule: getComputedStyle(box).borderLeftWidth, cls: box.className, gap } : null;
     }, sel);
@@ -501,7 +501,7 @@ for (const stored of ["new", "classic"]) {
     extraInit: `window.localStorage.setItem("claude-launcher:conversation-style", "${stored}");`,
     drive: async (p) => {
       await spawnAndStream(convo, sid)(p);
-      const grouped = await p.getByText("Read 1 file · ran git").count();
+      const grouped = await p.getByText("Read StreamView.tsx · ran git").count();
       if (!grouped) throw new Error("the New style's grouped action header is not on screen");
     },
   });

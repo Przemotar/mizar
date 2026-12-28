@@ -87,6 +87,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   // T1756: this session's waiting room (thoughts parked while busy or asked), keyed by session id.
   const roomKey = waitingRoomKey(tab.session?.session_id, tab.tabId);
   const [parked, setParked] = useState<ParkedMessage[]>(() => readWaitingRoom(roomKey));
+  useEffect(() => useComposerStore.getState().setParkedCount(tab.tabId, parked.length), [tab.tabId, parked.length]);
   const [roomOpen, setRoomOpen] = useState(false);
   useEffect(() => {
     setParked(readWaitingRoom(roomKey));

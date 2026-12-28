@@ -21,6 +21,9 @@ interface ComposerState {
   /** C2: tabId -> the place under the queued and held messages where the parked ones are drawn. */
   waitSlotByTab: Record<string, HTMLElement | null>;
   setWaitSlot: (tabId: string, el: HTMLElement | null) => void;
+  /** tabId -> how many messages are parked: the bottom panel counts them. */
+  parkedByTab: Record<string, number>;
+  setParkedCount: (tabId: string, n: number) => void;
   /** B147: tabId -> Claude Code's own input line holds text (the amber "Unsent text" row is up).
    *  A send now would be typed after it and go in as ONE glued message (measured 2026-10-13). */
   ccInputHeldByTab: Record<string, boolean>;
@@ -31,6 +34,8 @@ interface ComposerState {
 export const useComposerStore = create<ComposerState>((set) => ({
   auqSlotByTab: {},
   waitSlotByTab: {},
+  parkedByTab: {},
+  setParkedCount: (tabId, n) => set((s) => ((s.parkedByTab[tabId] ?? 0) === n ? s : { parkedByTab: { ...s.parkedByTab, [tabId]: n } })),
   ccInputHeldByTab: {},
   setCcInputHeld: (tabId, held) =>
     set((state) => ((state.ccInputHeldByTab[tabId] ?? false) === held ? state : { ccInputHeldByTab: { ...state.ccInputHeldByTab, [tabId]: held } })),
@@ -48,11 +53,12 @@ export const useComposerStore = create<ComposerState>((set) => ({
       const held = { ...state.ccInputHeldByTab };
       delete held[tabId];
       const { [tabId]: _slot, ...waitSlotByTab } = state.waitSlotByTab;
-      return { auqSlotByTab: slots, ccInputHeldByTab: held, waitSlotByTab };
+      const { [tabId]: _parked, ...parkedByTab } = state.parkedByTab;
+      return { auqSlotByTab: slots, ccInputHeldByTab: held, waitSlotByTab, parkedByTab };
     }),
 }));
 
 /** Test seam: forget every pane between cases. */
 export function __resetComposerStore(): void {
-  useComposerStore.setState({ auqSlotByTab: {}, ccInputHeldByTab: {}, waitSlotByTab: {} });
+  useComposerStore.setState({ auqSlotByTab: {}, ccInputHeldByTab: {}, waitSlotByTab: {}, parkedByTab: {} });
 }

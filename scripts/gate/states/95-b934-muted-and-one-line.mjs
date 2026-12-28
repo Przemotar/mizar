@@ -97,14 +97,14 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       const got = await p.evaluate(() => {
         const groups = [...document.querySelectorAll("[data-testid='nc-group']")].slice(-2);
         return groups.map((g) => ({
-          now: g.querySelector("[data-testid='nc-group-now']")?.textContent ?? null,
           summary: g.querySelector("[data-testid='nc-group-summary']")?.textContent ?? null,
           rows: [...g.querySelectorAll("[data-testid='nc-action-row']")].map((r) => r.textContent),
         }));
       });
       console.log(`    b935 ${platform}: ${JSON.stringify(got)}`);
-      if (got[0]?.now || got[0]?.summary !== "Read 2 files" || got[0]?.rows.length) fail("the finished group is not its summary", got);
-      if (!/pnpm bench search --slow/.test(got[1]?.now ?? "") || got[1].rows.length !== 1 || !/vitest/.test(got[1].rows[0])) fail("the running group is not its present step with the failed one under it", got);
+      if (got[0]?.summary !== "Read SearchBox.tsx and Catalog.tsx" || got[0]?.rows.length) fail("the finished group is not its summary", got);
+      const line = await p.locator("[data-testid='spinner-line']").innerText().catch(() => "");
+      if (!/pnpm bench search --slow/.test(line) || got[1]?.summary !== "Ran tests and lint" || got[1].rows.length !== 1 || !/vitest/.test(got[1].rows[0])) fail("the present step is not the status line, or the group lost what is done and what failed", { line, got });
     },
   });
 }

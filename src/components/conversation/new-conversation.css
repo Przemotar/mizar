@@ -194,7 +194,6 @@
 .lc-nc-ghfade > .lc-nc-ghshim { max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
 .lc-nc-gerr { color: var(--lc-error); font-weight: 590; cursor: pointer; }
 /* B935: the step Claude is at, in the group's one line; a failed one keeps its colour */
-.lc-nc-now.is-failed, .lc-nc-now.is-failed b { color: var(--lc-error); }
 .lc-nc-items {
   margin: 4px 0 2px 6px;
   padding-left: 12px;

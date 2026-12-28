@@ -126,12 +126,10 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
       await emit(p, sid, finish, 0);
       await settle(p, 16);
       const g = {
-        gloss: await p.evaluate(() => { const w = document.querySelector(".lc-shim.is-ending > .lc-shim-win"); return w ? getComputedStyle(w).animationName : null; }),
         spin: await animOf(p, "[data-testid='spinner-presence'][data-leaving]"),
       };
-      g.paused = await pauseAt(p, ".lc-shim.is-ending, [data-testid='spinner-presence'][data-leaving]", 60);
+      g.paused = await pauseAt(p, "[data-testid='spinner-presence'][data-leaving]", 60);
       console.log(`    b183 stop mid ${theme}: ${JSON.stringify(g)}`);
-      if (!/lc-fade-out/.test(g.gloss ?? "")) throw new Error(`b183-6: the gloss is cut, not faded (${g.gloss})`);
       if (g.spin !== "lc-fade-out") throw new Error(`b183-6: the spinner row is cut, not faded (${g.spin})`);
     },
   });
