@@ -35,7 +35,8 @@ interface Props {
   menu: AuqMenu;
   /** select a preset option at 0-based position `targetPos` (StreamView computes the relative move).
    *  For multi-select this TOGGLES the option's checkbox (Enter toggles, stays in the menu). */
-  onSelect: (targetPos: number) => void;
+  /** `false` = not taken (a second press meant for the request before): the card stays open to an answer. */
+  onSelect: (targetPos: number) => void | false;
   /** the free-text option: move to it, open its field, type `text`, submit. */
   onSubmitText: (targetPos: number, text: string) => void;
   /** multi-select: after toggling checkboxes, submit the whole question (→ Submit tab + Enter). */
@@ -137,12 +138,12 @@ export function PtyAuqPrompt({
       // B183 (16): an answer picked in a multi-question card gets a filled layer (120 ms) while
       // the card holds for its mark's pop (B183 7); a tick and the exit row get none.
       const o = menu.options[pos];
+      if (onSelect(pos) === false) return;
       if (o && multi && !menu.multiSelect && !isChatExitOption(label) && motionEnabled()) setPicked({ index: o.index, q: menu.header ?? "" });
       if (o && !menu.multiSelect && !isChatExitOption(label)) remember(label);
       // Normal preset OR "Chat about this" exit — both drive via caret-move + Enter. For the exit
       // option claude simply leaves the AUQ (no Submit screen); the 100ms poll clears the menu.
       if (o && !menu.multiSelect) setAnswered({ index: o.index, menuKey });
-      onSelect(pos);
     }
   }
 
@@ -253,6 +254,15 @@ export function PtyAuqPrompt({
     asked.current = [];
     setFocusPos(caretPos);
   }, [caretPos, menu.header]);
+  // the next request starts on Claude Code's own row, with the keys on the card: not on the row or the button of the last one
+  const request = menu.screenKey ?? menu.header;
+  const wasRequest = useRef(request);
+  useEffect(() => {
+    if (wasRequest.current === request) return;
+    wasRequest.current = request;
+    setFocusPos(caretPos);
+    if (cardRef.current?.contains(document.activeElement)) cardRef.current.focus({ preventScroll: true });
+  }, [request, caretPos]);
   /** The card's focus moves to `pos`; in a preview question Claude Code's cursor goes with it. */
   const moveFocus = (pos: number) => {
     setFocusPos(pos);
@@ -302,6 +312,7 @@ export function PtyAuqPrompt({
     if (unreadable || menu.options.length === 0) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
+      cardRef.current?.focus({ preventScroll: true }); // the arrows' row is the card's, no longer a clicked button's
       const delta = e.key === "ArrowDown" ? 1 : -1;
       moveFocus(Math.min(menu.options.length - 1, Math.max(0, focus + delta)));
       return;
@@ -315,6 +326,9 @@ export function PtyAuqPrompt({
       return;
     }
     if (e.key === "Enter") {
+      // a held key is one answer; a button the keyboard stands on (Tab to "No") takes its own Enter
+      if (e.repeat) return e.preventDefault();
+      if (e.target !== e.currentTarget && (e.target as Element).closest("button")) return;
       e.preventDefault();
       clickOption(focus, menu.options[focus]?.label ?? "");
     }

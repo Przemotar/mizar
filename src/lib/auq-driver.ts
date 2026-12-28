@@ -18,7 +18,7 @@ import { type AuqMenu, isChatExitOption, sameOptionLabel } from "./pty-auq";
 
 export type AuqAction =
   /** click a row: single-select answers it, multi-select toggles its checkbox */
-  | { kind: "select"; pos: number; label: string }
+  | { kind: "select"; pos: number; label: string; /** the tick it is to leave (multi-select) */ want?: boolean }
   /** the free-text row: single-select opens it, types `text`, sends; multi-select (B37) types
    *  `text` into the row, which ticks it */
   | { kind: "free-text"; pos: number; label: string; text: string }
@@ -41,6 +41,8 @@ export interface AuqDriverDeps {
 }
 
 export interface AuqDriverOptions {
+  /** `askKey` of the request the card showed when the answer was given: on any other nothing is sent. */
+  ask?: string;
   /** how long one step waits for the screen to show its effect */
   timeoutMs?: number;
   pollMs?: number;
@@ -54,7 +56,7 @@ const ENTER = "\r";
 /** Which question is on screen, independent of caret and checkboxes. B250 A2: a permission prompt
  *  is also told apart by what it asks to run - two stacked prompts (`1 of 2`, 2.1.303) share the
  *  question and the options, and the answered one's successor read as "Claude Code did not take it". */
-function questionKey(m: AuqMenu): string {
+export function askKey(m: AuqMenu): string {
   const p = m.permission;
   const perm = p ? `\u0000${p.tool}\u0000${p.agent}\u0000${p.command}\u0000${p.description}\u0000${p.stack?.index ?? ""}/${p.stack?.total ?? ""}` : "";
   return `${m.header}\u0000${m.options.map((o) => o.label).join("\u0000")}${perm}`;
@@ -82,7 +84,7 @@ function buttonStop(m: AuqMenu): number {
 
 async function waitFor(
   deps: AuqDriverDeps,
-  opts: Required<AuqDriverOptions>,
+  opts: Required<Omit<AuqDriverOptions, "ask">>,
   pred: (m: AuqMenu | null) => boolean,
 ): Promise<{ hit: boolean; menu: AuqMenu | null }> {
   const t0 = deps.now();
@@ -101,14 +103,18 @@ export async function driveAuqAction(
   deps: AuqDriverDeps,
   options: AuqDriverOptions = {},
 ): Promise<AuqDriveResult> {
-  const opts = { timeoutMs: options.timeoutMs ?? 4000, pollMs: options.pollMs ?? 50 };
+  const opts: Required<Omit<AuqDriverOptions, "ask">> = { timeoutMs: options.timeoutMs ?? 4000, pollMs: options.pollMs ?? 50 };
   const start = deps.screen();
   if (!start || start.options.length === 0) {
     return fail("The terminal shows no question the card can answer, so no key was sent.");
   }
-  const startKey = questionKey(start);
-  const sameQuestion = (m: AuqMenu | null): m is AuqMenu => !!m && questionKey(m) === startKey;
-  const moved = (m: AuqMenu | null) => !m || questionKey(m) !== startKey;
+  const startKey = askKey(start);
+  // two permissions read the same but for what they ask to run: a "Yes" is for the one that was on the card
+  if (options.ask !== undefined && options.ask !== startKey) {
+    return fail("The terminal has moved on to another question, so nothing was sent. Answer the one it shows now.");
+  }
+  const sameQuestion = (m: AuqMenu | null): m is AuqMenu => !!m && askKey(m) === startKey;
+  const moved = (m: AuqMenu | null) => !m || askKey(m) !== startKey;
 
   if (action.kind === "confirm") {
     if (!start.multiSelect) {
@@ -154,9 +160,9 @@ export async function driveAuqAction(
     if (!review.options[submitPos]?.selected) {
       return fail('Your answers are on the review screen; press "Submit answers" on the card.');
     }
-    const reviewKey = questionKey(review);
+    const reviewKey = askKey(review);
     await deps.send(ENTER);
-    const done = await waitFor(deps, opts, (m) => !m || questionKey(m) !== reviewKey);
+    const done = await waitFor(deps, opts, (m) => !m || askKey(m) !== reviewKey);
     return done.hit
       ? { ok: true, outcome: "submitted" }
       : fail("Claude Code did not take the submit. Check the terminal.");
@@ -168,6 +174,8 @@ export async function driveAuqAction(
       `The terminal's question does not match the card ("${action.label}" is not row ${action.pos + 1} there), so no key was sent. Answer it in the terminal.`,
     );
   }
+  // a tick that only came late is there already: a second key would take it back
+  if (action.kind === "select" && action.want !== undefined && start.multiSelect && row.checked === action.want) return { ok: true, outcome: "toggled" };
   // B39 (MEASURED on 2.1.287, fixtures auq-ms-caret-on-*): a multi-select's Submit row, drawn
   // between "Type something" and "Chat about this", is a caret stop the option list does not
   // count - a move across it takes one more key, or it ends on Submit. Positions here count it:
@@ -194,7 +202,7 @@ export async function driveAuqAction(
     if (!there.hit) {
       return fail(`Claude Code's cursor did not reach "${action.label}", so nothing was chosen. Check the terminal.`);
     }
-    if (there.menu) liveKey = questionKey(there.menu);
+    if (there.menu) liveKey = askKey(there.menu);
   }
   // B30: browsing stops here - the cursor is on the row, its preview is on screen, nothing chosen.
   if (action.kind === "move") return { ok: true, outcome: "moved" };
@@ -247,12 +255,12 @@ export async function driveAuqAction(
     if (!typed.hit || !typed.menu) {
       return fail(`Claude Code's row did not take "${action.text}", so it was not sent. Check the terminal.`);
     }
-    answeredKey = questionKey(typed.menu); // the row's label is the text now
+    answeredKey = askKey(typed.menu); // the row's label is the text now
   }
 
   // 2c. single-select (or the exit row): Enter answers and the form moves on
   await deps.send(ENTER);
-  const after = await waitFor(deps, opts, (m) => !m || questionKey(m) !== answeredKey);
+  const after = await waitFor(deps, opts, (m) => !m || askKey(m) !== answeredKey);
   if (!after.hit) return fail(`Claude Code did not take "${action.label}". Check the terminal.`);
   return { ok: true, outcome: after.menu ? "advanced" : "closed" };
 }

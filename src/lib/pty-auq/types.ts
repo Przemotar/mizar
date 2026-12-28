@@ -17,6 +17,9 @@ export interface AuqOption {
 }
 
 export interface AuqMenu {
+  /** `askKey` of the terminal's own reading this menu was drawn from (the words may be the transcript's). A key
+   *  the card sends is for this request only; absent = the screen has not shown it yet. */
+  screenKey?: string;
   /** B851 (2.1.339+): a multi-select with its Next / Submit row under the last option (no chat row). */
   buttonRow?: boolean;
   /** B883: the screen is of a Claude Code that draws no "Chat about this" (2.1.339+): the card must not

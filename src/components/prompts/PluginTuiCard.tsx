@@ -65,6 +65,9 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
       return;
     }
     if (e.key === "Enter") {
+      // a held key is one choice; a button the keyboard stands on ("Back") takes its own Enter
+      if (e.repeat) return e.preventDefault();
+      if (e.target !== e.currentTarget && (e.target as Element).closest("button")) return;
       e.preventDefault();
       onSelect(focus);
     }

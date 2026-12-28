@@ -65,14 +65,15 @@ describe("B183 (16): the next question", () => {
     expect(animate.mock.calls[0]![0][0].transform).toBe("translateX(-12px)");
   });
 
-  it("REVIEW: after a mouse pick the option keeps the focus across the next question, so the card's keys still drive it", () => {
+  it("REVIEW: after a mouse pick the keys stay with the card across the next question, and still drive it", () => {
     const onSelect = vi.fn();
     const { container, rerender } = render(<PtyAuqPrompt menu={menu(0)} {...noop} onSelect={onSelect} />);
     const clicked = row(container, 2) as HTMLButtonElement;
     clicked.focus(); // WebView2 focuses a clicked button
     fireEvent.click(clicked);
     rerender(<PtyAuqPrompt menu={menu(1)} {...noop} onSelect={onSelect} />);
-    expect(document.activeElement).toBe(clicked);
+    // on the card, not on the clicked row: a button takes its own Enter, and that row is the next question's now
+    expect(document.activeElement).toBe(container.querySelector('[data-testid="pty-auq-card"]'));
     expect(clicked.isConnected).toBe(true);
     onSelect.mockClear();
     fireEvent.keyDown(document.activeElement!, { key: "1" });

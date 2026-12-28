@@ -209,6 +209,7 @@ export function mergeAuqMenus(menus: AuqMenu[], buffer: AuqMenu): AuqMenu | null
   if (!options.some((o) => o.selected) && options.length) options[0]!.selected = true;
 
   return {
+    ...(buffer.screenKey ? { screenKey: buffer.screenKey } : {}),
     header: picked.header,
     options,
     tabTitles: picked.tabTitles,

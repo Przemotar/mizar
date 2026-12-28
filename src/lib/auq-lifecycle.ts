@@ -24,6 +24,7 @@
 // drives, with the real transcript payload captured from CC 2.1.220.
 
 import { auqMenusFromToolUse, mergeAuqMenus, withChatExitRow, type AuqMenu } from "./pty-auq";
+import { askKey } from "./auq-driver";
 import { witnessToolUse, type OpenToolUse } from "./pty-auq/permission-witness";
 
 export interface AuqLifecycleState {
@@ -228,9 +229,9 @@ export function auqReduce(state: AuqLifecycleState, evt: AuqEvent): AuqLifecycle
         const answered = gone.length ? [...state.answered, ...gone.map(questionKey)] : state.answered;
         return { ...state, menu: null, held: null, screen: null, answered };
       }
-      const witnessed = witnessToolUse(evt.menu, witnessUses(state, state.openUses));
-      const seen = witnessed ?? evt.menu;
-      const screen = evt.menu;
+      const screen = { ...evt.menu, screenKey: askKey(evt.menu) };
+      const witnessed = witnessToolUse(screen, witnessUses(state, state.openUses));
+      const seen = witnessed ?? screen;
       // s837 pt.2 - the card the owner saw arrive BEFORE the boot text it belongs to. Nothing had
       // yet come from the transcript for this turn (no `pendingId`, no card on screen), so this is
       // the buffer overtaking the assistant message: hold it instead of drawing it.
