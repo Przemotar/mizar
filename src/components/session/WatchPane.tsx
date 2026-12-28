@@ -6,7 +6,6 @@
 // rows, groups, thinking, cards - live, with the input box shown and locked until Take over.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { paneCornerFlags, shellFlagRef } from "@/lib/shell-flags";
 import { Lock, X } from "lucide-react";
 import { listMachineSessions, readWatchTranscript, type MachineSession, type TranscriptMessage } from "@/lib/tauri";
 import { agentForSessionCwd, formatAge, stateWord } from "@/lib/background-sessions";
@@ -87,7 +86,6 @@ export function WatchPane({
   return (
     <div
       data-testid="watch-pane"
-      ref={shellFlagRef(...paneCornerFlags(corner, isActive))}
       data-session-id={session.session_uuid}
       data-slot={slot}
       data-solo={isSolo ? "1" : undefined}

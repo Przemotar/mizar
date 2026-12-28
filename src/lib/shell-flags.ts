@@ -1,6 +1,5 @@
 // B616: what the shell's CSS needs to know about the page, held as attributes on `.lc-shell`. It was
-// 13 `.lc-shell:has(...)` rules (a version banner shows, the corner usage shows and with its rate, a
-// pane sits in the top-right corner, that pane is the active one): the browser re-checked them over
+// `.lc-shell:has(...)` rules (a version banner shows, the corner usage shows and with its rate): the browser re-checked them over
 // the document on every class change of any pane (a turn starting or ending, a pane made active), and
 // without them the style time of the window actions about halved (MEASURED, scripts/perf/window.mjs:
 // maximize 140-158 -> 93-102 ms, a pane's Full window 205 -> 128-134 ms, at rest 68-72 -> 43-45 ms).
@@ -8,7 +7,7 @@
 
 import { useLayoutEffect, type RefObject } from "react";
 
-export type ShellFlag = "data-has-banner" | "data-corner-usage" | "data-corner-rate" | "data-tr-pane" | "data-tr-active";
+export type ShellFlag = "data-has-banner" | "data-corner-usage" | "data-corner-rate";
 
 const held = new WeakMap<Element, Map<ShellFlag, number>>();
 
@@ -39,9 +38,6 @@ export function useShellFlags(ref: RefObject<Element | null>, ...flags: Array<Sh
   }, [ref, key]);
 }
 
-/** A pane's `data-corner` names the top-right corner. */
-const inTopRight = (corner: string | undefined): boolean => (corner ?? "").split(/\s+/).includes("tr");
-
 const flagRefs = new Map<string, (el: Element | null) => (() => void) | undefined>();
 
 /** A callback ref holding `flags` while its element is mounted; the same function for the same flags. */
@@ -58,10 +54,4 @@ export function shellFlagRef(...flags: Array<ShellFlag | false | null | undefine
     flagRefs.set(key, ref);
   }
   return ref;
-}
-
-/** The flags a grid pane holds: in the top-right corner, and the active one there. */
-export function paneCornerFlags(corner: string | undefined, active: boolean): ShellFlag[] {
-  if (!inTopRight(corner)) return [];
-  return active ? ["data-tr-pane", "data-tr-active"] : ["data-tr-pane"];
 }

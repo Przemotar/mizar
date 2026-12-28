@@ -25,7 +25,7 @@ function crumb(tab: Tab) {
     <PaneHeader
       tab={tab}
       agent={{ id: "alpha", label: "Alpha Desk" } as never}
-      attention={{ kind: "quiet", ageMs: null, label: "", title: "" }}
+      attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
       notifyEnabled={false}
       onDetach={vi.fn()}
       onClose={vi.fn()}
@@ -35,8 +35,8 @@ function crumb(tab: Tab) {
   );
   return {
     badge: container.querySelector("[data-testid='pane-agent-badge']")?.textContent,
-    agent: container.querySelector(".crumb .agent")?.textContent,
-    title: container.querySelector(".crumb .session-title")?.textContent,
+    agent: container.querySelector(".lc-pane-header .agent")?.textContent,
+    title: container.querySelector(".lc-pane-header .session-title")?.textContent,
   };
 }
 

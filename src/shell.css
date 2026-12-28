@@ -1263,30 +1263,6 @@ html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after
   z-index: 40;
 }
 
-/* Windows / Linux caption buttons: the window's top-right corner, on the top-right pane header's row */
-.lc-caption-btns {
-  position: fixed;
-  top: calc(var(--shell-gutter) + 1px);
-  right: calc(var(--shell-gutter) + 1px);
-  height: var(--shell-row-h);
-  display: flex;
-  z-index: 45;
-}
-.lc-caption-btn {
-  width: 40px;
-  height: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  background: transparent;
-  color: var(--fg-secondary);
-  cursor: pointer;
-}
-.lc-caption-btn:hover { background: var(--bg-hover); color: var(--fg-primary); }
-.lc-caption-btn.is-close:hover { background: var(--color-red-600); color: var(--fg-on-danger); }
-.lc-caption-btn:focus-visible { outline: 1px solid var(--ring); outline-offset: -2px; }
-
 /* the sidebar footer: notices (only while they say something), then ONE row */
 .lc-sb-notices { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px 0; }
 .lc-sb-notices:empty { display: none; }
@@ -1956,46 +1932,15 @@ html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: non
 .lc-sb-util .lc-icon-btn { width: 25px; }
 .lc-sb-util .lc-sb-update { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lc-send-icon[aria-disabled="true"] { cursor: default; }
-
-/* B194 (owner pick A, 2026-10-14): the window owns its corner. The caption buttons sit on the
-   window's ground in a notch cut out of the top-right pane - the same gap that separates every card
-   - and the pane's edge runs round it, so the pane's − × and the window's − × never read as one
-   row. Drawn only while a pane holds that corner; the edge follows the pane's (stronger when active). */
-.lc-shell[data-platform="other"][data-tr-pane] .lc-caption-btns {
-  top: var(--shell-gutter);
-  right: var(--shell-gutter);
-  height: calc(var(--shell-row-h) + var(--shell-notch-gap));
-  padding: 0 0 var(--shell-notch-gap) var(--shell-notch-gap);
-  box-sizing: border-box;
-  background: var(--bg-surface);
-  border-left: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  border-bottom-left-radius: 10px;
-}
 /* B554: the active pane's 3 px ring (border + 2 px outline) runs round the notch too: the box grows by
    the outline's 2 px up and right, so its left and bottom edges meet the ring flush, in the ring's ink.
    The B211 banner rules below still win while the banner is up. */
-.lc-shell[data-platform="other"][data-tr-active] .lc-caption-btns {
-  top: calc(var(--shell-gutter) - 2px);
-  right: calc(var(--shell-gutter) - 2px);
-  height: calc(var(--shell-row-h) + var(--shell-notch-gap) + 2px);
-  padding: 2px 2px var(--shell-notch-gap) var(--shell-notch-gap);
-  border-left: 3px solid var(--pane-focus-ring);
-  border-bottom: 3px solid var(--pane-focus-ring);
-}
-.lc-shell[data-platform="other"][data-tr-pane] .lc-caption-btn { border-radius: 6px; }
-:root { --shell-notch-gap: 7px; }
 /* B211 (owner pick A, 2026-10-18: "the notch must stay, it just rendered wrong with the Claude Code
    version message"): while the banner is up it holds the window's top edge, so the caption buttons
    sit flat at its right end in the banner's own colour, as tall as the banner - no notch box hanging
    below it - and the pane under the banner is an ordinary pane (the notch returns with the banner
    gone). Two selectors: with a corner pane they must outrank B194's notch rule above. */
 .lc-shell[data-platform="other"] .lc-cc-version-banner { min-height: 40px; box-sizing: border-box; }
-.lc-shell[data-platform="other"][data-has-banner] .lc-caption-btns,
-.lc-shell[data-platform="other"][data-has-banner][data-tr-pane] .lc-caption-btns {
-  top: 0; right: 0; height: 40px; padding: 0; border: 0; border-radius: 0; background: var(--bg-elevated);
-}
-.lc-shell[data-platform="other"][data-has-banner][data-tr-pane] .lc-caption-btn { border-radius: 0; }
 /* B155 review: the hover overlay lifts off the panes in both themes */
 .lc-sb-peek { box-shadow: var(--shadow-sidebar-peek), 1px 0 0 var(--border-strong); }
 .lc-sb-peek .lc-sidebar { border-right: 1px solid var(--border-strong); }

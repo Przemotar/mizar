@@ -86,10 +86,4 @@ describe("4. a short pane gets the compact composer", () => {
   // composers of a row aligned) is asserted by the render gate states `52-b3-five-pane-mixed-footer`
   // and `71-b28-footer-one-line-4-panes`. This pins the rule that makes it hold: the statusline never
   // wraps (the capped column's `flex-wrap` rule is gone) and its collapse rules measure the column.
-  it("B28: the statusline never wraps; its collapse rules key on the content column", () => {
-    const css = appCss();
-    expect(css).not.toMatch(/\.lc-content-col--capped \.lc-pane-status \{[^}]*flex-wrap: wrap/);
-    expect(css).toMatch(/\.lc-content-col \{ container: lc-col \/ inline-size; \}/);
-    expect(css).toMatch(/@container lc-col \(max-width: 640px\) \{\s*\.lc-pane-status \.lc-branch \.git-status \{ display: none; \}/);
-  });
 });

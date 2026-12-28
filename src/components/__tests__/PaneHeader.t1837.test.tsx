@@ -25,14 +25,14 @@ function renderHeader(spies: Record<string, () => void> = {}) {
       tab={TAB}
       agent={{ id: "testagent" } as never}
       cliOptions={null}
-      attention={{ kind: "quiet", ageMs: null, label: "", title: "" }}
+      attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
       notifyEnabled={false}
       onDetach={spies.detach ?? vi.fn()}
       onClose={vi.fn()}
       onToggleSolo={spies.solo ?? vi.fn()}
       onMinimize={vi.fn()}
       onToggleNotify={vi.fn()}
-      onDockRawTerminal={spies.raw ?? vi.fn()}
+      onOpenTerminal={spies.raw ?? vi.fn()}
     />,
   );
 }

@@ -13,7 +13,6 @@
 
 import { SquareArrowOutUpRight } from "lucide-react";
 import { useCallback, useState } from "react";
-import { paneCornerFlags, shellFlagRef } from "@/lib/shell-flags";
 import { X } from "lucide-react";
 import { RawTerminal } from "@/components/terminal/RawTerminal";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
@@ -77,7 +76,6 @@ export function TerminalTile({
   return (
     <div
       data-testid="terminal-tile"
-      ref={shellFlagRef(...paneCornerFlags(corner, isActive))}
       data-session={sessionId}
       data-slot={slot}
       data-corner={corner}

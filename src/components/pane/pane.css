@@ -58,10 +58,10 @@
 .lc-ph-sign:hover .drag-grip { opacity: 1; }
 
 .lc-pane-header-row1 > .agent { flex: 0 0 auto; max-width: 18ch; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-.session-title { flex: 0 100 auto; min-width: 0; font-weight: 550; color: var(--fg-primary); overflow: hidden; text-overflow: ellipsis; cursor: text; }
+.session-title { flex: 0 100 auto; min-width: 36px; font-weight: 550; color: var(--fg-primary); overflow: hidden; text-overflow: ellipsis; cursor: text; }
 .session-title.is-untitled { color: var(--fg-muted); font-weight: 450; }
 .session-title--editing { flex: 0 1 260px; height: 22px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--bg-base); font: inherit; outline: none; box-shadow: 0 0 0 2px var(--ring); }
-.lc-ph-past { width: 18px; margin-left: -6px; }
+.lc-ph-past { width: 18px; margin: 0 -10px 0 -6px; } /* unseen it takes no more room than the gap it stands in */
 .lc-ph-fill { flex: 1 1 0; min-width: 0; align-self: stretch; }
 
 /* the status: a filled chip for what waits or failed, quiet words for the rest */
@@ -102,12 +102,19 @@
   .lc-attn > .after[data-short]::after { content: attr(data-short); }
   .lc-rc-word, .lc-wakeup-chip .lc-wk-time { display: none; }
 }
+/* narrower still, the buttons lie over the end of the row while they show, so the words have the room the rest of the time */
+@container pane-header (max-width: 560px) {
+  .lc-ph-btns { position: absolute; right: 4px; padding-left: 6px; border-radius: 6px; pointer-events: none; }
+  .lc-pane-header:is(:hover, :focus-within) .lc-ph-btns { pointer-events: auto; background: color-mix(in srgb, var(--agent-color) var(--head-tint), var(--bg-elevated)); }
+  .lc-pane:hover .lc-pane-header:not(:hover) .ctrl { opacity: 0; }
+  .lc-ph-past { display: none; }
+}
 @container pane-header (max-width: 380px) {
   .lc-pane-header-row1 { flex-wrap: wrap; align-content: center; gap: 0 7px; height: 46px; }
   .lc-pane-header-row1 > .agent { max-width: 14ch; }
   .lc-ph-sign { grid-row: span 2; }
   .session-title { order: 5; flex: 1 1 100%; margin-top: -3px; font-size: 12.5px; line-height: 17px; font-weight: 450; color: var(--fg-secondary); }
-  .lc-ph-past, .lc-head-extras { display: none; }
+  .lc-head-extras { display: none; }
   .lc-ph-btns .ctrl:not([aria-label="More actions"], [aria-label="Close session"], [data-testid="pane-minimize"]) { display: none; }
 }
 
@@ -115,6 +122,7 @@
 .lc-shell[data-sidebar="hidden"] .lc-pane[data-corner~="tl"] :is(.lc-pane-header-row1, .lc-watch-head, .lc-term-tile-head) { padding-left: var(--shell-corner-inset); }
 .lc-shell[data-sidebar="hidden"] .lc-pane[data-corner~="tl"] .lc-pane-sweep { left: var(--shell-corner-inset); }
 .lc-shell[data-platform="other"]:not([data-has-banner]) .lc-pane[data-corner~="tr"] :is(.lc-pane-header-row1, .lc-watch-head, .lc-term-tile-head) { padding-right: calc(var(--shell-caption-w) + 8px); }
+.lc-shell[data-platform="other"]:not([data-has-banner]) .lc-pane[data-corner~="tr"] .lc-ph-btns { right: calc(var(--shell-caption-w) + 8px); }
 
 /* ---------------------------------------------------------------- the bottom line: facts at the left, what can be changed at the right */
 .lc-pane-status { display: flex; align-items: center; height: 22px; padding-bottom: 2px; margin: 0 -6px; font-size: 12px; line-height: 18px; color: var(--fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }

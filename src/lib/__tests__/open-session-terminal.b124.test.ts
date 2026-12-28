@@ -48,7 +48,7 @@ describe("B124 - the session's terminal opens as its own window", () => {
   it("the pane wires its Terminal row to it", async () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync("src/components/pane/PaneShell.tsx", "utf8");
-    const row = src.slice(src.indexOf("onDockRawTerminal={"), src.indexOf("onChipClick={"));
+    const row = src.slice(src.indexOf("onOpenTerminal={"), src.indexOf("onChipClick={"));
     expect(row).toContain("openInTerminal(");
     expect(row).not.toContain("openTerminalTile(");
   });

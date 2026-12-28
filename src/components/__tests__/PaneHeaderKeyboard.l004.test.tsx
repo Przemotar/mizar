@@ -27,7 +27,7 @@ describe("L004: the pane header is keyboard reachable", { timeout: 20000 }, () =
         tab={TAB}
         agent={{ id: "testagent" } as never}
         cliOptions={null}
-        attention={{ kind: "quiet", ageMs: null, label: "", title: "" }}
+        attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
         notifyEnabled
         onDetach={vi.fn()}
         onClose={onClose}

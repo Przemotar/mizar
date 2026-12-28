@@ -24,7 +24,7 @@ function renderHeader(overrides: Partial<Tab["overrides"]> = {}) {
       tab={{ ...TAB, overrides }}
       agent={{ id: "testagent" } as never}
       cliOptions={null}
-      attention={{ kind: "quiet", ageMs: null, label: "", title: "" }}
+      attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
       notifyEnabled={false}
       onDetach={vi.fn()}
       onClose={vi.fn()}
@@ -41,9 +41,9 @@ describe("PaneHeader (per-pane header render — T630 coverage)", () => {
   // session with no title of its own reads "new session", not the label twice.
   it("renders the label crumb", () => {
     const { container } = renderHeader();
-    expect(container.querySelector(".crumb .agent")?.textContent).toBe("My Session");
+    expect(container.querySelector(".lc-pane-header .agent")?.textContent).toBe("My Session");
     expect(screen.queryByText("testagent")).toBeNull();
-    expect(container.querySelector(".crumb .session-title")?.textContent).toBe("new session");
+    expect(container.querySelector(".lc-pane-header .session-title")?.textContent).toBe("new session");
   });
 
   it("renders the editable session title", () => {
@@ -52,7 +52,7 @@ describe("PaneHeader (per-pane header render — T630 coverage)", () => {
         tab={{ ...TAB, sessionTitle: "Fix the importer" }}
         agent={{ id: "testagent" } as never}
         cliOptions={null}
-        attention={{ kind: "quiet", ageMs: null, label: "", title: "" }}
+        attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
         notifyEnabled={false}
         onDetach={vi.fn()}
         onClose={vi.fn()}
@@ -72,7 +72,7 @@ describe("PaneHeader (per-pane header render — T630 coverage)", () => {
         tab={TAB}
         agent={{ id: "testagent" } as never}
         cliOptions={null}
-        attention={{ kind: "quiet", ageMs: null, label: "", title: "" }}
+        attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
         notifyEnabled={false}
         onDetach={vi.fn()}
         onClose={onClose}

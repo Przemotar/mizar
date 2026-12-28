@@ -3,22 +3,19 @@
 
 /* ---- the header chip */
 .lc-ch-chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; flex-shrink: 0;
-  border-radius: 6px; border: 1px solid var(--border-strong); background: transparent;
-  color: var(--fg-secondary); font: inherit; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 7px; border: 0; border-radius: 5px; background: none;
+  color: var(--fg-secondary); font: inherit; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer;
 }
-.lc-ch-chip:hover { background: var(--bg-hover); color: var(--fg-primary); }
-.lc-ch-chip[aria-pressed="true"] { background: var(--bg-elevated); color: var(--fg-primary); border-color: var(--fg-muted); }
+.lc-ch-chip:is(:hover, [aria-pressed="true"]) { background: var(--bg-hover); color: var(--fg-primary); }
 .lc-ch-chip:focus-visible, .lc-ch-btn:focus-visible, .lc-ch-viewed:focus-visible, .lc-ch-pickbtn:focus-visible, .lc-ch-scope > button:focus-visible {
   outline: 2px solid var(--ring); outline-offset: -1px;
 }
-.lc-ch-chip .n { font-weight: 590; color: var(--fg-primary); }
-.lc-ch-add, .lc-ch-del { font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.lc-ch-add, .lc-ch-del { font-variant-numeric: tabular-nums; }
 .lc-ch-add { color: var(--lc-diff-added, var(--lc-success)); }
 .lc-ch-del { color: var(--lc-diff-removed, var(--lc-error)); }
 .lc-ch-esc { color: var(--fg-muted); font-size: 11px; }
-/* B479: the subagent's own changes while its view is open - framed in the subagent accent, as its view is */
-.lc-ch-chip[data-scope="subagent"] { border-color: color-mix(in srgb, var(--subagent) 70%, var(--border-strong)); }
+/* B479: the subagent's own changes while its view is open - in the subagent accent, as its view is */
+.lc-ch-chip[data-scope="subagent"] { color: var(--subagent); }
 .lc-ch-sub {
   flex: none; height: 22px; line-height: 20px; padding: 0 8px; border-radius: 6px; font-weight: 590;
   border: 1px solid color-mix(in srgb, var(--subagent) 70%, var(--border-strong)); color: var(--subagent);

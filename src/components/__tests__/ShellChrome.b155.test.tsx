@@ -87,14 +87,9 @@ describe("B155: no top bar", () => {
     expect(screen.getByTitle("Close window")).toBeTruthy();
   });
 
-  it("B194: the buttons sit in a notch of the top-right pane that drags the window, drawn only over a pane", () => {
+  it("B194: the empty part of the buttons' box drags the window", () => {
     render(<WindowCaptionButtons />);
     expect(screen.getByTestId("window-caption-buttons").hasAttribute("data-tauri-drag-region")).toBe(true);
-    const css = appCss();
-    // the notch (ground + edge) is gated on a pane holding the corner (B616: the shell's data-tr-pane,
-    // held by that pane - shell-flags.ts); the old hairline is gone
-    expect(css).toMatch(/\[data-tr-pane\] \.lc-caption-btns \{[^}]*background: var\(--bg-surface\)[^}]*border-left: 1px solid var\(--border\)/);
-    expect(css).not.toMatch(/^\.lc-caption-btns \{ border-left:/m);
   });
 
   it("the window title counts the panes that wait for him - the warm ones, as the taskbar (B217)", async () => {

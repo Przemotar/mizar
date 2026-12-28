@@ -41,7 +41,7 @@ async function openMenu(opts: { notifyEnabled?: boolean; onToggleNotify?: () => 
       onToggleSolo={vi.fn()}
       onMinimize={vi.fn()}
       onToggleNotify={opts.onToggleNotify ?? vi.fn()}
-      onDockRawTerminal={vi.fn()}
+      onOpenTerminal={vi.fn()}
     />,
   );
   fireEvent.keyDown(document.querySelector("[title='More actions']") as HTMLElement, { key: "Enter" });
@@ -57,17 +57,15 @@ const rowsOf = (menu: HTMLElement) =>
 // The first test pays for the cold import of PaneHeader + Radix; under the full parallel run that
 // alone passed the 5 s default once.
 describe("B72: the pane menu", { timeout: 20000 }, () => {
-  it("has three groups and exactly these rows", async () => {
+  it("has these groups and exactly these rows", async () => {
     const menu = await openMenu();
-    // A group label is a menu child with no role (items, groups and separators all carry one).
-    const labels = [...menu.children].filter((e) => !e.getAttribute("role")).map((e) => e.textContent);
-    expect(labels).toEqual(["Panels", "Conversation", "Diagnostics"]);
+    expect([...menu.querySelectorAll(".ui-menu-label")].map((e) => e.textContent)).toEqual(["Panels", "Conversation"]);
     expect(rowsOf(menu)).toEqual([
       "Files",
       "Context",
       "Repository",
       // B158: the session's artifacts ("none in this session" while there are none).
-      "Artifacts none in this session",
+      "Artifactsnone in this session",
       "View settings…",
       // B128: Expand all left the header for this menu.
       "Expand all",

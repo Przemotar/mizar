@@ -1,0 +1,11 @@
+/* The window's own buttons (Windows and Linux; macOS draws its own): they stand in the header of the top-right pane, set
+   off from that pane's buttons by a line, or in the banner over the grid when one shows. */
+.lc-caption-btns {
+  position: fixed; z-index: 45; top: calc(var(--shell-gutter) + 2px); right: calc(var(--shell-gutter) + 2px); height: calc(var(--shell-row-h) - 4px);
+  display: flex; align-items: center; padding-left: 4px; border-left: 1px solid var(--border-strong);
+}
+.lc-caption-btn { width: 36px; height: 26px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--fg-secondary); cursor: pointer; }
+.lc-caption-btn:hover { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-caption-btn.is-close:hover { background: var(--color-red-600); color: var(--fg-on-danger); }
+.lc-caption-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.lc-shell[data-has-banner] .lc-caption-btns { top: 0; right: 0; height: 40px; border: 0; background: var(--bg-elevated); }

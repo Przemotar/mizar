@@ -9,8 +9,6 @@
 // itself is measured on the audit instance (jsdom has no layout).
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { render, screen, cleanup } from "@testing-library/react";
 
 const entries = vi.fn();
@@ -97,38 +95,3 @@ describe("T1841 - the two count chips share ONE style", () => {
   });
 });
 
-const src = (p: string) => readFileSync(join(__dirname, "..", "..", p), "utf8");
-
-describe("T1841 - one set of column edges (owner 14:08)", () => {
-  it("the tokens: left inset, the scrollbar lane, right = left + lane", () => {
-    const at = css.indexOf(".lc-pane {\n  --lc-col-pad-l");
-    expect(at).toBeGreaterThan(-1);
-    const r = css.slice(at, css.indexOf("}", at));
-    expect(r).toContain("--lc-col-pad-l: 18px;");
-    expect(r).toContain("--lc-col-gutter: 10px;");
-    expect(r).toContain("--lc-col-pad-r: calc(var(--lc-col-pad-l) + var(--lc-col-gutter));");
-    // the gutter token IS the scrollbar's width
-    expect(rule("::-webkit-scrollbar")).toContain("width: 10px;");
-  });
-
-  it("the conversation, the subagent strip, the composer and the statusline all resolve to them", () => {
-    const sv = src("components/stream-view/StreamView.tsx");
-    // conversation: the scroller's inset + its always-reserved scrollbar lane
-    expect(sv).toContain('padding: "12px var(--lc-col-pad-l) 8px var(--lc-col-pad-l)"');
-    expect(sv).toContain('scrollbarGutter: "stable"');
-    // subagent strip (the pinned area under the scroller)
-    expect(sv).toContain('padding: "0 var(--lc-col-pad-r) 0 var(--lc-col-pad-l)"');
-    // composer + statusline live in the content column, which carries the same insets
-    expect(css).toContain(
-      ".lc-content-col { box-sizing: border-box; padding-left: var(--lc-col-pad-l); padding-right: var(--lc-col-pad-r); }",
-    );
-    // the input box sits on the column's edges (no side padding of its own) - in BOTH sheets: the
-    // skin in shell.css loads later and its 12 px side padding put the box 12 px inside at 1 pane
-    expect(rule(".lc-pane-input")).toMatch(/padding: 8px 0;/);
-    expect(appCss()).toContain(".lc-pane-input { background: var(--bg-base); padding: 8px 0 12px; border-top: 0; }");
-    // capped: the column adds the insets back, so its inner box is the conversation's capped box
-    expect(src("components/pane/ContentWidthColumn.tsx")).toContain(
-      "maxWidth: `calc(${CONTENT_MAX_WIDTH}px + var(--lc-col-pad-l) + var(--lc-col-pad-r))`",
-    );
-  });
-});

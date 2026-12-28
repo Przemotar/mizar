@@ -3,7 +3,6 @@ import { focusReportTarget, paneWatched, useCcFocusReport } from "@/lib/cc-focus
 import { useAppHidden } from "@/lib/app-hidden";
 import { openInTerminal } from "@/lib/open-session-terminal";
 import { paneEnterProps } from "@/lib/pane-enter";
-import { paneCornerFlags, useShellFlags } from "@/lib/shell-flags";
 import { useActivityLineStore } from "@/stores/activityLineStore";
 import { REPO_STACK_PX, sameSidePanelModes, sidePanelMode } from "@/lib/narrow-layout";
 import { isShortPane } from "@/lib/pane-density";
@@ -327,10 +326,6 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
 
   // T1831: in a short pane the composer is one tight line with no hint; measured from the pane's box.
   const paneRef = useRef<HTMLDivElement | null>(null);
-  // B616: the pane's height for the warm glow (shell.css, its one reader) - written only while the pane
-  // is warm: a custom property on the root restyled the whole pane on every resize of every pane
-  const paneH = useRef(0);
-  const warmOn = useRef(false);
   const [short, setShort] = useState(false);
   // T1843 H6: the pane's width decides whether the side panel is a column or an overlay.
   const [paneWidth, setPaneWidth] = useState(0);
@@ -340,8 +335,6 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
     const ro = new ResizeObserver((entries) => {
       const h = entries[0]?.contentRect.height ?? el.clientHeight;
       setShort(isShortPane(h));
-      paneH.current = Math.round(h);
-      if (warmOn.current) el.style.setProperty("--lc-pane-h", `${paneH.current}px`);
       // B395: only a width that changes the side panel's mode re-renders the pane (a window maximize
       // re-rendered all four panes, synchronously, inside the resize's observer callbacks).
       const w = entries[0]?.contentRect.width ?? el.clientWidth;
@@ -351,18 +344,7 @@ function PaneShellImpl({ tab, agent, cliOptions, isActive, isSolo = false, slot,
     return () => ro.disconnect();
   }, []);
 
-  // B616: the shell's CSS learns that a pane sits in the top-right corner (and is the active one there)
-  useShellFlags(paneRef, ...paneCornerFlags(corner, isActive));
-
-  // B616: a pane turning warm takes its current height (the glow reads it); a cold one holds none
   const warmAttr = moments.melt ? "leave" : warm["data-warm"];
-  useEffect(() => {
-    warmOn.current = warmAttr !== undefined;
-    const el = paneRef.current;
-    if (!el) return;
-    if (warmOn.current) el.style.setProperty("--lc-pane-h", `${paneH.current || el.clientHeight}px`);
-    else el.style.removeProperty("--lc-pane-h");
-  }, [warmAttr]);
 
   // T1770 F16: is this pane showing a subagent's transcript instead of its session?
   const subagentViewing = useSubagentViewStore((s) =>

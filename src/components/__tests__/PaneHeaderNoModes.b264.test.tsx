@@ -25,7 +25,7 @@ function renderHeader() {
       tab={TAB}
       agent={{ id: "api" } as never}
       cliOptions={null}
-      attention={{ kind: "quiet", ageMs: null, label: "", title: "" }}
+      attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
       notifyEnabled={false}
       onDetach={vi.fn()}
       onClose={vi.fn()}

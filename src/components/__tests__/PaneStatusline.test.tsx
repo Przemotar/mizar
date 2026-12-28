@@ -201,7 +201,7 @@ describe("PaneStatusline (per-pane status wiring — T630)", () => {
     );
     await findByText("manual");
     expect(container.querySelector(".f-effort")).toBeNull();
-    expect(container.querySelector(".right")?.textContent).not.toMatch(/\?/);
+    expect(container.querySelector(".model-label")?.textContent).not.toMatch(/\?/);
     vi.mocked(invoke).mockImplementation(base);
   });
 

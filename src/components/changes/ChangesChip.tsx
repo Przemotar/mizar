@@ -95,8 +95,7 @@ export function ChangesChip({ tab }: { tab: Tab }) {
       }
       onClick={() => useChangesViewStore.getState().toggle(tab.tabId)}
     >
-      <span aria-hidden>±</span>
-      <span className="n">{plural(n.files)}</span>
+      <span>{plural(n.files)}</span>
       <Nums added={n.added} removed={n.removed} />
       {open && <span className="lc-ch-esc">Esc</span>}
     </button>
