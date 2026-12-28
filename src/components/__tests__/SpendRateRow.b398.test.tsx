@@ -68,7 +68,7 @@ describe("formatting and the drawn view", () => {
   it("the card's rows (B453): name, subagents (singular for one), model, its own $/h; a nameless session by its id", () => {
     expect(drawRate({ snap: SNAP(), known: true }).card.map((r) => [r.name, r.meta, r.usd])).toEqual([
       ["alpha", "Opus 5.5", "$1.7/h"],
-      ["beta", "1 subagent · Opus 5.5", "$1.4/h"],
+      ["beta", "1 helper · Opus 5.5", "$1.4/h"],
       ["01234567", "", "$0.4/h"],
     ]);
   });

@@ -150,7 +150,7 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "win"]]) {
       // B911: the second line is the session's title; no question, command or tool is told in the list
       must(q.h === 44 && q.state === "question" && q.lit, "the question row", q);
       must(work.h === 44 && work.attn === "working" && work.state === "" && work.time && !work.lit, "the working row: its place and its time say it", work);
-      must(sub.h === 44 && sub.state === "subagent" && !sub.lit, "the subagent row", sub);
+      must(sub.h === 44 && sub.state === "helper" && !sub.lit, "the subagent row", sub);
       must(turn.h === 44 && turn.state === "your turn" && turn.lit, "his turn", turn);
       must(minAsk.h === 44 && minAsk.state === "permission" && minAsk.off, "the minimized permission", minAsk);
       must(minQuiet.h === 24 && minQuiet.state === "" && minQuiet.off && !minQuiet.lit, "the minimized quiet row stays one line", minQuiet);

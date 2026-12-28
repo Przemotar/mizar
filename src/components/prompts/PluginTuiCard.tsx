@@ -42,6 +42,13 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
   const caretPos = Math.max(0, screen.rows.findIndex((r) => r.selected));
   const [focusPos, setFocusPos] = useState(caretPos);
   const focus = Math.min(focusPos, Math.max(0, screen.rows.length - 1));
+  // the next screen starts on Claude Code's own row
+  const request = JSON.stringify([screen.heading, screen.tabs.map((x) => x.current), screen.rows.map((r) => r.label)]);
+  const [asks, setAsks] = useState(request);
+  if (asks !== request) {
+    setAsks(request);
+    setFocusPos(caretPos);
+  }
 
   const onCardKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     // B585 (9): a loading card has no rows, and Esc still closes Claude Code's screen.
@@ -72,7 +79,7 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
   };
 
   return (
-    <AskCard kind="Notice" kindText={screen.scopeMenu ? "Where should this plugin be installed?" : modern && screen.heading ? screen.heading : "Claude Code plugins"} data-testid="plugin-tui-card" tabIndex={0} onKeyDown={onCardKeyDown}>
+    <AskCard kind="Notice" kindText={screen.scopeMenu ? "Where should this plugin be installed?" : modern && screen.heading ? screen.heading : "Claude Code plugins"} request={request} data-testid="plugin-tui-card" tabIndex={0} onKeyDown={onCardKeyDown}>
       {screen.tabs.length > 0 && (
         <div className="lc-ask-tabs" data-testid="plugin-tui-tabs">
           {/* B798: on 2.1.334 a tab is a click (←/→ by its distance) where the screen says which is drawn */}

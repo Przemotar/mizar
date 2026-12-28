@@ -19,7 +19,7 @@ pub fn lock_pty_writer(arc: &PtyWriter) -> parking_lot::MutexGuard<'_, Box<dyn W
 /// T611: send RAW keystrokes to a PTY session (no auto-Enter), e.g. the key sequence that answers
 /// a TUI menu.
 ///
-/// s836 point 13: every AUTOMATIC sender sets `reason`; it is logged at debug level with the size
+/// s836 point 13: every AUTOMATIC sender sets `reason`; it is logged with the size
 /// only (B264: the opt-in keystroke file log is gone).
 #[tauri::command]
 pub async fn pty_send_keys(
@@ -58,7 +58,7 @@ pub async fn pty_send_keys(
 
 fn log_auto_write(reason: &str, keys: &str) {
     // The reason and the size only: WHAT was typed stays out of every log.
-    log::debug!("pty auto-write ({reason}, {} bytes)", keys.len());
+    log::info!("pty auto-write ({reason}, {} bytes)", keys.len());
 }
 
 /// s836 point 3: the PTY is the size of the terminal on screen, not a fixed 200x50 the surface
@@ -273,6 +273,16 @@ pub(crate) fn build_pty_submit(data: &str, _bracketed: bool) -> Vec<u8> {
     v.extend_from_slice(data.as_bytes());
     v.extend_from_slice(b"\x1b[201~");
     v
+}
+
+/// B938: the keys that empty Claude Code's input line whatever it holds, written before every message.
+/// MEASURED on 2.1.358 (ConPTY, 28.12): `Ctrl+U Backspace` takes one whole line and joins the one above,
+/// `Ctrl+K Delete` the one below. 80 lines, the cursor in the middle of them, 6000 characters in one line,
+/// a paste's label, shell mode and an open command menu all come out empty; an empty line stays as it
+/// was, a running turn goes on and its queued messages stand. One Backspace per character (B202) left
+/// what was longer than its count. The cursor is at the end after any paste, so most pairs go up.
+pub(crate) fn empty_input_line_keys() -> Vec<u8> {
+    [b"\x15\x7f".repeat(160), b"\x0b\x1b[3~".repeat(40)].concat()
 }
 
 /// T1772: how a submit reaches Claude Code through ConPTY. MEASURED s849 (a raw-mode reader and

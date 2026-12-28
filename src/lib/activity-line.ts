@@ -221,7 +221,7 @@ export function activityLine(
     // leftover agent says what it does itself. Only this turn's tool.
     const agents = activity?.waitingAgents ?? 0;
     if (agents > 0 && (!tool || tool.done)) {
-      const lead = `${agents} ${agents === 1 ? "subagent" : "subagents"}`;
+      const lead = `${agents} ${agents === 1 ? "helper" : "helpers"}`;
       return tool
         ? { lead: `${lead} ·`, tool: tool.name, text: tool.arg, textKind: "arg" }
         : { text: lead, textKind: "note" };
@@ -231,7 +231,7 @@ export function activityLine(
   }
   if (attention.kind === "background") {
     const n = activity?.backgroundAgents ?? 0;
-    const lead = `${n} ${n === 1 ? "subagent" : "subagents"}`;
+    const lead = `${n} ${n === 1 ? "helper" : "helpers"}`;
     return facts?.tool
       ? { lead: `${lead} ·`, tool: facts.tool.name, text: facts.tool.arg, textKind: "arg" }
       : { text: lead, textKind: "note" };

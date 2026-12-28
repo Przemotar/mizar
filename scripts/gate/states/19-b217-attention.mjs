@@ -264,7 +264,7 @@ const checkKinds = (tag, list) => {
     if (x.attn === "background") {
       must(/lc-b217-sweep/.test(x.headAnim ?? "") && /^5s/.test(x.headDur ?? "") && !x.breath, tag, "subagent: the slow header band, no breath", x);
       // B241: never warm while its subagents run
-      must(!x.why && /^Subagent( \d+:\d\d)? · (you can write|writable)$/.test(x.text ?? "") && !x.warm, tag, "the background word / no warmth", x);
+      must(!x.why && /^Helper( \d+:\d\d)? · (you can write|writable)$/.test(x.text ?? "") && !x.warm, tag, "the background word / no warmth", x);
     }
     if (x.warm) {
       must(x.glow && /inset/.test(x.glow.shadow), tag, "a warm pane without its glow", x);

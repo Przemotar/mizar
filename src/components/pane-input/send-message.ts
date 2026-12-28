@@ -18,7 +18,6 @@ import { usePaneActivityStore, derivePaneState, busyOrSending, waitingForAgents 
 import { turnSignal } from "@/components/stream-view/pane-machine";
 import { flushStreamRecordsFor } from "@/components/stream-view/stream-record-batch";
 import { useQueueStore, type QueueItem } from "@/stores/queueStore";
-import { useComposerStore } from "@/stores/composerStore";
 import { relayMessage } from "@/lib/subagent-relay";
 import type { SubagentTarget } from "@/components/claude/SubagentViewer";
 import { readSendDefault, resolveSendMode, slashWaitsForTurnEnd } from "@/lib/send-mode";
@@ -42,20 +41,14 @@ export function isStartupRefusal(err: unknown): boolean {
 export const REFUSED_BACK_IN_BOX = "Your text is back in the input box.";
 const SHARED_REFUSAL = "The session was not taken back from the other window, so this was not sent - your text is still here.";
 
-export const HELD_REFUSAL =
-  "Claude Code's input line still holds text (the row above) - send it, move it to the box or clear it first. Your text is still here.";
-
-/** B202 (owner 2026-10-14 14:56): the held-input refusal stood under an empty box after the input
- *  line had emptied, because only an open menu ever cleared a refusal. Pure: true when the cause
- *  the refusal names is gone, or there is no text left to keep. */
+/** B202: true when the cause the refusal names is gone, or there is no text left to keep. */
 export function refusalOutlived(
   refusal: string | null,
-  now: { menuOpen: boolean; held: boolean; text: string },
+  now: { menuOpen: boolean; text: string },
 ): boolean {
   if (!refusal) return false;
   if (!now.text.trim()) return true;
   if (refusal === MENU_REFUSAL) return !now.menuOpen;
-  if (refusal === HELD_REFUSAL) return !now.held;
   return false;
 }
 
@@ -270,12 +263,6 @@ ${attachmentPaths.join(" ")}` : trimmed;
         return true;
       }
       midTurn = true;
-    }
-    // B147 (MEASURED): text already in CC's input line (a queue given back by `popAll`, a lost Enter)
-    // would glue onto this send. The amber row shows it with Send / To input / Clear; this send waits.
-    if (useComposerStore.getState().ccInputHeldByTab[tab.tabId]) {
-      setSendRefusal(HELD_REFUSAL);
-      return false;
     }
     // B635: his typed message to a big session whose cache is gone waits for a second Enter (the
     // line above the field says what it re-reads) - checked only once nothing else refuses it; a

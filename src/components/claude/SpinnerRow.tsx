@@ -79,6 +79,8 @@ export function SpinnerRow(p: Props) {
   const whole = step?.full.includes("\n") || step && step.full.length > 60 ? step.full : [p.liveWorkDetail, p.liveWorkDetailRest].filter(Boolean).join("\n");
   const Chevron = open ? ChevronDown : ChevronRight;
   const inside = p.liveActivity ? ccDetailOrder(formatStatusSeconds(p.liveActivity)) : null;
+  // the clock is always whole; what follows it gives way in a narrow pane
+  const clock = inside === null ? formatDuration(elapsed) : inside.split(" · ")[0]!;
   return (
     <div className="lc-status" data-testid="spinner-row" title={p.liveTags?.length ? `Claude Code state: ${p.liveTags.join(", ")}` : undefined}>
       <div className="line" data-testid="spinner-line">
@@ -92,14 +94,13 @@ export function SpinnerRow(p: Props) {
         {steps.length > 1 && <span className="more" data-testid="spinner-more">and {steps.length - 1} more</span>}
         {beside && <span className="now" data-testid={p.liveWork ? "live-work" : "spinner-action"} title={beside}>{beside}</span>}
         <span className="time" data-testid="spinner-detail" title={inside ? `(${inside})` : undefined}>
-          ({inside ?? (
+          ({clock}<span className="rest">{inside?.slice(clock.length) ?? (
             <>
-              {formatDuration(elapsed)}
               {!!p.inputTokens && <> · ↑ {formatTokensCompact(p.inputTokens)}</>}
               {!!p.outputTokens && <> ↓ {formatTokensCompact(p.outputTokens)}</>}
               {p.phase === "thinking" && p.effort && p.effort !== "auto" ? <> · thinking with {p.effort} effort</> : <> · esc to interrupt</>}
             </>
-          )})
+          )}</span>)
         </span>
         {whole && (
           <button type="button" className="ui-ib" data-testid="live-work-toggle" aria-expanded={open} aria-label={open ? "Hide the whole command" : "Show the whole command"} title={open ? undefined : whole} onClick={() => setOpened(open ? null : what)}>

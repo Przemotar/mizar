@@ -24,10 +24,6 @@ interface ComposerState {
   /** tabId -> how many messages are parked: the bottom panel counts them. */
   parkedByTab: Record<string, number>;
   setParkedCount: (tabId: string, n: number) => void;
-  /** B147: tabId -> Claude Code's own input line holds text (the amber "Unsent text" row is up).
-   *  A send now would be typed after it and go in as ONE glued message (measured 2026-10-13). */
-  ccInputHeldByTab: Record<string, boolean>;
-  setCcInputHeld: (tabId: string, held: boolean) => void;
   forgetTab: (tabId: string) => void;
 }
 
@@ -36,9 +32,6 @@ export const useComposerStore = create<ComposerState>((set) => ({
   waitSlotByTab: {},
   parkedByTab: {},
   setParkedCount: (tabId, n) => set((s) => ((s.parkedByTab[tabId] ?? 0) === n ? s : { parkedByTab: { ...s.parkedByTab, [tabId]: n } })),
-  ccInputHeldByTab: {},
-  setCcInputHeld: (tabId, held) =>
-    set((state) => ((state.ccInputHeldByTab[tabId] ?? false) === held ? state : { ccInputHeldByTab: { ...state.ccInputHeldByTab, [tabId]: held } })),
   setAuqSlot: (tabId, el) =>
     set((state) => {
       if ((state.auqSlotByTab[tabId] ?? null) === el) return state; // no-op, no re-render
@@ -50,15 +43,13 @@ export const useComposerStore = create<ComposerState>((set) => ({
     set((state) => {
       const slots = { ...state.auqSlotByTab };
       delete slots[tabId];
-      const held = { ...state.ccInputHeldByTab };
-      delete held[tabId];
       const { [tabId]: _slot, ...waitSlotByTab } = state.waitSlotByTab;
       const { [tabId]: _parked, ...parkedByTab } = state.parkedByTab;
-      return { auqSlotByTab: slots, ccInputHeldByTab: held, waitSlotByTab, parkedByTab };
+      return { auqSlotByTab: slots, waitSlotByTab, parkedByTab };
     }),
 }));
 
 /** Test seam: forget every pane between cases. */
 export function __resetComposerStore(): void {
-  useComposerStore.setState({ auqSlotByTab: {}, ccInputHeldByTab: {}, waitSlotByTab: {}, parkedByTab: {} });
+  useComposerStore.setState({ auqSlotByTab: {}, waitSlotByTab: {}, parkedByTab: {} });
 }

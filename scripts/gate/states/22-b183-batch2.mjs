@@ -663,7 +663,7 @@ await step("b183-16-off-dark", {
   drive: async (p) => {
     await toMulti(p);
     await p.evaluate(() => document.querySelector("[data-testid='pty-auq-option'][data-auq-index='2']").click());
-    const g = { pops: await p.evaluate(() => document.querySelector("[data-testid='pty-auq-option'][data-auq-index='2'] .lc-ask-key").getAnimations().length) };
+    const g = { pops: await p.evaluate(() => document.querySelector("[data-testid='pty-auq-option'][data-auq-index='2'] .lc-ask-key").getAnimations().filter((a) => a.effect.getComputedTiming().duration > 1).length) }; // Off cuts a colour's change to 0.01 ms
     await toQuestion2(p);
     await settle(p, 16);
     g.turn = await p.locator("[data-turn]").count();

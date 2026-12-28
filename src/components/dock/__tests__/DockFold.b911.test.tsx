@@ -58,7 +58,7 @@ describe("when there is a panel, and what its head says", () => {
     await settled();
     expect(sum()).toBe("1 helper works · 2 commands in the background · 1 message waits");
     rerender(<Dock sessionId="s1" messages={[shell("b1"), shell("b2"), ended("b1"), ended("b2"), ended("live")]} />);
-    expect(sum()).toBe("2 helpers done");
+    expect(sum()).toBe("1 helper done, 1 silent");
   });
 
   it("it tells the pane how many helpers and commands run, so a finished turn is not read as the user's", async () => {
@@ -123,7 +123,7 @@ describe("folding", () => {
     await settled();
     expect(folded()).toBe(true);
     toggle();
-    expect(screen.getByTestId("dock-done").textContent).toContain("2 helpers done");
+    expect(screen.getByTestId("dock-done").textContent).toContain("1 helper done, 1 silent");
   });
 
   // The message box draws its parked messages into the waiting ones' place: gone, they would have none.

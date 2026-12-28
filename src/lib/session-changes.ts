@@ -12,14 +12,14 @@ import { fileDiffOf, fileDiffFromUnified, type FileDiff } from "./new-diff";
 import { normPath } from "./background-sessions";
 
 /** B608: the line under the head row when the folder changed in ways the list cannot see (files Bash,
- *  git, a subagent or another app wrote). Null = nothing to say. */
+ *  git, a helper or another app wrote). Null = nothing to say. */
 export function unseenNote(scope: ChangesScope, a: SessionChanges | null): { text: string; title: string; uncommitted: number } | null {
   const u = a?.unseen;
   if (scope === "uncommitted" || !u || u.count <= 0) return null;
   const at = clockOf(u.since);
   const files = `${u.count} ${u.count === 1 ? "file" : "files"}`;
   const when = at ? ` since ${scope === "turn" ? "your message at " : ""}${at}` : "";
-  const text = `Not listed: ${files} changed in this folder${when} outside Claude Code's edit tools (Bash, git, a subagent or another app).`;
+  const text = `Not listed: ${files} changed in this folder${when} outside Claude Code's edit tools (Bash, git, a helper or another app).`;
   const rest = u.count - u.sample.length;
   const title = [...u.sample, ...(rest > 0 ? [`and ${rest} more`] : [])].join("\n");
   return { text, title, uncommitted: u.uncommitted };

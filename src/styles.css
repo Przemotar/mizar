@@ -395,13 +395,6 @@ html[data-motion="off"] *::after {
   color: inherit;
   pointer-events: none;
 }
-/* T1841 (owner s849 14:05: "the two chips look misaligned"): the generic `.lc-chip` further down
-   (24 px, 0 4 0 10 padding) won over the count chip by source order, and only the running chip had a
-   dot. ONE count-chip style in the strip's head, at a specificity nothing else overrides: the label
-   row's height, size and weight, symmetric padding, a dot slot in both, tabular figures. */
-/* B226: the header button ends after its chips, so the done toggle sits beside them; the row's
-   empty rest still folds the panel (its click handler), as the whole row did (T1829). */
-[data-testid="panel-agent-effort"].is-dim { opacity: 0.7; }
 
 /* D2 (s829 worker R) — the composer's rungs of the SAME narrow-pane collapse order the statusline
    uses (container queries on `.lc-pane`), so there is one mechanism in this app and not two.
@@ -1140,7 +1133,6 @@ html[data-motion="off"] .lc-dot--working { animation: none; }
    the code attaches only on a LIVE change; the blanket Motion Off / reduced-motion rule above
    shortens each to nothing, and the delays are zeroed there too.
    ============================================================ */
-@keyframes lc-b183-sweep-out { from { opacity: 0.6; } to { opacity: 0; } }
 /* (5) his sent row rises in (6 px + fade, 180 ms - quicker than a reply's 240); the spinner row
    fades in right after it; a send queued for after this turn rises into the tray the same way. */
 .lc-msg-enter-own { animation: lc-msg-in var(--motion-move) var(--ease-out) backwards; }
@@ -1152,7 +1144,6 @@ html[data-motion="off"] .lc-dot--working { animation: none; }
 .lc-shim.is-ending > .lc-shim-win {
   animation: lc-shim-win 2.4s linear infinite, lc-fade-out var(--motion-fast) var(--ease-out) forwards;
 }
-/* (the band and its track: shell.css .lc-subagent-sweep, B373 - moved by transform) */
 html[data-motion="off"] .lc-spin-enter { animation-delay: 0s; }
 @media (prefers-reduced-motion: reduce) { .lc-spin-enter { animation-delay: 0s; } }
 /* (18) an attachment pasted or dropped now pops in (scale .6 -> 1, 180 ms); never a draft put back. */
@@ -1209,7 +1200,6 @@ div[data-testid="pty-auq-card"] { animation-name: lc-ask-in; }
 }
 html[data-motion="off"] .lc-perm-drain { display: none; }
 @media (prefers-reduced-motion: reduce) { .lc-perm-drain { display: none; } }
-@keyframes lc-b183-strike { from { transform: scaleX(0); } to { transform: none; } }
 
 /* (12) a copy from a surface that closed (palette, menu): the pane's "Copied" chip - the composer
    toast's surface, at the top of the conversation where no asking card or composer sits; pops in

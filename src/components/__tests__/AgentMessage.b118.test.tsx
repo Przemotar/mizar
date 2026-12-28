@@ -70,7 +70,7 @@ describe("B118 - a subagent's message is the agent's, not his bubble", () => {
   it("renders the sender and the body, with no tags and no user bubble", () => {
     // B282: the stream marks the row (the enqueue branch / the peer origin) - only then a card.
     const { container } = render(<UserTextMessage text={ENQUEUE} originLabel="cross-session message" peerMidTurn />);
-    expect(screen.getByTestId("agent-message-head").textContent).toBe("Message from subagent a1437a00");
+    expect(screen.getByTestId("agent-message-head").textContent).toBe("Message from helper a1437a00");
     expect(screen.getByTestId("md").textContent).toBe("Commit id correction: the restoring commit is 5d06045, not 0ea8b97.");
     expect(container.textContent).not.toContain("<agent-message");
     expect(container.querySelector(".lc-user-msg")).toBeNull();

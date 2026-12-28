@@ -146,7 +146,7 @@ export function cardRows(snap: SpendSnapshot | null, limit = CARD_ROWS): CardRow
       g.outside && !g.kinds.includes("test") ? "outside" : null,
       // B651: a run nobody types into says so (a conversation is the row's plain reading; a test says it in its name)
       g.kinds.includes("run") ? (g.kinds.includes("conversation") ? "conversation + run" : "run") : null,
-      g.subagents > 0 ? `${g.subagents} subagent${g.subagents === 1 ? "" : "s"}` : null,
+      g.subagents > 0 ? `${g.subagents} helper${g.subagents === 1 ? "" : "s"}` : null,
       g.sessions > 1 ? `${g.sessions} sessions` : g.session ? `"${g.session}"` : null,
       g.model,
     ]

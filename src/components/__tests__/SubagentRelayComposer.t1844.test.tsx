@@ -65,7 +65,7 @@ describe("T1844 relay label", () => {
 
   it("says where the message goes in the placeholder, short in a narrow pane", () => {
     expect(relayPlaceholder(TARGET, false)).toBe("Message for Build the report button");
-    expect(relayPlaceholder(TARGET, true)).toBe("Message for this subagent");
+    expect(relayPlaceholder(TARGET, true)).toBe("Message for this helper");
   });
 });
 

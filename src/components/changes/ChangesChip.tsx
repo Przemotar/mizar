@@ -87,8 +87,8 @@ export function ChangesChip({ tab }: { tab: Tab }) {
       title={
         sub
           ? open
-            ? "Back to the subagent's conversation (Esc)"
-            : `What this subagent changed (not the whole session) - review its files`
+            ? "Back to the helper's conversation (Esc)"
+            : `What this helper changed (not the whole session) - review its files`
           : open
             ? "Back to the conversation (Esc)"
             : "What this session changed - review the files"

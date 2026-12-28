@@ -339,7 +339,7 @@ ${String(anyEvt.content)}`);
     return;
   }
   if (subtype === "agents_killed") {
-    appendSystemMsg("⎯ Subagents stopped");
+    appendSystemMsg("⎯ Helpers stopped");
     return;
   }
 

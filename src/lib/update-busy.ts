@@ -77,7 +77,7 @@ export function interruptPrompt(kind: InterruptKind, panes: WorkingPane[]): stri
   const names = panes.slice(0, NAMED).map((p) => `"${p.label}"`);
   if (n > NAMED) names.push(`+${n - NAMED} more`);
   const who = `${n} session${n === 1 ? " is" : "s are"} working (${names.join(", ")})`;
-  const agents = subagents > 0 ? `, with ${subagents} subagent${subagents === 1 ? "" : "s"} running` : "";
+  const agents = subagents > 0 ? `, with ${subagents} helper${subagents === 1 ? "" : "s"} running` : "";
   const what =
     kind === "update"
       ? `updating restarts ${PRODUCT} and interrupts them`

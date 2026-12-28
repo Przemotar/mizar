@@ -11,7 +11,7 @@
 //   back     `↓` until the caret shows, caret onto `main`, Enter, Esc.
 //
 // `←` is never sent: on 2.1.276 a message typed in that fleet view started a NEW background session
-// (s846, AGENTS_VIEW_DRIVE_DISABLED). Esc is sent only with the caret on screen - in a composer
+// (s846, pty-agents.ts). Esc is sent only with the caret on screen - in a composer
 // mid-turn it would interrupt the turn. Every key is followed by a screen read; an unexpected frame
 // ends the drive, the caller falls back to the T1844 relay and the TUI is walked back to `main`.
 
@@ -196,19 +196,19 @@ async function drive(io: DirectIo, target: DirectTarget, text: string): Promise<
     return { ok: false, reason: "Claude Code's input line is not empty", delivered: false };
   }
   const row = findTargetRow(strip, target);
-  if (row === null) return { ok: false, reason: "the subagent is not one clear row in Claude Code's list", delivered: false };
+  if (row === null) return { ok: false, reason: "the helper is not one clear row in Claude Code's list", delivered: false };
 
   // 1. the list takes the keyboard, the caret goes onto the subagent (re-checked: same row)
   if (!(await enterList(io))) return fail("the agents list did not take the keyboard");
-  if (!(await moveCaret(io, row + 1, strip.rows.length + 1))) return fail("the caret did not reach the subagent");
+  if (!(await moveCaret(io, row + 1, strip.rows.length + 1))) return fail("the caret did not reach the helper");
   const onRow = io.read();
   const rowNow = onRow ? parseAgentsStrip(onRow.lines) : null;
   if (!rowNow || findTargetRow(rowNow, target) !== row) return fail("the agents list changed under the caret");
   // 2. into its view, then the keyboard back to (its) composer
   await io.keys(KEY_ENTER);
   const type = await until(io, (r) => subagentComposerType(r.lines));
-  if (!type || (target.agentType && type !== target.agentType)) return fail("the subagent's view did not open");
-  if (!(await listToComposer(io))) return fail("the subagent's input line did not get the keyboard");
+  if (!type || (target.agentType && type !== target.agentType)) return fail("the helper's view did not open");
+  if (!(await listToComposer(io))) return fail("the helper's input line did not get the keyboard");
   // 3. the words. Taken = composer empty again AND CC echoes `❯ <text>` (empty alone is true before).
   await io.submit(text);
   const head = norm(text.split("\n")[0] ?? "").slice(0, 30);
@@ -220,7 +220,7 @@ async function drive(io: DirectIo, target: DirectTarget, text: string): Promise<
   );
   // 4. back to main either way
   const home = await returnToMain(io).catch(() => false);
-  if (!taken) return { ok: false, reason: "the subagent's view did not show the message as sent", delivered: false };
+  if (!taken) return { ok: false, reason: "the helper's view did not show the message as sent", delivered: false };
   if (!home) return { ok: false, reason: "sent, but Claude Code did not return to the main conversation", delivered: true };
   return { ok: true };
 }

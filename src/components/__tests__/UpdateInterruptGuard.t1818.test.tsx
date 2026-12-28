@@ -89,7 +89,7 @@ describe("askBeforeInterrupting", () => {
       bySession: { "s-t1": { rows: [{ type: "general-purpose", activity: "working", elapsed: "3s", focused: false }], attachable: true, doneOnly: false, backgroundDialog: false } },
     } as never);
     void askBeforeInterrupting("close");
-    expect(useConfirmStore.getState().pending!.message).toContain('1 session is working ("alpha"), with 1 subagent running');
+    expect(useConfirmStore.getState().pending!.message).toContain('1 session is working ("alpha"), with 1 helper running');
   });
 
   it("idle panes -> no prompt at all", async () => {

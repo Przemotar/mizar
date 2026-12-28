@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DOT_GLYPH, activityColumn, formatElapsedClock, modelFamily, subagentDot, WRITING_WINDOW_MS } from "@/lib/subagent-row";
+import { activityColumn, formatElapsedClock, modelFamily, subagentDot, WRITING_WINDOW_MS } from "@/lib/subagent-row";
 
 // s836 point 10 (owner chose variant A; the timer precision is his 16:07 addendum).
 
@@ -32,12 +32,10 @@ describe("the status dot replaces the three phrasings", () => {
 
   it("wrote within the window = working (the pulsing dot)", () => {
     expect(subagentDot({ lastActivityMs: now - 5_000, now })).toBe("working");
-    expect(DOT_GLYPH.working).toBe("◌");
   });
 
   it("past the window = idle or stuck, steady dot", () => {
     expect(subagentDot({ lastActivityMs: now - WRITING_WINDOW_MS - 1, now })).toBe("idle");
-    expect(DOT_GLYPH.idle).toBe("●");
   });
 
   it("a filed report outranks the write age", () => {

@@ -76,8 +76,8 @@ describe("activityLine: which line a state gets", () => {
     });
   });
   it("a subagent wait: the count and the last tool", () => {
-    expect(activityLine(att("background"), { ...act, backgroundAgents: 2 }, { tool: tool("Agent", "trace the clock", 10) })).toEqual({ lead: "2 subagents ·", tool: "Agent", text: "trace the clock", textKind: "arg" });
-    expect(activityLine(att("background"), { ...act, backgroundAgents: 1 }, undefined)).toEqual({ text: "1 subagent", textKind: "note" });
+    expect(activityLine(att("background"), { ...act, backgroundAgents: 2 }, { tool: tool("Agent", "trace the clock", 10) })).toEqual({ lead: "2 helpers ·", tool: "Agent", text: "trace the clock", textKind: "arg" });
+    expect(activityLine(att("background"), { ...act, backgroundAgents: 1 }, undefined)).toEqual({ text: "1 helper", textKind: "note" });
   });
   it("quiet, starting, ended, error, limit: one line", () => {
     for (const k of ["quiet", "starting", "ended", "error", "limit"] as const) expect(activityLine(att(k), act, facts)).toBeNull();

@@ -14,6 +14,10 @@ function writing(el: Element | null): boolean {
 /** A key pressed this soon after a card took the keyboard from a field was meant for the field: it answers nothing. */
 const STRAY_KEY_MS = 700;
 
+/** When a key last went into the message box: a card that takes the message box's place in one step finds the keys nowhere. */
+let typedAt = 0;
+export const noteTyping = (): void => void (typedAt = Date.now());
+
 /** Returns whether a key pressed now may answer. */
 export function useCardArrival(card: Ref): () => boolean {
   const deafUntil = useRef(0);
@@ -23,7 +27,7 @@ export function useCardArrival(card: Ref): () => boolean {
     const active = document.activeElement;
     const free = !active || active === document.body || (el.closest(".lc-pane")?.contains(active) ?? false);
     if (free && !writing(active)) {
-      if (active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) deafUntil.current = Date.now() + STRAY_KEY_MS;
+      if (active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement || Date.now() - typedAt < STRAY_KEY_MS) deafUntil.current = Date.now() + STRAY_KEY_MS;
       el.focus({ preventScroll: true });
     }
     const view = el.closest(".lc-stream-view");

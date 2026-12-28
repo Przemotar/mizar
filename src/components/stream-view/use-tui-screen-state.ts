@@ -67,8 +67,8 @@ export function useTuiScreenState({ tab }: { tab: Tab }) {
   const [auqDriving, setAuqDriving] = useState(false);
   /** why the last card action stopped, shown in the card until the question changes */
   const [auqNotice, setAuqNotice] = useState<string | null>(null);
-  const auqHeader = auq.menu?.header ?? null;
-  useEffect(() => setAuqNotice(null), [auqHeader]);
+  const asked = auq.menu?.screenKey ?? auq.menu?.header ?? null; // two permissions share a header
+  useEffect(() => setAuqNotice(null), [asked]);
   useEffect(() => {
     if (holdId === null) return;
     const t = window.setTimeout(() => dispatchAuq({ kind: "hold-release" }), AUQ_TRANSCRIPT_GRACE_MS);

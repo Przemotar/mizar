@@ -19,7 +19,8 @@ export function auqSelectKeys(delta: number): string {
 export function isFreeTextOption(label: string): boolean {
   // identity-check: allow polish-word — Claude Code's TUI prints its own option labels in the
   // operator's locale, so this matches what the TERMINAL draws, not anything this app writes.
-  return /type something|^other\b|wpisz/i.test(label);
+  // Its whole label, never an answer of Claude's that begins alike ("Other database").
+  return /type something|^other\s*(?:[.:…]|[-–—].*)?$|^wpisz\b.{0,24}$/i.test(label.trim());
 }
 
 /** "Chat about this" is a special EXIT option — selecting it bails out of the AUQ entirely:

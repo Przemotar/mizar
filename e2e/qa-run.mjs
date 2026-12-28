@@ -748,6 +748,7 @@ for (const c of cases) {
     for (const t0 = Date.now(); Date.now() - t0 < (sid ? 60000 : 45000) && !(sid && mine?.length); ) {
       mine = newPaneIds(panesBefore, await gridPaneIds());
       if (!sid && shouldClickRow({ sinceClickMs: lastClick === null ? null : Date.now() - lastClick, newPanes: mine === null ? null : mine.length })) {
+        await page.locator("[data-testid=projects-fold][aria-expanded=false]").first().click({ timeout: 500 }).catch(() => {}); // a longer list starts folded
         await page.locator(sel).first().click({ timeout: 2000 }).catch(() => {});
         lastClick = Date.now();
         clicks++;

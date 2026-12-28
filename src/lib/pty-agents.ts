@@ -140,7 +140,7 @@ export function parseAgentsStrip(lines: string[]): PtyAgentsStrip | null {
  */
 export const AGENTS_VIEW_KEY = "\x1b[D"; // CSI cursor-left
 
-/**
+/*
  * s846 — MEASURED on Claude Code 2.1.276 (the owner's own session, 2026-09-18 11:12-11:31): the
  * launcher sent `←` (reason `subagent-view-open`, auto-write log 11:12:57) and CC opened its agents
  * FLEET view (`● main` + every background session, each clickable). The owner's next message,
@@ -149,10 +149,5 @@ export const AGENTS_VIEW_KEY = "\x1b[D"; // CSI cursor-left
  * transcript, which never grew again, so it showed nothing for the whole turn, marked every bubble
  * "unknown - not confirmed" and lost the image thumbnails. The gate above could not see this: the
  * footer said `← agents`, the strip was live.
- *
- * Until the fleet view is measured and driven on purpose, the key is NOT sent. The button keeps its
- * other half - the terminal opens, and the reason is shown - because whatever CC draws is still the
- * thing the operator needs to see.
+ * Until the fleet view is measured and driven on purpose, the key is NOT sent (`subagent-direct.ts` walks another way).
  */
-export const AGENTS_VIEW_DRIVE_DISABLED =
-  "Not sent: on Claude Code 2.1.276 ← opens the agents fleet view, and the next message typed there starts a NEW background session this pane cannot follow (measured 2026-09-18). Press ← in the terminal yourself if you want that view.";

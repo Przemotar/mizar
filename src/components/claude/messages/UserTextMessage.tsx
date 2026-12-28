@@ -79,8 +79,8 @@ const NOT_THERE: Record<string, { words: string; why: string } | undefined> = {
   },
   refused: { words: "Not sent: the text is back in the input box", why: "Nothing reached Claude Code - the reason is the row below. The text is back in the input box." },
   unsent: {
-    words: "Not sent: still in Claude Code's input line",
-    why: "The text is still in Claude Code's input line - the session never received it. Use Send in the bar under the conversation.",
+    words: "Not sent",
+    why: "The session never received this text. It stands in the row under the conversation, or among the messages that wait.",
   },
 };
 

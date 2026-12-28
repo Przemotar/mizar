@@ -61,22 +61,13 @@ export function dotIsRunning(dot: SubagentDot): boolean {
   return dot === "working" || dot === "idle";
 }
 
-export const DOT_GLYPH: Record<SubagentDot, string> = {
-  working: "◌",
-  idle: "●",
-  stale: "⊘",
-  finished: "✓",
-  stopped: "⊗",
-  failed: "✕",
-};
-
 export const DOT_TITLE: Record<SubagentDot, string> = {
   working: `Wrote to its transcript within the last ${WRITING_WINDOW_MS / 1000} s.`,
   idle: `No write for more than ${WRITING_WINDOW_MS / 1000} s - idle or stuck.`,
   stale: `No write for over ${STALE_WINDOW_MS / 60_000} min and no completion record for it in this session's transcript - unknown, NOT running.`,
-  finished: "Claude Code filed a completion report for this subagent.",
+  finished: "Claude Code filed a completion report for this helper.",
   stopped: "stopped by the user",
-  failed: "Claude Code filed a FAILED report for this subagent.",
+  failed: "Claude Code filed a FAILED report for this helper.",
 };
 
 /**
@@ -101,12 +92,6 @@ export function doneGroupFor(dot: SubagentDot): DoneGroup | null {
   if (dot === "stale") return "unknown";
   return null;
 }
-
-export const DONE_GROUP_LABEL: Record<DoneGroup, string> = {
-  finished: "finished",
-  stopped: "stopped",
-  unknown: "unknown",
-};
 
 /**
  * The elapsed counter, ALWAYS to the second and refreshed every second (owner, 16:07): `m:ss`

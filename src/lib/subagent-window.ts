@@ -25,7 +25,7 @@ export async function openSubagentWindow(
     kind: "subagent",
     id: agentId,
     params: { subagent: agentId, parent: parentSessionId, ...(state ? { state } : {}) },
-    title: `Subagent — ${title}`,
+    title: `Helper — ${title}`,
     width: 960,
     height: 640,
   });

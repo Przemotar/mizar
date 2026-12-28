@@ -6,11 +6,12 @@
 .lc-status .line { display: flex; align-items: baseline; gap: 6px; min-width: 0; min-height: 24px; white-space: nowrap; }
 .lc-status .mark { flex: none; width: 16px; font-size: 15px; text-align: center; color: var(--fg-primary); }
 .lc-status .line > :is(.now, .said) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fg-secondary); }
-.lc-status .line > .said { flex-shrink: 0.4; font-weight: 550; color: var(--fg-primary); }
+.lc-status .line > .said { font-weight: 550; color: var(--fg-primary); }
 .lc-status .now b { font-weight: 550; color: var(--fg-primary); }
 .lc-status .lc-spinner-verb { flex: none; font-weight: 550; color: var(--fg-primary); }
 .lc-status .more { flex: none; }
-.lc-status .time { flex: 0 100 auto; min-width: 5ch; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-variant-numeric: tabular-nums; }
+.lc-status .time { flex: none; font-size: 13px; font-variant-numeric: tabular-nums; }
+@container (max-width: 520px) { .lc-status .time > .rest { display: none; } }
 .lc-status .ui-ib { align-self: center; width: 20px; height: 20px; }
 .lc-status .whole { margin: 2px 0 4px 22px; max-height: 180px; overflow: auto; font: 12.5px/19px var(--font-mono); color: var(--fg-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
 .lc-status .retry { margin-left: 22px; color: var(--trouble-text); overflow-wrap: anywhere; }

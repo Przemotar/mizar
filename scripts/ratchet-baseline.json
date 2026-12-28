@@ -29,7 +29,7 @@
     "subagent-without-filter": 1,
     "css-classes-in-both-sheets": 0,
     "css-classes-unused": 17,
-    "test-only-exports": 452
+    "test-only-exports": 464
   },
   "raised": [
     {
@@ -61,6 +61,11 @@
       "date": "2026-12-22",
       "metric": "src-tauri/src/lib.rs",
       "reason": "B909: the module and the command of the user's own terminal (system_terminal.rs), two registrations; the earlier slack went to the modules and commands registered since 2026-11-27"
+    },
+    {
+      "date": "2026-12-28",
+      "metric": "test-only-exports",
+      "reason": "the old headers, list and panels are gone and their helpers stay until part 8 of the new look deletes them"
     }
   ]
 }

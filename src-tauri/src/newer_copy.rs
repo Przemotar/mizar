@@ -50,6 +50,9 @@ mod tests {
         assert!(!waits(start, Some(later(60)), later(65)), "still being written");
         assert!(!waits(start, Some(start), later(70)), "the same file");
         assert!(!waits(start, None, later(70)), "moved aside while a build runs");
-        assert!(!waits(start, Some(start - Duration::from_secs(5)), later(70)), "an older one put back");
+        assert!(
+            !waits(start, Some(start - Duration::from_secs(5)), later(70)),
+            "an older one put back"
+        );
     }
 }

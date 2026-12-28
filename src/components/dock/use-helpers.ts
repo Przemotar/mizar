@@ -159,7 +159,7 @@ function useHelperUsage(sessionId: string | undefined, entries: SubagentEntry[])
   return usage;
 }
 
-export function useHelpers({ messages, sessionId, workingDir, paneEffort, paneModel, paneEffortSource, restoredAgents, restoredReports, restoredClosedDispatches }: HelperSource) {
+export function useHelpers({ messages, sessionId, workingDir, paneEffort, paneModel, paneEffortSource, restoredAgents, restoredReports, restoredClosedDispatches }: HelperSource, reading: boolean) {
   const live = useMemo(() => deriveActiveSubagents(messages).filter((s) => !restoredClosedDispatches?.has(s.id)), [messages, restoredClosedDispatches]);
   // who filed a report and how it went: the only source that knows a helper is done; the drawn messages are the newer record
   const notified = useMemo(() => mergeAgentReports(restoredReports, finishedAgentReports(messages)), [messages, restoredReports]);
@@ -181,7 +181,7 @@ export function useHelpers({ messages, sessionId, workingDir, paneEffort, paneMo
   const screen = usePtyAgentsStore((s) => (sessionId ? s.bySession[sessionId] : undefined));
   const liveTypes = useMemo(() => stripLiveTypes(screen), [screen]);
   const all = useMemo(() => sortDiskAgents(mergePanelEntries(entries, live)), [entries, live]);
-  const usage = useHelperUsage(sessionId, all);
+  const usage = useHelperUsage(reading ? sessionId : undefined, all);
   const definitions = useDefinitionEfforts(workingDir, all.length > 0);
   const asked = useMemo(() => new Map(live.filter((s) => s.effort).map((s) => [s.id, s.effort!])), [live]);
 
@@ -221,7 +221,7 @@ export function useHelpers({ messages, sessionId, workingDir, paneEffort, paneMo
       hint: [
         name,
         [kind, modelFamily(model) ?? modelFamily(paneModel), effort?.label, u?.context_tokens ? `${formatTokensCompact(u.context_tokens)} tokens` : null].filter(Boolean).join(" · "),
-        dot === "stale" ? unknownTitle(at) : DOT_TITLE[dot],
+        dot === "stale" ? unknownTitle(at) : dot === "idle" && at === null && start === null ? "Just started: it has written nothing yet." : DOT_TITLE[dot],
         wake && wakeTitle(wake),
         model ? `Model: ${model} (from its own transcript, or the dispatch until it answers).` : "The dispatch named no model, so it runs on the session's.",
         effortColumn(u?.effort, paneEffort, paneEffortSource, definition, wanted).title,

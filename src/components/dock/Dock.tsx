@@ -16,7 +16,7 @@ import { CommandRow } from "./CommandRow";
 import { HelperRow } from "./HelperRow";
 import { TaskRow } from "./TaskRow";
 import { useBackgroundCommands, useHomeDir } from "./use-commands";
-import { useHelpers, type HelperSource } from "./use-helpers";
+import { useHelpers, type Helper, type HelperSource } from "./use-helpers";
 
 /** On the pane while a command runs: the last line of a turn then opens it ("1 shell still running"). */
 export const BG_RUNNING_ATTR = "data-bg-running";
@@ -38,9 +38,18 @@ interface Props extends HelperSource {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** The helpers that no longer work: one that only went silent is not called done. */
+function endedWords(ended: Helper[]): string {
+  const silent = ended.filter((h) => h.dot === "stale").length;
+  const over = ended.length - silent;
+  if (silent === 0) return count(over, "helper done", "helpers done");
+  return over === 0 ? `${count(silent, "helper", "helpers")} silent for a while` : `${count(over, "helper done", "helpers done")}, ${silent} silent`;
+}
+
 export function Dock(p: Props) {
   const { messages, sessionId, tabId, older, asking = false, waits = 0, onHelpersRunning, onCommandsRunning } = p;
-  const { working, done, running, stateOf } = useHelpers(p);
+  const [reading, setReading] = useState(false);
+  const { working, done, running, stateOf } = useHelpers(p, reading);
   const commands = useBackgroundCommands(messages, p.processStartedAt);
   const earlier = useMemo(() => (older ?? []).filter(hasTaskCall), [older]);
   const tasks = useMemo(() => deriveTaskList([...earlier, ...messages]), [earlier, messages]);
@@ -54,13 +63,20 @@ export function Dock(p: Props) {
   const closed = useSubagentPanelStore((s) => (sessionId ? s.hiddenBySession[sessionId] : undefined));
   const foldedAtFirst = useMessageStyleStore((s) => s.subagentsCollapsed);
   const [showDone, setShowDone] = useState(false);
+  const [showTasks, setShowTasks] = useState(false);
+  // opened from a turn's last line: for now, not as the user's choice for this session
+  const [linked, setLinked] = useState(false);
   const [openCommand, setOpenCommand] = useState<string | null>(null);
   const live = running + commands.length;
   const busy = live + waits > 0 || working.length > 0;
-  const folded = !asking && (byHand ?? (foldedAtFirst || !busy));
+  const folded = !asking && !(linked && commands.length > 0) && (byHand ?? (foldedAtFirst || !busy));
+  useEffect(() => setReading(!folded && !asking), [folded, asking]); // a helper's own file is read for its row only
   const now = useSharedNow(commands.length > 0);
   const home = useHomeDir(openCommand !== null);
-  const fold = (next: boolean) => sessionId && useSubagentPanelStore.getState().setCollapsed(sessionId, next);
+  const fold = (next: boolean) => {
+    setLinked(false);
+    if (sessionId) useSubagentPanelStore.getState().setCollapsed(sessionId, next);
+  };
 
   const firstCommand = commands[0]?.taskId ?? null;
   useEffect(() => {
@@ -68,7 +84,7 @@ export function Dock(p: Props) {
     if (!firstCommand || !pane) return;
     pane.setAttribute(BG_RUNNING_ATTR, "1");
     const open = () => {
-      if (sessionId) useSubagentPanelStore.getState().setCollapsed(sessionId, false);
+      setLinked(true);
       setOpenCommand(firstCommand);
     };
     pane.addEventListener(OPEN_BACKGROUND_EVENT, open);
@@ -76,7 +92,7 @@ export function Dock(p: Props) {
       pane.removeAttribute(BG_RUNNING_ATTR);
       pane.removeEventListener(OPEN_BACKGROUND_EVENT, open);
     };
-  }, [firstCommand, sessionId]);
+  }, [firstCommand]);
 
   // closed with its X while nothing ran: it stays away until something new comes
   const ids = [...working, ...done].map((h) => h.id).concat(tasks.map((t, i) => `task:${t.id ?? i}`));
@@ -87,7 +103,7 @@ export function Dock(p: Props) {
     running > 0 && count(running, "helper works", "helpers work"),
     commands.length > 0 && count(commands.length, "command in the background", "commands in the background"),
     waits > 0 && count(waits, "message waits", "messages wait"),
-    !live && done.length + working.length > 0 && count(done.length + working.length, "helper done", "helpers done"),
+    !live && done.length + working.length > 0 && endedWords([...done, ...working]),
     tasks.length > 0 && (folded || !busy) && `${tasksDone} of ${count(tasks.length, "task", "tasks")}`,
   ].filter((x): x is string => !!x && !(asking && !/wait/.test(x)));
 
@@ -101,9 +117,9 @@ export function Dock(p: Props) {
           onOpenWindow={() => void openSubagentWindow(sessionId, viewing.agentId, viewing.title, stateOf(viewing.agentId)).catch(() => {})}
         />
       )}
-      <div ref={root} className="lc-runs" data-testid="dock" data-folded={folded ? "1" : undefined} data-live={live > 0 ? "1" : undefined} hidden={empty}>
+      <div ref={root} className="lc-runs" data-testid="dock" data-folded={folded ? "1" : undefined} data-live={live > 0 && !asking ? "1" : undefined} hidden={empty}>
         <div className="head">
-          <button type="button" className="toggle" data-testid="dock-toggle" aria-expanded={!folded} disabled={asking} onClick={() => fold(!folded)} title={folded ? "Show what runs beside the conversation" : "Fold it to this line"}>
+          <button type="button" className="toggle" data-testid="dock-toggle" aria-expanded={!folded} disabled={asking} onClick={() => fold(!folded)} title={`${parts.join(" · ")}\n${folded ? "Show what runs beside the conversation" : "Fold it to this line"}`}>
             <ChevronRight size={13} aria-hidden className="chev" />
             <span className="dot" aria-hidden />
             <span className="sum" data-testid="dock-sum">{parts.map((t, i) => <span key={i}>{i > 0 && " · "}{i === 0 ? <b>{t}</b> : t}</span>)}</span>
@@ -119,7 +135,7 @@ export function Dock(p: Props) {
         <div className="body" hidden={folded}>
           {!asking && !folded && (
             <ul className="rows" data-testid="dock-rows">
-              {tasks.length > 0 && <TaskRow tasks={tasks} done={tasksDone} />}
+              {tasks.length > 0 && <TaskRow tasks={tasks} done={tasksDone} open={showTasks} onToggle={() => setShowTasks(!showTasks)} />}
               {working.map((h) => <HelperRow key={h.id} helper={h} sessionId={sessionId!} />)}
               {commands.map((c) => (
                 <CommandRow key={c.taskId} cmd={c} now={now} open={openCommand === c.taskId} onToggle={() => setOpenCommand(openCommand === c.taskId ? null : c.taskId)} ctx={{ cwd: p.cwd ?? null, home, jobId: sessionId ? sessionId.slice(0, 8) : null }} />
@@ -127,7 +143,7 @@ export function Dock(p: Props) {
               {done.length > 0 && (
                 <li>
                   <button type="button" className="row is-fold" data-testid="dock-done" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
-                    <ChevronRight size={13} aria-hidden className="chev" /> {count(done.length, "helper done", "helpers done")}
+                    <ChevronRight size={13} aria-hidden className="chev" /> {endedWords(done)}
                   </button>
                 </li>
               )}

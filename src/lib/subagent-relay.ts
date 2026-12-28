@@ -1,6 +1,6 @@
 // T1844 - a message typed in a subagent's view. Claude Code 2.1.280 accepts a message for a
 // subagent only inside its OWN terminal agents view (`Message @agent...`), and driving that view
-// over the PTY was measured to start a new background session instead (see AGENTS_VIEW_DRIVE_DISABLED
+// over the PTY was measured to start a new background session instead (see the s846 note
 // in pty-agents.ts). So the launcher does not pretend: the message goes to the MAIN session,
 // labelled with the subagent it is for, and the main session relays it (SendMessage).
 // B13 (2.1.284): the composer first sends straight to the subagent (lib/subagent-direct.ts); this
@@ -20,5 +20,5 @@ export function relayMessage(target: SubagentTarget, text: string): string {
 
 /** The composer's hint while a subagent is on screen. */
 export function relayPlaceholder(target: SubagentTarget, narrow: boolean): string {
-  return narrow ? "Message for this subagent" : `Message for ${target.title}`;
+  return narrow ? "Message for this helper" : `Message for ${target.title}`;
 }

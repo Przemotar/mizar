@@ -83,7 +83,7 @@ describe("B479 the header chip inside a subagent", () => {
     expect(chip()?.textContent).toContain("+3");
     expect(chip()?.textContent).toContain("−3");
     expect(chip()?.getAttribute("data-scope")).toBe("subagent");
-    expect(chip()?.getAttribute("title")).toMatch(/this subagent changed/i);
+    expect(chip()?.getAttribute("title")).toMatch(/this helper changed/i);
     // the exact numbers are read from the subagent's own transcript
     expect(changesCalls.some((a) => a[4] === "a1")).toBe(true);
     view.unmount();

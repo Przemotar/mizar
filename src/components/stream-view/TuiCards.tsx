@@ -28,7 +28,7 @@ import {
   type UsageTuiScreen,
 } from "@/lib/pty-usage-tui";
 import { runAuqPlan, isChatExitOption, type AuqMenu } from "@/lib/pty-auq";
-import { driveAuqAction, type AuqAction } from "@/lib/auq-driver";
+import { askKey, driveAuqAction, type AuqAction } from "@/lib/auq-driver";
 import { PICK_HOLD_MS, pickScope, popPickedMark } from "@/lib/answer-lands";
 import type { AuqLifecycleState } from "@/lib/auq-lifecycle";
 import { moveInputLineToBox, ptyAutoWrite, stashInputLine, wholeOnScreen, type PtyAutoWriteReason } from "@/lib/pty-auto-write";
@@ -65,12 +65,43 @@ export interface TuiCardsArgs {
 /** B30: a look (cursor move) asked for while another card action runs waits here, per session; only
  *  the latest counts - he pressed past the rows in between. Sent when the running action ends. */
 const pendingMoves = new Map<string, Extract<AuqAction, { kind: "move" }>>();
+/** Per session while an own answer is being typed: was Submit pressed with it? The words go in first, then the question is left. */
+const submitAfterText = new Map<string, boolean>();
 /** B183 (7): sessions whose picked option is popping (PICK_HOLD_MS) before its keys go, with the
  *  hold's timer; the card takes no other action meanwhile (a second press would answer twice). */
 const holding = new Map<string, number>();
-/** B250 A2: the action a card's notice is about, per session - "Try again" sends it once more
- *  (the driver aims it from the screen as it is then). Gone with the notice. */
-const stoppedActions = new Map<string, AuqAction>();
+/** B250 A2: the action a card's notice is about and the request it was for, per session - "Try again" sends it once
+ *  more (the driver aims it from the screen as it is then), never to another request. Gone with the notice. */
+const stoppedActions = new Map<string, { action: AuqAction; ask: string | undefined }>();
+
+/** The answer given last, per session: a second press this soon after it was for that request, not for the one
+ *  that came up meanwhile (a double click, a key pressed twice). */
+const lastAnswers = new Map<string, { ask: string | undefined; at: number }>();
+const SAME_PRESS_MS = 600;
+
+/** One action at a time on the screens without a driver (/plugin, /feedback, a dialog): its keys are counted from the
+ *  cursor the card drew, so a second one before the screen answers would land on another row, or press Enter on the
+ *  next screen (a report sent). Free again when the screen changed, or after 1.5 s. */
+type KeyPlan = Parameters<typeof runAuqPlan>[1];
+const planned = new Map<string, { screen: string; running: boolean; at: number; out: boolean }>();
+const SCREEN_WAIT_MS = 1500;
+const DOUBLE_CLICK_MS = 400;
+function onePlan(sessionId: string, screen: unknown, plan: KeyPlan, reason: PtyAutoWriteReason): void {
+  const now = Date.now();
+  const drawn = JSON.stringify(screen, (k, v: unknown) => (k === "selected" ? undefined : v));
+  const last = planned.get(sessionId);
+  // the way out (Claude Code's Esc) waits for no screen: it only never goes twice
+  const out = /-(back|close)$/.test(reason);
+  const wait = out && !last?.out ? 0 : out || last?.screen !== drawn ? DOUBLE_CLICK_MS : SCREEN_WAIT_MS;
+  if (last && (last.running || now - last.at < wait)) return;
+  const mine = { screen: drawn, running: true, at: now, out };
+  planned.set(sessionId, mine);
+  void runAuqPlan(sessionId, plan, (sid, keys) => ptyAutoWrite(sid, keys, reason))
+    .catch((err) => console.error(`${reason} failed`, err))
+    .finally(() => {
+      mine.running = false;
+    });
+}
 
 /** B183 (7), review fix: drop a session's hold - its timer cleared, its keys never sent. */
 export function releaseAuqHold(sessionId: string | undefined): void {
@@ -107,15 +138,25 @@ export function buildTuiCards({
   // T1852: every card action goes through the screen-verified driver (`auq-driver`): one
   // question's keys, then WAIT until the terminal shows their effect; a mismatch stops with a
   // reason on the card instead of a guessed key landing on the next question.
-  const driveAuq = (action: AuqAction) => {
+  const samePress = (ask: string | undefined) => {
+    const last = sessionId ? lastAnswers.get(sessionId) : undefined;
+    return last !== undefined && last.ask !== ask && Date.now() - last.at < SAME_PRESS_MS;
+  };
+  const driveAuq = (action: AuqAction, ask = ptyMenu?.screenKey) => {
     if (!sessionId) return;
     if (holding.has(sessionId)) return;
+    if (action.kind !== "move" && samePress(ask)) return;
     if (auqDrivingRef.current) {
       if (action.kind === "move") pendingMoves.set(sessionId, action);
+      if (action.kind === "confirm" && submitAfterText.has(sessionId)) submitAfterText.set(sessionId, true);
       return;
     }
     // An answer supersedes any look still waiting.
-    if (action.kind !== "move") pendingMoves.delete(sessionId);
+    if (action.kind !== "move") {
+      pendingMoves.delete(sessionId);
+      lastAnswers.set(sessionId, { ask, at: Date.now() });
+    }
+    if (action.kind === "free-text") submitAfterText.set(sessionId, false);
     auqDrivingRef.current = true;
     setAuqDriving(true);
     setAuqNotice(null);
@@ -125,24 +166,29 @@ export function buildTuiCards({
       screen: () => screenMenuRef.current,
       sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
       now: () => Date.now(),
-    })
+    }, { ask })
       .then((res) => {
         if (res.ok) return;
-        if (action.kind !== "move") stoppedActions.set(sessionId, action);
+        submitAfterText.delete(sessionId);
+        if (action.kind !== "move") stoppedActions.set(sessionId, { action, ask });
         setAuqNotice(res.reason);
       })
       .catch((err) => {
         console.error("AUQ drive failed", err);
-        if (action.kind !== "move") stoppedActions.set(sessionId, action);
+        if (action.kind !== "move") stoppedActions.set(sessionId, { action, ask });
         setAuqNotice("Sending the answer to the terminal failed. Answer it in the terminal.");
       })
       .finally(() => {
         auqDrivingRef.current = false;
         setAuqDriving(false);
+        const submit = action.kind === "free-text" && submitAfterText.get(sessionId) === true;
+        if (action.kind === "free-text") submitAfterText.delete(sessionId);
+        // the typed words are in the request's own rows now, so it reads anew
+        if (submit && screenMenuRef.current) return driveAuq({ kind: "confirm" }, askKey(screenMenuRef.current));
         const next = pendingMoves.get(sessionId);
         if (next) {
           pendingMoves.delete(sessionId);
-          driveAuq(next);
+          driveAuq(next, ask);
         }
       });
   };
@@ -153,6 +199,7 @@ export function buildTuiCards({
   // same message, rendered from the real text. An unreadable menu keeps it in the card, with the
   // raw screen it belongs to.
   // B250 A5: never a second copy - a message the transcript already shows stays out.
+  const stopped = sessionId ? stoppedActions.get(sessionId) : undefined;
   const pendingInTranscript = !!ptyMenu?.pendingText && pendingTextAlreadyShown(ptyMenu.pendingText, transcriptText);
   const pendingAbove =
     !!ptyMenu?.pendingText &&
@@ -205,8 +252,9 @@ export function buildTuiCards({
       notice={auqNotice}
       onSelect={(targetPos) => {
         if (!sessionId || !ptyMenu || holding.has(sessionId)) return;
+        if (samePress(ptyMenu.screenKey)) return false;
         const opt = ptyMenu.options[targetPos];
-        const action: AuqAction = { kind: "select", pos: targetPos, label: opt?.label ?? "" };
+        const action: AuqAction = { kind: "select", pos: targetPos, label: opt?.label ?? "", ...(opt?.checked !== undefined ? { want: !opt.checked } : {}) };
         // B183 (7): a single-choice answer - the picked option's mark pops and the card holds
         // 180 ms, then its keys go. A tick in a multi-choice list and the exit row act at once.
         if (opt && !ptyMenu.multiSelect && !isChatExitOption(opt.label) && popPickedMark(pickScope(sessionId), opt.index)) {
@@ -232,11 +280,8 @@ export function buildTuiCards({
         driveAuq({ kind: "move", pos: targetPos, label: ptyMenu.options[targetPos]?.label ?? "" });
       }}
       onRetry={
-        sessionId && auqNotice && stoppedActions.has(sessionId)
-          ? () => {
-              const again = stoppedActions.get(sessionId);
-              if (again) driveAuq(again);
-            }
+        stopped && auqNotice && stopped.ask === ptyMenu.screenKey
+          ? () => driveAuq(stopped.action)
           : undefined
       }
       pendingFile={pendingFile}
@@ -258,6 +303,9 @@ export function buildTuiCards({
     </>
   ) : null);
 
+  const run = (screen: unknown, plan: KeyPlan, reason: PtyAutoWriteReason) => {
+    if (sessionId) onePlan(sessionId, screen, plan, reason);
+  };
   // T1778 (owner s847 08:59) — the `/plugin` TUI's card, built here for the same reason the
   // question card is: this is where the session id and the key plans are. It renders in the same
   // slot, because the operator answers a CC-owned screen in the place he types.
@@ -266,94 +314,36 @@ export function buildTuiCards({
   const usageCard = usageTui ? (
     <UsageTuiCard
       screen={usageTui}
-      onPeriod={(period) => {
-        if (!sessionId) return;
-        void runAuqPlan(
-          sessionId,
-          period === "day" ? usageDayPlan() : usageWeekPlan(),
-          (sid, keys) => ptyAutoWrite(sid, keys, "usage-tui-period"),
-        ).catch((err) => console.error("usage TUI period failed", err));
-      }}
-      onBack={() => {
-        if (!sessionId) return;
-        void runAuqPlan(sessionId, usageBackPlan(), (sid, keys) =>
-          ptyAutoWrite(sid, keys, "usage-tui-back"),
-        ).catch((err) => console.error("usage TUI back failed", err));
-      }}
-      onRetry={() => {
-        if (!sessionId) return;
-        void runAuqPlan(sessionId, usageRetryPlan(), (sid, keys) =>
-          ptyAutoWrite(sid, keys, "usage-tui-retry"),
-        ).catch((err) => console.error("usage TUI retry failed", err));
-      }}
+      onPeriod={(period) => run(usageTui, period === "day" ? usageDayPlan() : usageWeekPlan(), "usage-tui-period")}
+      onBack={() => run(usageTui, usageBackPlan(), "usage-tui-back")}
+      onRetry={() => run(usageTui, usageRetryPlan(), "usage-tui-retry")}
     />
   ) : null;
 
+  // Relative to the TUI's OWN caret, never to an assumed row 0 - the s256 scar the AUQ card paid for: a click drove the
+  // focused row instead of the clicked one.
+  const fromPluginCaret = (pos: number) => pos - Math.max(0, pluginTui?.rows.findIndex((r) => r.selected) ?? 0);
+  const plugin = (plan: KeyPlan, reason: PtyAutoWriteReason = "plugin-tui-select") => run(pluginTui, plan, reason);
   const pluginCard = pluginTui ? (
     <PluginTuiCard
       screen={pluginTui}
-      onSelect={(targetPos) => {
-        if (!sessionId || !pluginTui) return;
-        // Relative to the TUI's OWN caret, never to an assumed row 0 — the s256 scar the AUQ card
-        // paid for: a click drove the focused row instead of the clicked one.
-        const cur = pluginTui.rows.findIndex((r) => r.selected);
+      onSelect={(pos) => {
         // B798: from the search box a ↓ enters the list first (the caret then sits where it showed)
         const into = pluginTui.keys?.inSearch ? [{ keys: "\x1b[B", delayMs: 0 }] : [];
-        const plan = pluginSelectPlan(targetPos - (cur < 0 ? 0 : cur)).map((st, i) => (i === 0 && into.length ? { ...st, delayMs: 150 } : st));
-        void runAuqPlan(sessionId, [...into, ...plan], (sid, keys) =>
-          ptyAutoWrite(sid, keys, "plugin-tui-select"),
-        ).catch((err) => console.error("plugin TUI select failed", err));
+        plugin([...into, ...pluginSelectPlan(fromPluginCaret(pos)).map((st, i) => (i === 0 && into.length ? { ...st, delayMs: 150 } : st))]);
       }}
-      onBack={() => {
-        if (!sessionId) return;
-        void runAuqPlan(sessionId, pluginBackPlan(), (sid, keys) =>
-          ptyAutoWrite(sid, keys, "plugin-tui-back"),
-        ).catch((err) => console.error("plugin TUI back failed", err));
-      }}
+      onBack={() => plugin(pluginBackPlan(), "plugin-tui-back")}
       // B798 (2.1.334): Space / f on a row, a tab, an option's value, the search - Claude Code's own keys
-      onKeyAt={(targetPos, key) => {
-        if (!sessionId || !pluginTui) return;
-        const cur = pluginTui.rows.findIndex((r) => r.selected);
-        void runAuqPlan(sessionId, pluginKeyAtPlan(targetPos - (cur < 0 ? 0 : cur), key), (sid, keys) =>
-          ptyAutoWrite(sid, keys, "plugin-tui-select"),
-        ).catch((err) => console.error("plugin TUI key failed", err));
-      }}
-      onTab={(delta) => {
-        if (!sessionId) return;
-        void runAuqPlan(sessionId, pluginArrowPlan(delta), (sid, keys) => ptyAutoWrite(sid, keys, "plugin-tui-select")).catch((err) =>
-          console.error("plugin TUI tab failed", err),
-        );
-      }}
-      onChange={(targetPos, delta) => {
-        if (!sessionId || !pluginTui) return;
-        const cur = pluginTui.rows.findIndex((r) => r.selected);
-        void runAuqPlan(sessionId, pluginArrowPlan(delta, targetPos - (cur < 0 ? 0 : cur)), (sid, keys) =>
-          ptyAutoWrite(sid, keys, "plugin-tui-select"),
-        ).catch((err) => console.error("plugin TUI change failed", err));
-      }}
-      onRowKey={(targetPos, key) => {
-        if (!sessionId || !pluginTui) return;
-        const cur = pluginTui.rows.findIndex((r) => r.selected);
-        void runAuqPlan(sessionId, pluginKeyAtPlan(targetPos - (cur < 0 ? 0 : cur), key), (sid, keys) =>
-          ptyAutoWrite(sid, keys, "plugin-tui-select"),
-        ).catch((err) => console.error("plugin TUI key failed", err));
-      }}
-      onSearch={(text) => {
-        if (!sessionId) return;
-        void runAuqPlan(sessionId, pluginSearchPlan(text), (sid, keys) => ptyAutoWrite(sid, keys, "plugin-tui-select")).catch((err) =>
-          console.error("plugin TUI search failed", err),
-        );
-      }}
+      onKeyAt={(pos, key) => plugin(pluginKeyAtPlan(fromPluginCaret(pos), key))}
+      onTab={(delta) => plugin(pluginArrowPlan(delta))}
+      onChange={(pos, delta) => plugin(pluginArrowPlan(delta, fromPluginCaret(pos)))}
+      onRowKey={(pos, key) => plugin(pluginKeyAtPlan(fromPluginCaret(pos), key))}
+      onSearch={(text) => plugin(pluginSearchPlan(text))}
     />
   ) : null;
   // B117 - the `/feedback` card. Every action is Claude Code's own key on its own screen; the only
   // one that sends anything to Anthropic is Send on a draft's review, which is that screen's Enter.
-  const runFeedback = (plan: ReturnType<typeof feedbackKeyPlan>, reason: PtyAutoWriteReason) => {
-    if (!sessionId) return;
-    void runAuqPlan(sessionId, plan, (sid, keys) => ptyAutoWrite(sid, keys, reason)).catch((err) =>
-      console.error(`${reason} failed`, err),
-    );
-  };
+  const runFeedback = (plan: KeyPlan, reason: PtyAutoWriteReason) => run(feedbackTui ?? dialogTui, plan, reason);
   const feedbackCaret = () =>
     feedbackTui?.kind === "drafts"
       ? Math.max(0, feedbackTui.rows.findIndex((r) => r.selected))

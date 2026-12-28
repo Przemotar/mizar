@@ -11,11 +11,11 @@ beforeEach(() => resetSpendAlertThrottle());
 
 describe("spendAlertBody", () => {
   it("names the session, its model, its subagents and the multiple", () => {
-    expect(spendAlertBody(ALERT)).toBe("beta · Opus 5.5 · 6 subagents · 3.4× your usual pace");
+    expect(spendAlertBody(ALERT)).toBe("beta · Opus 5.5 · 6 helpers · 3.4× your usual pace");
   });
   it("leaves out what is not known, says one subagent in the singular", () => {
     expect(spendAlertBody({ multiple: 3, name: null, model: null })).toBe("3.0× your usual pace");
-    expect(spendAlertBody({ ...ALERT, subagents: 1 })).toBe("beta · Opus 5.5 · 1 subagent · 3.4× your usual pace");
+    expect(spendAlertBody({ ...ALERT, subagents: 1 })).toBe("beta · Opus 5.5 · 1 helper · 3.4× your usual pace");
     expect(spendAlertBody({ ...ALERT, subagents: 0, multiple: 12.4 })).toBe("beta · Opus 5.5 · 12× your usual pace");
   });
 });
@@ -36,7 +36,7 @@ describe("deliverSpendAlert", () => {
     const c = channel(false);
     expect(deliverSpendAlert(ALERT, "t-beta", c)).toEqual({ sound: true, desktop: true });
     expect(c.playSound).toHaveBeenCalledTimes(1);
-    expect(c.notify).toHaveBeenCalledWith(SPEND_TOAST_TITLE, "beta · Opus 5.5 · 6 subagents · 3.4× your usual pace", "t-beta");
+    expect(c.notify).toHaveBeenCalledWith(SPEND_TOAST_TITLE, "beta · Opus 5.5 · 6 helpers · 3.4× your usual pace", "t-beta");
     expect(c.dispatch).toHaveBeenCalledWith(expect.objectContaining({ event: "spend", tabId: "t-beta", desktop: true }));
   });
 

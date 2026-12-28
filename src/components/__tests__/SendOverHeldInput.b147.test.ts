@@ -6,19 +6,24 @@
 // and the next send (10:57:08) was typed after the text in the input line - both went in as ONE
 // 1058-char message.
 //
-// FAILS BEFORE: `popAll` parsed as null, and the send wrote over a held input line.
+// B938 (their words 28.12): text left in that line, whatever put it there, refused every message until it
+// was dealt with by hand. The line is emptied before each message now (sessions/write.rs) and its words
+// join the messages that wait.
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-const writeSession = vi.fn().mockResolvedValue(undefined);
-vi.mock("@/lib/tauri", async (orig) => ({
+const invoke = vi.fn().mockResolvedValue(undefined);
+vi.mock("@tauri-apps/api/core", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
-  writeSession: (...a: unknown[]) => writeSession(...a),
+  invoke: (...a: unknown[]) => invoke(...a),
 }));
 
-import { HELD_REFUSAL, MENU_REFUSAL, makeSend, refusalOutlived } from "@/components/pane-input/send-message";
+import { writeSession } from "@/lib/tauri";
+import { MENU_REFUSAL, makeSend, refusalOutlived } from "@/components/pane-input/send-message";
 import { usePaneActivityStore } from "@/stores/paneActivityStore";
-import { useComposerStore, __resetComposerStore } from "@/stores/composerStore";
+import { PARKED_EVENT, useHeldLineStore } from "@/stores/heldLineStore";
+import { useMessageDeliveryStore } from "@/stores/messageDeliveryStore";
+import { readWaitingRoom } from "@/lib/waiting-room";
 import { parseQueueOp, poppedQueuedIds } from "@/lib/mid-turn-queue";
 import type { Tab } from "@/stores/tabsStore";
 import type { RenderedMessage } from "@/lib/claude-session";
@@ -51,23 +56,73 @@ function send(text: string) {
 }
 
 beforeEach(() => {
-  writeSession.mockClear();
+  invoke.mockClear();
+  localStorage.clear();
   usePaneActivityStore.setState({ byTab: {}, menuOpenByTab: {} });
-  __resetComposerStore();
+  useHeldLineStore.setState({ bySession: {} });
+  useMessageDeliveryStore.setState({ byBubble: {} });
 });
 
-describe("B147 a send never lands on text already in Claude Code's input line", () => {
-  it("is refused while the input line holds text, and goes once it is clear", async () => {
-    useComposerStore.getState().setCcInputHeld("alpha", true);
-    const held = await send("And keep the rollback line in the commit message");
-    expect(held.taken).toBe(false);
-    expect(held.refusal).toMatch(/input line still holds text/);
-    expect(writeSession).not.toHaveBeenCalled();
+const sent = () => invoke.mock.calls.filter(([cmd]) => cmd === "write_session").map(([, a]) => (a as { data: string }).data);
+const waiting = () => readWaitingRoom("s-alpha").map((m) => m.text);
+const hold = (text: string, cut = false) => useHeldLineStore.getState().set("s-alpha", { text, cut });
 
-    useComposerStore.getState().setCcInputHeld("alpha", false);
-    const clear = await send("And keep the rollback line in the commit message");
-    expect(clear.taken).toBe(true);
-    expect(writeSession).toHaveBeenCalledTimes(1);
+describe("B938 text left in Claude Code's input line never blocks a message", () => {
+  it("the message goes, and the words found there wait beside it, once", async () => {
+    const seen = vi.fn();
+    window.addEventListener(PARKED_EVENT, seen);
+    hold("words left behind");
+    const first = await send("And keep the rollback line in the commit message");
+    expect(first).toEqual({ taken: true, refusal: null });
+    expect(sent()).toEqual(["And keep the rollback line in the commit message"]);
+    expect(waiting()).toEqual(["words left behind"]);
+    expect(seen).toHaveBeenCalledTimes(1);
+    await send("the next one");
+    expect(waiting()).toEqual(["words left behind"]);
+    window.removeEventListener(PARKED_EVENT, seen);
+  });
+
+  it("whoever writes: a command from the pane, a relay, a sign-in", async () => {
+    hold("words left behind");
+    await writeSession("s-alpha", "/compact");
+    expect(waiting()).toEqual(["words left behind"]);
+  });
+
+  it("another session's line stays where it is", async () => {
+    useHeldLineStore.getState().set("s-beta", { text: "beta's words", cut: false });
+    await send("for alpha");
+    expect(waiting()).toEqual([]);
+    expect(useHeldLineStore.getState().bySession["s-beta"]).toBeTruthy();
+  });
+
+  it("a line the screen shows in part is kept whole: the message it was written as, files too", async () => {
+    await send("an earlier one, gone in");
+    await send("the first part\n\nthe second part");
+    await send("look at this C:/a.png");
+    const older = useMessageDeliveryStore.getState();
+    older.note("s-alpha", "b1", "the first part\n\nthe second part");
+    older.ageOut("b1");
+    hold("the first part", true);
+    await send("new");
+    expect(waiting()).toEqual(["the first part\n\nthe second part"]);
+    expect(useMessageDeliveryStore.getState().stateOf("b1")).toBe("unsent");
+
+    localStorage.clear();
+    hold("[Image #1] look at this");
+    await send("new again");
+    expect(waiting()).toEqual(["look at this C:/a.png"]);
+
+    localStorage.clear();
+    hold("[Pasted text #2 +79 lines]");
+    await send("and again");
+    expect(waiting()).toEqual(["new again"]); // no words to tell it by: the last one written
+  });
+
+  it("a message whose own Enter is still on its way is not kept: it goes in first", async () => {
+    useMessageDeliveryStore.setState({ byBubble: { b1: { sessionId: "s-alpha", text: "just sent", state: "pending", at: 1 } as never } });
+    hold("just sent");
+    await send("and one more");
+    expect(waiting()).toEqual([]);
   });
 });
 
@@ -87,19 +142,13 @@ describe("B147 Claude Code's popAll record", () => {
 });
 
 describe("B202 a refusal clears with its own cause", () => {
-  // FAILS BEFORE: only a closed question menu cleared a refusal, so the held-input one stood under
-  // an empty box after the input line had emptied (owner report 2026-10-14 14:56).
-  const live = { menuOpen: false, held: true, text: "my words" };
-  it("the held-input refusal goes when the input line empties", () => {
-    expect(refusalOutlived(HELD_REFUSAL, live)).toBe(false);
-    expect(refusalOutlived(HELD_REFUSAL, { ...live, held: false })).toBe(true);
-  });
-  it("the menu refusal still follows the menu", () => {
+  const live = { menuOpen: false, text: "my words" };
+  it("the menu refusal follows the menu", () => {
     expect(refusalOutlived(MENU_REFUSAL, { ...live, menuOpen: true })).toBe(false);
-    expect(refusalOutlived(MENU_REFUSAL, { ...live, menuOpen: false })).toBe(true);
+    expect(refusalOutlived(MENU_REFUSAL, live)).toBe(true);
   });
   it("any refusal goes when the box is empty (there is no text left to keep)", () => {
-    expect(refusalOutlived(HELD_REFUSAL, { ...live, text: "  " })).toBe(true);
+    expect(refusalOutlived(MENU_REFUSAL, { menuOpen: true, text: "  " })).toBe(true);
     expect(refusalOutlived(null, live)).toBe(false);
   });
 });

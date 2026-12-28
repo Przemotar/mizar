@@ -9,7 +9,7 @@
 .lc-pane {
   --lc-col-pad-l: 20px; --lc-col-gutter: 10px; /* the gutter keeps the text off the conversation's scrollbar */
   --lc-col-pad-r: calc(var(--lc-col-pad-l) + var(--lc-col-gutter));
-  position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow: hidden; container-type: inline-size;
+  position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow: hidden; container-type: size;
   background: var(--bg-base); border: 2px solid transparent; border-top-color: color-mix(in srgb, var(--agent-color, transparent) 85%, transparent); border-radius: 7px;
 }
 .lc-pane.active, .lc-pane.lc-pane-active { outline: 2px solid var(--pane-focus-ring); outline-offset: 0; }

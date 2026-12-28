@@ -57,10 +57,10 @@ describe("the other states", () => {
     const s = attentionState({ ...base, activity: ended(130_000, { backgroundRunning: 1, backgroundAgents: 1 }), seenAt: NOW });
     expect(s.kind).toBe("background");
     expect(s.why).toBeUndefined();
-    expect(s.label).toBe("subagent 2:10 · you can write");
+    expect(s.label).toBe("helper 2:10 · you can write");
     expect(s.tail).toBe(" · you can write");
     // B585 (22): the sidebar row keeps the word and its clock whole, without the tail
-    expect(rowLabel(s)).toBe("subagent 2:10");
+    expect(rowLabel(s)).toBe("helper 2:10");
     expect(s.tailShort).toBe(" · writable");
     expect(s.label.endsWith(s.tail!)).toBe(true);
     expect(s.title).toMatch(/goes on by itself/);
@@ -83,7 +83,7 @@ describe("the other states", () => {
     // a subagent among them: B241 / B245 hold - "subagent", never his turn while it runs
     const both = attentionState({ ...base, activity: ended(2 * min, { backgroundRunning: 2, backgroundAgents: 1 }), seenAt: NOW });
     expect(both.kind).toBe("background");
-    expect(both.label).toBe("subagent 2:00 · you can write");
+    expect(both.label).toBe("helper 2:00 · you can write");
     expect(both.note).toBeUndefined();
   });
 
@@ -91,7 +91,7 @@ describe("the other states", () => {
     const s = attentionState({ ...base, activity: ended(2 * min, { backgroundRunning: 1, backgroundAgents: 1 }), seenAt: NOW - 5 * min });
     expect(s.kind).toBe("background");
     expect(s.why).toBeUndefined();
-    expect(s.label).toBe("subagent 2:00 · you can write");
+    expect(s.label).toBe("helper 2:00 · you can write");
   });
 
   it("B217: the words have no age when nothing counts the state", () => {

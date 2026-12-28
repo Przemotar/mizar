@@ -114,7 +114,7 @@ describe("a row", () => {
     noteSeen("w-2", NOW);
     render(<List />);
     expect(within(row("w-1")).queryByTestId("sidebar-session-state")).toBeNull();
-    expect(within(row("w-2")).getByTestId("sidebar-session-state").textContent).toBe("subagent");
+    expect(within(row("w-2")).getByTestId("sidebar-session-state").textContent).toBe("helper");
   });
 
   it("the sign is an outline for a session that is not on the screen, and a click brings its pane back", () => {

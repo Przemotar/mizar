@@ -104,7 +104,7 @@ describe("B217 - the warmth on the pane root", () => {
     render(<PaneShell tab={tab("s1")} agent={undefined} cliOptions={null} isActive />);
     expect(root("s1").hasAttribute("data-warm")).toBe(false);
     const word = screen.getByTestId("pane-signal");
-    expect(word.textContent).toBe("Subagent 0:05 · you can write");
+    expect(word.textContent).toBe("Helper 0:05 · you can write");
     const tail = word.querySelector(".after") as HTMLElement;
     expect(tail.textContent).toBe(" · you can write");
     expect(tail.getAttribute("data-short")).toBe(" · writable");
@@ -131,7 +131,7 @@ describe("B217 review - each pane publishes the warmth it draws", () => {
     }));
     render(<PaneShell tab={tab("p2")} agent={undefined} cliOptions={null} isActive={false} />);
     expect(root("p2").hasAttribute("data-warm")).toBe(false);
-    expect(screen.getByTestId("pane-signal").textContent).toBe("Subagent 0:05 · you can write");
+    expect(screen.getByTestId("pane-signal").textContent).toBe("Helper 0:05 · you can write");
     expect(usePaneWarmthStore.getState().levelByTab.p2).toBe(0);
     expect(warmTabIds(usePaneWarmthStore.getState().levelByTab)).not.toContain("p2");
   });

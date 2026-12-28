@@ -16,7 +16,7 @@ export function sourceLabel(source: string): string {
   const known: Record<string, string> = {
     repl_main_thread: "conversation",
     compact: "compaction",
-    agent: "subagent",
+    agent: "helper",
     sdk: "SDK",
   };
   return known[source] ?? source.replace(/_/g, " ");

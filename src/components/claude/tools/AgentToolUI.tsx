@@ -51,7 +51,7 @@ export function AgentToolUI({ input, result, sessionId: sessionIdProp }: Props) 
         title={
           model
             ? "The model this dispatch asked for."
-            : "The dispatch named no model, so the subagent inherits the parent session's."
+            : "The dispatch named no model, so the helper inherits the parent session's."
         }
         style={{ color: "var(--fg-muted)", marginLeft: 8, fontFamily: "var(--font-mono)", fontSize: 11 }}
       >
@@ -115,8 +115,8 @@ export function AgentToolUI({ input, result, sessionId: sessionIdProp }: Props) 
             who={subagentType ? `${subagentType} \u00b7 ${description}` : description || "agent"}
             whoTitle={[
               description ? `Dispatched as "${description}".` : "The dispatch carried no description.",
-              subagentType ? `Kind: ${subagentType}.` : "The dispatch named no subagent type.",
-              model ? `Model: ${model}.` : "The dispatch named no model - the subagent inherits the parent session's.",
+              subagentType ? `Kind: ${subagentType}.` : "The dispatch named no helper type.",
+              model ? `Model: ${model}.` : "The dispatch named no model - the helper inherits the parent session's.",
               dispatch?.agentId ? `Agent id ${dispatch.agentId}.` : "No agent id was recorded for this dispatch.",
             ].join(" ")}
             body={prompt}

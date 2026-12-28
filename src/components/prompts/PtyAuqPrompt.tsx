@@ -31,7 +31,7 @@ export function previewSegments(preview: string): Array<{ code: boolean; text: s
 interface Props {
   menu: AuqMenu;
   /** Take the option at this place (from 0); in a multi-select it ticks or unticks it. */
-  onSelect: (targetPos: number) => void;
+  onSelect: (targetPos: number) => void | false;
   /** The user's own answer: move to that row, open its field, type, submit. */
   onSubmitText: (targetPos: number, text: string) => void;
   /** Multi-select: submit the ticked rows. */
@@ -79,7 +79,10 @@ export function PtyAuqPrompt({ menu, onSelect, onSubmitText, onSubmit, streamHas
   const body = useRef<HTMLDivElement>(null);
   const rows = useRef<HTMLDivElement>(null);
   const own = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState("");
+  // each question keeps its own unsent words: they never stand in the next one's field
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  const text = texts[menu.header] ?? "";
+  const setText = (words: string) => setTexts((all) => ({ ...all, [menu.header]: words }));
   const [folded, setFolded] = useState(false);
   const cursor = useCardCursor(menu, onMove);
   const answered = useAnswered(menu, notice);
@@ -123,21 +126,23 @@ export function PtyAuqPrompt({ menu, onSelect, onSubmitText, onSubmit, streamHas
   /** Take the row at `pos`. In a question with previews the first time looks, the second chooses. */
   const take = (pos: number) => {
     const o = menu.options[pos];
-    if (!o || busy || answering) return;
+    if (!o || answering) return;
+    const exit = isChatExitOption(o.label);
+    // looking goes on while Claude Code still draws the last preview: the latest look waits its turn (TuiCards)
+    if (cursor.browse && pos !== cursor.focus && !exit && !isFreeTextOption(o.label)) return cursor.move(pos);
+    if (busy) return;
     if (isFreeTextOption(o.label) && !menu.permission) {
       setFolded(false);
       cursor.setAt(pos);
       window.setTimeout(() => own.current?.focus(), 0);
       return;
     }
-    const exit = isChatExitOption(o.label);
-    if (cursor.browse && pos !== cursor.focus && !exit) return cursor.move(pos);
     if (!cursor.browse) cursor.setAt(pos);
+    if (onSelect(pos) === false) return;
     if (!menu.multiSelect) {
       if (!exit) remember(o.label, rows.current?.querySelector(`[data-auq-index="${o.index}"] .words`) ?? null);
       answered.mark(o.index);
     }
-    onSelect(pos);
   };
   const sendOwn = (pos: number) => {
     if (!text.trim() || busy) return;
@@ -147,9 +152,8 @@ export function PtyAuqPrompt({ menu, onSelect, onSubmitText, onSubmit, streamHas
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    // a menu no parser reads has nothing to aim at; the own-answer field keeps its keys to itself; a button of the card
-    // (the fold, "Try again") takes its own Enter
-    if (unreadable || menu.options.length === 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+    // a menu no parser reads has nothing to aim at; the own-answer field keeps its keys to itself
+    if (unreadable || menu.options.length === 0) return;
     // folded, its answers are out of sight: a key brings them back and answers nothing
     if (folded) {
       if (e.key !== "Enter" || e.target !== e.currentTarget) return;
@@ -160,13 +164,12 @@ export function PtyAuqPrompt({ menu, onSelect, onSubmitText, onSubmit, streamHas
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       cursor.step(e.key === "ArrowDown" ? 1 : -1);
-    } else if (/^[1-9]$/.test(e.key)) {
+    } else if (/^[1-9]$/.test(e.key) && !reviewButtons) {
       const pos = Number(e.key) - 1;
       if (pos >= menu.options.length) return;
       e.preventDefault();
       if (mayAnswer()) take(pos);
     } else if (e.key === "Enter") {
-      if (e.target !== e.currentTarget && !(e.target as Element).closest('[data-testid="pty-auq-option"]')) return;
       e.preventDefault();
       if (mayAnswer()) take(cursor.focus);
     }
@@ -198,6 +201,7 @@ export function PtyAuqPrompt({ menu, onSelect, onSubmitText, onSubmit, streamHas
       kindText={kindText}
       tag={tag || null}
       short={menu.header || perm?.command || undefined}
+      request={menu.screenKey ?? menu.header}
       folded={folded}
       onFold={(f) => {
         setFolded(f);
@@ -340,7 +344,9 @@ export function PtyAuqPrompt({ menu, onSelect, onSubmitText, onSubmit, streamHas
           {menu.multiSelect && (
             <AskButton data-testid="pty-auq-submit" disabled={busy} title="Send the ticked rows as the answer" onClick={() => {
               const ticked = menu.options.filter((o) => o.checked).map((o) => o.label);
-              if (ticked.length) remember(ticked.join(", "));
+              const words = text.trim(); // written and not added yet: it is part of the answer
+              if (ticked.length || words) remember([...ticked, ...(words ? [words] : [])].join(", "));
+              if (words) sendOwn(menu.options.findIndex((o) => isFreeTextOption(o.label)));
               onSubmit();
             }}>
               {several && tab >= 0 && tab < tabs.length - 1 ? "Next question" : "Submit"}

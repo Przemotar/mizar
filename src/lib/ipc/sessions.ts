@@ -212,10 +212,28 @@ export async function spawnSession(
   return invoke<SessionInfo>("spawn_session", { agentId, overrides: overrides ?? null });
 }
 
+/** B938: who wrote to a session last ("send", an automatic write's reason, "terminal"): what a line left
+ *  in Claude Code's input is traced to. */
+const lastWrites = new Map<string, { who: string; at: number }>();
+export const lastWrite = (sessionId: string) => lastWrites.get(sessionId);
+
+/** The last messages written to a session, oldest first: the whole of what the screen may show in part. */
+const sent = new Map<string, string[]>();
+export const recentlySent = (sessionId: string): string[] => sent.get(sessionId) ?? [];
+
+let onSend: (sessionId: string) => void = () => {};
+/** B938: `run` is called right before every message, whoever sends it. One owner: `stores/heldLineStore`. */
+export function beforeEverySend(run: (sessionId: string) => void): void {
+  onSend = run;
+}
+
 /** s841 point 8: a send is no longer a decision. There is no readiness gate to force past, so
  *  there is no `force` flag either - the text goes to the PTY, and the only failure left is
  *  physical (no PTY for this session). */
 export async function writeSession(sessionId: string, data: string): Promise<void> {
+  onSend(sessionId);
+  lastWrites.set(sessionId, { who: "send", at: Date.now() });
+  sent.set(sessionId, [...recentlySent(sessionId).slice(-9), data]);
   return invoke("write_session", { sessionId, data });
 }
 
@@ -241,6 +259,7 @@ export async function writeSessionProtocol(sessionId: string, data: string): Pro
  *  and is logged (reason and size) by the Rust command. Automatic senders must go through
  *  `ptyAutoWrite` (src/lib/pty-auto-write.ts), which always supplies one. */
 export async function ptySendKeys(sessionId: string, keys: string, reason?: string): Promise<void> {
+  lastWrites.set(sessionId, { who: reason ?? "terminal", at: Date.now() });
   return invoke("pty_send_keys", { sessionId, keys, reason: reason ?? null });
 }
 

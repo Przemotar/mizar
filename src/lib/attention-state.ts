@@ -151,10 +151,10 @@ export function attentionState(i: AttentionInput): AttentionState {
       ageMs: age,
       // B245 (owner 2026-10-19, a pane with one background command: "why does it say subagent when
       // no subagent runs?"): "subagent" only when one runs; a background command alone is B372's
-      ...run("subagent", age, tail),
+      ...run("helper", age, tail),
       tail,
       tailShort: " · writable",
-      title: "The main turn is done, and a subagent or a background command it started is still running - the session goes on by itself; nothing waits for you, and you can write.",
+      title: "The main turn is done, and a helper or a background command it started is still running - the session goes on by itself; nothing waits for you, and you can write.",
     };
   }
   if (sig.kind === "working") {
@@ -164,7 +164,7 @@ export function attentionState(i: AttentionInput): AttentionState {
     if (i.activity?.compacting) return compactingState(age);
     // B491 (coordinator's decision): the wait for background agents is working, in its own words.
     if (sig.agents) {
-      const agents = `${sig.agents} ${sig.agents === 1 ? "subagent" : "subagents"}`;
+      const agents = `${sig.agents} ${sig.agents === 1 ? "helper" : "helpers"}`;
       // review (6): a sub-turn runs meanwhile - working, the agents noted
       if (sig.agentsLive) {
         return {

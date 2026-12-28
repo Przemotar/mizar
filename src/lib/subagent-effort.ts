@@ -47,7 +47,7 @@ export function effortColumn(
   if (mine) {
     return {
       text: `effort: ${mine}`,
-      title: `Reasoning effort ${mine}, read from this subagent's own transcript.`,
+      title: `Reasoning effort ${mine}, read from this helper's own transcript.`,
       known: true,
     };
   }
@@ -56,7 +56,7 @@ export function effortColumn(
   if (asked) {
     return {
       text: `effort: ${asked} (asked)`,
-      title: `Reasoning effort ${asked}, asked for by the Agent call that started this subagent - not yet confirmed by a turn in its own transcript.`,
+      title: `Reasoning effort ${asked}, asked for by the Agent call that started this helper - not yet confirmed by a turn in its own transcript.`,
       known: true,
     };
   }
@@ -81,14 +81,14 @@ export function effortColumn(
       text: `effort: ${inherited} (inherited)`,
       title:
         `Reasoning effort ${inherited}, inherited from the pane (${from}) — the Agent call named no effort, ` +
-        `and this subagent has written no assistant turn of its own yet.`,
+        `and this helper has written no assistant turn of its own yet.`,
       known: true,
     };
   }
   return {
     text: "effort: unknown",
     title:
-      "No source reported an effort for this row: the subagent has written no assistant turn yet " +
+      "No source reported an effort for this row: the helper has written no assistant turn yet " +
       "and the pane has no effort of its own (a resumed pane inherits Claude Code's restored " +
       "settings, which it only learns from the transcript). Unknown is not a default.",
     known: false,

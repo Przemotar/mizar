@@ -113,7 +113,7 @@ describe("B491 a turn that waits for background agents", () => {
     // the header: its own words, on the clock of his send - not "subagent 0:00 · you can write"
     const st = header();
     expect(st.kind).toBe("working");
-    expect(st.label).toMatch(/^waiting for 2 subagents 0:(39|40|41)$/);
+    expect(st.label).toMatch(/^waiting for 2 helpers 0:(39|40|41)$/);
     expect(waitingForAgents(usePaneActivityStore.getState().byTab[TAB])).toBe(true);
     // the last sub-turn: nothing pending, the whole turn's duration, CC's jobs tail kept
     lines.splice(4, 3, "● Finished.", "", "✻ Baked for 59s · done 7:45 PM · 1 shell, 1 monitor still running");
@@ -142,7 +142,7 @@ describe("B491 a turn that waits for background agents", () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(later);
-      expect(header().label).toMatch(/^waiting for 2 subagents 12:/);
+      expect(header().label).toMatch(/^waiting for 2 helpers 12:/);
     } finally {
       vi.useRealTimers();
     }
@@ -227,7 +227,7 @@ describe("B491 a turn that waits for background agents", () => {
     handleStreamEvent(h.ctx, { type: "user", timestamp: new Date().toISOString(), message: { role: "user", content: [{ type: "tool_result", tool_use_id: "tu-a", content: "started" }] } } as never);
     handleStreamEvent(h.ctx, { type: "result", duration_ms: 41_000, pending_background_agents: 2 } as never);
     const line = activityLine(header(), usePaneActivityStore.getState().byTab[TAB], useActivityLineStore.getState().byTab[TAB]);
-    expect(line?.lead).toBe("2 subagents ·");
+    expect(line?.lead).toBe("2 helpers ·");
     expect(line?.tool).toBe("Agent");
   });
 
@@ -248,9 +248,9 @@ describe("B491 a turn that waits for background agents", () => {
   it("a sub-turn running inside the wait reads as working, the agents noted (review 6)", () => {
     const h = harness();
     handleStreamEvent(h.ctx, { type: "result", duration_ms: 41_000, pending_background_agents: 2 } as never);
-    expect(header().label).toMatch(/^waiting for 2 subagents/);
+    expect(header().label).toMatch(/^waiting for 2 helpers/);
     turnSignal(TAB, { kind: "screenLive", now: Date.now() }); // the sub-turn's spinner moves
-    expect(header().label).toMatch(/^working 0:\d\d · 2 subagents$/);
+    expect(header().label).toMatch(/^working 0:\d\d · 2 helpers$/);
   });
 
   it("a turn a notification began after the end runs on its own clock (not 'your turn · 0s')", () => {

@@ -423,12 +423,20 @@ mod tests {
     fn b927_a_passing_id_without_a_transcript_is_not_followed() {
         let mut f = ProcessFollow::new();
         let passing = || Some("df05b100".to_string());
-        assert_eq!(f.settled(passing(), |_| false), None, "one look: it may be passing");
+        assert_eq!(
+            f.settled(passing(), |_| false),
+            None,
+            "one look: it may be passing"
+        );
         assert_eq!(f.settled(None, |_| false), None, "its own id again");
         for _ in 1..LOOKS_WITHOUT_TRANSCRIPT {
             assert_eq!(f.settled(passing(), |_| false), None, "the count starts over");
         }
-        assert_eq!(f.settled(passing(), |_| false).as_deref(), Some("df05b100"), "it holds");
+        assert_eq!(
+            f.settled(passing(), |_| false).as_deref(),
+            Some("df05b100"),
+            "it holds"
+        );
     }
 
     #[test]

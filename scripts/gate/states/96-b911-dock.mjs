@@ -88,7 +88,7 @@ for (const [theme, platform] of [["dark", "win"], ["light", "mac"]]) {
       const w = await p.evaluate(() => [...document.querySelectorAll("[data-testid='dock-rows'] .row")].map((r) => ({ name: Math.round(r.querySelector(".name").getBoundingClientRect().width), doing: Math.round(r.querySelector(".doing").getBoundingClientRect().width), hint: r.title })));
       console.log(`    b911 long: ${JSON.stringify(w)}`);
       if (w.some((r) => r.doing < 100)) throw new Error(`b911: a long name leaves no room for what the row does: ${JSON.stringify(w)}`);
-      if (!w[0].hint.includes("list what differs") || !w[2].hint.includes("release.json")) throw new Error("b911: the tooltip does not hold the whole of a cut name");
+      if (!w.some((r) => r.hint.includes("list what differs")) || !w[2].hint.includes("release.json")) throw new Error("b911: the tooltip does not hold the whole of a cut name");
       // the whole command stands over its output when the row is open
       await p.locator("[data-testid='dock-command'] .row").click();
       await settle(p, 500);

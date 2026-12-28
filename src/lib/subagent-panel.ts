@@ -13,7 +13,7 @@ import { isAsyncLaunchAck, type ActiveSubagent } from "@/lib/subagent-list";
 import type { RenderedMessage } from "@/lib/claude-session";
 import type { SubagentEntry } from "@/lib/subagent-view";
 import type { PtyAgentsStrip } from "@/lib/pty-agents";
-import { WRITING_WINDOW_MS, doneGroupFor, dotIsRunning, subagentDot, type SubagentDot } from "@/lib/subagent-row";
+import { WRITING_WINDOW_MS, subagentDot, type SubagentDot } from "@/lib/subagent-row";
 import type { AgentReport } from "@/lib/subagent-list";
 import { wakeStateFor, type Wake } from "@/lib/agent-wake";
 
@@ -186,15 +186,3 @@ export function panelDot(e: SubagentEntry, ctx: PanelDotContext): SubagentDot {
   });
 }
 
-/** T1858: the header's two counts, from the same dots the rows draw. A silent agent past the stale
- *  window is "unknown" - in the done fold, never counted as running. */
-export function panelCounts(entries: SubagentEntry[], ctx: PanelDotContext): { running: number; done: number } {
-  let running = 0;
-  let done = 0;
-  for (const e of entries) {
-    const dot = panelDot(e, ctx);
-    if (doneGroupFor(dot) !== null) done += 1;
-    else if (dotIsRunning(dot)) running += 1;
-  }
-  return { running, done };
-}

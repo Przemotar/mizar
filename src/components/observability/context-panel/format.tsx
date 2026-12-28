@@ -12,7 +12,7 @@ export const KIND: Record<LedgerItemKind, [string, LucideIcon]> = {
   read: ["File read", FileText],
   bash: ["Command (Bash)", Terminal],
   tool_result: ["Tool result", Wrench],
-  agent_result: ["Subagent result", Bot],
+  agent_result: ["Helper result", Bot],
   skill: ["Skill", Sparkles],
   hook: ["Hook", Webhook],
   reminder: ["Reminder / attachment", Bell],

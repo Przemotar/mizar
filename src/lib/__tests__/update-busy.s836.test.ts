@@ -14,12 +14,12 @@ describe("interruptPrompt (T1818 supersedes the s836 busyUpdateWarning text)", (
   it("BUSY -> names the count, the sessions and the subagents, in English", () => {
     const msg = interruptPrompt("update", [pane("alpha", 2), pane("beta", 1)])!;
     expect(msg).toContain('2 sessions are working ("alpha", "beta")');
-    expect(msg).toContain("3 subagents running");
+    expect(msg).toContain("3 helpers running");
     expect(msg).toContain("interrupts them");
   });
 
   it("singular reads as singular", () => {
-    expect(interruptPrompt("close", [pane("alpha", 1)])).toContain('1 session is working ("alpha"), with 1 subagent running');
+    expect(interruptPrompt("close", [pane("alpha", 1)])).toContain('1 session is working ("alpha"), with 1 helper running');
   });
 
   it("IDLE -> no dialog at all (null), so the button stays one click", () => {

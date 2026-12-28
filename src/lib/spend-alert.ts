@@ -21,7 +21,7 @@ export function spendAlertBody(a: Pick<SpendAlert, "name" | "model" | "subagents
   return [
     a.name || null,
     a.model || null,
-    n > 0 ? `${n} subagent${n === 1 ? "" : "s"}` : null,
+    n > 0 ? `${n} helper${n === 1 ? "" : "s"}` : null,
     `${multipleText(a.multiple)} your usual pace`,
   ]
     .filter(Boolean)

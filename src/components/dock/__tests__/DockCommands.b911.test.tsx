@@ -166,6 +166,9 @@ it("the last line of a turn opens the first command, also from a folded panel; w
   expect(commands()).toHaveLength(0);
   await act(async () => void screen.getByText("1 shell still running").dispatchEvent(new CustomEvent(OPEN_BACKGROUND_EVENT, { bubbles: true })));
   expect(output()!.textContent).toBe("line 1");
+  // for now, not as the user's choice: it folds again once nothing runs
+  expect(useSubagentPanelStore.getState().collapsedBySession).toEqual({ s1: true });
   rerender(pane([start, ended("b1")]));
+  expect(screen.getByTestId("dock").dataset.folded).toBe("1");
   expect(screen.getByTestId("pane").hasAttribute(BG_RUNNING_ATTR)).toBe(false);
 });

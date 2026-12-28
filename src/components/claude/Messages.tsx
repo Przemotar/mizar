@@ -337,10 +337,12 @@ function MessagesList({ messages, verbose, isTranscriptMode = false, scrollParen
   const turns = useMemo(() => (isTranscriptMode ? new Map<string, TurnFiles>() : changesByTurn(messages, cwd)), [messages, cwd, isTranscriptMode]);
   const lastTurn = [...turns.keys()].at(-1);
 
-  // the group Claude is in, and its steps that still run: the status line under the list says those
+  // the group Claude is in, and its steps that still run: the status line under the list says those, unless the user keeps
+  // the groups open (Settings) and they stand in view there
+  const stepsInStatus = groupsMode === "now";
   const last = units.at(-1);
   const nowGroup = !isTranscriptMode && footer && before && last?.kind === "group" && !before.has(last.id) ? last.id : null;
-  const steps = useMemo(() => (nowGroup && last?.kind === "group" ? runningSteps(last.items) : []), [nowGroup, last]);
+  const steps = useMemo(() => (stepsInStatus && nowGroup && last?.kind === "group" ? runningSteps(last.items) : []), [stepsInStatus, nowGroup, last]);
 
   const outerGap = 8;
 

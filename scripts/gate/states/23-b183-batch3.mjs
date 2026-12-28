@@ -64,7 +64,7 @@ for (const theme of ["dark", "light"]) {
 // ------------------------------------------------------------------ (9) a helper finishes live
 // One helper runs, eight are done; the running one goes silent for an hour, the next read counts it
 // done. B911: its row leaves, and with nothing running any more the panel folds itself to one line that
-// says "9 helpers done"; the conversation keeps its place while it does. Opened, all nine are there.
+// says "9 helpers silent for a while"; the conversation keeps its place while it does. Opened, all nine are there.
 const TRAY = `window.__mockSubagents = [
   { agent_id: "w1", tool_use_id: "toolu_w1", agent_type: "general-purpose", description: "Write the later backlog file", model: "opus", spawn_depth: 1, last_activity_ms: Date.now() - 1500, first_activity_ms: Date.now() - 1384000, has_transcript: true, last_line: "Write", stopped_by_user: false },
   ...Array.from({ length: 8 }, (_, i) => ({ agent_id: "d" + i, tool_use_id: "toolu_d" + i, agent_type: i % 2 ? "Explore" : "general-purpose", description: "Earlier task " + (i + 1), model: "opus", spawn_depth: 1, last_activity_ms: Date.now() - 3600000 - i * 60000, first_activity_ms: Date.now() - 4000000 - i * 60000, has_transcript: true, last_line: "Read", stopped_by_user: false })),
@@ -87,10 +87,10 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "win"]]) {
         window.__mockSubagents = window.__mockSubagents.map((e) => (e.agent_id === "w1" ? { ...e, last_activity_ms: Date.now() - 3600000 } : e));
         window.__mockFilesChanged(); // Perf A: the watcher's word, as in the app
       });
-      await p.waitForFunction(() => /9 helpers done/.test(document.querySelector("[data-testid='dock-sum']")?.textContent ?? ""), null, { timeout: 9000 });
+      await p.waitForFunction(() => /9 helpers silent for a while/.test(document.querySelector("[data-testid='dock-sum']")?.textContent ?? ""), null, { timeout: 9000 });
       await settle(p, 400);
       const after = await dockFits(p, "b183 9 after");
-      if (!after.folded || after.live || after.h !== 29 || after.sum !== "9 helpers done") throw new Error(`b183 (9): nothing runs, yet the panel is not one line: ${JSON.stringify(after)}`);
+      if (!after.folded || after.live || after.h !== 29 || after.sum !== "9 helpers silent for a while") throw new Error(`b183 (9): nothing runs, yet the panel is not one line: ${JSON.stringify(after)}`);
       // opened by hand it stays open, and its one row opens the nine
       await p.locator("[data-testid='dock-toggle']").click();
       await settle(p, 300);

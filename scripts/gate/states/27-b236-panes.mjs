@@ -323,7 +323,7 @@ for (const [theme, width] of [["dark", 1512], ["light", 1512], ["dark", 1442], [
       console.log(`    b236-f15-f16 ${theme} ${width}: heads ${list.map((x) => x.agent + ":" + x.head).join(" ")}`);
       const sa = list.find((x) => x.attn === "background");
       const re = list.find((x) => x.agent === "RE");
-      if (!sa || !/^Subagent .*you can write/.test(sa.sig ?? "")) fail("f15", "the sandbox pane is not the long-status one (the state proves nothing)", sa);
+      if (!sa || !/^Helper .*you can write/.test(sa.sig ?? "")) fail("f15", "the sandbox pane is not the long-status one (the state proves nothing)", sa);
       // audit pick 1 (2026-11-20, replaces F15's order): the status stays whole; the name gives way first
       if (sa.sigCut && sa.titleShown) fail("pick1", "the status word is cut while the session name still shows", sa);
       // F21: the caret after every shown name

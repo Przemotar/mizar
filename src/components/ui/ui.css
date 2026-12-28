@@ -69,3 +69,4 @@ html[data-motion="off"] .ui-menu { animation: none; }
 .lc-note .acts > button[data-danger] { background: var(--lc-danger-fill); color: var(--fg-on-danger); }
 /* a session that failed or ended: over the message box, in the text's column */
 .lc-recovery { margin: 0 12px 8px; }
+.lc-note.lc-enter-card { animation: lc-card-in var(--motion-glide) var(--ease-out) backwards; }

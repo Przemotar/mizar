@@ -283,7 +283,7 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
         };
       });
       console.log(`    b118: ${JSON.stringify(g)}`);
-      if (g.head !== "Message from subagent a1437a00") throw new Error(`b118: the sender is not named: ${g.head}`);
+      if (g.head !== "Message from helper a1437a00") throw new Error(`b118: the sender is not named: ${g.head}`);
       if (g.tags || g.inBubble || !g.leftSide) throw new Error(`b118: drawn as his bubble or with raw tags: ${JSON.stringify(g)}`);
       await mustSeeText(p, B118_BODY.slice(0, 40), "the message body");
     },

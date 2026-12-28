@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FeedbackTuiScreen } from "@/lib/pty-feedback-tui";
 import { AskCard } from "./ask/AskCard";
 
@@ -47,6 +47,9 @@ const HEAD = {
 export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, onSubmitText, onBack }: Props) {
   const [armed, setArmed] = useState<number | "review" | null>(null);
   const [text, setText] = useState("");
+  // "Discard?" is about the draft it was pressed on: another screen starts over
+  const shown = JSON.stringify([screen.kind, screen.kind === "review" ? screen.fields : screen.kind === "drafts" ? screen.rows.map((r) => r.label) : null]);
+  useEffect(() => setArmed(null), [shown]);
   const discard = (key: number | "review") => {
     if (armed !== key) {
       setArmed(key);

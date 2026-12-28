@@ -52,7 +52,7 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       }
       const live = await read();
       console.log(`    b491 ${platform} sub-turn: ${JSON.stringify(live)}`);
-      if (!/^Working.* · 2 subagents$/.test(live.header ?? "")) throw new Error(`b491: a sub-turn inside the wait: ${live.header}`);
+      if (!/^Working.* · 2 helpers$/.test(live.header ?? "")) throw new Error(`b491: a sub-turn inside the wait: ${live.header}`);
       if (!/\(running UserPromptSubmit hook · 1s · ↓ 6 tokens · thought for 3s\)/.test(live.spinner ?? "")) throw new Error(`b491: the spinner detail is not Claude Code's: ${live.spinner}`);
       // between sub-turns only Claude Code's static waiting row is at the bottom: the wait's own words
       await draw(["● The step finished; both subagents are still running.", "", "✻ Waiting for 2 background agents to finish", ...box]);
@@ -62,8 +62,8 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       if (during.doneLines.length) throw new Error(`b491: a done line while the turn waits: ${JSON.stringify(during.doneLines)}`);
       if (during.kind !== "working") throw new Error(`b491: the header reads ${during.kind} while Claude Code waits`);
       // its own words: waiting for the agents (the sidebar row, where the width shows the sidebar, says the same)
-      if (!/^Waiting for 2 subagents/.test(during.header ?? "")) throw new Error(`b491: the header words: ${during.header}`);
-      if (during.row !== null && !/^waiting for 2 subagents/.test(during.row)) throw new Error(`b491: the sidebar row: ${during.row}`);
+      if (!/^Waiting for 2 helpers/.test(during.header ?? "")) throw new Error(`b491: the header words: ${during.header}`);
+      if (during.row !== null && !/^waiting for 2 helpers/.test(during.row)) throw new Error(`b491: the sidebar row: ${during.row}`);
 
       // the real end: nothing pending, the whole turn's duration, Claude Code's jobs tail on its line
       await record({ type: "assistant", message: { id: "msg_b491", role: "assistant", model: "claude-fable-5", content: [{ type: "text", text: "all done" }] } });

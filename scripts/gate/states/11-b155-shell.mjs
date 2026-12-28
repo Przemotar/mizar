@@ -313,7 +313,7 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "win"]]) {
       const r = await dockFits(p, "b226");
       if (r.sum !== "1 helper works" || r.rows.length !== 2 || r.rows[0].name !== "Write the later backlog file") throw new Error(`b226: the panel: ${JSON.stringify(r)}`);
       const fold = p.locator("[data-testid='dock-done']").first();
-      if ((await fold.innerText()).trim() !== "8 helpers done") throw new Error(`b226: the done row says "${await fold.innerText()}"`);
+      if ((await fold.innerText()).trim() !== "8 helpers silent for a while") throw new Error(`b226: the done row says "${await fold.innerText()}"`);
       if (r.h > 88) throw new Error(`b226: the panel is ${r.h} px tall (its head and two rows: 87)`);
       await fold.click();
       await settle(p, 400);
@@ -658,7 +658,7 @@ for (const theme of ["dark", "light"]) {
       // B217 / B911: the words ("Question Xm", "Your turn Xm", "Subagent m:ss · you can write")
       if (!al || al.attn !== "needs-you" || al.why !== "decision" || al.word !== "Question" || al.kind !== "decision") throw new Error(`b155-3: the decision pane: ${JSON.stringify(al)}`);
       if (!be || be.attn !== "needs-you" || be.why !== "your-turn" || be.word !== "Your turn") throw new Error(`b155-3: the unseen your-turn pane: ${JSON.stringify(be)}`);
-      if (!sa || sa.attn !== "background" || !/^Subagent \d+:\d\d · you can write$/.test(sa.text ?? "")) throw new Error(`b155-3: the background pane: ${JSON.stringify(sa)}`);
+      if (!sa || sa.attn !== "background" || !/^Helper \d+:\d\d · you can write$/.test(sa.text ?? "")) throw new Error(`b155-3: the background pane: ${JSON.stringify(sa)}`);
       if (!re || re.attn !== "error" || re.text !== "Error") throw new Error(`b155-3: the error pane: ${JSON.stringify(re)}`);
       // review: the error card's Restart is neutral - amber is reserved for "needs you"
       const restartBg = await p.evaluate(() => { const b = document.querySelector("[data-testid='error-restart']"); return b ? getComputedStyle(b).backgroundColor : null; });
@@ -680,7 +680,7 @@ for (const theme of ["dark", "light"]) {
       const needs = rows.filter((x) => x.attn === "needs-you");
       if (needs.length !== 2 || needs.some((x) => !/^(question|your turn)$/.test(x.state) || !x.lit || (x.state === "your turn" && !x.time))) throw new Error(`b155-3: the session rows: ${JSON.stringify(rows)}`);
       // B585 (22): the row says "subagent" and how long, never the header's " · you can write"
-      if (!rows.some((x) => x.attn === "background" && x.state === "subagent" && x.time && !x.lit) || !rows.some((x) => x.attn === "error" && x.state === "error" && x.lit && x.trouble)) throw new Error(`b155-3: the session rows: ${JSON.stringify(rows)}`);
+      if (!rows.some((x) => x.attn === "background" && x.state === "helper" && x.time && !x.lit) || !rows.some((x) => x.attn === "error" && x.state === "error" && x.lit && x.trouble)) throw new Error(`b155-3: the session rows: ${JSON.stringify(rows)}`);
       // the count in the panel's first row counts those that wait or failed
       const n = await p.locator("[data-testid='next-waiting']").getAttribute("data-n");
       if (n !== "3") throw new Error(`b155-3: the panel's count says ${n}, 3 rows wait`);

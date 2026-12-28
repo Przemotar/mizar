@@ -29,6 +29,13 @@ export function useCardCursor(menu: AuqMenu, onMove?: (pos: number) => void) {
     asked.current = [];
     setAt(caret);
   }, [caret, menu.header]);
+  // the next request starts on Claude Code's own row, not on the one the arrows left
+  const request = menu.screenKey ?? menu.header;
+  const [asks, setAsks] = useState(request);
+  if (asks !== request) {
+    setAsks(request);
+    setAt(caret);
+  }
 
   const move = (pos: number) => {
     setAt(pos);

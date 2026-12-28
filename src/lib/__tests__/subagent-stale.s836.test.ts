@@ -9,7 +9,7 @@
 // past the stale window is "stopped / unknown", never a ticking clock.
 
 import { describe, it, expect } from "vitest";
-import { subagentDot, dotIsRunning, DOT_GLYPH, DOT_TITLE, STALE_WINDOW_MS, WRITING_WINDOW_MS } from "../subagent-row";
+import { subagentDot, dotIsRunning, DOT_TITLE, STALE_WINDOW_MS, WRITING_WINDOW_MS } from "../subagent-row";
 
 const NOW = Date.UTC(2026, 8, 14, 20, 18, 0);
 const HOURS = 3_600_000;
@@ -19,7 +19,6 @@ describe("a subagent whose transcript went silent is not running", () => {
     const dot = subagentDot({ finished: false, lastActivityMs: NOW - 4 * HOURS, now: NOW });
     expect(dot).toBe("stale");
     expect(dotIsRunning(dot)).toBe(false);
-    expect(DOT_GLYPH[dot]).toBe("⊘");
     expect(DOT_TITLE[dot]).toContain("NOT running");
   });
 

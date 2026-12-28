@@ -64,7 +64,7 @@ describe("windowTitle / toastText", () => {
     });
     expect(toastText("turn_done", s)).toEqual({ title: "beta finished", sub: "release notes", body: "Finished its turn" });
     expect(toastText("error", s).title).toBe("beta stopped with an error");
-    expect(toastText("worker_done", s).body).toBe("A subagent finished");
+    expect(toastText("worker_done", s).body).toBe("A helper finished");
     // the session named like its project is said once
     expect(toastText("turn_done", { project: "beta", session: "beta" }).sub).toBeNull();
   });

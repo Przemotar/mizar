@@ -31,12 +31,12 @@ export function AgentMessageBlock({ msg, addMargin, timestamp }: { msg: AgentMes
     >
       <div
         data-testid="agent-message-head"
-        title={`Sent with SendMessage by the subagent ${msg.from}${timestamp ? ` · ${timeAgo(timestamp)}` : ""}`}
+        title={`Sent with SendMessage by the helper ${msg.from}${timestamp ? ` · ${timeAgo(timestamp)}` : ""}`}
         style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--fg-muted)", marginBottom: 2 }}
       >
         <Bot size={13} aria-hidden style={{ flexShrink: 0 }} />
         <span>
-          Message from subagent <span style={{ fontFamily: "var(--font-mono)" }}>{shortAgentId(msg.from)}</span>
+          Message from helper <span style={{ fontFamily: "var(--font-mono)" }}>{shortAgentId(msg.from)}</span>
         </span>
       </div>
       <BoxAwareMarkdown text={msg.body} boxTestId="agent-box-table" />

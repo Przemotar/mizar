@@ -59,7 +59,7 @@ describe("which helpers work", () => {
     expect([helperRow("task of writing").dot, helperRow("task of quiet").dot]).toEqual(["working", "idle"]);
 
     const line = screen.getByTestId("dock-done");
-    expect(line.textContent).toContain("4 helpers done");
+    expect(line.textContent).toContain("3 helpers done, 1 silent");
     expect(line.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(line);
     expect(helpers()).toHaveLength(6);
@@ -82,9 +82,9 @@ describe("which helpers work", () => {
     await act(() => vi.advanceTimersByTimeAsync(10));
     expect(sum()).toBe("2 helpers work");
     await act(() => vi.advanceTimersByTimeAsync(STALE_WINDOW_MS + MIN));
-    expect(sum()).toBe("3 helpers done");
+    expect(sum()).toBe("3 helpers silent for a while");
     fireEvent.click(screen.getByTestId("dock-toggle"));
-    expect(sum()).toBe("3 helpers done");
+    expect(sum()).toBe("3 helpers silent for a while");
     expect(helpers()).toHaveLength(0);
   });
 

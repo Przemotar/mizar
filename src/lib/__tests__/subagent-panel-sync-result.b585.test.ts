@@ -3,7 +3,8 @@
 // been written seconds before and no `<task-notification>` exists for a synchronous agent: the tray
 // said "1 running ◌ web-fetch", the header "subagent 0:02", the sidebar "1 subagent".
 import { describe, expect, it } from "vitest";
-import { closedDispatchReports, panelCounts, rowElapsedMs } from "@/lib/subagent-panel";
+import { dotIsRunning } from "@/lib/subagent-row";
+import { closedDispatchReports, panelDot, rowElapsedMs } from "@/lib/subagent-panel";
 import { finishedAgentReports, mergeAgentReports } from "@/lib/subagent-list";
 import type { RenderedMessage } from "@/lib/claude-session";
 import type { SubagentEntry } from "@/lib/subagent-view";
@@ -55,16 +56,16 @@ describe("B585 (4) a synchronous dispatch ends with its result", () => {
       dispatch({ content: [{ type: "text", text: 'Received 78 bytes. Title: "Example Domain"' }] }),
       reply,
     ];
-    expect(panelCounts([file], { reports: reportsOf(messages), now })).toEqual({ running: 0, done: 1 });
+    expect(panelDot(file, { reports: reportsOf(messages), now })).toBe("finished");
   });
 
   it("while the call is open the row still runs", () => {
-    expect(panelCounts([file], { reports: reportsOf([dispatch()]), now }).running).toBe(1);
+    expect(dotIsRunning(panelDot(file, { reports: reportsOf([dispatch()]), now }))).toBe(true);
   });
 
   it("a background launch ack is not an end (its notification decides)", () => {
     const ack = dispatch({ content: [{ type: "text", text: "Async agent launched successfully.\nagentId: agent-a7f3" }] });
-    expect(panelCounts([file], { reports: reportsOf([ack]), now }).running).toBe(1);
+    expect(dotIsRunning(panelDot(file, { reports: reportsOf([ack]), now }))).toBe(true);
   });
 });
 
@@ -74,7 +75,7 @@ describe("B585 review (5) a background launch known by its result's fields", () 
       const m = dispatch({ content: "Agent started in the background." });
       const b = m.contentBlocks[0] as Extract<RenderedMessage["contentBlocks"][number], { type: "tool_use" }>;
       b.result!.meta = meta;
-      expect(panelCounts([file], { reports: reportsOf([m]), now }).running).toBe(1);
+      expect(dotIsRunning(panelDot(file, { reports: reportsOf([m]), now }))).toBe(true);
     }
   });
 });

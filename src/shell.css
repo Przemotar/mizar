@@ -756,13 +756,6 @@ input[type="radio"] {
 /* (B264 O17: the B88 header signal - .lc-sig, its dot and crawling dots - went with the fallback
    that drew it; the header's status is the B155 .lc-attn.) */
 
-/* (B220: the pane-level data-signal marks - the B99 hairline / glow and the top-edge cache meter -
-   were dead since B155 / B217 and are gone; the subagent row still uses this sweep.) */
-@keyframes lc-sig-sweep {
-  from { transform: translateX(-65%); }
-  to { transform: translateX(250.7143%); }
-}
-
 /* ----- B88: the dock chip (his screenshot) and the top attention chip. A seen wait is a neutral
    chip with an orange ring; a new one is tinted orange with a filled dot; a late age is orange. */
 /* B217 review (SPEC § 5): the dock chip carries the header's words and no amber; a chip whose pane
@@ -2083,20 +2076,6 @@ html[data-motion="off"] .lc-esc-confirm { animation: none; }
 
 /* B544 (his pick A, 2026-11-19): Claude Code's corner before the line under the live row */
 .lc-rc-link { margin: 10px 0 2px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-base); font: 11px var(--font-mono); color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
-
-/* Owner pick D (2026-11-20): parked messages above the composer - no count chip; a muted pause mark
-   leads each row; Send / Edit / Delete show on hover or keyboard focus (as the sidebar's rows); from
-   three messages the rows fold behind one "N parked" row. */
-.lc-wait-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 30px; padding: 0 10px; box-shadow: 0 -1px 0 var(--border); color: var(--fg-primary); }
-.lc-wait-row:hover, .lc-wait-row:focus-within { background: var(--bg-hover); }
-.lc-wait-row[data-kind="parked"], .lc-wait-fold { color: var(--fg-secondary); }
-.lc-wait-fold { font: inherit; border: 0; background: transparent; cursor: pointer; }
-.lc-wait-mark { flex: none; display: inline-flex; color: var(--fg-muted); }
-.lc-wait-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.lc-wait-row[data-full] { flex-wrap: wrap; padding-block: 7px; } .lc-wait-row[data-full] .lc-wait-text { flex-basis: calc(100% - 24px); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow-y: auto; user-select: text; cursor: text; }
-.lc-wait-end { flex: none; margin-left: auto; } .lc-wait-when { flex: none; font-size: 11.5px; color: var(--fg-muted); white-space: nowrap; }
-.lc-wait-acts { display: none; gap: 4px; } .lc-wait-row:is(:hover, :focus-within, [data-full]) .lc-wait-acts { display: flex; } .lc-wait-row:is(:hover, :focus-within, [data-full]) .lc-wait-end > .lc-wait-when { display: none; } @container (max-width: 380px) { .lc-wait-row:not([data-full]) .lc-wait-acts { display: none; } .lc-wait-row:not([data-full]) .lc-wait-end > .lc-wait-when { display: inline; } }
-.lc-wait-acts button { font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-surface); color: var(--fg-secondary); white-space: nowrap; cursor: pointer; } .lc-wait-acts button:disabled { opacity: 0.45; cursor: default; }
 
 /* B762: the quiet starting state over a restored history - the history stays in view, one small line
    says the session is being connected; the transparent layer above still takes a too-early click. */

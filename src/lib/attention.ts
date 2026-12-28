@@ -258,7 +258,7 @@ export const EVENT_BODY: Record<AttentionEvent, string> = {
   decision: "Waiting for your answer (a question or a tool permission)",
   error: "The session stopped with an error",
   turn_done: "Finished its turn",
-  worker_done: "A subagent finished",
+  worker_done: "A helper finished",
   quota: `${QUOTA_WARN_PCT}% of the 5-hour limit used`,
 };
 
@@ -289,7 +289,7 @@ export function toastTitle(event: AttentionEvent, project: string, ask?: AskText
     case "error":
       return `${project} stopped with an error`;
     case "worker_done":
-      return `${project}: a subagent finished`;
+      return `${project}: a helper finished`;
     case "quota":
       return "5-hour limit";
   }

@@ -174,16 +174,6 @@ export function isExpired(c: Pick<RunningBackgroundCommand, "startedAt" | "timeo
   return at !== null && nowMs >= at;
 }
 
-/** B492: what runs, in Claude Code's own footer words: `1 shell, 1 monitor`, `2 shells`. */
-export function backgroundCountLabel(running: ReadonlyArray<Pick<RunningBackgroundCommand, "kind">>): string {
-  const shells = running.filter((c) => c.kind !== "monitor").length;
-  const monitors = running.length - shells;
-  const parts: string[] = [];
-  if (shells) parts.push(`${shells} ${shells === 1 ? "shell" : "shells"}`);
-  if (monitors) parts.push(`${monitors} ${monitors === 1 ? "monitor" : "monitors"}`);
-  return parts.join(", ");
-}
-
 /**
  * B492 (finding 14): on a resume, a task started before this Claude Code process was spawned
  * belongs to a process that is gone - Claude Code's footer counts none of them - so it is not

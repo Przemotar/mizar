@@ -285,12 +285,12 @@ export function SubagentConversation({
           {refreshing && <span data-testid="subagent-refreshing">refreshing…</span>}
           <span
             className="is-data"
-            title={model ? "The model this subagent runs, from its own transcript." : "The dispatch named no model: this subagent inherits the parent session's."}
+            title={model ? "The model this helper runs, from its own transcript." : "The dispatch named no model: this helper inherits the parent session's."}
           >
             {model ? prettyModel(model) : "inherited"}
             {/* T1873: the same short effort word as the panel row, from the transcript. */}
             {loaded?.effort && (
-              <span data-testid="subagent-viewer-effort" title={`Reasoning effort ${loaded.effort}, read from this subagent's own transcript.`}>
+              <span data-testid="subagent-viewer-effort" title={`Reasoning effort ${loaded.effort}, read from this helper's own transcript.`}>
                 {" · "}
                 {effortShort(loaded.effort)}
               </span>
@@ -377,7 +377,7 @@ function SubagentViewControls({ agentId }: { agentId: string }) {
       data-testid="subagent-context-toggle"
       aria-pressed={contextOpen}
       aria-label="Context panel"
-      title="Context: this subagent's context now, its peak, its growth per call and what fills it"
+      title="Context: this helper's context now, its peak, its growth per call and what fills it"
       onClick={() => toggleContext(agentId)}
       className="lc-icon-btn is-sm"
     >
@@ -506,7 +506,7 @@ export function SubagentViewerHeader({
       {/* s668: the UI is English, so the breadcrumb is `session → subagent:`. */}
       <span className="crumb">session</span>
       <ChevronRight size={12} aria-hidden />
-      <span className="kind">subagent</span>
+      <span className="kind">helper</span>
       {/* D8: the name was the only flexible item and squeezed to ZERO width at 820 px. It may
           ellipsise, never vanish (`.lc-subv-title` has a width floor); the generic `agentType`
           (`.lc-subv-type`) yields first. */}
@@ -526,9 +526,9 @@ export function SubagentViewerHeader({
         <button
           type="button"
           onClick={onOpenWindow}
-          aria-label="Open this subagent in its own window"
+          aria-label="Open this helper in its own window"
           data-testid="subagent-open-window"
-          title="Open this subagent in its own window, so you can watch it while the pane keeps rendering the session. Both windows read the same transcript file."
+          title="Open this helper in its own window, so you can watch it while the pane keeps rendering the session. Both windows read the same transcript file."
           className="lc-icon-btn is-sm"
         >
           <SquareArrowOutUpRight size={14} aria-hidden />

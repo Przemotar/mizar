@@ -2,7 +2,7 @@
 // Run in this order by scripts/render-audit.mjs; each `step()` is one state.
 import { sid, convo, BATCH12, SUBAGENTS, B14_BG_START, B129_RECENT } from "../fixtures.mjs";
 import { step, spawnAgent, spawnAndStream, settle } from "../harness.mjs";
-import { dockFits } from "../helpers.mjs";
+import { dockFits, mustSee } from "../helpers.mjs";
 import { join } from "node:path";
 import { OUT } from "../env.mjs";
 
@@ -106,11 +106,11 @@ for (const stack of ["row"]) {
       await settle(p, 900);
       const g = await dockFits(p, "b127 idle");
       if (g.folded || g.h > 88 || g.sum !== "1 command in the background") throw new Error(`b127: the build with two finished helpers: ${JSON.stringify(g)}`);
-      if ((await p.locator("[data-testid='dock-done']").first().innerText()).trim() !== "2 helpers done") throw new Error("b127: the finished helpers are not one row");
+      if ((await p.locator("[data-testid='dock-done']").first().innerText()).trim() !== "2 helpers silent for a while") throw new Error("b127: the finished helpers are not one row");
       // the other panes: nothing runs there
       for (const at of [1, 2, 3]) {
         const rest = await dockFits(p, `b127 idle, pane ${at}`, { pane: at });
-        if (!rest.folded || rest.live || rest.h !== 29 || rest.sum !== "2 helpers done") throw new Error(`b127: nothing runs, yet the panel is not one line: ${JSON.stringify(rest)}`);
+        if (!rest.folded || rest.live || rest.h !== 29 || rest.sum !== "2 helpers silent for a while") throw new Error(`b127: nothing runs, yet the panel is not one line: ${JSON.stringify(rest)}`);
       }
       // its X takes the line away, in that pane alone
       await p.locator(".lc-grid > .lc-pane").nth(3).locator("[data-testid='dock-close']").click();

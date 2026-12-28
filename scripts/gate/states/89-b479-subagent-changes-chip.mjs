@@ -111,7 +111,7 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       await expectChip(p, 6, "session", "the session before the subagent");
       await enterSubagent(p);
       const c = await expectChip(p, 2, "subagent", "inside the subagent");
-      if (!/subagent/i.test(c.title)) throw new Error(`b479: the chip's tooltip does not say it is the subagent's: "${c.title}"`);
+      if (!/helper/i.test(c.title)) throw new Error(`b479: the chip's tooltip does not say it is the subagent's: "${c.title}"`);
       await escape(p);
       if ((await p.locator("[data-testid='subagent-viewer']").count()) > 0) throw new Error("b479: Esc left the subagent's view open");
       await expectChip(p, 6, "session", "after closing the subagent");
@@ -133,7 +133,7 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       await p.locator("[data-testid='changes-chip']").first().dispatchEvent("click");
       await settle(p, 700);
       await mustSee(p, "[data-testid='changes-view'] [data-testid='changes-scope-subagent']", "the view on This subagent");
-      await mustSeeText(p, "2 files changed by this subagent", "the subagent's headline");
+      await mustSeeText(p, "2 files changed by this helper", "the subagent's headline");
       const rows = await p.locator("[data-testid='changes-file']").count();
       const folded = (await p.locator("[data-testid='changes-picker']").count()) > 0;
       if (!folded && rows !== 2) throw new Error(`b479: ${rows} rows in the subagent's list, expected 2`);

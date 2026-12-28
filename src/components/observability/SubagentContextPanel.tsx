@@ -85,7 +85,7 @@ export function SubagentContextPanel({
       <div style={{ ...h3, marginTop: 0 }}>Context</div>
       {error && <div style={{ color: "var(--color-red-600)" }}>{error}</div>}
       {!context ? (
-        <div style={muted}>Reading this subagent's transcript…</div>
+        <div style={muted}>Reading this helper's transcript…</div>
       ) : (
         <Body context={context} approx={approx} cpt={cpt} />
       )}
@@ -105,7 +105,7 @@ function Body({ context: c, approx, cpt }: { context: SubagentContextBreakdown; 
       <div style={{ display: "flex", gap: 14, margin: "4px 0 8px" }}>
         <Kpi testId="sa-ctx-now" value={tokOrUnknown(c.current)} label="context now" title="Measured: the last API call's input + cache read + cache write" />
         <Kpi testId="sa-ctx-peak" value={tokOrUnknown(c.peak)} label="peak" title="Measured: the largest context of any call in this run" />
-        <Kpi testId="sa-ctx-calls" value={String(c.api_calls)} label="API calls" title="Measured: distinct model calls in this subagent's transcript" />
+        <Kpi testId="sa-ctx-calls" value={String(c.api_calls)} label="API calls" title="Measured: distinct model calls in this helper's transcript" />
       </div>
       <div style={{ ...muted, fontSize: 11 }} data-testid="sa-ctx-writes">
         cache writes {formatTokensCompact(c.cache_writes)} · output {formatTokensCompact(c.output_tokens)} tok (measured)

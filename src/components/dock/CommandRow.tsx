@@ -27,9 +27,14 @@ function Output({ cmd, ctx }: { cmd: RunningBackgroundCommand; ctx: RedirectCont
   const path = redirect?.path ?? cmd.outputFile;
   const tail = useFileTail(cmd.kind === "monitor" ? null : path);
   const pre = useRef<HTMLPreElement>(null);
+  const shown = tail.text !== null;
   useEffect(() => {
     if (pre.current) pre.current.scrollTop = pre.current.scrollHeight;
   }, [tail.text]);
+  // opened, its newest lines come into the panel's view; from then on the panel stays where the user has it
+  useEffect(() => {
+    if (shown) pre.current?.scrollIntoView?.({ block: "nearest" });
+  }, [shown]);
   return (
     <div className="output">
       {cmd.command?.includes("\n") && <pre>{cmd.command}</pre>}

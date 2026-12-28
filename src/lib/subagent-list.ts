@@ -180,7 +180,7 @@ export function deriveActiveSubagents(messages: RenderedMessage[]): ActiveSubage
       const title =
         typeof input.description === "string" && input.description.trim()
           ? input.description.trim()
-          : "(subagent)";
+          : "(helper)";
       const subagentType =
         typeof input.subagent_type === "string" && input.subagent_type.trim()
           ? input.subagent_type.trim()

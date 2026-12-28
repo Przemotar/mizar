@@ -50,9 +50,9 @@ function headline(scope: ChangesScope, a: SessionChanges | null, subagent = fals
   const n = a.files.length;
   const files = `${n} ${n === 1 ? "file" : "files"}`;
   if (subagent) {
-    if (n === 0) return "This subagent changed no files";
+    if (n === 0) return "This helper changed no files";
     const at = clockOf(a.since);
-    return `${files} changed by this subagent${at ? ` since ${at}` : ""}`;
+    return `${files} changed by this helper${at ? ` since ${at}` : ""}`;
   }
   if (scope === "uncommitted") return n ? `${files} not committed` : "Nothing uncommitted";
   if (n === 0) return scope === "turn" ? "The last turn changed no files" : "This session changed no files";
@@ -63,7 +63,7 @@ function headline(scope: ChangesScope, a: SessionChanges | null, subagent = fals
 function rowTitle(f: ChangedFile): string {
   const parts = [f.path, STATUS_WORD[f.status] ?? f.status];
   if (f.before_source === "git") parts.push("compared with the commit from before this work (no Claude Code backup)");
-  if (f.before_source === "transcript") parts.push("compared with the file as the subagent first found it");
+  if (f.before_source === "transcript") parts.push("compared with the file as the helper first found it");
   if (f.also_changed_by.length) parts.push(`also changed by ${f.also_changed_by.join(", ")}`);
   return parts.join(" · ");
 }
@@ -511,11 +511,11 @@ export function ChangesView({ tab }: { tab: Tab }) {
     <div ref={root} className="lc-ch-view" data-testid="changes-view" data-narrow={narrow ? "1" : undefined} tabIndex={-1} aria-label="Changes" onKeyDown={onViewKey}>
       <div className="lc-ch-head">
         <button type="button" className="lc-ch-btn ghost" data-testid="changes-back" onClick={close} title="Back to the conversation (Esc)" aria-label="Back to the conversation">
-          <ArrowLeft size={13} aria-hidden /> <span className="lc-ch-back-label">{agentId ? "Subagent" : "Conversation"}</span>
+          <ArrowLeft size={13} aria-hidden /> <span className="lc-ch-back-label">{agentId ? "Helper" : "Conversation"}</span>
         </button>
         <span className="lc-ch-eyebrow">Changes</span>
         {agentId ? (
-          <span className="lc-ch-sub" data-testid="changes-scope-subagent" title={`What the subagent "${subTitle}" changed, from its own transcript - not the whole session`}>
+          <span className="lc-ch-sub" data-testid="changes-scope-subagent" title={`What the helper "${subTitle}" changed, from its own transcript - not the whole session`}>
             This subagent
           </span>
         ) : (

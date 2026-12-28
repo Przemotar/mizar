@@ -218,7 +218,7 @@ export function parseSubagentScopeConfirm(lines: string[]): AuqMenu | null {
   const anySelected = rows.some((r) => r.selected);
   return {
     header: lines[q]!.trim(),
-    preamble: "Asked in a subagent's view: the command would act on the whole conversation.",
+    preamble: "Asked in a helper's view: the command would act on the whole conversation.",
     options: rows.map((r, idx) => ({ index: idx + 1, label: r.label, selected: anySelected ? r.selected : idx === rows.length - 1 })),
     tabTitles: null,
     multiSelect: false,

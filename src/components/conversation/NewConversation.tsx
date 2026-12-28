@@ -202,7 +202,7 @@ export function NewSubagentReportRow({
   const [open, setOpen] = useState(false);
   const latest = notifications[notifications.length - 1];
   if (!latest) return null;
-  const name = dispatch?.description ?? latest.summary ?? "subagent";
+  const name = dispatch?.description ?? latest.summary ?? "helper";
   const failed = latest.status === "failed" || latest.status === "error";
   // T1876 item 3: the worker's token count was a Debug usage number; B264: that view is gone.
   const stats = usageLine({ ...latest.usage, tokens: null });
@@ -210,7 +210,7 @@ export function NewSubagentReportRow({
   const statusWord = latest.status ? SUBAGENT_STATE_LABEL[subagentStateFromReport(latest.status)] : "reported";
   const Icon = failed ? CircleX : Bot;
   const tooltip = [
-    `Subagent report: ${name}`,
+    `Helper report: ${name}`,
     `status ${statusWord}`,
     dispatch?.subagentType ? `type ${dispatch.subagentType}` : "",
     dispatch?.model ? `model ${dispatch.model}` : "",
