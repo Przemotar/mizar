@@ -242,3 +242,27 @@ export function sampleVerdict(rows, { reads, misses, sel }) {
     ? `sample: ${sel} never read (${misses} misses) - the selector matched nothing or the driver cannot query`
     : `sample: ${sel} read ${reads} times and recorded no row`;
 }
+
+// ---------------------------------------------------------------- the instance's own log
+
+/** The lines of a Mizar log written at `ms` or later; a line with no time of its own goes with the one above it. */
+export function logSince(text, ms) {
+  let on = false;
+  return String(text ?? "").split(/\r?\n/).filter((l) => {
+    const m = /^\[(\d{4}-\d\d-\d\d)\]\[(\d\d:\d\d:\d\d)([+-]\d\d:\d\d|Z)?\]/.exec(l);
+    if (m) on = Date.parse(`${m[1]}T${m[2]}${m[3] ?? ""}`) >= Math.floor(ms / 1000) * 1000;
+    return on && l !== "";
+  });
+}
+
+// ---------------------------------------------------------------- a catalogue that borrows cases
+
+/** A catalogue whose rows may be `{ from, id }`: the case of another catalogue, read by `load(from)`. */
+export function composeCatalog(rows, load) {
+  return rows.map((r) => {
+    if (!r.from) return r;
+    const hit = load(r.from).find((c) => c.id === r.id);
+    if (!hit) throw new Error(`no case ${r.id} in ${r.from}`);
+    return hit;
+  });
+}

@@ -74,6 +74,7 @@ allow docs/qa/cc-commands/README.md
 allow docs/qa/cc-commands/walks/*.json
 allow docs/qa/b250/README.md
 allow docs/qa/send/CATALOG.json
+allow docs/qa/night/CATALOG.json
 allow docs/qa/attention/CATALOG.json
 allow docs/qa/perf-a/CATALOG.json
 allow docs/qa/b250/fixtures/0b635c01-0000-4000-8000-000000000412.jsonl

@@ -373,6 +373,7 @@ pnpm cc:drift                  # re-extract Claude Code's enums and diff the man
 pnpm build && pnpm gate        # visual/UX gate — it serves dist/, so the build comes first (needs a browser, see below)
 pnpm perf-check                # nine panes and the window actions (x1 and CPU x4) against this machine's baseline (see below)
 pnpm send-check                # every message reaches Claude Code once: real Claude Code in the audit instance (see below)
+pnpm qa:night                  # 12 cases on real Claude Code: restarts, a woken session, six panes, a take over (see below)
 pnpm export:check              # every path here is whitelisted for publication, or deferred with a reason
 pnpm identity:check            # no agent name, owner path or Polish text inside the files that ship
 node e2e/smoke-mac.mjs --no-spawn   # macOS live smoke against a running app
@@ -395,6 +396,18 @@ transcript exactly once (a user row, the `queued_command` attachment of a mid-tu
 command's `local_command` record) and show as exactly one bubble (`e2e/send-count.mjs`), unless
 its step says otherwise (`expect`); any other count fails it. Steps may also check the box
 (`expect_box`) and fail the case on a missed wait (`must`). A few Haiku turns, about $0.25. `--only S1,S3` runs some of them.
+
+### `pnpm qa:night` — the shapes where faults came back
+
+Twelve cases of `docs/qa/night/CATALOG.json` against real Claude Code in the audit instance (off screen, about 15
+minutes, some 30 Haiku turns): a permission, a question, the mid-turn queue, Esc right after a send, a restart with a turn
+running, a long conversation restarted, a session Claude Code stopped while Mizar was closed, six panes restarted, an
+old minimized pane that must sleep through a start, the X with Undo, the X on a working pane, a take over by another
+terminal. A row `{ "from": <catalogue>, "id": <case> }` borrows a case. Each case checks itself (what the pane shows,
+one bubble per message, what the instance's log says); the shots and Claude Code's own screens stay in the run's
+folder for a judge. `--only N1,N3` runs some, `--no-build` skips the build. The steps it added to `e2e/qa-run.mjs`:
+`restart` on Windows too (`stop_between` stops the session while Mizar is closed), `open_more`, `attach_elsewhere`
+(Windows), `expect_log`.
 
 `docs/qa/attention/CATALOG.json` (B628 + B629) runs the same way (`node e2e/qa-run.mjs --catalog
 docs/qa/attention/CATALOG.json --port 1447 --cdp 9334 --out <dir>`): a turn end announced only after

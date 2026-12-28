@@ -52,6 +52,7 @@ import {
   followedPane,
   freshLeaf,
   freshRemovable,
+  logSince,
   newPaneIds,
   nextPaneToClose,
   paneIdsFromQuery,
@@ -79,6 +80,7 @@ import {
   backgroundWindowEnv,
   backgroundWindowHide,
   mainLauncherPids,
+  pidAlive,
   stopByPid, scratchRoot, sweepScratch } from "./audit-instance.mjs";
 import { ccProjectSlug } from "./cc-project-slug.mjs";
 import { countCase, sendRight, userRowsIn } from "./send-count.mjs";
@@ -330,7 +332,7 @@ const readToken = async () => {
 };
 let browser = null;
 let page = null;
-/** B765: quits the audit instance and starts it again (macOS twin only); null where it cannot.
+/** B765: quits the audit instance and starts it again, `between` run while it is down.
  *  B789: `restartTwin(isolate)` starts it in that mode (the cases' sessions with or without the
  *  owner's own settings). */
 let restartTwin = null;
@@ -346,45 +348,76 @@ if (ARGS.driver === "cdp") {
     process.exit(2);
   }
   const PROTECTED = mainLauncherPids();
-  rmSync(join(CONFIG_DIR, `control-token-${PORT}`), { force: true });
   // a fresh webview profile each run: the last run's panes (restored at start) drove a case's sends
   // into another case's session (release check 3.12, send-check S1 wrote into a restored S5 pane)
   rmSync(join(process.env.TEMP ?? ".", `wv2-qa-${CDP}`), { recursive: true, force: true });
-  const app = spawn(BIN, ["--audit-driver"], {
-    windowsHide: backgroundWindowHide(),
-    detached: true,
-    stdio: "ignore",
-    env: {
+  let pid = null;
+  const start = (isolate) => {
+    rmSync(tokenFile, { force: true });
+    token = null;
+    const env = {
       ...process.env,
       ...backgroundWindowEnv(),
       LC_HOOK_PORT: String(PORT),
       LC_AUDIT_DRIVER: "1",
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP} --disable-backgrounding-occluded-windows --disable-renderer-backgrounding`,
       WEBVIEW2_USER_DATA_FOLDER: join(process.env.TEMP ?? ".", `wv2-qa-${CDP}`),
-      // B789: the cases run without the owner's own hooks and settings (--real-settings keeps them)
-      ...(flag("real-settings") ? {} : { LC_QA_SETTING_SOURCES: QA_SETTING_SOURCES }),
-    },
-  });
-  app.unref();
-  log(`qa-run: audit instance pid ${app.pid}, port ${PORT}, cdp ${CDP}; out ${OUT}`);
+    };
+    // B789: the cases run without the owner's own hooks and settings (--real-settings keeps them)
+    if (isolate) env.LC_QA_SETTING_SOURCES = QA_SETTING_SOURCES;
+    else delete env.LC_QA_SETTING_SOURCES;
+    const app = spawn(BIN, ["--audit-driver"], { windowsHide: backgroundWindowHide(), detached: true, stdio: "ignore", env });
+    app.unref();
+    pid = app.pid;
+  };
+  const connect = async () => {
+    browser = null;
+    page = null;
+    for (let i = 0; i < 40 && !page; i++) {
+      browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP}`).catch(() => null);
+      page = browser?.contexts()[0]?.pages().find((p) => !/detached|devtools/.test(p.url())) ?? null;
+      if (!page) {
+        await browser?.close().catch(() => {});
+        await sleep(1000);
+      }
+    }
+    if (!page) return false;
+    await page.setViewportSize({ width: 1600, height: 1000 }).catch(() => {});
+    await readToken();
+    return true;
+  };
+  start(twinIsolated);
+  log(`qa-run: audit instance pid ${pid}, port ${PORT}, cdp ${CDP}; out ${OUT}`);
 
   stop = () => {
-    if (flag("keep")) return log(`--keep: the audit instance stays up (pid ${app.pid})`);
-    log(`stop: ${JSON.stringify(stopByPid(app.pid, { guardPids: PROTECTED }))}`);
+    if (flag("keep")) return log(`--keep: the audit instance stays up (pid ${pid})`);
+    log(`stop: ${JSON.stringify(stopByPid(pid, { guardPids: PROTECTED }))}`);
   };
+  stopOnExit = () => pidAlive(pid) && !flag("keep") && stopByPid(pid, { guardPids: PROTECTED });
 
-  for (let i = 0; i < 40 && !browser; i++) {
-    browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP}`).catch(() => null);
-    if (!browser) await sleep(1000);
-  }
-  if (!browser) {
+  if (!(await connect())) {
     stop();
     console.error("qa-run: the audit webview never exposed CDP");
     process.exit(2);
   }
-  page = browser.contexts()[0].pages().find((p) => !/detached/.test(p.url())) ?? browser.contexts()[0].pages()[0];
-  await page.setViewportSize({ width: 1600, height: 1000 }).catch(() => {});
-  await readToken();
+  // B765 / D0100: the user's restart - the window's close (sessions kept), then a new start on the same
+  // profile; an instance that does not leave by itself in 15 s is stopped, as a crash would end it.
+  restartTwin = async (isolate = twinIsolated, between = null) => {
+    const was = pid;
+    twinIsolated = isolate;
+    spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `(Get-Process -Id ${was} -ErrorAction SilentlyContinue) | ForEach-Object { $_.CloseMainWindow() | Out-Null }`], { stdio: "ignore", timeout: 20000, windowsHide: true });
+    for (let i = 0; i < 30 && pidAlive(was); i++) {
+      await page.locator("[data-testid=confirm-choice-keep]").first().click({ timeout: 300 }).catch(() => {});
+      await sleep(200);
+    }
+    const closed = !pidAlive(was);
+    if (!closed) stopByPid(was, { guardPids: PROTECTED });
+    await browser?.close().catch(() => {});
+    await between?.();
+    start(isolate);
+    if (!(await connect())) throw new Error("restart: the audit webview never exposed CDP again");
+    return `pid ${was} -> ${pid} (${closed ? "closed by its window" : "stopped"})`;
+  };
 } else {
   // B303 - macOS: the signed audit twin (its own identifier, so its own config dir, token and
   // single-instance lock), started by LaunchServices and driven over its `/ui/*` channel.
@@ -465,11 +498,12 @@ if (ARGS.driver === "cdp") {
   });
   // B765: a `restart` step - the twin quits and starts again, as his Mizar does on a restart; the
   // case's session lives on in Claude Code's background and its pane re-attaches on the new start.
-  restartTwin = async (isolate = twinIsolated) => {
+  restartTwin = async (isolate = twinIsolated, between = null) => {
     const was = pid;
     twinIsolated = isolate;
     log(`  restart: ${JSON.stringify(macStopTwin(pid, APP))}`);
     for (let i = 0; i < 20 && twinPids(APP).length; i++) await sleep(500);
+    await between?.();
     rmSync(tokenFile, { force: true });
     token = null;
     const again = spawnSync("open", macOpenArgs(APP, PORT, { show: flag("show"), isolate }), { encoding: "utf8" });
@@ -555,6 +589,28 @@ async function closeCasePanes(before) {
   return left === null ? -1 : left.length;
 }
 
+/** Stops the sessions in Claude Code's background whose folder is one of `dirs`: since B932 a pane's X
+ *  leaves its session running, and one left over holds the case's folder and stands in his own list. */
+function stopSessionsIn(dirs) {
+  const jobs = join(homedir(), ".claude", "jobs");
+  const own = dirs.map((d) => d.toLowerCase());
+  for (const id of existsSync(jobs) ? readdirSync(jobs) : []) {
+    try {
+      const cwd = String(JSON.parse(readFileSync(join(jobs, id, "state.json"), "utf8")).cwd ?? "").toLowerCase();
+      if (own.some((d) => cwd === d || cwd.startsWith(d + path.sep))) spawnSync("claude", ["stop", id], { stdio: "ignore", timeout: 20000, windowsHide: true });
+    } catch {
+      /* not a job of this run, or already gone */
+    }
+  }
+}
+
+/** The instance's own log lines since `ms` (its newest files: a start may begin a new one). */
+function appLogSince(ms) {
+  const dir = process.platform === "win32" ? join(process.env.LOCALAPPDATA ?? "", AUDIT_IDENTIFIER, "logs") : join(homedir(), "Library", "Logs", AUDIT_IDENTIFIER);
+  const files = (existsSync(dir) ? readdirSync(dir) : []).filter((f) => f.endsWith(".log")).map((f) => join(dir, f)).filter((f) => statSync(f).mtimeMs >= ms - 1000);
+  return files.flatMap((f) => logSince(readFileSync(f, "utf8"), ms));
+}
+
 /** Claude Code's own screen through the app's capture (Ctrl+Shift+B aimed at the case's pane). */
 async function ccScreen() {
   const pane = casePane();
@@ -587,7 +643,7 @@ async function ccScreen() {
 
 async function record(c, dir, tag) {
   const pane = casePane();
-  await pane.screenshot({ path: join(dir, `${tag}.png`) }).catch((e) => log(`  shot ${tag}: ${e.message}`));
+  await pane.screenshot({ path: join(dir, `${tag}.png`), timeout: 5000 }).catch((e) => log(`  shot ${tag}: ${e.message}`));
   await page.screenshot({ path: join(dir, `${tag}-window.png`) }).catch(() => {});
   const text = await pane.innerText().catch(() => "");
   writeFileSync(join(dir, `${tag}-pane.txt`), text);
@@ -669,6 +725,10 @@ for (const c of cases) {
   const sent = [];
   /** A `type` step's text, sent when an Enter key step submits it. */
   let typed = null;
+  /** Terminals a step opened on the case's session (their pids). */
+  const elsewhere = [];
+  /** When the case began, or its last restart (ms): what `expect_log` reads from. */
+  let logFrom = Date.now();
   /** The trust question seen in the pane or on Claude Code's screen (a `leave_trust` case needs it). */
   let trustSeen = false;
   try {
@@ -745,16 +805,18 @@ for (const c of cases) {
       res.error ??= trustBad;
     }
     await record(c, dir, "00-ready");
+    // the case's pane was opened again under a new tab id (S2, C38, C47, a restart): the case goes on in it
+    const follow = async () => {
+      const next = followedPane(casePaneId, newPaneIds(panesBefore, await gridPaneIds()));
+      if (!next || next.startsWith("#")) return;
+      casePaneId = next;
+      casePaneSel = paneSelector(next);
+      composer = casePane().locator("[data-testid=composer]").first();
+      res.steps.push("the case follows its pane, opened again");
+    };
     let n = 0;
     for (const s of [...warmup(c).map((w) => ({ ...w, warm: true })), ...(c.steps ?? [])]) {
-      // the case's pane was opened again under a new tab id (S2, C38, C47): the case goes on in it
-      const next = followedPane(casePaneId, newPaneIds(panesBefore, await gridPaneIds()));
-      if (next && !next.startsWith("#")) {
-        casePaneId = next;
-        casePaneSel = paneSelector(next);
-        composer = casePane().locator("[data-testid=composer]").first();
-        res.steps.push("the case follows its pane, opened again");
-      }
+      await follow();
       n++;
       const tag = String(n).padStart(2, "0");
       if (s.send !== undefined) {
@@ -785,7 +847,7 @@ for (const c of cases) {
         // B634: a shell command in the case folder (a git fixture, a check of what a step left);
         // Git Bash on Windows, the one Claude Code itself uses
         const sh = process.platform === "win32" ? (process.env.CLAUDE_CODE_GIT_BASH_PATH || "C:/Program Files/Git/bin/bash.exe") : "/bin/sh";
-        const r = spawnSync(sh, ["-c", s.shell], { cwd: caseDir(c), encoding: "utf8", timeout: 60000, windowsHide: true });
+        const r = spawnSync(sh, ["-c", s.shell.split("$SID").join(caseSid ?? "")], { cwd: caseDir(c), encoding: "utf8", timeout: 60000, windowsHide: true });
         const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
         const ok = r.status === 0 && (!s.expect_out || new RegExp(s.expect_out).test(out));
         res.steps.push(`shell ${s.shell.slice(0, 60)}: ${ok ? "ok" : `FAILED (${r.status})`} ${out.slice(0, 160)}`);
@@ -850,16 +912,76 @@ for (const c of cases) {
         res.steps.push(`relaunch ${args.join(" ")}: exit ${r.status}`);
       } else if (s.restart) {
         // B765: the app restarts under a session that keeps working in Claude Code's background
-        if (!restartTwin) {
+        if (!restartTwin || (s.mac_only && process.platform !== "darwin")) {
           // `mac_only`: a restart only the macOS run needs; elsewhere the case goes on without it and is
           // judged whole. Any other case cannot be judged without its restart.
-          res.steps.push(`restart: ${s.mac_only ? "passed over, macOS only" : "NOT ON THIS PLATFORM (the macOS twin only)"}`);
+          res.steps.push(`restart: ${s.mac_only ? "passed over, macOS only" : "NOT ON THIS PLATFORM"}`);
           if (!s.mac_only) res.error ??= "restart: not on this platform";
         } else {
-          res.steps.push(`restart: ${await restartTwin()}`);
+          // `stop_between`: Claude Code stopped the idle session while Mizar was closed, so the start wakes it (B927)
+          const between = s.stop_between ? () => spawnSync("claude", ["stop", caseSid.slice(0, 8)], { stdio: "ignore", timeout: 20000, windowsHide: true }) : null;
+          logFrom = Date.now();
+          res.steps.push(`restart: ${await restartTwin(twinIsolated, between)}`);
+          // a woken or resumed session may ask for its folder's trust again; the card would cover the box
+          for (const t0 = Date.now(); Date.now() - t0 < (s.settle_ms ?? 8000); ) {
+            const yes = page.locator(".lc-grid > .lc-pane [data-testid=pty-auq-card]").getByText(/I trust this folder/).first();
+            if (await yes.isVisible().catch(() => false)) {
+              await yes.click({ timeout: 1000 }).catch(() => {});
+              res.steps.push("restart: Claude Code asked for the folder's trust again; answered Yes");
+              await sleep(2000);
+            } else await sleep(500);
+          }
           composer = casePane().locator("[data-testid=composer]").first();
-          await sleep(s.settle_ms ?? 8000);
+          await follow();
         }
+      } else if (s.open_more) {
+        // D0100: more panes of this project, each with a turn of its own (`$N` = its number)
+        const opened = [];
+        for (let k = 1; k <= s.open_more; k++) {
+          const had = await gridPaneIds();
+          await page.locator(`[data-agent-id="${agentId(c)}"]`).first().click({ timeout: 5000 });
+          let id = null;
+          for (let i = 0; i < 45 && !id; i++) {
+            await sleep(1000);
+            id = newPaneIds(had, await gridPaneIds())?.[0] ?? null;
+          }
+          if (!id || id.startsWith("#")) throw new Error(`open_more: pane ${k} never came`);
+          const box = page.locator(`${paneSelector(id)} [data-testid=composer]`).first();
+          for (let i = 0, quiet = 0; i < 60 && quiet < 4; i++) {
+            const trust = page.locator(`${paneSelector(id)} [data-testid=pty-auq-card]`).getByText(/I trust this folder/).first();
+            if (await trust.isVisible().catch(() => false)) await trust.click().catch(() => {});
+            else quiet = (await box.isVisible().catch(() => false)) ? quiet + 1 : 0;
+            await sleep(1000);
+          }
+          await box.click({ timeout: 5000 }).catch(() => {});
+          await box.fill(String(s.each).split("$N").join(String(k)));
+          await page.keyboard.press("Enter");
+          turns++;
+          opened.push(id);
+        }
+        const waiting = new Set(opened);
+        for (let i = 0; i < 90 && waiting.size; i++) {
+          for (const id of waiting) if (/· done \d/.test(await page.locator(paneSelector(id)).first().innerText().catch(() => ""))) waiting.delete(id);
+          await sleep(1000);
+        }
+        res.steps.push(`open_more: ${opened.length} pane(s), ${waiting.size} without an answer`);
+        if (waiting.size) res.error ??= `open_more: ${waiting.size} pane(s) without an answer in 90 s`;
+      } else if (s.attach_elsewhere) {
+        // B610: another terminal takes the session, in a console nobody sees
+        if (process.platform !== "win32") throw new Error("attach_elsewhere: Windows only");
+        const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `(Start-Process -FilePath claude -ArgumentList 'attach','${caseSid.slice(0, 8)}' -WindowStyle Hidden -PassThru).Id`], { encoding: "utf8", timeout: 30000, windowsHide: true });
+        const other = Number(/\d+/.exec(r.stdout ?? "")?.[0]);
+        if (!other) throw new Error(`attach_elsewhere: ${(r.stderr ?? "").slice(0, 160)}`);
+        elsewhere.push(other);
+        res.steps.push(`attach_elsewhere: pid ${other}`);
+      } else if (s.expect_log) {
+        // what the app's own log says since the case began or its last restart
+        const lines = appLogSince(logFrom);
+        const bad = s.expect_log.absent && lines.find((l) => new RegExp(s.expect_log.absent.split("$SID").join(caseSid ?? "")).test(l));
+        const missing = s.expect_log.present && !lines.some((l) => new RegExp(s.expect_log.present.split("$SID").join(caseSid ?? "")).test(l));
+        const verdict = bad ? `FOUND ${bad.slice(0, 200)}` : missing ? `MISSING /${s.expect_log.present}/` : `ok (${lines.length} lines)`;
+        res.steps.push(`expect_log ${s.what ?? ""}: ${verdict}`);
+        if (bad || missing || !lines.length) res.error ??= `expect_log ${s.what ?? ""}: ${lines.length ? verdict : "no log line at all"}`;
       } else if (s.sample) {
         // his "the chat jumps up and down" (2.12): the transcript's scroll geometry and its tail read
         // through the driver's query verb every `every_ms` while the turn runs, a row per change, until
@@ -997,8 +1119,12 @@ for (const c of cases) {
         }
       } else if (s.click) {
         // B855: `$PANE` = the case's pane, so a click lands in it and not in another pane's copy
+        // `hover`: what must be under the pointer first (a row that shows its buttons then); `must`: a click that
+        // found nothing fails the case
+        if (s.hover) await page.locator(fillPaneSelector(s.hover, paneCss())).last().hover?.({ timeout: 3000 }).catch(() => {});
         const ok = await page.locator(fillPaneSelector(s.click, paneCss())).last().click({ timeout: 8000 }).then(() => true, () => false);
         res.steps.push(`click ${s.click}: ${ok ? "ok" : "NOT FOUND"}`);
+        if (!ok && s.must) res.error ??= `click ${s.click}: not found`;
       } else if (s.resume_copy) {
         // B482 part 2 (owner 2026-11-08: "load old sessions and compare how Claude Code rendered them
         // with how Mizar renders them"): a COPY of a transcript - never the original, which a
@@ -1044,6 +1170,7 @@ for (const c of cases) {
         if (newest && !newest.startsWith("#") && paneSelector(newest) !== casePaneSel) {
           casePaneSel = paneSelector(newest);
           casePaneId = newest;
+          caseSid = newId; // its screen is captured by its own id, not the case's first session's
           composer = casePane().locator("[data-testid=composer]").first();
           res.steps.push("resume_copy: the case follows the resumed pane");
         }
@@ -1068,6 +1195,7 @@ for (const c of cases) {
       }
       if (s.shot || s.send !== undefined || s.answer || s.answer_if_card) {
         await sleep(s.settle_ms ?? 1500);
+        await follow(); // a take back opens the pane again
         await record(c, dir, `${tag}-${s.shot ?? "after"}`);
       }
       drainNotes(res);
@@ -1097,6 +1225,8 @@ for (const c of cases) {
     res.steps.push(`close: ${leftOpen < 0 ? "the grid could not be read" : `${leftOpen} pane(s) of this case LEFT OPEN`}`);
     log(`  ${c.id}: panes of this case left open (${leftOpen})`);
   }
+  for (const p of elsewhere) stopByPid(p);
+  if (!flag("keep")) stopSessionsIn([caseDir(c)]);
   if (keepUserSettings(`after ${c.id}`)) res.userSettingsRestored = true;
   drainNotes(res);
   results.push(res);
@@ -1135,18 +1265,7 @@ if (!flag("keep") && process.platform === "win32") {
   const ps = `Get-CimInstance Win32_Process -Filter "Name='claude-session-host.exe'" | Where-Object { $_.ExecutablePath -like '*${AUDIT_IDENTIFIER}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
   spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], { stdio: "ignore", timeout: 30000 });
 }
-if (!flag("keep")) {
-  const jobs = join(homedir(), ".claude", "jobs");
-  for (const id of existsSync(jobs) ? readdirSync(jobs) : []) {
-    try {
-      const st = JSON.parse(readFileSync(join(jobs, id, "state.json"), "utf8"));
-      const cwd = String(st.cwd ?? "").toLowerCase();
-      if ([SCRATCH, ...FRESH.values()].some((d) => cwd.startsWith(d.toLowerCase()))) spawnSync("claude", ["stop", id], { stdio: "ignore", timeout: 20000 });
-    } catch {
-      /* not a job of this run, or already gone */
-    }
-  }
-}
+if (!flag("keep")) stopSessionsIn([SCRATCH, ...FRESH.values()]);
 // the throwaway projects and their Claude Code transcript folders
 if (!flag("keep")) {
   for (const c of cases) {

@@ -56,12 +56,6 @@
         "click": ".lc-grid > .lc-pane [aria-label=\"Close session\"]"
       },
       {
-        "wait_ms": 1500
-      },
-      {
-        "click": "[data-testid=confirm-choice-keep]"
-      },
-      {
         "wait_ms": 5000
       },
       {
@@ -283,12 +277,6 @@
         "click": ".lc-grid > .lc-pane [aria-label=\"Close session\"]"
       },
       {
-        "wait_ms": 1500
-      },
-      {
-        "click": "[data-testid=confirm-choice-keep]"
-      },
-      {
         "wait_ms": 5000
       },
       {
@@ -318,13 +306,13 @@
     "setup": "base",
     "steps": [
       {
-        "click": ".lc-grid > .lc-pane [aria-label=\"Close session\"]"
+        "click": "$PANE [aria-label=\"More actions\"]"
       },
       {
-        "wait_ms": 1500
+        "wait_ms": 600
       },
       {
-        "click": "[data-testid=confirm-choice-end], [data-testid=confirm-confirm]"
+        "click": "[role=menuitem]:has-text(\"End session\")"
       },
       {
         "wait_ms": 6000

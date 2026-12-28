@@ -9,11 +9,13 @@ import {
   LAST_PANE_SELECTOR,
   afterLastSent,
   anchorOf,
+  composeCatalog,
   fillCaseScript,
   fillPaneSelector,
   freshLeaf,
   freshRemovable,
   isCommand,
+  logSince,
   followedPane,
   newPaneIds,
   nextPaneToClose,
@@ -256,5 +258,31 @@ describe("B855 (5): the trust case's folder", () => {
     const c41 = cat.find((c) => c.id === "C41");
     expect(c41).toMatchObject({ fresh_folder: true, leave_trust: true });
     expect(c41.steps.some((s) => s.ui)).toBe(false);
+  });
+});
+
+describe("the night cases (B936)", () => {
+  it("reads the instance's log from a moment on, a line without a time with the one above it", () => {
+    const log = "[2026-12-28][13:08:24+01:00][a][INFO] before\n  its second line\n[2026-12-28][13:08:30+01:00][a][INFO] after\n  its second line\n";
+    const at = Date.parse("2026-12-28T13:08:29.900+01:00");
+    expect(logSince(log, at)).toEqual(["[2026-12-28][13:08:30+01:00][a][INFO] after", "  its second line"]);
+    // the log counts whole seconds: a line of the same second is in
+    expect(logSince(log, Date.parse("2026-12-28T13:08:24.700+01:00"))).toHaveLength(4);
+  });
+
+  it("borrows a case from another catalogue and refuses one that is not there", () => {
+    const own = { id: "N1", steps: [] };
+    const load = () => [{ id: "C01", steps: [1] }];
+    expect(composeCatalog([own, { from: "x.json", id: "C01" }], load)).toEqual([own, { id: "C01", steps: [1] }]);
+    expect(() => composeCatalog([{ from: "x.json", id: "C99" }], load)).toThrow(/no case C99/);
+  });
+
+  it("every borrowed case exists, and no catalogue waits for the question a pane's X no longer asks (B932)", () => {
+    const read = (f) => JSON.parse(readFileSync(f, "utf8"));
+    const night = composeCatalog(read("docs/qa/night/CATALOG.json"), read);
+    expect(new Set(night.map((c) => c.id)).size).toBe(night.length);
+    for (const c of [...night, ...read("docs/qa/b250/CATALOG.json"), ...read("docs/qa/send/CATALOG.json")]) {
+      expect(JSON.stringify(c.steps), c.id).not.toMatch(/confirm-choice/);
+    }
   });
 });

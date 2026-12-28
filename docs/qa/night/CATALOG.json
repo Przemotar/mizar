@@ -1,0 +1,423 @@
+[
+  {
+    "from": "docs/qa/b250/CATALOG.json",
+    "id": "C01"
+  },
+  {
+    "from": "docs/qa/b250/CATALOG.json",
+    "id": "C07"
+  },
+  {
+    "from": "docs/qa/b250/CATALOG.json",
+    "id": "C35"
+  },
+  {
+    "from": "docs/qa/b250/CATALOG.json",
+    "id": "C34"
+  },
+  {
+    "id": "N1",
+    "real_settings": true,
+    "area": "session",
+    "title": "A long conversation, Mizar restarted, then a send",
+    "why": "B655 (a long history blinded the echo check) and B927 (a restart re-read the whole history as live turns) showed only on conversations longer than a test's.",
+    "setup": "base",
+    "steps": [
+      {
+        "resume_copy": "$LONG_TRANSCRIPT",
+        "settle_ms": 15000
+      },
+      {
+        "send": "Reply with exactly one word: kiwi"
+      },
+      {
+        "wait_for": "· done \\d",
+        "must": true
+      },
+      {
+        "restart": true,
+        "settle_ms": 15000,
+        "shot": "restarted"
+      },
+      {
+        "expect_eval": "/one word: kiwi/.test($PANE.textContent) && 'the last turn is there'",
+        "what": "the restarted pane shows its last turn",
+        "timeout_s": 30
+      },
+      {
+        "expect_log": {
+          "absent": "Claude Code's process now holds conversation"
+        },
+        "what": "no conversation switch after the restart"
+      },
+      {
+        "send": "Reply with exactly one word: mango"
+      },
+      {
+        "wait_for": "· done \\d",
+        "must": true
+      },
+      {
+        "wait_ms": 4000
+      },
+      {
+        "expect_eval": "[...$PANE.querySelectorAll('.lc-user-msg')].filter((b) => /one word: mango/.test(b.textContent)).length === 1 && 'one bubble'",
+        "what": "the send after the restart shows once"
+      }
+    ],
+    "expect": "The pane comes back at its last turn, with no blank and no history running past; nothing in the list says 'your turn' for a turn already seen; the send goes once.",
+    "cost": "S"
+  },
+  {
+    "id": "N2",
+    "real_settings": true,
+    "area": "session",
+    "title": "Claude Code stopped the idle session while Mizar was closed; the start wakes it",
+    "why": "B927 and B636: a woken background session names a passing conversation id for about a second; the pane followed it and back and read its history as new turns.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Reply with exactly one word: alpha"
+      },
+      {
+        "wait_for": "· done \\d",
+        "must": true
+      },
+      {
+        "wait_ms": 3000
+      },
+      {
+        "restart": true,
+        "stop_between": true,
+        "settle_ms": 20000,
+        "shot": "woken"
+      },
+      {
+        "expect_eval": "/one word: alpha/.test($PANE.textContent) && 'history there'",
+        "what": "the woken pane shows its history",
+        "timeout_s": 30
+      },
+      {
+        "expect_log": {
+          "absent": "Claude Code's process now holds conversation"
+        },
+        "what": "no conversation switch while it woke"
+      },
+      {
+        "expect_eval": "[...$PANE.querySelectorAll('.lc-user-msg')].filter((b) => /one word: alpha/.test(b.textContent)).length === 1 && 'one bubble'",
+        "what": "the old turn stands once"
+      },
+      {
+        "send": "Reply with exactly one word: delta"
+      },
+      {
+        "wait_for": "· done \\d",
+        "must": true
+      },
+      {
+        "wait_ms": 4000
+      },
+      {
+        "expect_eval": "[...$PANE.querySelectorAll('.lc-user-msg')].filter((b) => /one word: delta/.test(b.textContent)).length === 1 && 'one bubble'",
+        "what": "the first send after the wake shows once"
+      }
+    ],
+    "expect": "The pane says it opens, then shows the old turn as old (its own time in the done line, no 'your turn'); the send is answered once.",
+    "cost": "S"
+  },
+  {
+    "id": "N3",
+    "real_settings": true,
+    "area": "session",
+    "title": "A restart with six panes",
+    "why": "The shape the maintainer works in: B927, B928 and B931 (the window froze for 8 s right after such a start) showed only with several panes.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Reply with exactly one word: pane0"
+      },
+      {
+        "wait_for": "· done \\d",
+        "must": true
+      },
+      {
+        "open_more": 5,
+        "each": "Reply with exactly one word: pane$N"
+      },
+      {
+        "restart": true,
+        "settle_ms": 20000,
+        "shot": "six-back"
+      },
+      {
+        "expect_eval": "(() => { const t = [...document.querySelectorAll('.lc-grid > .lc-pane')].map((p) => p.textContent); return t.length === 6 && [0,1,2,3,4,5].every((n) => t.filter((x) => x.includes('one word: pane' + n)).length === 1) && 'six panes, each its own'; })()",
+        "what": "six panes came back, each with its own conversation",
+        "timeout_s": 40
+      },
+      {
+        "expect_log": {
+          "absent": "Claude Code's process now holds conversation"
+        },
+        "what": "no conversation switch in any pane"
+      },
+      {
+        "eval": "JSON.stringify([...document.querySelectorAll('[data-testid=sidebar-session-row]')].map((r) => r.dataset.attention))"
+      },
+      {
+        "send": "Reply with exactly one word: mango"
+      },
+      {
+        "wait_for": "· done \\d",
+        "must": true
+      },
+      {
+        "wait_ms": 3000
+      },
+      {
+        "expect_eval": "[...$PANE.querySelectorAll('.lc-user-msg')].filter((b) => /one word: mango/.test(b.textContent)).length === 1 && 'one bubble'",
+        "what": "the send after the restart shows once"
+      }
+    ],
+    "expect": "Six panes in their places, no blank pane, no pane still starting; the window answers at once; the send goes to its own pane.",
+    "cost": "M"
+  },
+  {
+    "id": "N4",
+    "real_settings": true,
+    "area": "session",
+    "title": "An old minimized pane sleeps through a restart and opens on a click",
+    "why": "B928: waking every minimized pane at a start froze the window; one quiet for an hour waits for a click, with no process of its own.",
+    "setup": "base",
+    "steps": [
+      {
+        "resume_copy": "$LONG_TRANSCRIPT",
+        "settle_ms": 15000
+      },
+      {
+        "click": "$PANE [aria-label=\"Minimize this pane to the dock\"]",
+        "must": true
+      },
+      {
+        "wait_ms": 2000
+      },
+      {
+        "restart": true,
+        "settle_ms": 15000,
+        "shot": "asleep"
+      },
+      {
+        "expect_log": {
+          "absent": "session host (started|re-attached) for $SID"
+        },
+        "what": "the old minimized pane started no process"
+      },
+      {
+        "click": "[data-testid=inbox-fold-old]",
+        "must": true
+      },
+      {
+        "wait_ms": 800
+      },
+      {
+        "click": "[data-testid=session-inbox] [data-testid=sidebar-session-row][data-minimized=\"1\"]",
+        "must": true
+      },
+      {
+        "wait_ms": 15000,
+        "shot": "opened"
+      },
+      {
+        "send": "Reply with exactly one word: mango"
+      },
+      {
+        "wait_for": "· done \\d",
+        "must": true
+      },
+      {
+        "wait_ms": 3000
+      },
+      {
+        "expect_eval": "[...$PANE.querySelectorAll('.lc-user-msg')].filter((b) => /one word: mango/.test(b.textContent)).length === 1 && 'one bubble'",
+        "what": "the send into the opened pane shows once"
+      }
+    ],
+    "expect": "After the restart the pane stands under 'Older than a day', with no process; the click opens it with its history, and the send is answered.",
+    "cost": "S"
+  },
+  {
+    "id": "N5",
+    "real_settings": true,
+    "area": "session",
+    "title": "The X closes the pane, Undo brings it back",
+    "why": "B932: the X asks nothing, so the corner's Undo is the only way back from a slip.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Reply with exactly one word: alpha"
+      },
+      {
+        "wait_for": "· done \\d",
+        "must": true
+      },
+      {
+        "click": "$PANE [aria-label=\"Close session\"]",
+        "must": true
+      },
+      {
+        "expect_eval": "document.querySelector('[data-testid=in-app-notice]')?.textContent",
+        "what": "the corner notice with Undo",
+        "timeout_s": 3
+      },
+      {
+        "click": "[data-testid=in-app-notice-action]",
+        "must": true
+      },
+      {
+        "wait_ms": 10000,
+        "shot": "back"
+      },
+      {
+        "expect_eval": "document.querySelectorAll('.lc-grid > .lc-pane').length === 1 && /one word: alpha/.test($PANE.textContent) && 'back'",
+        "what": "the pane is back with its conversation",
+        "timeout_s": 20
+      },
+      {
+        "send": "Reply with exactly one word: mango"
+      },
+      {
+        "wait_for": "· done \\d",
+        "must": true
+      },
+      {
+        "wait_ms": 3000
+      },
+      {
+        "expect_eval": "[...$PANE.querySelectorAll('.lc-user-msg')].filter((b) => /one word: mango/.test(b.textContent)).length === 1 && 'one bubble'",
+        "what": "the send after Undo shows once"
+      }
+    ],
+    "expect": "No question on the X; the notice names the session; after Undo the pane stands where it was and works on.",
+    "cost": "S"
+  },
+  {
+    "id": "N6",
+    "real_settings": true,
+    "area": "session",
+    "title": "The X on a working pane: the turn ends in the background, its row opens it",
+    "why": "B932 and B645: the notice promises that the session finishes its work; its answer must be there when the row is opened.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Reply with exactly one word: alpha"
+      },
+      {
+        "wait_for": "· done \\d",
+        "must": true
+      },
+      {
+        "send": "Run exactly this with the Bash tool, in the foreground: node -e \"setTimeout(() => {}, 15000)\" . When it has finished, reply with exactly one word: finished"
+      },
+      {
+        "answer_if_card": "Yes"
+      },
+      {
+        "wait_ms": 3000
+      },
+      {
+        "click": "$PANE [aria-label=\"Close session\"]",
+        "must": true
+      },
+      {
+        "wait_ms": 25000,
+        "shot": "in-the-background"
+      },
+      {
+        "click": "[data-testid=background-session-open]:has-text(\"N6\")",
+        "must": true
+      },
+      {
+        "wait_ms": 10000,
+        "shot": "opened"
+      },
+      {
+        "wait_for": "(^|\\n)finished\\s*(\\n|$)",
+        "timeout_s": 30,
+        "must": true
+      },
+      {
+        "send": "Reply with exactly one word: mango"
+      },
+      {
+        "wait_for": "· done \\d",
+        "must": true
+      },
+      {
+        "wait_ms": 3000
+      },
+      {
+        "expect_eval": "[...$PANE.querySelectorAll('.lc-user-msg')].filter((b) => /one word: mango/.test(b.textContent)).length === 1 && 'one bubble'",
+        "what": "the send into the opened pane shows once"
+      }
+    ],
+    "expect": "The row says working, then that it is his turn; opened, the pane shows the whole turn with its answer.",
+    "cost": "S"
+  },
+  {
+    "id": "N7",
+    "real_settings": true,
+    "area": "session",
+    "title": "Another terminal takes the session, a send takes it back",
+    "why": "B610 and B909: Claude Code lets one window hold a session; the pane follows the other one live and a message takes the session back. The other window is a hidden console, so the case runs at any hour.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Reply with exactly one word: alpha"
+      },
+      {
+        "wait_for": "· done \\d",
+        "must": true
+      },
+      {
+        "wait_ms": 3000
+      },
+      {
+        "attach_elsewhere": true
+      },
+      {
+        "expect_eval": "$PANE.querySelector('[data-testid=pane-shared-chip]')?.textContent",
+        "what": "the pane says it is open elsewhere",
+        "timeout_s": 30
+      },
+      {
+        "wait_ms": 1000,
+        "shot": "shared"
+      },
+      {
+        "send": "Reply with exactly one word: mango"
+      },
+      {
+        "wait_for": "· done \\d",
+        "must": true
+      },
+      {
+        "wait_ms": 4000,
+        "shot": "taken-back"
+      },
+      {
+        "expect_eval": "!$PANE.querySelector('[data-testid=pane-shared-chip]') && 'chip gone'",
+        "what": "the chip is gone after the take back",
+        "timeout_s": 15
+      },
+      {
+        "expect_eval": "[...$PANE.querySelectorAll('.lc-user-msg')].filter((b) => /one word: mango/.test(b.textContent)).length === 1 && 'one bubble'",
+        "what": "the send that took it back shows once"
+      }
+    ],
+    "expect": "The pane stays and wears 'Also open elsewhere', no ended card; the send goes once and its reply shows here.",
+    "cost": "S"
+  },
+  {
+    "from": "docs/qa/b250/CATALOG.json",
+    "id": "C52"
+  }
+]

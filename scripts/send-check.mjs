@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { auditBuildCommand } from "../e2e/audit-instance.mjs";
+import { withLongTranscript, writeLongTranscript } from "../e2e/long-transcript.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
@@ -31,25 +32,7 @@ if (!argv.includes("--no-build")) {
   }
 }
 
-/** A long conversation of mock words: enough history that a resume repaints past the 2 MB ring. */
-function longTranscript(path) {
-  const id = "00000000-0000-4000-8000-0000000000aa";
-  const words = "the panes come back after a restart and every row of the history is drawn again ".repeat(30);
-  const lines = [];
-  let parent = null;
-  for (let i = 0; i < 400; i++) {
-    const at = new Date(Date.UTC(2026, 10, 20, 10, 0, i)).toISOString();
-    const u = { type: "user", uuid: `u-${i}`, parentUuid: parent, sessionId: id, cwd: "/mock/alpha", timestamp: at, message: { role: "user", content: `Step ${i}: say what you find.` } };
-    const a = { type: "assistant", uuid: `a-${i}`, parentUuid: u.uuid, sessionId: id, cwd: "/mock/alpha", timestamp: at, message: { role: "assistant", model: "claude-haiku-4-5", content: [{ type: "text", text: `Found it in step ${i}. ${words}` }] } };
-    lines.push(JSON.stringify(u), JSON.stringify(a));
-    parent = a.uuid;
-  }
-  writeFileSync(path, lines.join("\n") + "\n");
-}
-
-const long = join(work, "00000000-0000-4000-8000-0000000000aa.jsonl");
-longTranscript(long);
-const catalog = readFileSync(join(ROOT, "docs/qa/send/CATALOG.json"), "utf8").split("$LONG_TRANSCRIPT").join(long.replace(/\\/g, "\\\\"));
+const catalog = withLongTranscript(readFileSync(join(ROOT, "docs/qa/send/CATALOG.json"), "utf8"), writeLongTranscript(work));
 const catalogPath = join(work, "catalog.json");
 writeFileSync(catalogPath, catalog);
 
