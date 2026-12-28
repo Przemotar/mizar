@@ -104,6 +104,17 @@ async function renameAside() {
   }
 }
 
+/** A build that failed leaves no app at its place, and a closed Mizar could not be opened again: every
+ *  file set aside goes back where the build put no new one. Returns what went back. */
+export function putBack(dir, files, s) {
+  return files.filter((rel) => {
+    const aside = join(dir, asideName(rel, s));
+    if (existsSync(join(dir, rel)) || !existsSync(aside)) return false;
+    renameSync(aside, join(dir, rel));
+    return true;
+  });
+}
+
 function build(logPath) {
   return new Promise((resolveP) => {
     const log = createWriteStream(logPath);
@@ -148,6 +159,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     if (v.status !== 0) problems.push(`codesign --verify failed: ${(v.stderr || v.stdout || "").trim().slice(0, 300)}`);
   }
   if (problems.length) {
+    const back = putBack(RELEASE, LOCKED, stamp);
+    if (back.length) console.error(`put back: ${back.join(", ")}`);
     console.error(`build:exe FAILED - ${problems.join("; ")}. Log: ${logPath}`);
     process.exit(1);
   }

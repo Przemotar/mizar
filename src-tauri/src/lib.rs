@@ -10,8 +10,8 @@ mod atomic_write; // T1856 row 3 (s850): temp + fsync + rename for every file th
 mod auth;
 mod aux_window; // B691/B686: the auxiliary windows, built with the main window's browser arguments.
 mod background_window; // T1900 (s853): the audit instance's window never steals focus.
-#[cfg(test)]
 mod newer_copy; // B933: a newer copy of the app on the disk.
+#[cfg(test)]
 mod build_identifier; // B340: build.rs's identifier resolution, compiled here for its tests.
 mod cc_capabilities_manifest; // GENERATED: the include_str! path of the versioned CC manifest.
 mod cc_default_guard; // B255: puts CC's user-wide model / effort default back after a launcher /model or /effort.

@@ -1,7 +1,10 @@
 // B277: `pnpm build:exe` counts a build only when all three checks hold, and names the copies it
 // renames aside the way `pnpm clean:target` recognises them.
 import { describe, it, expect } from "vitest";
-import { asideName, verdict } from "../build-exe.mjs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { asideName, putBack, verdict } from "../build-exe.mjs";
 
 describe("asideName", () => {
   it("puts the stamp before the extension, and after a name without one", () => {
@@ -70,5 +73,23 @@ describe("B362 - the Mac builds and checks the app bundle", () => {
     expect(listsLocalIdentity('  1) 902A88 "Coorbit Local" (CSSMERR_TP_NOT_TRUSTED)\n')).toBe(false);
     expect(listsLocalIdentity('  1) 902A88 "Coorbit Local 2"\n')).toBe(false);
     expect(listsLocalIdentity("     0 valid identities found\n")).toBe(false);
+  });
+});
+
+// 2026-12-28: a build that did not compile left no exe, so a closed Mizar could not be opened again.
+describe("putBack", () => {
+  it("a failed build gives back what it set aside, never over a file the build did write", () => {
+    const dir = mkdtempSync(join(tmpdir(), "mizar-put-back-"));
+    try {
+      writeFileSync(join(dir, asideName("app.exe", "s1")), "old app");
+      writeFileSync(join(dir, asideName("helper.dll", "s1")), "old helper");
+      writeFileSync(join(dir, "helper.dll"), "new helper");
+      expect(putBack(dir, ["app.exe", "helper.dll", "never-there.exe"], "s1")).toEqual(["app.exe"]);
+      expect(readFileSync(join(dir, "app.exe"), "utf8")).toBe("old app");
+      expect(readFileSync(join(dir, "helper.dll"), "utf8")).toBe("new helper");
+      expect(existsSync(join(dir, asideName("app.exe", "s1")))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
