@@ -18,8 +18,7 @@ says what they are about.
 
 ## What a contribution looks like
 
-One person reviews everything here, so review time is what runs out, not code. These rules keep a
-pull request reviewable:
+Review time is what runs out here, not code. These rules keep a pull request reviewable:
 
 - **Bug fixes first.** A new feature, a new setting or a redesign starts as an issue (the "Idea"
   template); open its pull request once the issue says yes.
