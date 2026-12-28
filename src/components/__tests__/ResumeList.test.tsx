@@ -59,8 +59,8 @@ describe("ResumeList — empty state", () => {
   });
 
   // B131 P2 (owner 2026-10-12): a fresh install shows no "Recent sessions" section at all.
-  it("draws nothing - not even its heading - while there is no saved session", async () => {
-    const { container } = render(<ResumeList heading={<div>Recent sessions</div>} />);
+  it("draws nothing while there is no saved session", async () => {
+    const { container } = render(<ResumeList />);
     await new Promise((r) => setTimeout(r, 50));
     expect(container.textContent).toBe("");
   });
@@ -95,9 +95,7 @@ describe("ResumeList — staleness after a session closes", () => {
   });
 });
 
-// B227 (owner report 2026-10-18): "Recent" in the sidebar lists closed sessions only - the running
-// ones are under Open sessions / Background sessions right above it. The full list keeps them.
-describe("ResumeList — B227: Recent shows closed sessions only", () => {
+describe("ResumeList — every saved session, the running ones too", () => {
   const row = (uuid: string, mtime: number) => ({ uuid, mtime, preview: `p-${uuid}`, ai_title: `t-${uuid}`, cwd: null });
   beforeEach(() => {
     listResumableSessions.mockReset();
@@ -116,23 +114,6 @@ describe("ResumeList — B227: Recent shows closed sessions only", () => {
   });
 
   const ids = (c: HTMLElement) => [...c.querySelectorAll("[data-testid='resume-row']")].map((e) => e.getAttribute("data-session-id"));
-
-  it("leaves out a session open in a pane and one the registry runs", async () => {
-    const { container } = render(<ResumeList compact maxItems={3} />);
-    await vi.waitFor(() => expect(ids(container)).toEqual(["closed1", "closed2"]));
-    expect(container.textContent).not.toContain("running");
-  });
-
-  it("B835: leaves out the running sessions the Inbox lists (kept in the background, another program's)", async () => {
-    listActiveSessions.mockImplementation((async () => [{ session_id: "open1" }]) as never); // the registry holds panes only
-    useDetachedSessionsStore.setState({
-      hosted: [{ session_uuid: "bg1", exited: false }, { session_uuid: "closed2", exited: true }],
-      machine: [{ session_uuid: "closed1" }],
-    } as never);
-    const { container } = render(<ResumeList compact maxItems={3} />);
-    await vi.waitFor(() => expect(ids(container)).toEqual(["closed2"])); // its process ended: closed
-    useDetachedSessionsStore.setState({ hosted: [], machine: [] });
-  });
 
   it("the full list (All N) still shows every session", async () => {
     const { container } = render(<ResumeList />);
@@ -159,18 +140,6 @@ describe("ResumeList — B276: the context a session carried", () => {
 
   const ctxOf = (c: HTMLElement, uuid: string) =>
     c.querySelector(`[data-session-id='${uuid}'] [data-testid='resume-ctx']`)?.textContent ?? null;
-
-  it("the sidebar row says ctx and the share next to the age", async () => {
-    const { container } = render(<ResumeList compact maxItems={3} />);
-    await vi.waitFor(() => expect(ctxOf(container, "big")).toBe("ctx 41%"));
-    expect(ctxOf(container, "none")).toBeNull();
-    // the window of an unknown model is not invented: the tokens, no share
-    expect(ctxOf(container, "unknown-window")).toBe("ctx ~61.5k");
-    const big = container.querySelector("[data-session-id='big']")!;
-    expect(big.getAttribute("title")).toContain("412,003 tokens of context");
-    // it sits before the age
-    expect([...big.children].map((e) => e.className).slice(-2)).toEqual(["ctx", "age"]);
-  });
 
   it("the full list's meta line carries the figure and the share", async () => {
     const { container } = render(<ResumeList />);

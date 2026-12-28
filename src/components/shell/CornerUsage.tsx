@@ -8,30 +8,13 @@
 // the sidebar's row, with the same "Last 15 minutes" card on hover / keyboard focus (below it; Esc
 // closes it). The line's width varies with the figure, so the top-left pane header's inset is the
 // corner cluster's MEASURED right edge (`--lc-corner-rate-inset`), not a fixed width.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { shellFlagRef, useShellFlags } from "@/lib/shell-flags";
-import { resolveAppQuota, QUOTA_GAUGE_FLAG } from "@/lib/app-quota";
+import { resolveAppQuota } from "@/lib/app-quota";
 import { useCcRateLimits, useFiveHourPace, useUsageQuota } from "@/lib/use-usage-quota";
 import { useDrawnSpendRate, useSpendRateAlerts } from "@/lib/use-spend-rate";
-import { meterTitle } from "@/components/top-bar/AppBar";
+import { meterTitle, useGaugeOn } from "@/components/top-bar/Usage";
 import { SpendRateCard, useCardDismiss, type CardQuota } from "@/components/top-bar/SpendRateRow";
-
-function useGaugeOn(): boolean {
-  const [on, setOn] = useState(true);
-  useEffect(() => {
-    const read = () => {
-      try {
-        setOn(window.localStorage.getItem(QUOTA_GAUGE_FLAG) !== "false");
-      } catch {
-        setOn(true);
-      }
-    };
-    read();
-    window.addEventListener("lc-pref-changed", read);
-    return () => window.removeEventListener("lc-pref-changed", read);
-  }, []);
-  return on;
-}
 
 export const CORNER_INSET_VAR = "--lc-corner-rate-inset";
 /** Room between the corner cluster's right edge and the top-left pane header's first control. */
@@ -96,7 +79,7 @@ function CornerRate({ quota }: { quota: CardQuota }) {
     >
       {/* B414: a narrow window keeps only the multiple (shell.css); the card and the label keep the rest */}
       <span className="k">rate</span> <span className="v">{splitRate(d.value)}</span>
-      <SpendRateCard d={d} quota={quota} id={cardId} className="lc-sb-rate-card lc-corner-rate-card" />
+      <SpendRateCard d={d} quota={quota} id={cardId} className="lc-rate-card lc-corner-rate-card" />
     </span>
   );
 }

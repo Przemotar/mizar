@@ -114,7 +114,7 @@ export function SpendRateCard({ d, quota, id, className, note = null }: { d: Dra
  *  while it is open (the driver itself runs anyway: AppBar keeps it for the silent alert). */
 function OpenCard({ quota, id, note }: { quota: CardQuota; id: string; note: string | null }) {
   const d = useDrawnSpendRate();
-  return <SpendRateCard d={d} quota={quota} id={id} note={note} className="lc-sb-rate-card" />;
+  return <SpendRateCard d={d} quota={quota} id={id} note={note} className="lc-rate-card" />;
 }
 
 /** Focus that came from the keyboard (`:focus-visible`); false where the selector is unknown. */
@@ -137,7 +137,7 @@ export function FiveHourRow({ five, label, quota, note = null }: { five: AppQuot
   const dismiss = useCardDismiss();
   return (
     <div
-      className="lc-sb-meter lc-sb-five"
+      className="lc-meter is-five"
       data-testid="meter-5h"
       role="group"
       tabIndex={0}
@@ -158,12 +158,10 @@ export function FiveHourRow({ five, label, quota, note = null }: { five: AppQuot
         setFocus(false);
       }}
     >
-      <span className="k">5h</span>
-      <span className="lc-sb-bar">{five.pct !== null && <i style={{ transform: `scaleX(${five.fill / 100})` }} />}</span>
+      <span className="k">5 h</span>
+      <span className="lc-bar">{five.pct !== null && <i style={{ transform: `scaleX(${five.fill / 100})` }} />}</span>
       {/* R51: an unknown reading says so in words (the label says why) - a bare ? read as Help. */}
       <span className={`v v-${five.tone}`}>{five.pct === null ? "no data" : five.label}</span>
-      <span className="tag" />
-      <span className="mu">{five.resetIn ? `→${five.resetIn}` : ""}</span>
       {open && <OpenCard quota={quota} id={cardId} note={note} />}
     </div>
   );
@@ -175,7 +173,7 @@ export function SpendRateRow({ quota = null }: { quota?: CardQuota | null }) {
   const dismiss = useCardDismiss();
   return (
     <div
-      className="lc-sb-meter lc-sb-rate"
+      className="lc-meter is-rate"
       data-testid="meter-rate"
       data-tone={d.tone}
       role="group"
@@ -185,7 +183,7 @@ export function SpendRateRow({ quota = null }: { quota?: CardQuota | null }) {
       {...dismiss}
     >
       <span className="k">rate</span>
-      <span className="lc-sb-spark" aria-hidden>
+      <span className="lc-spark" aria-hidden>
         {d.spark && (
           <svg viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} preserveAspectRatio="none" focusable="false">
             {d.spark.usualY !== null && <line className="usual" x1="0" x2={SPARK_W} y1={d.spark.usualY} y2={d.spark.usualY} />}
@@ -194,7 +192,7 @@ export function SpendRateRow({ quota = null }: { quota?: CardQuota | null }) {
         )}
       </span>
       <span className="v" data-testid="rate-value">{d.value}</span>
-      <SpendRateCard d={d} quota={quota} id={cardId} className="lc-sb-rate-card" />
+      <SpendRateCard d={d} quota={quota} id={cardId} className="lc-rate-card" />
     </div>
   );
 }

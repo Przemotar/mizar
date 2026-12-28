@@ -77,20 +77,6 @@ function SearchButton({ onOpenPalette }: { onOpenPalette: () => void }) {
   );
 }
 
-/** The sidebar's first row: the space the traffic lights sit in and the toggle. The empty parts drag
- *  the window (the top bar that did it is gone). B172: no search here - the footer has one, and ⌘K
- *  opens the palette. */
-export function SidebarTopRow({ onToggleSidebar, isMac, pinned = true }: { onToggleSidebar: () => void; isMac?: boolean; pinned?: boolean }) {
-  const mac = isMac ?? isMacPlatform();
-  return (
-    <div className="lc-sb-top" data-testid="sidebar-top-row" data-tauri-drag-region data-platform={mac ? "mac" : "other"}>
-      <span className="lc-sb-lights" data-tauri-drag-region aria-hidden />
-      <NavButtons onToggleSidebar={onToggleSidebar} pinned={pinned} />
-      <span className="lc-sb-top-fill" data-tauri-drag-region />
-    </div>
-  );
-}
-
 /** Hidden sidebar (⌘B): only the toggle and search stay, next to the lights, over the grid. B175:
  *  hovering the toggle slides the sidebar in (the same overlay as the left-edge zone); a click pins it. */
 export function HiddenSidebarCluster({

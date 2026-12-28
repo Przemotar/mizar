@@ -48,6 +48,7 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 } as unknown as typeof ResizeObserver;
 
+vi.hoisted(() => window.localStorage.setItem("lc.projectsOpen", "true")); // the user keeps the projects open
 import App from "../App";
 
 // B155: below 1200 px the sidebar unpins itself (jsdom's window is 1024 px wide) - this case is about

@@ -293,7 +293,7 @@ function header() {
     <PaneHeader
       tab={TAB}
       agent={{ id: "a" } as never}
-      attention={{ kind: "quiet", ageMs: null, label: "", title: "" }}
+      attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
       notifyEnabled
       onDetach={vi.fn()}
       onClose={vi.fn()}

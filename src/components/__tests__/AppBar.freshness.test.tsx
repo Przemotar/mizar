@@ -54,7 +54,7 @@ import { useCcStatusStore } from "@/stores/ccStatusStore";
 const NOOP = () => {};
 
 function bar() {
-  return render(<AppBar onOpenSearch={NOOP} onOpenSettings={NOOP} />);
+  return render(<AppBar onOpenSettings={NOOP} />);
 }
 
 
@@ -132,7 +132,7 @@ describe("AppBar build-freshness chip — one case per answer", () => {
     const chip = await waitFor(() => screen.getByTestId("update-chip"));
     // B155 (A4): one neutral "Update" chip in the footer row; the count is in its tooltip.
     expect(chip.textContent).toBe("Update");
-    expect(chip.className).toBe("lc-sb-update");
+    expect(chip.className).toBe("lc-foot-chip");
     expect(chip.getAttribute("title")).toMatch(/3 commit\(s\) behind/);
     // Closed by default: an app bar must not carry a build panel nobody asked for.
     expect(screen.queryByRole("dialog", { name: "Rebuild launcher" })).toBeNull();
@@ -155,7 +155,7 @@ describe("AppBar build-freshness chip — one case per answer", () => {
       at_epoch: 1_757_000_000,
     };
     bar();
-    const pill = await waitFor(() => screen.getByText("rollback?"));
+    const pill = await waitFor(() => screen.getByText("Go back?"));
     // It names the version that failed and where the good copy still is — a rollback offer without
     // that is a button the operator cannot reason about.
     expect(pill.getAttribute("title")).toContain("master@abc1234");
@@ -166,7 +166,7 @@ describe("AppBar build-freshness chip — one case per answer", () => {
     freshnessAnswer.current = { status: "fresh", commits_behind: 0, recent: [] };
     bar();
     await waitFor(() => expect(screen.getByTestId("footer-account").getAttribute("title")).toMatch(/Build is current/));
-    expect(screen.queryByText("rollback?")).toBeNull();
+    expect(screen.queryByText("Go back?")).toBeNull();
   });
 
   // s839 — a build with no git identity (a tarball copy, git absent) must still answer. It used to

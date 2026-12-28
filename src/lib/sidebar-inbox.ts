@@ -73,6 +73,8 @@ export interface InboxLayout<T> {
   muted: T[];
 }
 
+export type InboxGroupName = keyof InboxLayout<InboxItem>;
+
 /** B934: what a muted project may light for: a question or a permission, nothing else. */
 export const asksHim = (a: AttentionState | undefined): boolean => a?.kind === "needs-you" && a.why === "decision";
 

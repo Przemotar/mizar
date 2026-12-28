@@ -22,8 +22,10 @@ import { useAgentsStore } from "@/stores/agentsStore";
 import { useTabsStore } from "@/stores/tabsStore";
 import { K_GLOBAL_DEFAULTS_MIGRATION, migrateGlobalSpawnDefaults } from "@/lib/default-model";
 import { newSessionSummary } from "@/lib/new-session-intent";
+import { useInboxStore } from "@/stores/inboxStore";
 
 beforeEach(() => {
+  useInboxStore.setState((s) => ({ open: { ...s.open, projects: true } }));
   // B112: these pin the "short" chips (his B20 / T1877 picks); "words" is the default now.
   useUiPrefsStore.setState({ launchOptionsOpen: true }); // B112: the launch options opened (folded is the default)
   window.localStorage.clear();

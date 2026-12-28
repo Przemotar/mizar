@@ -6,8 +6,6 @@
 import { describe, it, expect } from "vitest";
 import { AUTO_UNPIN_PX, resizePin, sidebarPinned, togglePin } from "@/lib/sidebar-pin";
 import { readingFreshness, resolveAppQuota, STALE_READING_S } from "@/lib/app-quota";
-import { rowStateText, type SessionRow } from "@/components/sidebar/SidebarSessions";
-import type { Tab } from "@/stores/tabsStore";
 
 describe("auto-unpin below 1200 px", () => {
   const wide = 1512;
@@ -65,18 +63,5 @@ describe("the stale usage rule (the meters dim)", () => {
     expect(q.reading.stale).toBe(true);
     const fresh = resolveAppQuota({ usage: { available: true, reason: null, five_hour_pct: 10, five_hour_resets_at: null, seven_day_pct: 50, seven_day_resets_at: null, age_seconds: 10 } });
     expect(fresh.reading.stale).toBe(false);
-  });
-});
-
-describe("the Open sessions row's state words", () => {
-  const tab = { tabId: "t", agentId: "alpha", label: "alpha", session: null, status: "ready", overrides: {} } as unknown as Tab;
-  const row = (extra: Partial<SessionRow>): SessionRow => ({ tab, state: "ready", minimized: false, ...extra });
-  it("ready is silent; minimized reads 'minimized ↥'; what waits wins over minimized", () => {
-    expect(rowStateText(row({ attention: { kind: "quiet", ageMs: null, label: "", title: "" } }))).toBe("");
-    expect(rowStateText(row({ minimized: true, attention: { kind: "quiet", ageMs: null, label: "", title: "" } }))).toBe("minimized ↥");
-    expect(rowStateText(row({ minimized: true, attention: { kind: "needs-you", why: "decision", ageMs: 240000, label: "question · 4m", title: "" } }))).toBe("question · 4m");
-    expect(rowStateText(row({ attention: { kind: "working", ageMs: 39000, label: "working 0:39", title: "" } }))).toBe("working 0:39"); // B217: the header's words, clock included
-    // B217 (SPEC § 2): a subagent pane whose main turn ended unseen is his turn, minimized or not
-    expect(rowStateText(row({ minimized: true, attention: { kind: "background", why: "your-turn", ageMs: 120000, label: "your turn · 2m", title: "" } }))).toBe("your turn · 2m");
   });
 });

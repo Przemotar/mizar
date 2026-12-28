@@ -44,6 +44,7 @@ export interface ShortcutDescriptor {
 export const SHORTCUTS: readonly ShortcutDescriptor[] = [
   // --- Navigation ---
   { id: "nav.command-palette", combo: ["Ctrl", "K"], label: "Open command palette", notes: "Jump to files, sessions, or actions", category: "Navigation" },
+  { id: "nav.next-waiting", combo: ["Ctrl", "J"], label: "Go to the next session that needs you", notes: "The ones on the screen first", category: "Navigation" },
   { id: "nav.jump-tab", combo: ["Ctrl", "1-9"], label: "Jump to the Nth pane (in grid order)", category: "Navigation" },
   // s790: this used to be an unmodified Tab, which stopped Tab from moving focus for as long as any
   // session was waiting — the normal state of this app. Rebound so the standard focus key is the

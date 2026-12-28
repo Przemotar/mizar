@@ -60,7 +60,7 @@ describe("B179: the clone entry in Projects", () => {
     expect(screen.queryByTestId("clone-percent"), "no number before git reports one").toBeNull();
     act(() => emit({ kind: "progress", phase: "Receiving objects", percent: 45, size: "916.46 MiB", speed: "32.52 MiB/s" }));
     expect(screen.getByTestId("clone-percent").textContent).toBe("45%");
-    expect((row().querySelector(".lc-sb-clone-line i") as HTMLElement).style.transform).toBe("scaleX(0.45)");
+    expect((row().querySelector(".lc-clone-line i") as HTMLElement).style.transform).toBe("scaleX(0.45)");
   });
 
   it("a click opens the status under it, with a visible Cancel that cancels this run", () => {
@@ -93,8 +93,8 @@ describe("B179: the clone entry in Projects", () => {
     start();
     await act(async () => run.resolve({ kind: "done", path: "/mock/Projects/delta-docs", name: "delta-docs" }));
     expect(row().dataset.state).toBe("done");
-    expect(row().querySelector(".lc-sb-clone-check")).toBeTruthy();
-    expect(row().querySelector(".lc-sb-clone-sweep")).toBeTruthy();
+    expect(row().querySelector(".lc-clone-check")).toBeTruthy();
+    expect(row().querySelector(".lc-clone-sweep")).toBeTruthy();
     expect(m.add, "the project row would sit beside the entry during the finish").not.toHaveBeenCalled();
     await act(async () => void vi.advanceTimersByTime(CLONE_FINISH_MS));
     expect(m.add).toHaveBeenCalledWith({ path: "/mock/Projects/delta-docs", label: "delta-docs" });
@@ -114,7 +114,7 @@ describe("B179: the clone entry in Projects", () => {
     );
     expect(row().dataset.state).toBe("failed");
     expect(row().textContent).toContain("failed");
-    expect(row().querySelector(".lc-sb-clone-dot.is-failed")).toBeTruthy();
+    expect(row().querySelector(".lc-clone-dot.is-failed")).toBeTruthy();
     const status = screen.getByTestId("clone-status").textContent ?? "";
     expect(status).toContain("Could not clone acme/delta-docs");
     expect(status).toContain("Could not resolve host");

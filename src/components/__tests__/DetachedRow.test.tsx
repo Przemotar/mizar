@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 //
-// The Inbox row of a session no pane shows (mizar-running-list, his pick C), with the actions the
-// old Running in background and Elsewhere lists had (their tests moved here when the lists went,
-// consolidate I0031): T1872 Open, B928 the star and the X, B378 Pin and nothing typed from the list, B459 / B462
+// A session no pane shows, as a row of the list, with what can be done to it: T1872 Open, B928 the star and the X, B378 Pin and nothing typed from the list, B459 / B462
 // watch on click and Take over (idle at once, working after its turn, Now, Cancel, the failures).
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -21,12 +19,14 @@ vi.mock("@/lib/tauri", async (orig) => ({
   exitBackgroundSession: exitBackground,
 }));
 
-import { DetachedRowButton } from "@/components/sidebar/DetachedRow";
-import { detachedRows } from "@/lib/detached-rows";
+import { SessionList } from "@/components/sidebar/SessionList";
+import { useSessionList } from "@/lib/session-list";
 import { readIdlePins } from "@/lib/background-sessions";
-import { cancelTakeOver, takeoverTick, useTakeover } from "@/lib/take-over";
+import { cancelTakeOver, takeOver, takeoverTick, useTakeover } from "@/lib/take-over";
 import { useAgentsStore } from "@/stores/agentsStore";
+import { useDetachedSessionsStore } from "@/stores/detachedSessionsStore";
 import { UNDO_MS, useInboxStore } from "@/stores/inboxStore";
+import { usePinStore } from "@/stores/pinStore";
 import { useTabsStore } from "@/stores/tabsStore";
 
 const NOW = Date.now();
@@ -58,10 +58,15 @@ const machine = (over: Partial<MachineSession>): MachineSession => {
   };
   return { state: word(s.status), ...s };
 };
-const showBackground = (h: HostedSession) =>
-  render(<DetachedRowButton row={detachedRows([h], [], new Set())[0]!} color={() => "#888"} lastLine={null} now={NOW} lit={false} />);
-const showOutside = (m: MachineSession) =>
-  render(<DetachedRowButton row={detachedRows([], [m], new Set())[0]!} color={() => "#888"} lastLine={null} now={NOW} lit={false} />);
+function List() {
+  return <SessionList list={useSessionList()} />;
+}
+const show = (hosted: HostedSession[], machine: MachineSession[]) => {
+  useDetachedSessionsStore.setState({ hosted, machine, read: true, lastRequest: {} } as never);
+  render(<List />);
+};
+const showBackground = (h: HostedSession) => show([h], []);
+const showOutside = (m: MachineSession) => show([], [m]);
 const takeOverButton = () => screen.getByTestId("outside-session-take-over") as HTMLButtonElement;
 
 const openTab = vi.fn();
@@ -76,6 +81,8 @@ beforeEach(() => {
   openTab.mockReset();
   openTab.mockResolvedValue(undefined);
   useTakeover.setState({ armed: null, failed: null });
+  usePinStore.setState({ pins: new Set(), info: {} });
+  useInboxStore.setState({ closing: {}, closes: [], undo: null, open: { old: true, settled: false, muted: false, projects: false } });
   useAgentsStore.setState({ agents: [{ id: "a", label: "alpha", working_dir: "/mock/alpha" }] } as never);
   useTabsStore.setState({ tabs: [], activeTabId: null, openTab, tabsLimit: 12 } as never);
 });
@@ -87,16 +94,15 @@ afterEach(() => {
 describe("T1872 / B378: a session in the background", () => {
   it("says how long it has been quiet, and nothing is typed from the list", () => {
     showBackground(hosted("bg-old", 30 * H));
-    expect(screen.getByTestId("background-session-state").textContent).toContain("1d"); // I0034: compactAge
+    expect(screen.getByTestId("background-session-row").textContent).toContain("1d");
     expect(exitBackground).not.toHaveBeenCalled();
   });
 
   it("B928: the star is stored with the sessions never ended for being idle", () => {
     showBackground(hosted("bg-old", 30 * H));
-    const pin = screen.getByTestId("inbox-pin");
-    expect(pin.getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(pin);
-    expect(pin.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("inbox-pin").getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByTestId("inbox-pin"));
+    expect(screen.getByTestId("inbox-pin").getAttribute("aria-pressed")).toBe("true");
     expect(readIdlePins().has("bg-old")).toBe(true);
   });
 
@@ -131,7 +137,7 @@ describe("B459 / B462: a session another program holds", () => {
     const tabs = useTabsStore.getState().tabs;
     expect(tabs).toHaveLength(1);
     expect(tabs[0]).toMatchObject({ kind: "watch", tabId: "watch-s1", label: "alpha", session: null });
-    useTabsStore.setState({ tabs: [] });
+    act(() => useTabsStore.setState({ tabs: [] }));
     fireEvent.click(takeOverButton());
     expect(useTabsStore.getState().tabs).toHaveLength(0);
   });
@@ -208,7 +214,7 @@ describe("B459 / B462: a session another program holds", () => {
   it("offers no take over for a folder with no project, and still lets you watch it", () => {
     showOutside(machine({ cwd: "/mock/gamma/work", status: "idle" }));
     // I0033: the badge's initials are agentInitials' (the folder's name stands for the project)
-    expect(screen.getByTestId("outside-session-row").querySelector(".lc-agent-badge")?.textContent).toBe("WO");
+    expect(screen.getByTestId("outside-session-row").querySelector(".lc-row-sign")?.textContent).toBe("WO");
     expect(takeOverButton().disabled).toBe(true);
     expect(takeOverButton().title).toContain("Add the folder");
     fireEvent.click(screen.getByTestId("outside-session-open"));
@@ -258,8 +264,7 @@ describe("B459 / B462: a session another program holds", () => {
       }),
     } as never);
     list.mockResolvedValue([s]);
-    showOutside(s);
-    fireEvent.click(takeOverButton());
+    takeOver(s); // the watching pane's own button: the list leaves its session to the pane
     await waitFor(() => expect(moveTab).toHaveBeenCalledWith("t3", 0));
     expect(closeTab).toHaveBeenCalledWith("watch-s1");
   });

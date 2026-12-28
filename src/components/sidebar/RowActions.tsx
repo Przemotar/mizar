@@ -1,50 +1,31 @@
-// B928 (D0096): the actions a session's row shows on hover: the star, Mute (B934), Settle, the X.
-
+// What a session's row offers on hover: the star that holds it on top, mute its project, put it away, close it.
+import type { ReactNode } from "react";
 import { Bell, BellOff, Check, Star, X } from "lucide-react";
-import { usePinStore, type PinInfo } from "@/stores/pinStore";
+import type { SessionItem } from "@/lib/session-list";
 
-export function RowActions({
-  uuid,
-  info,
-  settled,
-  muted,
-  onMute,
-  onSettle,
-  onClose,
-}: {
-  /** The session; none while it starts, and then it cannot be pinned. */
-  uuid?: string;
-  /** What its pin keeps of it. */
-  info: PinInfo;
+/** What can be done to a row; the list does it, with its Undo. */
+export interface RowDeeds {
   settled: boolean;
-  /** B934: its project is muted; the button mutes and unmutes the whole project. */
-  muted: boolean;
-  onMute: () => void;
-  onSettle?: () => void;
-  onClose?: () => void;
-}) {
-  const pinned = usePinStore((s) => !!uuid && s.pins.has(uuid));
-  const toggle = usePinStore((s) => s.toggle);
+  settle: () => void;
+  mute: () => void;
+  /** None while a new session has no conversation yet. */
+  pin?: () => void;
+  /** None for another program's session: it is not ours to close. */
+  close?: () => void;
+}
+
+export function RowActions({ item, deeds }: { item: SessionItem; deeds: RowDeeds }) {
+  const act = (testId: string, label: string, title: string, icon: ReactNode, run: () => void, pressed?: boolean) => (
+    <button type="button" className="ui-ib" data-testid={testId} aria-label={label} title={title} aria-pressed={pressed} onClick={run}>
+      {icon}
+    </button>
+  );
   return (
     <>
-      {uuid && (
-        <button type="button" className="lc-icon-btn is-xs" data-testid="inbox-pin" aria-pressed={pinned} aria-label={pinned ? "Unpin" : "Pin"} title={pinned ? "Unpin" : "Pin to the top: it stays in the list"} onClick={() => toggle(uuid, info)}>
-          <Star size={13} aria-hidden fill={pinned ? "currentColor" : "none"} />
-        </button>
-      )}
-      <button type="button" className="lc-icon-btn is-xs" data-testid="inbox-mute" aria-label={muted ? "Unmute project" : "Mute project"} title={muted ? "Unmute project" : "Mute project: one quiet row, lit only for a question"} onClick={onMute}>
-        {muted ? <Bell size={13} aria-hidden /> : <BellOff size={13} aria-hidden />}
-      </button>
-      {onSettle && (
-        <button type="button" className="lc-icon-btn is-xs" data-testid="inbox-settle" title={settled ? "Unsettle (E)" : "Settle (E)"} aria-label="Settle" onClick={onSettle}>
-          <Check size={13} aria-hidden />
-        </button>
-      )}
-      {onClose && (
-        <button type="button" className="lc-icon-btn is-xs" data-testid="inbox-close" title="Close the session (Recent opens it again)" aria-label="Close" onClick={onClose}>
-          <X size={13} aria-hidden />
-        </button>
-      )}
+      {deeds.pin && act("inbox-pin", item.pinned ? "Unpin" : "Pin", item.pinned ? "Unpin" : "Pin to the top: it stays in the list", <Star size={13} aria-hidden fill={item.pinned ? "currentColor" : "none"} />, deeds.pin, item.pinned)}
+      {act("inbox-mute", item.muted ? "Unmute project" : "Mute project", item.muted ? "Unmute project" : "Mute project: one quiet row, lit only for a question", item.muted ? <Bell size={13} aria-hidden /> : <BellOff size={13} aria-hidden />, deeds.mute)}
+      {act("inbox-settle", deeds.settled ? "Unsettle" : "Settle", `${deeds.settled ? "Unsettle" : "Settle: out of the list until it comes back to you"} (E)`, <Check size={13} aria-hidden />, deeds.settle)}
+      {deeds.close && act("inbox-close", "Close", "Close the session (Past conversations opens it again)", <X size={13} aria-hidden />, deeds.close)}
     </>
   );
 }

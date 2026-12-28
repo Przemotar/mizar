@@ -20,7 +20,7 @@ export function QuietMark({ projectId }: { projectId: string }) {
   const mark = quietMark(rule, now);
   if (!mark) return null;
   return (
-    <span className="lc-sb-quiet" data-testid="project-quiet-mark" data-quiet={rule?.mode} title={mark.title} aria-label={mark.title}>
+    <span className="lc-quiet-mark" data-testid="project-quiet-mark" data-quiet={rule?.mode} title={mark.title} aria-label={mark.title}>
       {mark.icon === "bell" ? <Bell size={12} aria-hidden /> : <BellOff size={12} aria-hidden />}
       {mark.left}
     </span>

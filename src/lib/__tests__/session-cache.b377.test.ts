@@ -2,7 +2,6 @@
 // session says when its last message was and whether its prompt cache is still warm.
 import { describe, it, expect } from "vitest";
 import { cacheLabel, cacheTitle, sessionCache, CACHE_ENDING_MS } from "../session-cache";
-import { rowStateText, type SessionRow } from "@/components/sidebar/SidebarSessions";
 import { clockOf } from "../session-changes";
 
 const NOW = Date.parse("2026-10-27T10:00:00Z");
@@ -38,20 +37,5 @@ describe("B377: the session's cache", () => {
     const cold = sessionCache({ lastEndTurnTs: NOW - 185 * MIN, now: NOW })!;
     expect(cacheLabel(cold, NOW)).toBe("3h 05m · cold");
     expect(cacheTitle(cold, NOW)).toMatch(/^Last message 3h 05m ago\. Prompt cache cold since \S+ - the next message re-reads the whole context\.$/);
-  });
-});
-
-describe("B377: the sidebar row's words", () => {
-  const row = (over: Partial<SessionRow>): SessionRow =>
-    ({ tab: { tabId: "t" } as never, state: "ready" as never, minimized: false, attention: { kind: "quiet", ageMs: null, label: "idle", title: "" }, now: NOW, ...over }) as SessionRow;
-  const warm = sessionCache({ lastEndTurnTs: NOW - 18 * MIN, now: NOW });
-  it("THE REQUEST: a quiet row says the last message's age and the cache; minimized keeps its arrow", () => {
-    expect(rowStateText(row({ cache: warm }))).toBe("18m · warm");
-    expect(rowStateText(row({ cache: warm, minimized: true }))).toBe("18m · warm ↥");
-  });
-  it("what waits for him still wins, and a row with nothing known stays as it was", () => {
-    expect(rowStateText(row({ cache: warm, attention: { kind: "needs-you", why: "your-turn", ageMs: 1, label: "your turn · 14m", title: "" } }))).toBe("your turn · 14m");
-    expect(rowStateText(row({ cache: null }))).toBe("idle");
-    expect(rowStateText(row({ cache: null, minimized: true }))).toBe("minimized ↥");
   });
 });

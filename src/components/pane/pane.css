@@ -145,4 +145,5 @@
   .lc-pane .lc-pane-sweep::before, .lc-pane.lc-pane-arrived::after, .lc-pane[data-warm] .lc-pane-split::after { animation: none; }
   .lc-pane .lc-pane-sweep::before { inset: 0; width: 100%; transform: none; opacity: 0.4; }
 }
-html[data-motion="off"] :is(.lc-pane .lc-pane-sweep::before, .lc-pane.lc-pane-arrived::after, .lc-pane[data-warm] .lc-pane-split::after) { animation: none; }
+html[data-motion="off"] .lc-pane .lc-pane-sweep::before, html[data-motion="off"] .lc-pane.lc-pane-arrived::after, html[data-motion="off"] .lc-pane[data-warm] .lc-pane-split::after { animation: none; }
+html[data-motion="off"] .lc-pane .lc-pane-sweep::before { inset: 0; width: 100%; transform: none; opacity: 0.4; }

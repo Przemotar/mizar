@@ -11,9 +11,9 @@ import { useClonesStore, type CloneJob } from "@/stores/clonesStore";
 import { cloneFix, progressLabel } from "@/lib/add-project";
 
 function lead(job: CloneJob) {
-  if (job.state === "done") return <Check size={10} strokeWidth={3.2} className="lc-sb-clone-check" aria-hidden />;
-  if (job.state === "failed") return <span className="dot lc-sb-clone-dot is-failed" aria-hidden />;
-  return <span className="lc-sb-clone-spin" aria-hidden />;
+  if (job.state === "done") return <Check size={10} strokeWidth={3.2} className="lc-clone-check" aria-hidden />;
+  if (job.state === "failed") return <span className="dot lc-clone-dot is-failed" aria-hidden />;
+  return <span className="lc-clone-spin" aria-hidden />;
 }
 
 /** B236 (F28): tool output in a narrow card breaks a path or URL only after a "/" ("alpha-" /
@@ -53,12 +53,12 @@ function Status({ job }: { job: CloneJob }) {
         ? "Sign in to GitHub in Add project, then Retry."
         : cloneFix(job.error.reason, job.login !== undefined ? { login: job.login } : undefined);
     return (
-      <div className="lc-sb-clone-status" id={statusId(job)} data-testid="clone-status" role="alert">
+      <div className="lc-clone-status" id={statusId(job)} data-testid="clone-status" role="alert">
         <span>Could not clone {job.slug}</span>
         {/* B236 (F28): only the git output is mono; the advice is in the UI font */}
         <span className="is-mono" data-testid="clone-output">{breakAtSlashes(job.error.message)}</span>
         {fix && <span className="is-fix" data-testid="clone-fix">{fix}</span>}
-        <span className="lc-sb-clone-acts">
+        <span className="lc-clone-acts">
           <button type="button" className="lc-addp-btn is-sm is-primary" data-testid="clone-retry" onClick={() => {
               retry(job.key);
               focusRow(job);
@@ -74,12 +74,12 @@ function Status({ job }: { job: CloneJob }) {
   }
   const p = job.progress;
   return (
-    <div className="lc-sb-clone-status" id={statusId(job)} data-testid="clone-status" role="status" aria-live="polite">
+    <div className="lc-clone-status" id={statusId(job)} data-testid="clone-status" role="status" aria-live="polite">
       {/* the phase on its own line, the sizes on theirs (progressLabel would say the size twice) */}
       <span data-testid="clone-phase">{p ? (p.percent == null ? p.phase : `${p.phase} · ${p.percent}%`) : progressLabel(null)}</span>
       <span className="is-mono">{job.slug}</span>
       {(p?.size || p?.speed) && <span className="is-mono">{[p.size, p.speed].filter(Boolean).join(" · ")}</span>}
-      <span className="lc-sb-clone-acts">
+      <span className="lc-clone-acts">
         <button type="button" className="lc-addp-btn is-sm" data-testid="clone-cancel" onClick={() => {
             cancel(job.key);
             focusRow(job);
@@ -115,7 +115,7 @@ export function CloneRows() {
               data-testid="clone-row"
               data-state={job.state}
               aria-expanded={job.state === "done" ? undefined : job.open}
-              className={clsx("lc-agent-row lc-sb-prow lc-sb-clone", `is-${job.state}`, job.open && "is-sel")}
+              className={clsx("lc-proj lc-clone", `is-${job.state}`, job.open && "is-sel")}
               title={job.state === "running" ? `Cloning ${job.slug}` : job.state === "failed" ? `Could not clone ${job.slug}` : `Cloned ${job.slug}`}
               onClick={() => toggle(job.key)}
             >
@@ -126,11 +126,11 @@ export function CloneRows() {
               )}
               {job.state === "failed" && <span className="status is-error">failed</span>}
               {job.state !== "failed" && (
-                <span className="lc-sb-clone-line" aria-hidden>
+                <span className="lc-clone-line" aria-hidden>
                   <i style={{ transform: `scaleX(${pct / 100})` }} />
                 </span>
               )}
-              {job.state === "done" && <span className="lc-sb-clone-sweep" aria-hidden />}
+              {job.state === "done" && <span className="lc-clone-sweep" aria-hidden />}
             </button>
             {job.open && job.state !== "done" && <Status job={job} />}
           </Fragment>

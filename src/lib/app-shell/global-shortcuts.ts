@@ -9,6 +9,7 @@
 //   Ctrl/Cmd+Shift+T → spawn another session for active tab's agent
 //   ?                → toggle shortcuts help (no modifier, ignored if input focused)
 
+import { goToNextWaiting } from "@/lib/open-session-item";
 import { useEffect, useRef } from "react";
 import { anyDialogOpen } from "@/components/ui/Dialog";
 import { closeTabWithConfirm } from "@/lib/close-guard";
@@ -119,9 +120,6 @@ export function handleGlobalShortcut(e: KeyboardEvent, ctx: ShortcutContext): vo
     return;
   }
 
-  // B155 (A4, owner 2026-10-13): Ctrl/Cmd+J (jump to the session waiting longest) is gone with the
-  // top bar's "Waiting for you" chip - the panes and the sidebar's session rows show who waits.
-
   // B72 (owner 2026-10-06): Alt+↑ / Alt+↓ scroll the active pane to your previous / next
   // message - the menu rows that did it were noise. A terminal keeps its own keys.
   if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
@@ -182,6 +180,12 @@ export function handleGlobalShortcut(e: KeyboardEvent, ctx: ShortcutContext): vo
       e.preventDefault();
       state.toggleSolo(active.tabId);
     }
+    return;
+  }
+
+  if (e.key === "j" || e.key === "J") {
+    e.preventDefault();
+    goToNextWaiting();
     return;
   }
 

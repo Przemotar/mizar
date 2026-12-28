@@ -33,8 +33,8 @@ async function openMenu(opts: { notifyEnabled?: boolean; onToggleNotify?: () => 
     <PaneHeader
       tab={current()}
       agent={{ id: "testagent" } as never}
-      cliOptions={null}
-      attention={{ kind: "quiet", ageMs: null, label: "", title: "" }}
+
+      attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
       notifyEnabled={opts.notifyEnabled ?? true}
       onDetach={vi.fn()}
       onClose={vi.fn()}

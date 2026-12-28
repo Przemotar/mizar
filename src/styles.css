@@ -916,64 +916,6 @@ html[data-motion="off"] *::after {
 }
 .lc-side-panel:last-child { border-bottom: none; }
 /* B171 batch 3a: the header and body of a side panel live in shell.css (the B171 batch 3a block). */
-
-/* App bar */
-/* s672 (user): the app bar renders inside the sidebar footer - narrow, stacked
-   layout; grid panes keep the full window height. */
-.lc-sidebar-footer { border-top: 1px solid var(--border); }
-.lc-sidebar-footer .lc-app-bar {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  padding: 8px 10px;
-  border-top: none;
-  background: transparent;
-}
-.lc-sidebar-footer .lc-app-bar .group { flex-wrap: wrap; gap: 6px; column-gap: 4px; row-gap: 4px; }
-
-.lc-app-bar {
-  flex-shrink: 0;
-  background: var(--bg-base);
-  border-top: 1px solid var(--border);
-  padding: 8px 16px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--fg-secondary);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
-}
-.lc-app-bar .group { display: flex; gap: 12px; align-items: center; }
-.lc-app-bar .field { display: inline-flex; align-items: baseline; gap: 5px; }
-.lc-app-bar .label { color: var(--fg-muted); font-size: 11px; }
-.lc-app-bar .val { color: var(--fg-primary); font-weight: 500; }
-.lc-app-bar .over-icon {
-  color: var(--fg-danger);
-  font-weight: 590;
-  font-size: 13px;
-  margin-left: 4px;
-}
-/* T350 session 123: over-budget pill -- a wider warning when the delta is >5pp.
-   Replaces the bare ✗ icon, adding information about the scale. */
-.lc-app-bar .over-budget-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  background: var(--over-budget-bg);
-  color: var(--fg-danger);
-  border: 1px solid var(--over-budget-border);
-  font-size: 11px;
-  font-weight: 590;
-  font-family: var(--font-mono);
-  cursor: help;
-}
-.lc-app-bar .over-budget-pill:hover {
-  background: var(--over-budget-bg-hover);
-}
 /* T1742 (s830): the stale-build chip opens a panel in place. Anchored to the chip rather than
    centred as a modal — the operator is reading the app bar when he clicks, and a build transcript
    that jumps to the middle of the screen loses its own context. */
@@ -1037,7 +979,6 @@ html[data-motion="off"] *::after {
 }
 /* The bar also renders inside the sidebar footer (a narrow column): anchored right there, the
    panel would hang off the LEFT edge instead. */
-.lc-sidebar-footer .lc-rebuild-panel { left: 0; right: auto; }
 .lc-rebuild-error {
   flex: 1 1 100%;
   color: var(--color-red-600);
@@ -1066,26 +1007,6 @@ html[data-motion="off"] *::after {
 /* R46: an icon-only button needs less side padding than a labelled one; with the five footer
    buttons (Search, Settings, Report, Display, theme) at 9 px each the row outgrew the 288 px sidebar. */
 .lc-app-bar-btn.is-icon { padding: 3px 6px; }
-
-.lc-app-bar .account { display: flex; align-items: center; gap: 6px; }
-.lc-app-bar .account .avatar {
-  width: 18px;
-  height: 18px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
-  /* s605 (T1248): white on the light amber accent measured 2.74:1 — below the WCAG hard floor (the
-     classic white-on-orange trap). Dark text on the light amber clears it (~6:1); standard accessible
-     pattern for a light-colored initials badge. */
-  color: var(--fg-primary);
-  border-radius: 50%;
-  font-size: 11px;
-  font-weight: 590;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-body);
-}
-.lc-app-bar .account .plan { color: var(--fg-muted); font-size: 11px; }
 
 
 /* ============================================================
@@ -2257,16 +2178,6 @@ div[data-testid="pty-auq-card"] { animation-name: lc-ask-in; }
 /* B263: the twin a hot count alternates with (liveFadeClass): a restart with no remount */
 .lc-b183-pop { animation: lc-swap-in var(--motion-move) var(--ease-out) backwards; }
 
-/* (10) the 5h / 7d meters: the fill is full width and scaled from the left, the pace tick rides a
-   full-width track moved by translateX; both glide 240 ms once a reading changed since the first
-   paint (`data-glide`). The stale dim fades 120 ms. */
-.lc-sb-limits .lc-sb-bar i { right: 0; transform-origin: 0 50%; }
-.lc-sb-limits .lc-sb-bar .lc-sb-tick { position: absolute; inset: 0; pointer-events: none; }
-.lc-sb-limits .lc-sb-bar .lc-sb-tick s { left: 0; }
-.lc-sb-limits[data-glide] .lc-sb-bar i,
-.lc-sb-limits[data-glide] .lc-sb-bar .lc-sb-tick { transition: transform var(--motion-glide) var(--ease-out); }
-.lc-sb-limits .lc-sb-bar { transition: opacity var(--motion-fast) var(--ease-out); }
-
 /* (9) a subagent finishes live: the "N done" chip's mark pops, its count cross-fades. */
 .lc-chip--count.lc-b183-done-live .lc-dot.lc-dot--done { animation: lc-check-pop var(--motion-glide) var(--ease-out) backwards; }
 
@@ -2413,41 +2324,11 @@ html[data-motion="off"] .lc-perm-drain { display: none; }
 /* the dropped pane stays above the panes it passes until its FLIP has landed */
 .lc-grid > [data-pane-landing] { z-index: 20; }
 .lc-grid-solo { padding: var(--shell-gutter); }
-/* sidebar footer: quota + build + global controls */
-.lc-sidebar-footer { border-top: 1px solid var(--border); background: var(--bg-surface); }
-.lc-sidebar-footer .lc-app-bar { padding: 8px 12px 8px 16px; gap: 8px; }
-@media (max-height: 700px) {
-  .lc-sidebar-footer .lc-app-bar { padding: 4px 8px; gap: 4px; row-gap: 2px; font-size: 11px; }
-  .lc-sidebar-footer .lc-app-bar-btn { height: 20px; padding: 0 4px; }
-  .lc-sidebar-footer .lc-app-bar-btn span { display: none; }
-  .lc-sidebar-footer .lc-app-bar .account { display: none; }
-}
-/* B129: the 260 px panel keeps the footer on one line - Search drops its label (its icon and
-   tooltip stay; the top bar's palette field searches too). */
-.lc-sidebar-footer .lc-app-bar { gap: 6px; padding-right: 8px; }
-.lc-sidebar-footer [data-bar-btn="search"] > span { display: none; }
-.lc-sidebar-footer .lc-sb-util .lc-rebuild-panel { left: 0; right: auto; }
-.lc-sidebar-footer .lc-app-bar { padding: 0; gap: 0; }
-/* B155 gate fix: the rebuild panel opens from the footer's Update chip, at the window's bottom-left.
-   Anchored absolutely above the chip it grew past the window's TOP once the stages and the build
-   output filled it. It is pinned to the window instead: above the footer row, inside the window on
-   every side, scrolling inside itself when the build output is long. */
-.lc-sidebar-footer .lc-sb-util .lc-rebuild-panel {
-  position: fixed;
-  left: 8px;
-  right: auto;
-  bottom: 48px;
-  top: auto;
-  width: min(560px, calc(100vw - 16px));
-  max-height: calc(100vh - 64px);
-  overflow-y: auto;
-}
 /* s836 point 14 / F16 (s835 audit, measured in a real window): the footer was 287x163 px at
    1400x900 AND at 900x600 - 27 % of a short window's height for a cloud of chips, while the
    transcript got 341 px. Below ~700 px of window height it gives the space back: tighter padding,
    the button labels drop to their icons, and the chips stop wrapping into a third row. The layout
    (a bar in the footer, panels full height) is the owner's s672 decision and is untouched. */
-.lc-app-bar { font-size: 11px; }
 .lc-rebuild-panel {
   display: flex; flex-direction: column; gap: 12px;
   width: min(480px, calc(100vw - 32px)); padding: 16px;
@@ -2471,10 +2352,5 @@ html[data-motion="off"] .lc-perm-drain { display: none; }
   font-size: 12px;
 }
 .lc-app-bar-btn:hover { background: var(--bg-hover); border-color: var(--border); }
-/* B203 (owner pick A, 2026-10-15; docs/redesign/b203/): the two meters share ONE grid (subgrid), so
-   both bars are the same length and the values line up; the pace badge keeps its own column. */
-.lc-sb-limits { flex: none; padding: 8px 12px; display: grid; grid-template-columns: minmax(16px, auto) minmax(24px, 1fr) auto auto auto; column-gap: 6px; row-gap: 4px; position: relative; }
 /* a stale reading: the bars dim, the tooltip says when it was read */
-.lc-sb-limits[data-stale] .lc-sb-bar { opacity: 0.35; }
-.lc-sb-limits[data-stale] .v { color: var(--fg-muted); }
 .lc-dialog-head-icon { display: inline-flex; color: var(--fg-muted); }

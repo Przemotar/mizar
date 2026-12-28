@@ -23,7 +23,7 @@ function renderHeader(overrides: Partial<Tab["overrides"]> = {}) {
     <PaneHeader
       tab={{ ...TAB, overrides }}
       agent={{ id: "testagent" } as never}
-      cliOptions={null}
+
       attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
       notifyEnabled={false}
       onDetach={vi.fn()}
@@ -51,7 +51,7 @@ describe("PaneHeader (per-pane header render — T630 coverage)", () => {
       <PaneHeader
         tab={{ ...TAB, sessionTitle: "Fix the importer" }}
         agent={{ id: "testagent" } as never}
-        cliOptions={null}
+
         attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
         notifyEnabled={false}
         onDetach={vi.fn()}
@@ -71,7 +71,7 @@ describe("PaneHeader (per-pane header render — T630 coverage)", () => {
       <PaneHeader
         tab={TAB}
         agent={{ id: "testagent" } as never}
-        cliOptions={null}
+
         attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
         notifyEnabled={false}
         onDetach={vi.fn()}

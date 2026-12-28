@@ -109,7 +109,7 @@ export function AccountMenu({
       <button
         ref={btn}
         type="button"
-        className="lc-sb-avatar"
+        className="lc-avatar"
         data-testid="footer-account"
         title={title}
         aria-label={ariaLabel}

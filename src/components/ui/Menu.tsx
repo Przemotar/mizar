@@ -18,6 +18,22 @@ export function Menu({ trigger, children, align = "end" }: { trigger: ReactNode;
   );
 }
 
+/** The menu of a right click, at the point of the click; `onClose` gets the focus back to where it belongs. */
+export function PointMenu({ at, onClose, children, testId }: { at: { x: number; y: number }; onClose: () => void; children: ReactNode; testId?: string }) {
+  return (
+    <Radix.Root open onOpenChange={(open) => !open && onClose()}>
+      <Radix.Trigger asChild>
+        <span aria-hidden style={{ position: "fixed", left: at.x, top: at.y, width: 1, height: 1 }} />
+      </Radix.Trigger>
+      <Radix.Portal>
+        <Radix.Content className="ui-menu" align="start" sideOffset={2} collisionPadding={8} data-testid={testId} onCloseAutoFocus={(e) => e.preventDefault()}>
+          {children}
+        </Radix.Content>
+      </Radix.Portal>
+    </Radix.Root>
+  );
+}
+
 /** What a row shows after its icon. */
 interface Row {
   icon?: ReactNode;

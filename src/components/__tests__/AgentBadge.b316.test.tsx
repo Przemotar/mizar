@@ -6,8 +6,9 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup, within } from "@testing-library/react";
 import { PaneHeader } from "../pane/PaneHeader";
-import { SessionInbox } from "../sidebar/SessionInbox";
-import type { Tab } from "@/stores/tabsStore";
+import { SessionList } from "../sidebar/SessionList";
+import { useSessionList } from "@/lib/session-list";
+import { useTabsStore, type Tab } from "@/stores/tabsStore";
 
 afterEach(cleanup);
 
@@ -26,7 +27,7 @@ describe("B316 - one session, one set of initials", () => {
       <PaneHeader
         tab={TAB}
         agent={{ id: "gamma-relay", label: "beta four" } as never}
-        attention={{ kind: "quiet", ageMs: null, label: "", title: "" }}
+        attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
         notifyEnabled={false}
         onDetach={vi.fn()}
         onClose={vi.fn()}
@@ -35,8 +36,10 @@ describe("B316 - one session, one set of initials", () => {
       />,
     );
     const onHeader = within(header.container).getByTestId("pane-agent-badge").textContent;
-    const row = render(<SessionInbox rows={[{ tab: TAB, state: "idle", minimized: false }]} color={() => "#888"} />);
-    const onRow = row.container.querySelector(".lc-agent-badge")?.textContent;
+    useTabsStore.setState({ tabs: [TAB] });
+    const List = () => <SessionList list={useSessionList()} />;
+    const row = render(<List />);
+    const onRow = row.container.querySelector(".lc-row-sign")?.textContent;
     expect(onHeader).toBe("BF");
     expect(onRow).toBe(onHeader);
   });

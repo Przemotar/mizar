@@ -5,7 +5,7 @@ import { arrangeInbox, detachedAttention, NO_MARKS, type InboxMarks } from "@/li
 import type { AttentionState } from "@/lib/attention-state";
 
 const NOW = 1_000_000;
-const st = (kind: AttentionState["kind"], ageMs: number | null, why?: AttentionState["why"]): AttentionState => ({ kind, why, ageMs, label: kind, title: kind });
+const st = (kind: AttentionState["kind"], ageMs: number | null, why?: AttentionState["why"]): AttentionState => ({ kind, why, ageMs, word: kind, label: kind, title: kind });
 const row = (key: string, attention: AttentionState | undefined, seenAt = 0) => ({ key, attention, seenAt });
 const keys = (l: { key: string }[]) => l.map((r) => r.key);
 

@@ -13,8 +13,10 @@ import { AgentSidebar } from "../sidebar/AgentSidebar";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { useTabsStore } from "@/stores/tabsStore";
 import { useNewProjectsStore } from "@/stores/newProjectsStore";
+import { useInboxStore } from "@/stores/inboxStore";
 
 beforeEach(() => {
+  useInboxStore.setState((s) => ({ open: { ...s.open, projects: true } }));
   useAgentsStore.setState({
     agents: [{ id: "alpha", label: "alpha" } as never, { id: "alpha-cli", label: "alpha-cli" } as never],
     loading: false,
@@ -27,7 +29,7 @@ afterEach(cleanup);
 
 describe("the new project row (B144)", () => {
   it("is marked new until it is clicked", () => {
-    render(<AgentSidebar onOpenFile={vi.fn()} />);
+    render(<AgentSidebar />);
     const row = screen.getAllByTestId("project-row").find((r) => r.dataset.agentId === "alpha-cli")!;
     expect(row.className).toContain("is-new");
     expect(screen.getByTestId("project-row-new").textContent).toBe("new");

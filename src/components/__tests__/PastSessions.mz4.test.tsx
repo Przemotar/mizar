@@ -43,7 +43,7 @@ describe("MZ-4 2b: the pane header's chevron", () => {
       <PaneHeader
         tab={TAB}
         agent={{ id: "alpha", label: "alpha" } as never}
-        attention={{ kind: "quiet", ageMs: null, label: "", title: "" }}
+        attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
         notifyEnabled={false}
         onDetach={vi.fn()}
         onClose={vi.fn()}

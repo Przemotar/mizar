@@ -8,7 +8,7 @@
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
 import { useTuiScreenState } from "../stream-view/use-tui-screen-state";
-import { useSessionRows } from "../sidebar/SidebarSessions";
+import { useSessionList } from "@/lib/session-list";
 import { usePaneActivityStore, asksDecision } from "@/stores/paneActivityStore";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import { statusSlots } from "@/lib/status-api";
@@ -26,7 +26,7 @@ beforeEach(() => {
 
 function state() {
   const s = usePaneActivityStore.getState();
-  const rows = renderHook(() => useSessionRows()).result.current;
+  const rows = renderHook(() => useSessionList()).result.current.items;
   return {
     holds: Boolean(s.menuOpenByTab.t1),
     asks: asksDecision(s, "t1"),

@@ -17,8 +17,10 @@ import { AgentSidebar } from "../sidebar/AgentSidebar";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { useTabsStore } from "@/stores/tabsStore";
 import { useConfirmStore } from "@/stores/confirmStore";
+import { useInboxStore } from "@/stores/inboxStore";
 
 beforeEach(() => {
+  useInboxStore.setState((s) => ({ open: { ...s.open, projects: true } }));
   invoke.mockClear();
   useAgentsStore.setState({
     agents: [{ id: "alpha", label: "alpha" } as never, { id: "beta", label: "beta" } as never],

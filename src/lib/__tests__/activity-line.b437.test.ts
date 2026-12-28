@@ -21,7 +21,7 @@ import { useActivityLineStore } from "@/stores/activityLineStore";
 import type { AttentionState } from "@/lib/attention-state";
 import type { AuqMenu } from "@/lib/pty-auq";
 
-const att = (kind: AttentionState["kind"], why?: AttentionState["why"]): AttentionState => ({ kind, why, ageMs: 1000, label: "x", title: "x" });
+const att = (kind: AttentionState["kind"], why?: AttentionState["why"]): AttentionState => ({ kind, why, ageMs: 1000, word: "x", label: "x", title: "x" });
 const tool = (name: string, arg: string, at = 2000) => ({ id: `tu-${name}`, name, arg, at });
 const act = { lastUserInputTs: 1000, backgroundAgents: 0 };
 

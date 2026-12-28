@@ -35,7 +35,7 @@ export function FreshnessFailedChip({ freshness, onRetry }: { freshness: BuildFr
       <button
         ref={ref}
         type="button"
-        className="lc-sb-update lc-sb-fresh-failed"
+        className="lc-foot-chip"
         data-testid="build-unknown"
         aria-expanded={open}
         title={freshnessUnknownReason(freshness)}

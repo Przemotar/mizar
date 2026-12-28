@@ -27,7 +27,7 @@ export function QuickMuteButton() {
   return (
     <button
       type="button"
-      className="lc-icon-btn"
+      className="ui-ib"
       data-testid="top-bar-mute"
       data-muted={muted ? "true" : "false"}
       aria-pressed={muted}
@@ -35,7 +35,7 @@ export function QuickMuteButton() {
       title={`${label} (${shortcut})`}
       onClick={() => toggleSoundsMuted()}
     >
-      {muted ? <VolumeX size={16} strokeWidth={1.8} /> : <Volume2 size={16} strokeWidth={1.8} />}
+      {muted ? <VolumeX size={15} aria-hidden /> : <Volume2 size={15} aria-hidden />}
     </button>
   );
 }

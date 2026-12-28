@@ -1,19 +1,11 @@
-// T350 + design 2026-05-03 session 122: cross-agent resume list per spec.
-// Top-level "Resume session" section (NOT collapsible per-agent). Aggregates sessions
-// from every agent in `agents.toml`, sorted DESC by mtime, top N visible.
-//
-// Per design item layout:
-//   <agent-name colored>  #<session-rank>  <time>  <preview>
+// Every saved session of every project, newest first; a click opens it again (and asks first when something else holds it).
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTabsStore } from "@/stores/tabsStore";
-import { useDetachedSessionsStore } from "@/stores/detachedSessionsStore";
 import { useAgentsStore } from "@/stores/agentsStore";
 import {
   attachTmuxSession,
-  listResumableSessions,
   probeSessionLiveness,
-  type ResumeSession,
   type SessionLiveness,
 } from "@/lib/tauri";
 import { probeFailedVerdict, resumeGate } from "@/lib/resume-gate";
@@ -22,30 +14,14 @@ import { projectTextColorCss } from "@/lib/project-prefs";
 import { compactAge } from "@/lib/relative-time";
 import { resumeContext, resumeContextText } from "@/lib/resume-rows";
 import { Pick } from "../ui/Pick";
-import { folderName, foldersOutsideProjects } from "@/lib/background-sessions";
+import { OUTSIDE_FOLDER, useSavedSessions, type SavedSession } from "@/lib/saved-sessions";
 import { addFolderAsProject } from "@/lib/project-added";
 
-/** B659: the id prefix of a folder that is not a project, listed beside the projects. */
-const OUTSIDE_FOLDER = "folder:";
 import { Z } from "@/lib/z-layers";
-
-interface AggregateSession extends ResumeSession {
-  agentId: string;
-  agentLabel: string;
-  /** Per-agent rank (newest = highest = total session count). */
-  sessionNumber: number;
-}
 
 interface Props {
   /** Cap visible items. Default 10. */
   maxItems?: number;
-  /** B131 P2: drawn above the list only once there is a saved session to list. */
-  heading?: ReactNode;
-  /** B155: the heading, given how many sessions there are in all ("All N ›"). Wins over `heading`. */
-  renderHeading?: (total: number) => ReactNode;
-  /** B155 (A4): one-line rows - the project's dot and name, the title, the age or "running" - and
-   *  no "+N older" line (the heading's "All N ›" opens the full list). */
-  compact?: boolean;
   /** B367 (report 2026-10-24-1740): a "Project" picker above the list narrows it to one agent's
    *  sessions (the full "Recent sessions" dialog). */
   projectFilter?: boolean;
@@ -54,36 +30,11 @@ interface Props {
 /** B367: the picker's "every project" value (an agent id is never empty). */
 const ALL_PROJECTS = "";
 
-// s398 perf (T757): ResumeList unmounts/remounts on every sidebar-mode toggle (agents ↔
-// files) and sidebar collapse — each remount re-ran the full per-agent scan (222ms cold /
-// 70ms warm across dozens of worktree dirs). Module-level cache + stale-while-revalidate:
-// a remount paints the last result INSTANTLY, then refreshes in the background, so the list
-// is never blank-then-spinner on re-open while staying fresh (a newly-closed session shows
-// up on the next mount's background refresh). Lives at module scope so it survives remounts.
-let resumeCache: AggregateSession[] | null = null;
-
-export function ResumeList({ maxItems = 40, heading, renderHeading, compact = false, projectFilter = false }: Props) {
+export function ResumeList({ maxItems = 40, projectFilter = false }: Props) {
   const agents = useAgentsStore((s) => s.agents);
   const openTab = useTabsStore((s) => s.openTab);
-  // s702: the list used to load ONCE (deps: [agents]) and never look again — so a session you had
-  // just closed did not appear among the resumable ones until the whole launcher was restarted.
-  // That breaks the most ordinary loop there is: close a session, change your mind, resume it. The
-  // live tab count is the cheapest honest trigger: it changes exactly when a session opens or
-  // closes, which is exactly when this list goes stale.
-  const liveTabCount = useTabsStore((st) => st.tabs.length);
-  // s702 (user-caught): the list offered him a session that was RUNNING — and the guard then refused
-  // the resume, with a message written for a different situation. The list should not have offered
-  // it at all: you cannot resume something that never stopped. Two cheap signals, no new mechanism:
-  //   · the backend registry — sessions THIS launcher runs;
-  //   · a transcript touched seconds ago — a session writing right now, even one we never spawned
-  //     (his case: a terminal session working in that worktree).
-  const [liveIds, setLiveIds] = useState<Set<string>>(new Set());
-  const [allSessions, setAllSessions] = useState<AggregateSession[] | null>(
-    resumeCache,
-  );
-  // Only show the spinner on a genuine cold start (no cache yet); a remount with cache
-  // paints instantly and revalidates silently.
-  const [loading, setLoading] = useState(resumeCache === null);
+  const { sessions: allSessions, live: liveIds } = useSavedSessions();
+  const loading = allSessions === null;
   const [resuming, setResuming] = useState<string | null>(null);
   // s672: unified project identity color (same as sidebar dot + pane header).
   const projectColor = useProjectColorResolver();
@@ -95,71 +46,6 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
     return () => clearInterval(id);
   }, []);
 
-  useEffect(() => {
-    if (agents.length === 0) {
-      setAllSessions([]);
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    // Spinner only when we have nothing to show yet (cold). With a cache, keep the
-    // stale list visible while the fresh scan runs underneath.
-    if (resumeCache === null) setLoading(true);
-    void import("@/lib/tauri")
-      .then(({ listActiveSessions }) => listActiveSessions())
-      .then((live) => {
-        if (!cancelled) setLiveIds(new Set(live.map((l) => l.session_id)));
-      })
-      .catch(() => {
-        /* a missing registry must not break the list — it only forfeits the badge */
-      });
-    // B659: a folder a background session runs in that no project holds lists its sessions too
-    // (a row of it adds the folder as a project when it is resumed, `startResume`)
-    const outside = import("@/lib/tauri")
-      .then(({ listBackgroundSessions }) => listBackgroundSessions())
-      .then((hosted) => foldersOutsideProjects(agents, hosted.map((h) => h.cwd)).map((cwd) => ({ id: `${OUTSIDE_FOLDER}${cwd}`, label: folderName(cwd), working_dir: cwd })))
-      .catch(() => []);
-    outside.then((folders) => Promise.all(
-      [...agents, ...folders].map(async (agent) => {
-        try {
-          const sessions = await listResumableSessions(agent.working_dir);
-          // Sort newest first (mtime DESC) — already done by the backend, but defensive
-          const sorted = [...sessions].sort((a, b) => b.mtime - a.mtime);
-          // session # = rank reversed — newest = #N (total count), oldest = #1
-          const total = sorted.length;
-          return sorted.map((s, idx) => ({
-            ...s,
-            agentId: agent.id,
-            agentLabel: agent.label ?? agent.id,
-            sessionNumber: total - idx,
-          }));
-        } catch {
-          return [] as AggregateSession[];
-        }
-      }),
-    ))
-      .then((perAgent) => {
-        const merged = perAgent.flat();
-        merged.sort((a, b) => b.mtime - a.mtime);
-        resumeCache = merged;
-        if (!cancelled) setAllSessions(merged);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [agents, liveTabCount]);
-
-  // B227 (owner report 2026-10-18): the sidebar's Recent lists closed sessions only - a running one
-  // is under Open sessions (a pane) or Background sessions (a host) right above it. A pane's own
-  // session counts at once; the registry read lands a moment later.
-  // (joined into one string: a stable selector value, so an unrelated store change re-renders nothing)
-  const openSessionIds = useTabsStore((st) => st.tabs.map((t) => t.session?.session_id ?? "").join(" "));
-  // B835: and the running sessions no pane shows (kept in the background, another program's): they
-  // have their own Inbox row. The registry above holds only this window's panes.
-  const detachedIds = useDetachedSessionsStore((st) => [...st.hosted.filter((h) => !h.exited), ...st.machine].map((r) => r.session_uuid).join(" "));
   // B367: the projects that have saved sessions, with their counts, in the sidebar's order.
   // B660 (1): then the folders outside every project that the list also shows (B659), newest first -
   // counting only the projects hid the filter over a list of many folders with one project in it.
@@ -180,24 +66,19 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
     () => (agentShown === ALL_PROJECTS ? allSessions : (allSessions ?? []).filter((s) => s.agentId === agentShown)),
     [allSessions, agentShown],
   );
-  const visible = useMemo(() => {
-    if (!listed) return [];
-    const running = new Set([...liveIds, ...openSessionIds.split(" "), ...detachedIds.split(" ")]);
-    const shown = compact ? listed.filter((s) => !running.has(s.uuid)) : listed;
-    return shown.slice(0, maxItems);
-  }, [listed, maxItems, compact, liveIds, openSessionIds, detachedIds]);
+  const visible = useMemo(() => (listed ?? []).slice(0, maxItems), [listed, maxItems]);
 
   const moreCount = (listed?.length ?? 0) - visible.length;
 
   // L12 point 3 / G9c (owner ruling, s843 20:09) — the session this click would TAKE OVER, and the
   // verdict that says so. Null = nothing pending; the popup is the only way past it.
   const [takeover, setTakeover] = useState<{
-    session: AggregateSession;
+    session: SavedSession;
     verdict: SessionLiveness;
   } | null>(null);
   const [attachError, setAttachError] = useState<string | null>(null);
 
-  const handleResume = async (s: AggregateSession) => {
+  const handleResume = async (s: SavedSession) => {
     // THE INCIDENT (s843 20:07): he clicked a row marked `busy elsewhere`, the session was genuinely
     // live in a private tmux, and the launcher started a second `claude` on the same transcript —
     // two writers, one jsonl, the tmux one killed by hand. The occupancy guard could not have
@@ -234,7 +115,7 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
     await startResume(s);
   };
 
-  const startResume = async (s: AggregateSession) => {
+  const startResume = async (s: SavedSession) => {
     setResuming(s.uuid);
     try {
       // B659: a row of a folder no project holds adds the folder as a project first
@@ -262,7 +143,6 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
 
   return (
     <>
-      {listShown && (renderHeading ? renderHeading(allSessions!.length) : heading)}
       {listShown && projectFilter && projectCounts.length > 1 && (
         <div className="lc-recent-filter" data-testid="recent-project-filter">
           <Pick
@@ -291,8 +171,8 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
         capped at 320 px and 10 rows, so a tall window showed seven rows over ~250 px of nothing. It
         takes the panel's free height now and scrolls only when the rows fill it. */}
       <div
-        className={compact ? "lc-resume-list is-compact" : "overflow-y-auto lc-resume-list"}
-        style={compact ? undefined : { flex: "1 1 auto", minHeight: 0 }}
+        className="overflow-y-auto lc-resume-list"
+        style={{ flex: "1 1 auto", minHeight: 0 }}
       >
         {takeover && (
           <TakeoverDialog
@@ -340,33 +220,6 @@ export function ResumeList({ maxItems = 40, heading, renderHeading, compact = fa
           // B276 (owner report 2026-10-22): how much context the session carried, i.e. what
           // `--resume` reads again; nothing when the transcript holds no usage record.
           const ctx = resumeContext(s);
-          if (compact) {
-            const title = s.ai_title || s.preview || "(no messages yet)";
-            return (
-              <button
-                key={`${s.agentId}-${s.uuid}`}
-                type="button"
-                data-testid="resume-row"
-                data-session-id={s.uuid}
-                className="lc-sb-rrow"
-                onClick={() => void handleResume(s)}
-                disabled={resuming !== null || isLive}
-                title={isLive ? `This session is RUNNING - there is nothing to resume. ${title}` : `${title}\n${s.agentLabel} · #${s.sessionNumber} · ${relative}${ctx ? `\n${ctx.title}` : ""}${isRecentlyActive ? "\nTranscript written moments ago - likely a just-closed window." : ""}`}
-                style={{ background: isResuming ? "var(--bg-hover)" : undefined }}
-              >
-                <span className="dot" style={{ background: projectColor(s.agentId) }} aria-hidden />
-                <span className="rp">{s.agentLabel}</span>
-                <span className="rt">{title}</span>
-                {/* the statusline's own word: `ctx 41%`, or `ctx ~412k` when the window is unknown */}
-                {ctx && !isLive && (
-                  <span className="ctx" data-testid="resume-ctx">
-                    ctx {ctx.share ?? ctx.tokens}
-                  </span>
-                )}
-                <span className="age">{isLive ? "running" : relative}</span>
-              </button>
-            );
-          }
           return (
             <button
               key={`${s.agentId}-${s.uuid}`}
@@ -450,11 +303,11 @@ ${s.preview}`
             </button>
           );
         })}
-        {listShown && moreCount > 0 && !compact && (
+        {listShown && moreCount > 0 && (
           <div
             className="px-3 py-1.5 text-[11px]"
             style={{ color: "var(--fg-muted)", fontStyle: "italic" }}
-            title={`+${moreCount} older — use the /resume command for the full list`}
+            title={`${moreCount} older ones: /resume in a pane lists them all`}
           >
             +{moreCount} older (use /resume in a pane)
           </div>

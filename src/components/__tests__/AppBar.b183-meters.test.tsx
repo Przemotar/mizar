@@ -27,7 +27,7 @@ const reading = (five: number) => ({
   age_seconds: 12,
 });
 
-const fill5h = () => screen.getByTestId("meter-5h").querySelector(".lc-sb-bar i") as HTMLElement;
+const fill5h = () => screen.getByTestId("meter-5h").querySelector(".lc-bar i") as HTMLElement;
 
 afterEach(() => {
   cleanup();

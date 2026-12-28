@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
 let mac = true;
+vi.mock("@/lib/open-session-item", () => ({ goToNextWaiting: vi.fn() }));
 vi.mock("@/lib/platform-keys", async (orig) => ({
   ...(await orig<typeof import("@/lib/platform-keys")>()),
   isMacPlatform: () => mac,
@@ -37,6 +38,7 @@ import { sendMenuRows } from "@/lib/send-menu";
 import { handleGlobalShortcut, type ShortcutContext } from "@/lib/app-shell/global-shortcuts";
 import { makeComposerKeyHandler, type ComposerKeyContext } from "@/components/pane-input/composer-keys";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
+import { goToNextWaiting } from "@/lib/open-session-item";
 import { usePerfHudStore } from "@/stores/perfHudStore";
 import { useAgentsStore } from "@/stores/agentsStore";
 
@@ -111,6 +113,7 @@ beforeEach(() => {
 /** What the window-wide handler must do for each id it owns. */
 const GLOBAL: Record<string, (c: ShortcutContext) => unknown> = {
   "nav.command-palette": (c) => c.togglePalette,
+  "nav.next-waiting": () => goToNextWaiting,
   "nav.jump-tab": () => store.landOn,
   "nav.toggle-sidebar": (c) => c.toggleSidebar,
   "nav.cross-pane-search": (c) => c.toggleSearch,

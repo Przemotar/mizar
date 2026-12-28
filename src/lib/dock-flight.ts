@@ -24,7 +24,8 @@ export function flightTransform(from: Box, to: Box): string {
 
 const attr = (v: string) => v.replace(/["\\]/g, "\\$&");
 const paneEl = (tabId: string) => document.querySelector<HTMLElement>(`[data-pane-tab="${attr(tabId)}"]`);
-const chipEl = (tabId: string) => document.querySelector<HTMLElement>(`[data-dock-tab="${attr(tabId)}"]`);
+/** Where a minimized pane waits: its dock chip, or its row in the left panel when that is on screen. */
+const chipEl = (tabId: string) => document.querySelector<HTMLElement>(`[data-dock-tab="${attr(tabId)}"], .lc-row[data-row="${attr(tabId)}"]`);
 
 /** Minimize a pane; with motion on, a ghost of it flies into its dock chip. */
 export function minimizeToDock(tabId: string): void {

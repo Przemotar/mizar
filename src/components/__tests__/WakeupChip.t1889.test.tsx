@@ -23,6 +23,7 @@ import { useAgentsStore } from "@/stores/agentsStore";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import { useWakeupStore } from "@/stores/wakeupStore";
 import { wakeupView } from "@/lib/wakeup";
+import { useInboxStore } from "@/stores/inboxStore";
 
 // Local 15:45 on the s852 day, "now" 15:07 -> 38 min left.
 const FIRE = new Date(2026, 8, 24, 15, 45, 0).getTime();
@@ -56,8 +57,8 @@ function header() {
     <PaneHeader
       tab={TAB}
       agent={{ id: "api" } as never}
-      cliOptions={null}
-      attention={{ kind: "quiet", ageMs: null, label: "", title: "" }}
+
+      attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
       notifyEnabled={false}
       onDetach={vi.fn()}
       onClose={vi.fn()}
@@ -76,6 +77,7 @@ async function flush() {
 }
 
 beforeEach(() => {
+  useInboxStore.setState((s) => ({ open: { ...s.open, projects: true } }));
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   facts.value = null;

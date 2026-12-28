@@ -3,7 +3,6 @@
 import { describe, it, expect } from "vitest";
 import { markUnread, noteSeen, seenAt, useSeenVersionStore } from "../paneSignalStore";
 import { attentionState } from "@/lib/attention-state";
-import { canMarkUnread, type SessionRow } from "@/components/sidebar/SidebarSessions";
 
 const NOW = Date.parse("2026-10-27T02:00:00Z");
 const finished = { lastActivityTs: NOW - 20 * 60_000, lastEndTurnTs: NOW - 19 * 60_000, lastUserInputTs: NOW - 25 * 60_000 };
@@ -21,12 +20,5 @@ describe("B371: Mark as unread", () => {
     // a scroll, press or key in the pane is the pick-up, as for any new reply
     noteSeen("t1", NOW);
     expect(state("t1").kind).toBe("quiet");
-  });
-  it("is offered on a finished session he has seen, not on a fresh one or one that waits already", () => {
-    const row = (attention: SessionRow["attention"]) => ({ tab: { tabId: "t" }, state: "ready", minimized: false, attention }) as unknown as SessionRow;
-    expect(canMarkUnread(row({ kind: "quiet", ageMs: 600_000, label: "idle", title: "" }))).toBe(true);
-    expect(canMarkUnread(row({ kind: "quiet", ageMs: null, label: "idle", title: "" }))).toBe(false);
-    expect(canMarkUnread(row({ kind: "needs-you", why: "your-turn", ageMs: 1, label: "your turn · 1m", title: "" }))).toBe(false);
-    expect(canMarkUnread(row({ kind: "working", ageMs: 1, label: "working 0:01", title: "" }))).toBe(false);
   });
 });

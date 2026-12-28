@@ -109,7 +109,7 @@ describe("T1886 quick mute", () => {
     const button = screen.getByTestId("top-bar-mute");
     expect(button.getAttribute("data-muted")).toBe("true");
     expect(button.style.color).toBe("");
-    expect(button.className).toBe("lc-icon-btn");
+    expect(button.className).toBe("ui-ib");
   });
 
   it("persists per install and keeps the rest of the attention settings", () => {

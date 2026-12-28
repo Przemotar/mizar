@@ -27,7 +27,7 @@ import { CommandPalette } from "@/components/command-palette/CommandPalette";
 import { GridLayout } from "@/components/pane/GridLayout";
 import { PaneDock } from "@/components/pane/PaneDock";
 import { AppBar } from "@/components/top-bar/AppBar";
-import { SidebarTopRow, HiddenSidebarCluster, WindowCaptionButtons, useAttentionWindowTitle, useTaskbarAttention } from "@/components/shell/ShellChrome";
+import { HiddenSidebarCluster, WindowCaptionButtons, useAttentionWindowTitle, useTaskbarAttention } from "@/components/shell/ShellChrome";
 import { isMacPlatform } from "@/lib/platform-keys";
 import { useSidebarPin } from "@/components/shell/useSidebarPin";
 import { useArtifactsStore } from "@/stores/artifactsStore";
@@ -344,7 +344,7 @@ function MainShell() {
     setResumePickerCtx({ agentId: detail.agentId, tabId: detail.tabId });
   });
 
-  const { isDark, toggleTheme } = useThemeToggle();
+  const { toggleTheme } = useThemeToggle();
 
   // T205: with a right pane open, main content + right pane are a resizable split (an overlay pushed
   // the terminal offscreen).
@@ -365,18 +365,14 @@ function MainShell() {
   );
 
   const sidebarFooter = (
-    <AppBar
-      onOpenSettings={() => setSettingsOpen(true)}
-      onOpenSearch={() => setSearchOpen(true)}
-      onToggleTheme={toggleTheme}
-      isDark={isDark}
-    />
+    <AppBar onOpenSettings={() => setSettingsOpen(true)} />
   );
   // B155: the window title counts the sessions that need him.
   useAttentionWindowTitle();
   // B217 stage 3: the taskbar button / Dock tile counts the waiting panes and shows work in progress.
   useTaskbarAttention();
   const isMac = isMacPlatform();
+  const sidebarChrome = (pinned: boolean) => ({ isMac, pinned, onToggle: toggleSidebar, onSearch: () => setPaletteOpen(true) });
 
   // T1746: the window's width decides whether the right pane is a column.
   const narrowLayout = rightPaneMode(windowWidth) === "overlay";
@@ -412,11 +408,7 @@ function MainShell() {
       <div className="flex-1 flex relative min-h-0">
       {/* T302a: the collapsible sidebar (Cmd+B); collapsed, it leaves no column (s836 point C). */}
       {!sidebarCollapsed && (
-        <AgentSidebar
-          onOpenFile={(agentId, path) => openFileOrPreview({ agentId, path })}
-          top={<SidebarTopRow isMac={isMac} onToggleSidebar={toggleSidebar} />}
-          footer={sidebarFooter}
-        />
+        <AgentSidebar chrome={sidebarChrome(true)} foot={sidebarFooter} onSearchHistory={() => setSearchOpen(true)} />
       )}
       {sidebarCollapsed && (
         <HiddenSidebarCluster
@@ -436,11 +428,7 @@ function MainShell() {
           onPointerEnter={sidebar.overlayEnter}
           onPointerLeave={sidebar.overlayLeave}
         >
-          <AgentSidebar
-            onOpenFile={(agentId, path) => openFileOrPreview({ agentId, path })}
-            top={<SidebarTopRow isMac={isMac} pinned={false} onToggleSidebar={toggleSidebar} />}
-            footer={sidebarFooter}
-          />
+          <AgentSidebar chrome={sidebarChrome(false)} foot={sidebarFooter} onSearchHistory={() => setSearchOpen(true)} />
         </div>
       )}
       <div className="flex-1 flex flex-col min-w-0">

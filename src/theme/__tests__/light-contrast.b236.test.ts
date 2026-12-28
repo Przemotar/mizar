@@ -99,9 +99,6 @@ describe("B236 F13: quiet is a colour, not an opacity", () => {
     expect(appCss()).toMatch(/\.lc-pane-status \{[^}]*color: var\(--fg-muted\)/);
   });
   it("a locked project's row is not dimmed by opacity, its dot is a ring", () => {
-    expect(read("components/sidebar/AgentSidebar.tsx")).not.toMatch(/opacity: agent\.locked/);
-    const shell = appCss();
-    expect(shell).toMatch(/\.lc-sidebar \.lc-sb-prow:disabled \{ opacity: 1; color: var\(--fg-muted\); \}/);
-    expect(shell).toMatch(/\.dot\.is-hold \{[^}]*inset 0 0 0 1\.5px var\(--fg-muted\)/);
-  });
-});
+    expect(appCss()).toMatch(/\.lc-proj:disabled \{ color: var\(--fg-muted\); cursor: default; \}/);
+    expect(appCss()).toMatch(/\.lc-proj \.dot\.is-hold::before \{[^}]*inset 0 0 0 1\.5px var\(--fg-muted\)/);
+  });});

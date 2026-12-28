@@ -14,6 +14,8 @@ const exportConversation = vi.fn();
 let dialogOpen = false;
 let waiting: Array<{ tabId: string }> = [];
 
+const goToNextWaiting = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/open-session-item", () => ({ goToNextWaiting }));
 vi.mock("@/lib/close-guard", () => ({ closeTabWithConfirm: (id: string) => closeTabWithConfirm(id) }));
 vi.mock("@/lib/report-events", () => ({ openReportForCurrentPane: () => openReportForCurrentPane() }));
 vi.mock("@/lib/attention", () => ({ toggleSoundsMuted: () => toggleSoundsMuted(), waitingTabs: () => waiting }));
@@ -177,12 +179,11 @@ describe("B83 global shortcuts", () => {
     expect(e.defaultPrevented).toBe(false);
   });
 
-  it("B155: Ctrl+J no longer jumps anywhere (the waiting chip and its shortcut are gone)", () => {
-    waiting = [{ tabId: "t2" }];
+  it("B911: Ctrl+J goes to the next session that waits, and the key goes no further", () => {
     const e = key("j", { ctrl: true });
     handleGlobalShortcut(e, ctx());
-    expect(store.setActive).not.toHaveBeenCalled();
-    expect(e.defaultPrevented).toBe(false);
+    expect(goToNextWaiting).toHaveBeenCalledTimes(1);
+    expect(e.defaultPrevented).toBe(true);
   });
 
   it("Alt+Up jumps to the previous own message of the active session, not inside a terminal", () => {

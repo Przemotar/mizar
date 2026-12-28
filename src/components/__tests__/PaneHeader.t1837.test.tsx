@@ -24,7 +24,7 @@ function renderHeader(spies: Record<string, () => void> = {}) {
     <PaneHeader
       tab={TAB}
       agent={{ id: "testagent" } as never}
-      cliOptions={null}
+
       attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
       notifyEnabled={false}
       onDetach={spies.detach ?? vi.fn()}

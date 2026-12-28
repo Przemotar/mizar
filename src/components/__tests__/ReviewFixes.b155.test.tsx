@@ -7,12 +7,13 @@
 // footer had no search button after the top bar left.
 
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { act, render, screen, cleanup, fireEvent } from "@testing-library/react";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
 
 import { previewCwd } from "@/lib/file-preview-origin";
-import { AppBar } from "@/components/top-bar/AppBar";
+import { PastConversations } from "@/components/sidebar/PastConversations";
+import { useSavedStore } from "@/lib/saved-sessions";
 
 afterEach(cleanup);
 
@@ -25,13 +26,11 @@ describe("finding 2: the preview's folder", () => {
 });
 
 describe("finding 3: session-history search by mouse", () => {
-  it("the footer row has 'Search session history' and it opens the search", () => {
-    const onOpenSearch = vi.fn();
-    render(<AppBar onOpenSettings={() => {}} onOpenSearch={onOpenSearch} />);
-    const btn = screen.getByTestId("app-bar-history-search");
-    expect(btn.getAttribute("aria-label")).toBe("Search session history");
-    expect(btn.closest("[data-testid='sidebar-util-row']")).not.toBeNull();
-    fireEvent.click(btn);
-    expect(onOpenSearch).toHaveBeenCalledTimes(1);
+  it("stands by the past conversations it searches", () => {
+    const onSearch = vi.fn();
+    render(<PastConversations onSearch={onSearch} />);
+    act(() => useSavedStore.setState({ sessions: [{ uuid: "u" }] as never }));
+    fireEvent.click(screen.getByRole("button", { name: "Search session history" }));
+    expect(onSearch).toHaveBeenCalledTimes(1);
   });
 });

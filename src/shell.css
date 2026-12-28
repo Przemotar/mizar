@@ -189,7 +189,6 @@
 :root {
   /* B129 (owner 2026-10-12: "maybe narrower"): 268 px, was 288 - the narrowest that keeps his
      one-line launch chips (B20 / T1877) on one line */
-  --shell-sidebar-w: 268px;
   --shell-row-h: 32px;
   --shell-gutter: 8px;
 }
@@ -260,52 +259,6 @@
 /* Audit M4: a shortcut in a menu or palette row sits at the row's right edge. */
 .lc-kbd--end { margin-left: auto; }
 
-/* ---------- sidebar: 288 px fixed rail ---------- */
-.lc-sidebar {
-  width: var(--shell-sidebar-w);
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-surface);
-  border-right: 1px solid var(--border);
-  min-height: 0;
-}
-.lc-agent-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  height: var(--shell-row-h);
-  margin: 0;
-  padding: 0 12px 0 16px;
-  border: 0;
-  border-left: 2px solid transparent;
-  background: transparent;
-  color: var(--fg-primary);
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 510;
-  text-align: left;
-  cursor: pointer;
-  transition: background var(--motion-fast) ease;
-}
-.lc-agent-row:hover:not(:disabled) { background: var(--bg-hover); }
-.lc-agent-row:disabled { cursor: not-allowed; opacity: 0.5; }
-.lc-agent-row.is-active { background: var(--bg-elevated); border-left-color: var(--fg-secondary); }
-.lc-agent-row .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.lc-agent-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lc-agent-row .status { font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); }
-.lc-agent-row .status.is-error { color: var(--lc-error); } /* R50 follow-up: a token per theme, not raw red-600 (4.37:1 in light) */
-.lc-agent-row .glyph { color: var(--fg-muted); opacity: 0; transition: opacity var(--motion-fast) ease; }
-.lc-agent-row:hover .glyph, .lc-agent-row:focus-visible .glyph { opacity: 1; }
-.lc-agent-row .glyph.is-lock { opacity: 1; }
-/* B236 (F4): it takes the projects list's place, so it fills the column like it and the footer stays at the bottom */
-.lc-sidebar-empty { flex: 1 1 auto; padding: 24px 16px; text-align: center; }
-.lc-sidebar-empty h3 { margin: 0 0 4px; font-size: 13px; font-weight: 590; color: var(--fg-primary); }
-.lc-sidebar-empty p { margin: 0 0 12px; font-size: 12px; line-height: 1.5; color: var(--fg-muted); }
-.lc-sidebar-msg { padding: 8px 16px; font-size: 12px; color: var(--fg-muted); }
-.lc-sidebar-msg.is-error { color: var(--lc-error); }
-
 /* resume rows in the sidebar — 2-line, 44 px, scan by agent colour + age */
 .lc-resume-row {
   display: grid;
@@ -355,35 +308,10 @@
 .lc-bg-act:hover:not(:disabled) { background: var(--bg-hover); color: var(--fg-primary); }
 .lc-bg-act:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .lc-bg-act:disabled { cursor: default; color: var(--fg-muted); }
-/* B378: the pin that keeps an idle session alive - an icon button, filled and lit when on */
-.lc-bg-act.is-pin { display: inline-flex; align-items: center; justify-content: center; width: 24px; padding: 0; border-color: transparent; color: var(--fg-muted); }
-.lc-bg-act.is-pin[aria-pressed="true"] { color: var(--fg-primary); background: var(--bg-hover); }
-/* B631 (his pick 2026-11-24, variant 2): the one-time star line, a quiet row above the footer in a
-   project row's voice - secondary ink, no amber, no motion; the label shortens in a narrow sidebar */
-.lc-star-line { display: flex; align-items: center; gap: 2px; height: 32px; margin: 0 8px 6px; padding: 0 4px 0 0; border: 1px solid var(--border); border-radius: 6px; color: var(--fg-secondary); font-size: 12px; flex: none; container-type: inline-size; }
-.lc-star-line:hover { background: var(--bg-hover); color: var(--fg-primary); }
-.lc-star-line-main { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 8px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
-.lc-star-line-star { flex: none; color: var(--fg-secondary); }
-.lc-star-line-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lc-star-line-label em { font-style: normal; color: var(--fg-muted); }
-.lc-star-line-label.is-short { display: none; }
-/* the muted "· open source" only where the whole line fits (the 260 px sidebar has no room; the
-   tooltip says it) */
-@container (max-width: 279px) {
-  .lc-star-line-label em { display: none; }
-}
-@container (max-width: 203px) {
-  .lc-star-line-label.is-long { display: none; }
-  .lc-star-line-label.is-short { display: block; }
-}
-.lc-star-line-x { flex: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: none; color: var(--fg-muted); opacity: 0.8; cursor: pointer; }
-.lc-star-line-x:hover { background: var(--bg-hover); color: var(--fg-primary); opacity: 1; }
 
 /* ---------- pane grid: 8 px gutter, no borders between panes — surfaces do the separating ---------- */
 .lc-grid-1 { padding: var(--shell-gutter); }
 /* s825: an agent row with a session waiting for the operator (sidebar dot ring). */
-.lc-agent-row .dot.is-waiting { box-shadow: 0 0 0 2px var(--accent); }
-.lc-agent-row .dot.is-decision { box-shadow: 0 0 0 2px var(--accent); }
 .lc-send-icon { height: 28px; min-width: 28px; border-radius: 6px; color: var(--accent-fg); }
 .lc-send-icon.disabled { border-color: transparent; background: transparent; }
 
@@ -760,7 +688,7 @@ button[data-copied] { transition: background-color var(--motion-move) var(--ease
 }
 
 /* focus ring: 2 px accent, no offset jump inside rows */
-.lc-agent-row:focus-visible, .lc-resume-row:focus-visible, .lc-palette-row:focus-visible, .lc-empty-card:focus-visible {
+.lc-resume-row:focus-visible, .lc-palette-row:focus-visible, .lc-empty-card:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
@@ -996,36 +924,6 @@ html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after
    layouts (Settings > Interface > Left panel). Owner 2026-10-12: "maybe narrower, showing the
    minimized sessions, and giving value when it is actually active". */
 
-/* one open session: dot, agent / title, state word */
-.lc-sb-sessions { display: flex; flex-direction: column; }
-.lc-sb-session {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 34px;
-  padding: 3px 10px 3px 16px;
-  border: 0;
-  border-left: 2px solid transparent;
-  background: transparent;
-  color: var(--fg-primary);
-  font-family: var(--font-body);
-  text-align: left;
-  cursor: pointer;
-  transition: background var(--motion-fast) ease;
-}
-.lc-sb-sessions[data-indent="1"] .lc-sb-session { min-height: 26px; padding-left: 34px; }
-.lc-sb-session:hover { background: var(--bg-hover); }
-.lc-sb-session.is-active { background: var(--bg-elevated); border-left-color: var(--fg-secondary); }
-.lc-sb-session-agent { font-size: 11px; color: var(--fg-muted); font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lc-sb-session-title { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lc-sb-sessions[data-indent="1"] .lc-sb-session-title { font-size: 12px; color: var(--fg-secondary); }
-.lc-sb-session-state { flex-shrink: 0; display: inline-flex; gap: 5px; align-items: center; font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); }
-/* B217 review: a waiting row is not amber (its emphasis is the att-waits rule in the B155 block) */
-.lc-sb-session.is-error .lc-sb-session-state { color: var(--lc-error); }
-/* the open sessions lead the panel, so the project rows are quieter launchers */
-.lc-sidebar .lc-agent-row { height: 28px; font-size: 12.5px; font-weight: 450; }
-
 
 /* ---------------------------------------------------------------- B127: above the input box -
    the background chip and the subagents line share one row; an open panel takes the line under it. */
@@ -1172,8 +1070,6 @@ html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after
 .lc-ctx-choice .lc-ctx-icon { padding-top: 2px; color: var(--fg-primary); }
 .lc-ctx-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .lc-ctx-sub { font-size: 11px; color: var(--fg-muted); }
-/* B433: the bell a quiet rule leaves on the project row; the time left of a timed silence. */
-.lc-sidebar .lc-sb-quiet { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; color: var(--fg-muted); font: 11px var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* ================================================================== B155 (A4, owner 2026-10-13)
    No top bar. The window's first 48 px row is the sidebar's: the macOS traffic lights (placed at
@@ -1204,18 +1100,6 @@ html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after
 .lc-icon-btn:hover { background: var(--bg-hover); color: var(--fg-primary); }
 .lc-icon-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .lc-icon-btn[aria-pressed="true"][data-testid="top-bar-mute"] { color: var(--fg-secondary); }
-
-.lc-sb-top {
-  height: 48px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 8px 0 0;
-  user-select: none;
-}
-.lc-sb-lights { width: var(--shell-lights-w); align-self: stretch; flex: none; }
-.lc-sb-top-fill { flex: 1; align-self: stretch; }
 
 /* B225: the usage in the hidden panel's corner, two lines of small mono where the search icon was. */
 .lc-corner-usage { display: inline-flex; align-items: center; height: 28px; padding: 0 4px; margin-left: 2px; color: var(--fg-secondary); font: 400 12px/1 var(--font-body); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default; }
@@ -1262,46 +1146,7 @@ html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after
   gap: 4px;
   z-index: 40;
 }
-
-/* the sidebar footer: notices (only while they say something), then ONE row */
-.lc-sb-notices { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px 0; }
-.lc-sb-notices:empty { display: none; }
-/* B187: the note opens inside the sidebar (it clips its overflow), so it takes the column's width,
-   not the top bar's 380 px; chrome text is Inter (DESIGN § 1), the mono came from the footer row */
-.lc-sb-notices { font-family: var(--font-body); }
-.lc-sb-notices .lc-host-banner { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; width: calc(var(--shell-sidebar-w) - 24px); }
-.lc-sb-notices .lc-host-banner-actions { flex-wrap: wrap; }
-.lc-sb-notices .lc-idle-wait-chip { margin-left: 0; white-space: normal; }
-.lc-sb-util {
-  height: 40px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 0;
-  padding: 0 6px 0 12px;
-  border-top: 1px solid var(--border);
-  font-family: var(--font-body);
-}
-.lc-sb-util-fill { flex: 1; min-width: 4px; }
-.lc-sb-avatar {
-  width: 24px;
-  height: 24px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--bg-overlay);
-  border: 1px solid var(--border);
-  color: var(--fg-primary);
-  font-size: 11px;
-  font-weight: 590;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: default;
-}
-.lc-sb-avatar:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 /* B206: the initials are a button now (the account popover) */
-button.lc-sb-avatar { padding: 0; font-family: var(--font-body); cursor: pointer; }
-button.lc-sb-avatar:hover { background: var(--bg-hover); }
 .lc-acct { display: flex; gap: 10px; align-items: center; padding: 8px 8px 6px; }
 .lc-acct-av { width: 28px; height: 28px; border-radius: 50%; background: var(--bg-elevated); border: 1px solid var(--border); display: grid; place-items: center; font: 590 11px var(--font-body); color: var(--fg-primary); flex: none; }
 .lc-acct-who { display: flex; flex-direction: column; min-width: 0; }
@@ -1314,141 +1159,11 @@ button.lc-sb-avatar:hover { background: var(--bg-hover); }
 .lc-acct-link { padding: 0; border: 0; background: none; color: var(--fg-primary); font: 590 12px var(--font-body); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .lc-acct-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .lc-acct-err { margin: 2px 8px 4px; padding: 6px 8px; border-radius: 6px; background: color-mix(in oklch, var(--fg-danger) 10%, transparent); color: var(--fg-danger); font: 12px/1.4 var(--font-body); white-space: pre-wrap; overflow-wrap: anywhere; }
-.lc-sb-mark { margin-left: 4px; font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); cursor: default; display: inline-flex; align-items: center; }
-.lc-sb-update {
-  margin-left: 8px;
-  height: 20px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--fg-primary);
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 510;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.lc-sb-update:hover { background: var(--bg-hover); }
-.lc-sb-update.is-warn { color: var(--fg-danger); border-color: color-mix(in oklch, var(--fg-danger) 50%, transparent); }
 
 /* ------------------------------------------------------------------ B155 stage 2: the sidebar (A4)
    260 px, full height: the first row, Open sessions (always on top, scrolls from the 7th), Projects
    (takes the rest and scrolls), Recent (three rows), the meters, one footer row. */
-:root { --shell-sidebar-w: 260px; }
-.lc-sidebar { overflow: hidden; }
-.lc-sb-head {
-  height: 28px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 6px 0 12px;
-}
-.lc-sb-head .label-eyebrow { white-space: nowrap; letter-spacing: 0.05em; }
-.lc-sb-head-fill { flex: 1; }
 .lc-icon-btn.is-sm { width: 24px; height: 24px; }
-.lc-sb-count { margin-left: auto; margin-right: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); }
-.lc-sb-count.is-full { color: var(--fg-primary); }
-
-/* Open sessions */
-.lc-sb-open { flex: none; padding: 0 0 8px; border-bottom: 1px solid var(--border); }
-/* B169: never a sideways scroll - a row that does not fit truncates its project name instead. */
-/* B232 (owner 2026-10-18: "show all open sessions, not a scroll to get where I need"): every open
-   session shows; the Projects list under it takes the scroll. A cap stays only for a short window, so
-   Projects never shrinks to nothing. */
-.lc-sb-open-list { max-height: 55vh; overflow-y: auto; overflow-x: hidden; } .lc-sidebar[data-few] .lc-sb-open { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; } .lc-sidebar[data-few] .lc-sb-open-list { max-height: none; min-height: 0; } .lc-sidebar[data-few] .lc-sb-proj { flex: 1 0 auto; } /* few projects: no cap, the sessions take the room there is */
-.lc-sidebar .lc-sb-sessions { gap: 0; }
-.lc-sidebar .lc-sb-session {
-  position: relative;
-  height: 32px;
-  min-height: 32px;
-  width: calc(100% - 16px);
-  margin: 0 8px;
-  padding: 0 8px;
-  gap: 8px;
-  border: 0;
-  border-radius: 6px;
-  white-space: nowrap;
-  color: var(--fg-secondary);
-  font-size: 13px;
-  font-weight: 510;
-}
-.lc-sidebar .lc-sb-session:hover { background: var(--bg-hover); }
-.lc-sidebar .lc-sb-session.is-active { background: var(--bg-elevated); color: var(--fg-primary); }
-.lc-sidebar .lc-sb-session .lc-agent-badge.is-small { height: 18px; min-width: 22px; padding: 0 4px; flex: none; }
-/* B169: never wider than the sidebar. B236 (F1): the name is what says which session it is, so
-   when the row is short of room the state gives way (with an ellipsis) and the name stays whole up
-   to 60 % of the row - a long "subagent 0:04 · you can write" used to take the whole row. */
-.lc-sidebar .lc-sb-session-agent { flex: 0 0 auto; max-width: 60%; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-body); font-size: 13px; font-weight: 510; color: inherit; }
-.lc-sidebar .is-detached .lc-sb-session-agent { flex-shrink: 1; } .lc-sidebar .is-detached .lc-sb-session-state { flex: none; } /* its state is short: the name gives way */
-.lc-sidebar .lc-sb-session-title { flex: 1; min-width: 0; font-size: 12px; font-weight: 400; color: var(--fg-muted); }
-.lc-sidebar .lc-sb-session-state { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--fg-muted); }
-/* B217 (SPEC § 5): a row that waits for him reads the header's words in the row's own text colour -
-   no amber colour and no amber edge (the warm pane is the one place amber lives). */
-.lc-sidebar .lc-sb-session.att-needs-you,
-.lc-sidebar .lc-sb-session.att-waits { color: var(--fg-primary); }
-.lc-sidebar .lc-sb-session.att-needs-you .lc-sb-session-state,
-.lc-sidebar .lc-sb-session.att-waits .lc-sb-session-state { color: inherit; }
-.lc-sidebar .lc-sb-session.att-error .lc-sb-session-state { color: var(--lc-error); }
-/* B371: the session row's right-click menu - the pane menu's look (one item) */
-.lc-sb-row-menu { min-width: 170px; padding: 4px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 6px; box-shadow: var(--shadow-dropdown); z-index: 200; }
-.lc-sb-row-menu .lc-menu-item { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; font-size: 12px; color: var(--fg-secondary); cursor: pointer; outline: none; }
-.lc-sb-row-menu .lc-menu-item > svg { color: var(--fg-muted); }
-/* B377: the cache's last quarter-hour takes the footer "msg" field's yellow (the same fact, the same
-   tone); warm and cold stay in the muted tone - the word tells them apart */
-.lc-sb-session-state[data-cache="ending"] { color: var(--fg-warn); }
-/* B454: what waits for him stays lit, minimized or not */
-.lc-sidebar .lc-sb-session[data-minimized="1"]:not(.att-waits) { opacity: 0.62; }
-/* B241 (owner 2026-10-19: "shouldn't Open sessions also show work and the sessions waiting for a
-   reaction"; his pick "fresh eye"): a waiting row is softly warm all over (the pane's glow colour at
-   22 %, over whatever ground the row has), a question row dips with its pane; a working row carries
-   its header's band (24 %, 3.5 s; a subagent row 16 %, 5 s). The band sits under the row's content
-   (an isolated row, the band at z-index -1) and is clipped by the row's radius. */
-.lc-sidebar .lc-sb-session.att-waits {
-  background-image: linear-gradient(color-mix(in oklch, var(--warm-glow) 22%, transparent), color-mix(in oklch, var(--warm-glow) 22%, transparent));
-}
-.lc-sidebar .lc-sb-session.att-question { animation: lc-b241-dip 6s ease-in-out infinite; }
-.lc-sidebar .lc-sb-session.att-working,
-.lc-sidebar .lc-sb-session.att-background { isolation: isolate; overflow: hidden; }
-.lc-sidebar .lc-sb-session.att-working::before,
-.lc-sidebar .lc-sb-session.att-background::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 45%;
-  z-index: -1;
-  pointer-events: none;
-  --lc-sweep-a: 24%;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sweep-ink) var(--lc-sweep-a), transparent) 50%, transparent);
-  transform: translateX(-103.89%);
-  will-change: transform;
-  animation: lc-b217-sweep 3.5s ease-in-out infinite;
-}
-.lc-sidebar .lc-sb-session.att-background::before { --lc-sweep-a: 16%; animation-duration: 5s; }
-@media (prefers-reduced-motion: reduce) {
-  .lc-sidebar .lc-sb-session.att-working::before,
-  .lc-sidebar .lc-sb-session.att-background::before { display: none; }
-  .lc-sidebar .lc-sb-session.att-question { animation: none; }
-}
-html[data-motion="off"] .lc-sidebar .lc-sb-session.att-working::before,
-html[data-motion="off"] .lc-sidebar .lc-sb-session.att-background::before { display: none; }
-html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: none; }
-/* B437 (his pick 2026-11-02, variant 1 of docs/redesign/b437/mockups.html): a row that works, asks
-   or waits for him gets a second line - the tool it runs now, the question itself; a quiet row stays
-   one line. Line 1 is the row as before (28 px, its content on the line's foot), line 2 is 16 px and
-   starts under the project name (badge 22 + gap 8). The height follows the state, never a tool call. */
-.lc-sb-session-l1 { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; width: 100%; }
-.lc-sidebar .lc-sb-session { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; }
-.lc-sidebar .lc-sb-session-l1 { flex: none; height: 32px; }
-.lc-sidebar .lc-sb-session.has-act { height: 44px; min-height: 44px; }
-.lc-sidebar .lc-sb-session.has-act .lc-sb-session-l1 { height: 28px; align-items: flex-end; padding-bottom: 2px; }
-.lc-sidebar .lc-sb-session-act { flex: none; height: 16px; padding: 0 0 3px 30px; }
 /* the line itself (a sidebar row and a dock chip): muted lead, the tool in bold mono, its argument in
    mono or the question in the body face; one line, a CSS ellipsis. No fade on a new tool (no opacity
    animation per tool call, B450/B451). */
@@ -1463,86 +1178,7 @@ html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: non
 /* the dock chip: dot · project · state · age | the line (B4: still short - the line stops at 300 px) */
 .lc-dock-chip-div { flex: none; width: 1px; height: 12px; background: var(--border-strong); }
 .lc-dock-chip-act { flex: 0 1 auto; max-width: 300px; }
-
-/* Projects */
-.lc-sb-proj { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: 8px; }
-.lc-sb-plist {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  scroll-padding: 4px 0 28px; /* a row scrolled to (a project just added) stands above the fade */
-  padding: 2px 0 8px;
-  mask-image: linear-gradient(#000 calc(100% - 24px), transparent); /* a mask is alpha, not a colour role (B191: exempt) */
-}
-.lc-sidebar .lc-sb-prow {
-  height: 28px;
-  width: calc(100% - 16px);
-  margin: 0 8px;
-  padding: 0 8px;
-  gap: 10px;
-  border: 0;
-  border-radius: 6px;
-  color: var(--fg-secondary);
-  font-size: 13px;
-  font-weight: 450;
-}
-.lc-sidebar .lc-sb-prow.is-open { color: var(--fg-primary); font-weight: 560; }
-.lc-sidebar .lc-sb-prow.is-active { background: transparent; }
-.lc-sidebar .lc-sb-prow:hover:not(:disabled) { background: var(--bg-hover); }
-/* B236 (F13): a locked (or not openable) project reads quieter by colour, not by half opacity -
-   its name was 2.6:1 and its dot 1.2:1 on the light sidebar. The name takes the muted text colour
-   (4.5:1 or more), a locked project's dot is a ring in it (3:1 or more), the lock says why. */
-.lc-sidebar .lc-sb-prow:disabled { opacity: 1; color: var(--fg-muted); }
-.lc-sidebar .lc-sb-prow .dot.is-hold { background: transparent; box-shadow: inset 0 0 0 1.5px var(--fg-muted); }
-
-/* Recent */
-.lc-sb-recent { flex: none; border-top: 1px solid var(--border); padding: 4px 0 6px; }
-.lc-sb-recent:not(:has(.lc-sb-rrow)) { display: none; }
-.lc-sb-all {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-right: 2px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--fg-secondary);
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 510;
-  cursor: pointer;
-}
-.lc-sb-all:hover { color: var(--fg-primary); background: var(--bg-hover); }
-.lc-resume-list.is-compact { display: flex; flex-direction: column; }
-.lc-sb-rrow {
-  height: 28px;
-  width: calc(100% - 16px);
-  margin: 0 8px;
-  padding: 0 8px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 510;
-  color: var(--fg-secondary);
-  white-space: nowrap;
-  text-align: left;
-  cursor: pointer;
-}
-.lc-sb-rrow:hover:not(:disabled) { background: var(--bg-hover); }
-.lc-sb-rrow:disabled { cursor: default; }
-.lc-sb-rrow:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-.lc-sb-rrow .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.lc-sb-rrow .rp { flex: none; font-weight: 590; color: var(--fg-primary); }
-.lc-sb-rrow .rt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.lc-sb-rrow .age { flex: none; font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); }
 /* B276: the context the session carried, next to the age (data, so mono and muted like it) */
-.lc-sb-rrow .ctx { flex: none; min-width: 7ch; text-align: right; font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
 .lc-recent-all { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 /* B367: the "Project" picker above the full list */
 .lc-recent-filter { display: flex; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--border-subtle); }
@@ -1588,75 +1224,11 @@ html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: non
 .lc-sb-popover-sep { height: 1px; margin: 4px 0; background: var(--border); }
 /* B144: "folder or GitHub" after "Add project…" */
 .lc-sb-popover-k { margin-left: auto; color: var(--fg-muted); font: 11px var(--font-mono); }
-
-/* the meters */
-.lc-sb-meter {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  align-items: center;
-  column-gap: 6px;
-  height: 18px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--fg-secondary);
-  white-space: nowrap;
-}
-.lc-sb-meter .k { color: var(--fg-muted); }
-.lc-sb-meter .v { text-align: right; }
-.lc-sb-meter .tag { display: inline-flex; align-items: center; justify-self: start; }
-.lc-sb-meter .mu { color: var(--fg-muted); text-align: right; }
-.lc-sb-meter .over-budget-pill { margin-left: 0; font-size: 11px; line-height: 16px; padding: 0 4px; }
-.lc-sb-bar { position: relative; height: 4px; border-radius: 2px; background: var(--bg-elevated); min-width: 24px; }
-.lc-sb-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--fg-secondary); }
-.lc-sb-bar s { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--fg-primary); text-decoration: none; }
-/* B398 (his pick A): the rate row, in place of the 5h row when the server gives no 5-hour figure.
-   The label column grows to "rate" (minmax above; 5h / 7d still fit 16 px); the value spans the
-   value, badge and day columns so the 7d row keeps its own. Muted in normal work, amber from 2x,
-   red from 3x: the sparkline and the value take the tone, the dashed usual-pace line stays faint. */
-.lc-sb-rate { cursor: default; color: var(--fg-muted); outline: none; }
-.lc-sb-rate[data-tone="amber"] { color: var(--fg-warn); }
-.lc-sb-rate[data-tone="red"] { color: var(--fg-danger); }
-.lc-sb-rate .v { grid-column: 3 / -1; color: inherit; font-variant-numeric: tabular-nums; }
-.lc-sb-rate[data-tone="muted"] .v { color: var(--fg-secondary); }
-.lc-sb-rate:focus-visible .k { color: var(--fg-primary); text-decoration: underline; text-underline-offset: 2px; }
-.lc-sb-spark { display: block; min-width: 24px; height: 18px; }
-.lc-sb-spark svg { display: block; width: 100%; height: 18px; overflow: visible; }
-.lc-sb-spark polyline { fill: none; stroke: currentColor; stroke-width: 1.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.lc-sb-spark .usual { stroke: currentColor; stroke-opacity: 0.35; stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
-.lc-sb-rate-card {
-  display: none;
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: calc(100% - 2px);
-  z-index: 40;
-  padding: 8px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--bg-overlay);
-  box-shadow: var(--shadow-xl);
-  font: 11px/1.45 var(--font-body);
-  color: var(--fg-primary);
-  white-space: normal;
-}
-.lc-sb-rate:hover .lc-sb-rate-card, .lc-sb-rate:focus-visible .lc-sb-rate-card { display: block; }
-/* Esc closed the card (until the pointer leaves or focus moves); the strip under the card bridges
-   the gap to the row, so the pointer can travel into the card. */
-.lc-sb-rate[data-dismissed] .lc-sb-rate-card { display: none; }
-.lc-sb-rate-card::before { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 10px; }
-.lc-sb-rate-card b { font-weight: 600; }
-.lc-sb-rate-card ol { margin: 4px 0 0; padding-left: 2px; display: grid; gap: 2px; list-style: decimal inside; }
-.lc-sb-rate-card li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lc-sb-rate-card p { margin: 4px 0 0; color: var(--fg-muted); }
 /* B453 (his pick A, docs/redesign/b453/mockups.html): the card's head carries the total; one row per
    agent - a dot in its project colour (hollow = outside Mizar), the name with the model and
    subagents muted, its own $/h in a right-aligned column; then the reference line on a small scale
    (the tick is his reference, the scale runs to twice it) and one forecast sentence (B434). Colour
    only from the existing tones: the row's 2x / 3x, the 5-hour pace's amber / red. */
-.lc-sb-rate-card .c-head { display: flex; align-items: baseline; gap: 6px; }
-.lc-sb-rate-card .c-head .r, .lc-sb-rate-card .refl .r { margin-left: auto; color: var(--fg-secondary); font-variant-numeric: tabular-nums; }
-.lc-sb-rate-card ol.lc-rate-ledger { margin: 5px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; column-gap: 6px; row-gap: 2px; align-items: baseline; }
 .lc-rate-ledger li { display: contents; }
 .lc-rate-ledger .dot { width: 6px; height: 6px; border-radius: 2px; background: var(--pc, var(--fg-muted)); align-self: center; }
 .lc-rate-ledger .dot-outside { background: none; border: 1px solid var(--fg-muted); }
@@ -1664,41 +1236,6 @@ html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: non
 .lc-rate-ledger .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lc-rate-ledger .nm em { font-style: normal; color: var(--fg-muted); }
 .lc-rate-ledger .usd { text-align: right; font-variant-numeric: tabular-nums; color: var(--fg-primary); }
-.lc-sb-rate-card .sep { height: 1px; background: var(--border); margin: 7px 0 6px; }
-.lc-sb-rate-card .refl { display: flex; align-items: baseline; gap: 6px; color: var(--fg-secondary); }
-.lc-sb-rate-card .scale { position: relative; height: 4px; border-radius: 2px; background: var(--bg-elevated); margin: 5px 0 2px; color: var(--fg-secondary); }
-.lc-sb-rate-card .scale i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: currentColor; }
-.lc-sb-rate-card .scale s { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--fg-primary); }
-.lc-sb-rate-card .fcl { margin-top: 5px; color: var(--fg-secondary); }
-.lc-sb-rate-card [data-tone="amber"] { color: var(--fg-warn); }
-.lc-sb-rate-card [data-tone="red"] { color: var(--fg-danger); }
-.lc-sb-rate-card .fcl[data-tone] { font-weight: 510; }
-/* B434: on a plan with a 5-hour limit the 5h row opens the same card (mounted only while open) */
-.lc-sb-five { cursor: default; outline: none; }
-.lc-sb-five:focus-visible .k { color: var(--fg-primary); text-decoration: underline; text-underline-offset: 2px; }
-.lc-sb-five .lc-sb-rate-card { display: block; }
-.lc-sb-five[data-dismissed] .lc-sb-rate-card { display: none; }
-
-/* hidden: the 6 px edge zone and the overlay over the panes */
-.lc-sb-peek {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: var(--shell-sidebar-w);
-  z-index: 45;
-  display: flex;
-  /* box-shadow: the B155 rule below (var(--shadow-sidebar-peek)) */
-}
-.lc-sb-peek .lc-sidebar { border-right: 0; height: 100%; }
-/* B243 (owner 2026-10-19: "for a moment I can't click it - the sliding out breaks the click"): the
-   overlay slid in over the corner's toggle with a toggle of its own 16 px off, so a press during the
-   slide hit its top row. While it is open the corner's toggle stays on top of it, in the same place
-   (the overlay's top row puts its toggle at the same spot), and the overlay's own is hidden; the rest
-   of the corner (usage / search, the wait chip) gives way to the overlay. */
-.lc-shell-cluster[data-peek] { z-index: 46; }
-.lc-shell-cluster[data-peek] > :not([data-testid="sidebar-toggle"]) { visibility: hidden; }
-.lc-sb-peek .lc-sb-top [data-testid="sidebar-toggle"] { visibility: hidden; }
 
 /* ------------------------------------------------------------------ B155 stage 3: panes + attention
    Cards with gaps: 6 px between panes and from the window edge (off-scale on purpose: 4 px read as
@@ -1929,8 +1466,6 @@ html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: non
 .lc-art-files > * { height: 100%; }
 .lc-art-plan { padding: 12px 16px; }
 /* review finding 3: seven icons + the account + Update fit the 260 px row */
-.lc-sb-util .lc-icon-btn { width: 25px; }
-.lc-sb-util .lc-sb-update { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lc-send-icon[aria-disabled="true"] { cursor: default; }
 /* B554: the active pane's 3 px ring (border + 2 px outline) runs round the notch too: the box grows by
    the outline's 2 px up and right, so its left and bottom edges meet the ring flush, in the ring's ink.
@@ -1941,9 +1476,6 @@ html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: non
    below it - and the pane under the banner is an ordinary pane (the notch returns with the banner
    gone). Two selectors: with a corner pane they must outrank B194's notch rule above. */
 .lc-shell[data-platform="other"] .lc-cc-version-banner { min-height: 40px; box-sizing: border-box; }
-/* B155 review: the hover overlay lifts off the panes in both themes */
-.lc-sb-peek { box-shadow: var(--shadow-sidebar-peek), 1px 0 0 var(--border-strong); }
-.lc-sb-peek .lc-sidebar { border-right: 1px solid var(--border-strong); }
 
 /* ------------------------------------------------------------------ B171 batch 1: the dialogs (A4)
    One shell for every dialog (ui/Dialog.tsx draws `.lc-scrim.is-centered` + `.lc-dialog` unless a
@@ -2261,39 +1793,8 @@ html[data-motion="off"] .lc-sidebar .lc-sb-session.att-question { animation: non
 .lc-addp-btn.is-primary:hover:not(:disabled) { background: var(--fg-secondary); border-color: var(--fg-secondary); }
 .lc-addp-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .lc-addp-btn:focus-visible, .lc-addp-tag:focus-visible, .lc-addp-link:focus-visible { outline: 2px solid var(--fg-muted); outline-offset: 1px; }
-/* the project the dialog just added: "new" until its row is clicked (B144, mockup state 5) */
-.lc-sidebar .lc-sb-prow.is-new { background: var(--bg-elevated); color: var(--fg-primary); }
-.lc-sidebar .lc-sb-prow .lc-sb-new { margin-left: auto; color: var(--fg-muted); font: 11px var(--font-mono); }
-/* B179 (owner 2026-10-14, mockup A + B's finish sweep): a clone from GitHub as a Projects entry.
-   The ring and the 2 px line say "running"; the finish fills the line (glide), flashes it green
-   and fades it, pops a check in for the dot, and sends one light sweep across the row (900 ms in
-   all, CLONE_FINISH_MS), then the project row takes its place with its dot popping in. Motion Off
-   and reduced motion collapse all of it (styles.css T1851). */
-.lc-sidebar .lc-sb-prow.lc-sb-clone { position: relative; color: var(--fg-primary); }
-.lc-sidebar .lc-sb-prow.lc-sb-clone.is-sel { background: var(--bg-hover); }
-.lc-sb-clone-spin { width: 8px; height: 8px; border-radius: 50%; flex: none; box-sizing: border-box; border: 1.5px solid var(--fg-muted); border-top-color: transparent; animation: lc-spin 0.9s linear infinite; }
-.lc-sb-clone-dot.is-failed { background: var(--lc-error); }
-.lc-sb-clone-check { flex: none; color: var(--fg-ok); animation: lc-check-pop var(--motion-move) var(--ease-out) var(--motion-glide) both; }
-.lc-sb-clone .status { font-variant-numeric: tabular-nums; }
-.lc-sb-clone-line { position: absolute; left: 8px; right: 8px; bottom: 2px; height: 2px; border-radius: 2px; background: var(--border); overflow: hidden; pointer-events: none; }
-/* the fill is a full-width bar scaled from the left (transform only, DESIGN Motion) */
-.lc-sb-clone-line i { display: block; height: 100%; background: var(--fg-secondary); transform-origin: left; transition: transform var(--motion-glide) var(--ease-out); }
-.lc-sb-clone.is-done .lc-sb-clone-line i { animation: lc-clone-line-done calc(var(--motion-glide) * 2.5) var(--ease-out) var(--motion-glide) both; }
-.lc-sb-clone-sweep { position: absolute; inset: 0; border-radius: 6px; overflow: hidden; pointer-events: none; }
-.lc-sb-clone-sweep::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 60%; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--fg-primary) 16%, transparent), transparent); animation: lc-clone-sweep calc(var(--motion-glide) * 2.5) var(--ease-out) var(--motion-glide) both; }
-.lc-sidebar .lc-sb-prow.is-landing .dot { animation: lc-swap-in var(--motion-glide) var(--ease-out) both; }
 @keyframes lc-clone-line-done { 0% { background: var(--fg-ok); } 60% { background: var(--fg-ok); opacity: 1; } 100% { background: var(--fg-ok); opacity: 0; } }
 @keyframes lc-clone-sweep { from { transform: translateX(-100%); } to { transform: translateX(185%); } }
-/* Motion Off / reduced motion collapse the durations (styles.css T1851) but not the delays: the
-   check would sit shrunk for 240 ms first (B179 review) */
-@media (prefers-reduced-motion: reduce) { .lc-sb-clone-check, .lc-sb-clone-line i, .lc-sb-clone-sweep::after { animation-delay: 0s !important; } }
-html[data-motion="off"] .lc-sb-clone-check, html[data-motion="off"] .lc-sb-clone-line i, html[data-motion="off"] .lc-sb-clone-sweep::after { animation-delay: 0s !important; }
-.lc-sb-clone-status { margin: 2px 8px 6px; padding: 8px 10px; border-radius: 6px; background: var(--bg-elevated); display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--fg-secondary); animation: lc-rise var(--motion-fast) var(--ease-out) both; }
-.lc-sb-clone-status .is-mono { font: 11px var(--font-mono); color: var(--fg-muted); overflow-wrap: anywhere; }
-/* B236 (F28): the advice in the UI font; the output's paths break only after a "/" (CloneRows) */
-.lc-sb-clone-status .is-fix { font: 12px/1.4 var(--font-body); color: var(--fg-secondary); }
-.lc-sb-clone-status .lc-nobr { white-space: nowrap; }
-.lc-sb-clone-acts { display: flex; gap: 6px; margin-top: 4px; }
 
 /* ------------------------------------------------------------------ B171 batch 2a: overlays (A4)
    The palette, cross-pane search, the shortcuts help, the welcome, the composer pickers and the
@@ -2686,22 +2187,19 @@ html[data-motion="off"] .lc-sb-clone-check, html[data-motion="off"] .lc-sb-clone
    (the light fill), hover and press included; B585 (13) keeps it ONE such button per card, every
    other action quiet. A disabled one keeps the shared "not ready yet" look (hence the :not(:disabled)
    on every selector here). */
-.lc-pane .lc-auq-btn:not([data-variant]):not(:disabled),
-.lc-sb-clone-acts .lc-addp-btn.is-primary:not(:disabled) {
+.lc-pane .lc-auq-btn:not([data-variant]):not(:disabled) {
   color: var(--bg-base);
   background-image: none;
   background-color: var(--fg-primary);
   border-color: var(--fg-primary);
   box-shadow: none;
 }
-.lc-pane .lc-auq-btn:not([data-variant]):hover:not(:disabled),
-.lc-sb-clone-acts .lc-addp-btn.is-primary:hover:not(:disabled) {
+.lc-pane .lc-auq-btn:not([data-variant]):hover:not(:disabled) {
   background-image: none;
   background-color: var(--fg-secondary);
   border-color: var(--fg-secondary);
 }
-.lc-pane .lc-auq-btn:not([data-variant]):active:not(:disabled),
-.lc-sb-clone-acts .lc-addp-btn.is-primary:active:not(:disabled) {
+.lc-pane .lc-auq-btn:not([data-variant]):active:not(:disabled) {
   background-image: none;
   background-color: var(--fg-primary);
   box-shadow: none;
@@ -2827,10 +2325,6 @@ html[data-motion="off"] .lc-file-drop-target { animation: none; }
 
 /* 14. restore from the dock (P10): the ghost is the minimize flight's .lc-dock-ghost, flown the other
    way by lib/dock-flight.ts restoreFromDock (Web Animations). */
-
-/* 19. a sidebar row joins (P14): the new row takes .lc-enter-rise (SidebarSessions, lib/joined-rows);
-   the minimized dim (opacity .62) fades in and out over 120 ms. */
-.lc-sb-session { transition: background var(--motion-fast) ease, opacity var(--motion-fast) var(--ease-out); }
 
 /* 24. jump to the end (P12 + #16): the button takes .lc-enter-rise when a scroll took him away; the
    settle after the jump is a Web Animation (stream-view/use-stream-scroll.ts settleAfterJump). */

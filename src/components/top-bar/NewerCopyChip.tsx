@@ -34,7 +34,7 @@ export function NewerCopyChip() {
     await restartLauncher().catch((e) => console.error("restart failed", e));
   };
   return (
-    <button type="button" className="lc-sb-update" data-testid="newer-copy-chip" title={`A newer ${PRODUCT} is ready. Click to restart into it.`} onClick={() => void restart()}>
+    <button type="button" className="lc-foot-chip" data-testid="newer-copy-chip" title={`A newer ${PRODUCT} is ready. Click to restart into it.`} onClick={() => void restart()}>
       Restart
     </button>
   );

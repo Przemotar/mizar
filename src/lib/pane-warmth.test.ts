@@ -19,12 +19,12 @@ import {
 import type { AttentionState } from "@/lib/attention-state";
 
 const NOW = 1_800_000_000_000;
-const question: AttentionState = { kind: "needs-you", why: "decision", ageMs: 0, label: "question · 0s", title: "" };
-const yourTurn: AttentionState = { kind: "needs-you", why: "your-turn", ageMs: 0, label: "your turn · 0s", title: "" };
-const bgYourTurn: AttentionState = { kind: "background", why: "your-turn", ageMs: 0, label: "your turn · 0s", title: "" };
-const seenTurn: AttentionState = { kind: "quiet", ageMs: 0, label: "", title: "" };
-const working = (ageMs: number | null): AttentionState => ({ kind: "working", ageMs, label: "working", title: "" });
-const subagent: AttentionState = { kind: "background", ageMs: 0, label: "subagent 0:00 · you can write", title: "" };
+const question: AttentionState = { kind: "needs-you", why: "decision", ageMs: 0, word: "question", label: "question · 0s", title: "" };
+const yourTurn: AttentionState = { kind: "needs-you", why: "your-turn", ageMs: 0, word: "your turn", label: "your turn · 0s", title: "" };
+const bgYourTurn: AttentionState = { kind: "background", why: "your-turn", ageMs: 0, word: "your turn", label: "your turn · 0s", title: "" };
+const seenTurn: AttentionState = { kind: "quiet", ageMs: 0, word: "", label: "", title: "" };
+const working = (ageMs: number | null): AttentionState => ({ kind: "working", ageMs, word: "working", label: "working", title: "" });
+const subagent: AttentionState = { kind: "background", ageMs: 0, word: "subagent 0:00", label: "subagent 0:00 · you can write", title: "" };
 
 const away = { active: false, windowFocused: true, arrivalAt: 0, now: NOW };
 

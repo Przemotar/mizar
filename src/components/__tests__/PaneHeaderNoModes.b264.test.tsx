@@ -24,7 +24,7 @@ function renderHeader() {
     <PaneHeader
       tab={TAB}
       agent={{ id: "api" } as never}
-      cliOptions={null}
+
       attention={{ kind: "quiet", ageMs: null, word: "", label: "", title: "" }}
       notifyEnabled={false}
       onDetach={vi.fn()}

@@ -3,7 +3,7 @@
 // B155 (A4, owner 2026-10-13): the window has no top bar. These pin where its controls went:
 // the sidebar's first row (lights' space + toggle + search, empty parts drag the window), the hidden
 // sidebar's two buttons, Windows' own caption buttons, the window title's count, the theme inside
-// Display, and the absence of Ctrl/Cmd+J.
+// Settings.
 // FAILS BEFORE: `components/shell/ShellChrome.tsx` did not exist; the controls lived in TopBar.
 
 import { describe, it, expect, afterEach, vi } from "vitest";
@@ -23,7 +23,8 @@ vi.mock("@tauri-apps/api/window", () => ({
   }),
 }));
 
-import { SidebarTopRow, HiddenSidebarCluster, WindowCaptionButtons, useAttentionWindowTitle } from "@/components/shell/ShellChrome";
+import { HiddenSidebarCluster, WindowCaptionButtons, useAttentionWindowTitle } from "@/components/shell/ShellChrome";
+import { SidebarTop } from "@/components/sidebar/SidebarTop";
 import { AppBar } from "@/components/top-bar/AppBar";
 import { useTabsStore } from "@/stores/tabsStore";
 import { SHORTCUTS } from "@/commands/registry";
@@ -38,18 +39,22 @@ describe("B155: no top bar", () => {
     expect(readFileSync(join(SRC, "App.tsx"), "utf8")).not.toMatch(/<TopBar\b/);
   });
 
-  // B172 (owner 2026-10-13): no search in the first row - the footer has one and ⌘K opens the palette.
-  it("the sidebar's first row: the lights' space and the toggle, no search; empty parts drag the window", () => {
+  it("the panel's first row: who waits, search and the fold; its empty part drags the window", () => {
     const onToggle = vi.fn();
-    render(<SidebarTopRow isMac onToggleSidebar={onToggle} />);
+    const onSearch = vi.fn();
+    const chrome = { isMac: true, pinned: true, onToggle, onSearch };
+    const { rerender } = render(<SidebarTop chrome={chrome} waiting={2} />);
     const row = screen.getByTestId("sidebar-top-row");
     expect(row.hasAttribute("data-tauri-drag-region")).toBe(true);
-    expect(row.querySelector(".lc-sb-lights")?.hasAttribute("data-tauri-drag-region")).toBe(true);
-    expect(row.querySelector(".lc-sb-top-fill")?.hasAttribute("data-tauri-drag-region")).toBe(true);
-    expect(screen.queryByTestId("sidebar-search")).toBeNull();
-    expect(row.querySelectorAll("button")).toHaveLength(1);
+    expect(row.querySelector(".fill")?.hasAttribute("data-tauri-drag-region")).toBe(true);
     fireEvent.click(screen.getByTestId("sidebar-toggle"));
-    expect(onToggle).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("sidebar-search"));
+    expect([onToggle.mock.calls.length, onSearch.mock.calls.length]).toEqual([1, 1]);
+    const next = () => screen.getByTestId("next-waiting") as HTMLButtonElement;
+    expect(next().textContent).toContain("2need you");
+    rerender(<SidebarTop chrome={chrome} waiting={0} />);
+    expect(next().disabled).toBe(true);
+    expect(next().textContent).toBe("Nobody is waiting");
   });
 
   // B175 (owner 2026-10-13: "hovering the left panel's button does not show it at the side, as we
@@ -118,25 +123,14 @@ describe("B155: no top bar", () => {
     const { usePerfHudStore } = await import("@/stores/perfHudStore");
     usePerfHudStore.getState().setOpen(true);
     try {
-      render(<AppBar onOpenSettings={() => {}} onOpenSearch={() => {}} />);
+      render(<AppBar onOpenSettings={() => {}} />);
       expect(screen.queryByTestId("footer-perf-hud")).toBeNull();
     } finally {
       usePerfHudStore.getState().setOpen(false);
     }
   });
 
-  // B168 (owner 2026-10-13): the Display panel is gone; its footer slot is the theme switch.
-  it("the footer carries the theme switch and no Display button", () => {
-    const toggle = vi.fn();
-    render(<AppBar onOpenSettings={() => {}} onOpenSearch={() => {}} isDark onToggleTheme={toggle} />);
-    expect(screen.queryByTestId("display-trigger")).toBeNull();
-    const theme = screen.getByTestId("app-bar-theme");
-    expect(theme.getAttribute("aria-label")).toBe("Switch to light theme");
-    fireEvent.click(theme);
-    expect(toggle).toHaveBeenCalledTimes(1);
-  });
-
-  it("Ctrl/Cmd+J is gone from the shortcut list", () => {
-    expect(SHORTCUTS.some((s) => s.combo.join("+") === "Ctrl+J")).toBe(false);
+  it("Ctrl/Cmd+J, the next session that waits, stands in the shortcut list", () => {
+    expect(SHORTCUTS.some((x) => x.combo.join("+") === "Ctrl+J")).toBe(true);
   });
 });

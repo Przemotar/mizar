@@ -2,13 +2,17 @@
 // run: a pane's id is new after a restart (a recorded default, O0071).
 
 import { create } from "zustand";
+import { readLocalJson, writeLocalJson } from "@/lib/local-store";
 import { NO_MARKS, type InboxMarks } from "@/lib/sidebar-inbox";
 import { markUnread, noteSeen, restoreSeen, seenAt } from "@/stores/paneSignalStore";
 
 /** How long a row action's Undo stays. */
 export const UNDO_MS = 5000;
 
-export type InboxFold = "working" | "old" | "settled" | "muted";
+export type InboxFold = "old" | "settled" | "muted" | "projects";
+
+/** The projects stay as the user left them; the other folds start closed. */
+const PROJECTS_KEY = "lc.projectsOpen";
 
 export interface InboxUndo {
   id: number;
@@ -76,10 +80,13 @@ export const useInboxStore = create<InboxState>((set, get) => {
   };
   return {
     ...NO_MARKS,
-    // his pick 27.11 (2): Working expanded by default, one click folds it
-    open: { working: true, old: false, settled: false, muted: false },
+    open: { old: false, settled: false, muted: false, projects: readLocalJson(PROJECTS_KEY, false) },
     undo: null,
-    toggleFold: (f) => set((s) => ({ open: { ...s.open, [f]: !s.open[f] } })),
+    toggleFold: (f) => {
+      const open = { ...get().open, [f]: !get().open[f] };
+      if (f === "projects") writeLocalJson(PROJECTS_KEY, open.projects);
+      set({ open });
+    },
     settle: (tabId, name) => {
       offer("Settled", name, tabId);
       // settled = seen: a finished turn he settles is not "your turn" any more

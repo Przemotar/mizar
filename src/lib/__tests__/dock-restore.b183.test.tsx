@@ -9,8 +9,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, cleanup, act } from "@testing-library/react";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import { restoreFromDock } from "@/lib/dock-flight";
-import { joinedSessions, type SessionRow } from "@/components/sidebar/SidebarSessions";
-import { SessionInbox } from "@/components/sidebar/SessionInbox";
+import { SessionList } from "@/components/sidebar/SessionList";
+import { useSessionList } from "@/lib/session-list";
 import { settleAfterJump, JUMP_SETTLE_PX } from "@/components/claude/messages/transcript-scroll";
 
 const tab = (tabId: string, minimized = false): Tab => ({ tabId, agentId: "alpha", label: "alpha", status: "ready", overrides: {}, session: null, minimized });
@@ -89,34 +89,26 @@ describe("B183 (14) - restore from the dock flies the pane back", () => {
   });
 });
 
-describe("B183 (19) - a new Open sessions row rises in", () => {
-  const rows = (tabs: Tab[]): SessionRow[] => tabs.map((t) => ({ tab: t, state: "ready", minimized: Boolean(t.minimized) }));
-  it("the row of a session opened now rises in; the rows already there do not", () => {
+describe("B183 (19) - a new row of the session list rises in", () => {
+  const List = () => <SessionList list={useSessionList()} />;
+  const rises = () => [...document.querySelectorAll<HTMLElement>(".lc-row")].map((r) => [r.dataset.row, r.classList.contains("lc-enter-rise")]);
+
+  it("the row of a session opened now rises in; the rows already there do not, nor do those of a list drawn later", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      const a = tab("r-a");
-      useTabsStore.setState({ tabs: [a] });
-      vi.setSystemTime(Date.now() + 5000); // a has been open a while
-      const { rerender, container } = render(<SessionInbox rows={rows([a])} color={() => "var(--fg-muted)"} />);
-      expect(container.querySelector(".lc-sb-session")!.classList.contains("lc-enter-rise")).toBe(false);
-      const b = tab("r-b");
-      act(() => useTabsStore.setState({ tabs: [a, b] }));
-      rerender(<SessionInbox rows={rows([a, b])} color={() => "var(--fg-muted)"} />);
-      const [ra, rb] = [...container.querySelectorAll(".lc-sb-session")];
-      expect(ra!.classList.contains("lc-enter-rise")).toBe(false);
-      expect(rb!.classList.contains("lc-enter-rise")).toBe(true);
+      useTabsStore.setState({ tabs: [tab("r-a")] });
+      vi.setSystemTime(Date.now() + 5000); // it has been open a while
+      const { unmount } = render(<List />);
+      expect(rises()).toEqual([["r-a", false]]);
+      act(() => useTabsStore.setState({ tabs: [tab("r-a"), tab("r-b")] }));
+      expect(rises()).toEqual([["r-a", false], ["r-b", true]]);
+      unmount();
+      vi.setSystemTime(Date.now() + 5000);
+      render(<List />);
+      expect(rises()).toEqual([["r-a", false], ["r-b", false]]);
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it("a list that MOUNTS with its rows (the sidebar shown) plays nothing; a restored row is not new", () => {
-    const c = tab("r-c", true);
-    act(() => useTabsStore.setState({ tabs: [c] }));
-    // long after it joined
-    expect(joinedSessions.isNew("r-c", Date.now() + 5000)).toBe(false);
-    act(() => useTabsStore.getState().restoreTab("r-c"));
-    expect(joinedSessions.isNew("r-c", Date.now() + 5000)).toBe(false);
   });
 });
 

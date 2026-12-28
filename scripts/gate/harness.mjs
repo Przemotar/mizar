@@ -216,6 +216,8 @@ async function shot(name, { width = 1440, height = 900, theme = "dark", drive, e
   // seeding below is for the app's own (top) frame only.
   await ctx.addInitScript(`if (window.top === window) {
     window.localStorage.setItem("theme", ${JSON.stringify(theme)});
+    // the projects stand open: most states start a session from their rows (a new window has them folded)
+    window.localStorage.setItem("lc.projectsOpen", "true");
     ${actionGroupsInit(actionGroups)}
     ${pinPlatform(platform)}
     ${extraInit}

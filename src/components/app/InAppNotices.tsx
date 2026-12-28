@@ -5,7 +5,7 @@
 
 import { useEffect } from "react";
 import { X } from "lucide-react";
-import { focusSession } from "@/components/sidebar/SidebarSessions";
+import { focusSession } from "@/lib/open-session-item";
 import { useTabsStore } from "@/stores/tabsStore";
 import { useInAppNoticeStore, type InAppNotice } from "@/stores/inAppNoticeStore";
 import { StallNotice } from "@/components/app/StallNotice";
