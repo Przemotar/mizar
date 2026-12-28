@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // Audit L1 (s850): the empty state's project cards carry the SAME identity dot as the sidebar row
-// (resolveProjectColor: user override, then the project's colour, then the auto-palette).
+// (user override, then the project's colour, then the auto-palette; drawn muted, calm-color.ts).
 // FAILS BEFORE: every card dot was var(--fg-muted) (and amber before H3), whatever the project.
 
 import { describe, it, expect, afterEach, vi } from "vitest";
@@ -14,6 +14,7 @@ vi.mock("@/lib/agent-extras", () => ({
 import { EmptyState } from "@/components/app/EmptyState";
 import { useAgentsStore } from "@/stores/agentsStore";
 import { useProjectPrefsStore } from "@/stores/projectPrefsStore";
+import { calmColor } from "@/lib/calm-color";
 import { resolveProjectColor } from "@/lib/project-prefs";
 import type { AgentConfig } from "@/lib/tauri";
 
@@ -33,8 +34,8 @@ describe("L1: empty-state cards use the identity colour", () => {
       probe.style.background = hex;
       return probe.style.background;
     };
-    await waitFor(() => expect(bg(0)).toBe(css("#112233")));
-    expect(bg(1)).toBe(css("#abcdef"));
-    expect(bg(2)).toBe(css(resolveProjectColor("docs")));
+    await waitFor(() => expect(bg(0)).toBe(css(calmColor("#112233"))));
+    expect(bg(1)).toBe(css(calmColor("#abcdef")));
+    expect(bg(2)).toBe(css(calmColor(resolveProjectColor("docs"))));
   });
 });

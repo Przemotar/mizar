@@ -85,7 +85,7 @@ describe("B171 batch 2a: neutral primaries", () => {
     const note = screen.getByRole("status");
     expect(note.className).toBe("lc-composer-toast");
     expect(note.textContent).toContain("prompt sent to 2/3 sessions");
-    const r = rule(".lc-composer-pop, .lc-composer-toast");
+    const r = rule(".lc-composer-toast");
     expect(r).toMatch(/background:\s*var\(--bg-overlay\)/);
     expect(r).toMatch(/font-family:\s*var\(--font-body\)/);
   });

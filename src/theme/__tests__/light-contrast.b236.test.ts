@@ -92,8 +92,11 @@ describe("B236 F13: quiet is a colour, not an opacity", () => {
   const read = (p: string) => readFileSync(join(ROOT, "src", ...p.split("/")), "utf8");
   it("an unconfirmed model in the status line takes the muted colour (65 % opacity was 3.8:1)", () => {
     const src = read("components/pane/PaneStatusline.tsx");
-    expect(src).not.toMatch(/modelObserved \? undefined : \{ opacity/);
-    expect(src).toMatch(/modelObserved \? undefined : \{ color: "var\(--fg-muted\)" \}/);
+    expect(src).toMatch(/data-observed=/);
+    const r = appCss().match(/\.lc-pane-status \.model-label\[data-observed="0"\] \{([^}]*)\}/)?.[1];
+    expect(r).toBeTruthy();
+    expect(r).not.toMatch(/opacity|color/); // the line's own colour stays
+    expect(appCss()).toMatch(/\.lc-pane-status \{[^}]*color: var\(--fg-muted\)/);
   });
   it("a locked project's row is not dimmed by opacity, its dot is a ring", () => {
     expect(read("components/sidebar/AgentSidebar.tsx")).not.toMatch(/opacity: agent\.locked/);
