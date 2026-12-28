@@ -126,3 +126,23 @@ for (const theme of ["dark", "light"]) {
     },
   });
 }
+
+// B933 (D0100): a newer copy waits - Restart stands in the footer, in Update's place, at the sidebar's width.
+for (const theme of ["dark", "light"]) {
+  await step(`933-newer-copy-${theme}`, {
+    theme,
+    width: 1100,
+    height: 800,
+    extraInit: `window.__mockNewerCopy = true; window.__mockFreshness = { status: "stale", commits_behind: 2, recent: ["a1b2c3d list: pins"] };`,
+    drive: async (p) => {
+      await ensureSidebar(p);
+      await mustSee(p, "[data-testid='newer-copy-chip']", "the Restart chip");
+      const g = await p.evaluate(() => {
+        const chip = document.querySelector("[data-testid='newer-copy-chip']").getBoundingClientRect();
+        const next = document.querySelector("[data-testid='app-bar-history-search']").getBoundingClientRect();
+        return { update: !!document.querySelector("[data-testid='update-chip']"), clear: chip.right <= next.left, h: Math.round(chip.height) };
+      });
+      if (g.update || !g.clear) fail("the Restart chip", g);
+    },
+  });
+}

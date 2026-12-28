@@ -1,3 +1,4 @@
+import { NewerCopyChip, useNewerCopy } from "./NewerCopyChip";
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, Flag, Moon, RotateCcw, Settings, Sun, TextSearch, TriangleAlert, X } from "lucide-react";
@@ -194,6 +195,7 @@ export function AppBar({
   const { freshness: freshnessRead, recheck: recheckFreshness } = useBuildFreshnessCheck();
   const freshness = sourceOffered ? freshnessRead : null;
   const stamp = buildStamp();
+  const newerCopy = useNewerCopy(); // B933
   // T1742 (s830): the chip is a door now, not a label.
   const [rebuildOpen, setRebuildOpen] = useState(false);
   // T1836: the chip says a build is under way even with the panel closed.
@@ -322,7 +324,8 @@ export function AppBar({
         {/* T1843 installer card 2: a newer signed release (the RELEASE channel). */}
         <ReleaseUpdateChip className="lc-sb-update" />
         {/* T1742: a build behind its source - the chip opens the rebuild panel (upward). */}
-        {freshness?.status === "stale" && (
+        {newerCopy && <NewerCopyChip />}
+        {freshness?.status === "stale" && !newerCopy && (
           <span className="lc-rebuild-anchor">
             <button
               type="button"

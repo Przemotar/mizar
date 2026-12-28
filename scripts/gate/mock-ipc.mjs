@@ -254,6 +254,7 @@ export const MOCK = `
     recording_get: () => window.__mockRecording ?? { built_in: true, on: true },
     recording_set: (a) => { window.__recordingSet = a.on; return null; },
     // R56: a build behind its source (the update chip and the rebuild panel) per state.
+    newer_copy_waits: () => window.__mockNewerCopy ?? false,
     build_freshness: () => {
       if (window.__mockFreshnessError) throw new Error(window.__mockFreshnessError);
       return window.__mockFreshness ?? null;
