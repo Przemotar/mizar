@@ -332,5 +332,57 @@
       }
     ],
     "cost": "S"
+  },
+  {
+    "id": "S9",
+    "area": "send",
+    "title": "Words left in Claude Code's own input line, then a message; the same while a turn runs",
+    "why": "B938: a message was refused while that line held text, or went in glued to it. The backend empties the line before every message (measured on 2.1.358); the words are written there past the app, so it has no record of them. Each message must reach Claude Code once, alone.",
+    "setup": "base",
+    "steps": [
+      {
+        "send": "Reply with exactly one word: alpha"
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "leave_in_line": "words left behind\n\na second paragraph of them"
+      },
+      {
+        "wait_ms": 3000
+      },
+      {
+        "send": "Reply with exactly one word: mango"
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "send": "Run `sleep 12` with the Bash tool, then reply with the single word slept."
+      },
+      {
+        "wait_for": "sleep 12"
+      },
+      {
+        "leave_in_line": "and more of them"
+      },
+      {
+        "wait_ms": 2000
+      },
+      {
+        "send": "After that, reply with the single word queued-two."
+      },
+      {
+        "wait_for": "queued-two"
+      },
+      {
+        "wait_for": "· done \\d"
+      },
+      {
+        "wait_ms": 6000
+      }
+    ],
+    "cost": "S"
   }
 ]
