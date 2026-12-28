@@ -180,7 +180,7 @@ export function MessageDispatch({
         {!textBlock && deliveryState === "unsent" && (
           <div
             data-testid="delivery-unsent"
-            title="The image is still in Claude Code's input line - the session never received it. Use Send in the bar under the conversation."
+            title="The session never received this image. It stands in the row under the conversation, or among the messages that wait."
             style={{
               marginLeft: "auto",
               width: "fit-content",
@@ -191,7 +191,7 @@ export function MessageDispatch({
               color: "var(--fg-secondary)",
             }}
           >
-            not sent - still in claude's input line
+            not sent
           </div>
         )}
         {pastedBlocks.length > 0 && (

@@ -16,7 +16,9 @@
 // Unlike slow-moments.ts (always on, a few lines in the app log), this is the fine-grained record.
 
 import { flightNotes } from "@/lib/tauri";
+import { lastWrite } from "@/lib/ipc/sessions";
 import { pollWhileVisible } from "@/lib/visible-poll";
+import { useHeldLineStore } from "@/stores/heldLineStore";
 import { useTabsStore, type Tab } from "@/stores/tabsStore";
 import { ipcCommand, paneNotes } from "@/lib/flight-recorder-notes";
 
@@ -111,6 +113,16 @@ export function startFlightRecorder(): () => void {
     paneNotes(panes, useTabsStore.getState().tabs, Date.now());
     return useTabsStore.subscribe((st) => paneNotes(panes, st.tabs, Date.now()).forEach(push));
   });
+
+  // B938: words left in Claude Code's input line: how many, and who wrote to the session last (never what)
+  probe("held-line", () =>
+    useHeldLineStore.subscribe((st, was) => {
+      for (const [id, line] of Object.entries(st.bySession)) {
+        if (!line || was.bySession[id]) continue;
+        const last = lastWrite(id);
+        push({ k: "held-line", session: id.slice(0, 8), chars: line.text.length, cut: line.cut, last: last?.who ?? "none", last_ms: last ? Date.now() - last.at : null });
+      }
+    }));
 
   // the 30 s sample, and the flush; both rest while the window is hidden (B273) - what happens then
   // waits in the buffer, and the backend's own samples go on

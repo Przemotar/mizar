@@ -55,7 +55,7 @@ import { ptySendKeys } from "@/lib/tauri";
 import type { CcQueueScreen } from "@/lib/pty-queue";
 import { conversationMessages, ledgerHas, messageText } from "@/lib/mid-turn-queue";
 import { withoutNotReadyNotice } from "@/lib/startup-notice";
-import { useComposerStore } from "@/stores/composerStore";
+import { useHeldLineStore } from "@/stores/heldLineStore";
 import { MidTurnTray } from "./MidTurnTray";
 import { RecapAwayCard } from "./RecapAwayCard";
 import { latestOpenRecap } from "@/lib/recap";
@@ -437,11 +437,11 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
     signedOut,
   });
   const pluginCard = rawPluginTui ? pluginOnlyCard : feedbackTui ? feedbackCard : dialogCard;
-  // B147: the composer's send waits while the amber "Unsent text" row is up (send-message.ts).
-  const ccInputHeld = Boolean(tuiComposer) && !ptyMenu;
+  // B938: the next message empties Claude Code's input line; what stands there is kept first
+  const heldText = ptyMenu ? null : tuiComposer;
   useEffect(() => {
-    useComposerStore.getState().setCcInputHeld(tab.tabId, ccInputHeld);
-  }, [tab.tabId, ccInputHeld]);
+    if (sessionId) useHeldLineStore.getState().set(sessionId, heldText ? { text: heldText, cut: tuiComposerCut } : null);
+  }, [sessionId, heldText, tuiComposerCut]);
   // B250 B13: his `/compact` runs - the spinner row and the header name the compaction.
   // B391: the Esc confirm card asks about a running turn; a turn that ended on its own closes it.
   useEffect(() => {
@@ -702,7 +702,7 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
           </div>
         </ContentWidthBlock>
       )}
-      {/* s813: unsent text in claude's OWN terminal composer; the next send would APPEND to it. */}
+      {/* s813: unsent text in claude's OWN terminal composer; the next message moves it to those that wait (B938). */}
       {tuiComposer && !ptyMenu && (
         <TuiComposerBanner
           tuiComposer={tuiComposer} cut={tuiComposerCut}

@@ -35,6 +35,7 @@ import { COMPOSER_TESTID } from "@/lib/testids";
 import { loadHistory } from "@/lib/command-history";
 import { suggestCompletion, suggestionSuppressed } from "@/lib/history-suggest";
 import { useComposerStore } from "@/stores/composerStore";
+import { PARKED_EVENT } from "@/stores/heldLineStore";
 import { makeBroadcastSend, makeSend, refusalOutlived } from "./send-message";
 import { useQueuedEdit } from "./use-queued-edit";
 import { filterSlashCommands } from "./slash-filter";
@@ -87,7 +88,10 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   const [parked, setParked] = useState<ParkedMessage[]>(() => readWaitingRoom(roomKey));
   const [roomOpen, setRoomOpen] = useState(false);
   useEffect(() => {
-    setParked(readWaitingRoom(roomKey));
+    const read = () => setParked(readWaitingRoom(roomKey));
+    read();
+    window.addEventListener(PARKED_EVENT, read); // B938: words found in Claude Code's input line
+    return () => window.removeEventListener(PARKED_EVENT, read);
   }, [roomKey]);
   /** B902: the box is about to hold another message (Edit): its words go to the stash; with files, parked
    *  (the stash keeps words only, and the files went out with the other message). */
@@ -110,10 +114,9 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   // L12 point 6: the pane publishes them; select the MAP and read one key (stable under Zustand v5).
   // B202: every refusal clears with its own cause (the held input line too), or when the box empties.
   const waitSlot = useComposerStore((s) => s.waitSlotByTab[tab.tabId] ?? null); // C2: under the queued messages
-  const ccInputHeld = useComposerStore((s) => s.ccInputHeldByTab[tab.tabId] ?? false);
   useEffect(() => {
-    setSendRefusal((r) => (refusalOutlived(r, { menuOpen, held: ccInputHeld, text }) ? null : r));
-  }, [menuOpen, ccInputHeld, text]);
+    setSendRefusal((r) => (refusalOutlived(r, { menuOpen, text }) ? null : r));
+  }, [menuOpen, text]);
   // T1865: the backend holds a send until Claude Code has drawn its prompt; say so in the field.
   const liveSessionId = tab.session?.session_id ?? null;
   useEffect(() => (liveSessionId ? listenCcStarting(liveSessionId) : undefined), [liveSessionId]);

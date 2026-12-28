@@ -306,7 +306,7 @@ export function UserTextMessage({ text, addMargin, timestamp, originLabel, deliv
       {deliveryState === "unsent" && (
         <div
           data-testid="delivery-unsent"
-          title="The text is still in Claude Code's input line - the session never received it. Use Send in the bar under the conversation."
+          title="The session never received this text. It stands in the row under the conversation, or among the messages that wait."
           style={{
             marginTop: 4,
             fontSize: 11,
@@ -316,7 +316,7 @@ export function UserTextMessage({ text, addMargin, timestamp, originLabel, deliv
             opacity: 0.9,
           }}
         >
-          not sent - still in claude's input line
+          not sent
         </div>
       )}
       {insertedMidTurn && (

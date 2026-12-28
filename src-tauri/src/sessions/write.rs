@@ -336,6 +336,11 @@ pub(super) fn submit_bytes<W: std::io::Write + ?Sized>(
         w.write_all(b"\r").map_err(|e| format!("pty enter: {e}"))?;
         w.flush().map_err(|e| format!("pty flush: {e}"))
     };
+    // B938: never typed after what the line still holds. Only at Claude Code's own prompt (paste mode on).
+    if disposition == D::SubmitBracketed {
+        w.write_all(&crate::pty::empty_input_line_keys())
+            .map_err(|e| format!("pty empty line: {e}"))?;
+    }
     if crate::pty::submit_is_typed(data, markers_reach_child) {
         // T1772 reopened (s849): the SYSTEM ConPTY strips the paste markers and hands the child
         // ~1 KB reads, which Claude Code turned into several paste blocks cut mid-word. Without
@@ -579,6 +584,9 @@ pub(super) fn submit_echo_confirmed(
     let paste = crate::pty::build_pty_submit(data, true);
     let mut write_text = || -> Result<(), String> {
         let mut w = crate::pty::lock_pty_writer(writer);
+        // B938: a second paste never doubles a first one that was only late
+        w.write_all(&crate::pty::empty_input_line_keys())
+            .map_err(|e| format!("pty empty line: {e}"))?;
         w.write_all(&paste).map_err(|e| format!("pty paste: {e}"))?;
         w.flush().map_err(|e| format!("pty flush: {e}"))
     };
@@ -939,7 +947,15 @@ mod submit_bytes_tests {
             submit_bytes(&mut w, D::SubmitBracketed, "hello", None, true, &NOW, "s"),
             Ok(true)
         );
-        assert_eq!(w.0, vec![build_pty_submit("hello", true), b"\r".to_vec()]);
+        assert_eq!(
+            w.0,
+            vec![
+                crate::pty::empty_input_line_keys(),
+                build_pty_submit("hello", true),
+                b"\r".to_vec()
+            ],
+            "B938: the line is emptied before the paste"
+        );
     }
 
     #[test]
@@ -992,7 +1008,8 @@ mod submit_bytes_tests {
             submit_bytes(&mut w, D::SubmitBracketed, text, None, false, &NOW, "s"),
             Ok(true)
         );
-        let mut want = crate::pty::typed_submit_slices(text);
+        let mut want = vec![crate::pty::empty_input_line_keys()];
+        want.extend(crate::pty::typed_submit_slices(text));
         want.push(b"\r".to_vec());
         assert_eq!(w.0, want);
         assert!(

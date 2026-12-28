@@ -10,7 +10,6 @@ mod atomic_write; // T1856 row 3 (s850): temp + fsync + rename for every file th
 mod auth;
 mod aux_window; // B691/B686: the auxiliary windows, built with the main window's browser arguments.
 mod background_window; // T1900 (s853): the audit instance's window never steals focus.
-mod newer_copy; // B933: a newer copy of the app on the disk.
 #[cfg(test)]
 mod build_identifier; // B340: build.rs's identifier resolution, compiled here for its tests.
 mod cc_capabilities_manifest; // GENERATED: the include_str! path of the versioned CC manifest.
@@ -24,6 +23,7 @@ mod cdp_switch; // B380: MIZAR_CDP_PORT opens the window's DevTools protocol por
 pub mod console_size; // B571 part 2 / B586: a child's console-resize request, put back on the viewer's grid (host and direct reader).
 pub mod host_client; // T1819 H3 (s849): the launcher's client of the Windows session host.
 pub mod host_protocol;
+mod newer_copy; // B933: a newer copy of the app on the disk.
 mod observability;
 #[cfg(test)]
 mod scenario_replay_tests; // B626: scenario recordings through the PTY tail and the Rust screen model. // T1819 H1 (s849): the Windows session host wire protocol (pure; the host bin uses it).
