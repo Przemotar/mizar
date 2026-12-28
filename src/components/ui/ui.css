@@ -14,6 +14,8 @@
   min-width: 220px; padding: 5px; border-radius: 10px; z-index: 60; background: var(--bg-elevated); border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-popover); animation: lc-pop-in var(--motion-fast) var(--ease-out) backwards;
 }
+/* a long list scrolls in the room the window leaves */
+.ui-menu { max-height: var(--radix-dropdown-menu-content-available-height, 80vh); overflow-y: auto; }
 .ui-menu-group + .ui-menu-group { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--border); }
 .ui-menu-label { padding: 4px 8px 3px; font-size: 12px; color: var(--fg-muted); }
 .ui-menu-row { display: flex; align-items: center; gap: 9px; min-height: 28px; padding: 4px 8px; border-radius: 6px; font-size: 13px; color: var(--fg-secondary); cursor: pointer; outline: none; }
