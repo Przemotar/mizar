@@ -71,13 +71,13 @@ export function AppBar({ onOpenSettings }: { onOpenSettings: () => void }) {
       <div className="lc-foot-notes">
         <DirectHostBanner />
         <IdleWaitChip />
+        <BuildChips freshness={freshness} recheck={check.recheck} />
       </div>
       <Usage />
       <div className="lc-foot-row" data-testid="sidebar-util-row">
         <AccountMenu account={account} onAccount={setAccount} title={accountTooltip(account, stamp, freshness)} ariaLabel={account?.display_name ? `${account.display_name}, v${version}` : `V${version}`} />
         <PaneCount />
         <span className="fill" />
-        <BuildChips freshness={freshness} recheck={check.recheck} />
         <QuickMuteButton />
         <button type="button" className="ui-ib" data-testid="app-bar-report" onClick={() => openReportForCurrentPane()} title={`Feedback (${formatShortcut("Mod+Alt+R")})`} aria-label="Feedback">
           <Flag size={15} aria-hidden />

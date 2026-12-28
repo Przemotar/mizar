@@ -119,6 +119,7 @@ export function PaneHeader({
             remote={remote}
             canMarkUnread={attention.kind === "quiet" && attention.ageMs !== null}
             onOpenViewSettings={() => setViewSettings(true)}
+            onDetach={onDetach}
             onOpenTerminal={onOpenTerminal}
             onChipClick={onChipClick}
           />

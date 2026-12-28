@@ -131,7 +131,7 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
             onKeyDown={(e) => e.stopPropagation()}
             style={{ flex: 1, minWidth: 0, font: "inherit", fontSize: 13, padding: "4px 8px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--bg-base, transparent)", color: "var(--fg-primary)" }}
           />
-          <button type="submit" className="lc-ask-btn is-quiet"  data-testid="plugin-tui-search-go" disabled={!query.trim()} title="Claude Code's / and the words">
+          <button type="submit" className="lc-ask-btn is-quiet" data-testid="plugin-tui-search-go" disabled={!query.trim()} title="Claude Code's / and the words">
             Search
           </button>
         </form>
@@ -186,24 +186,24 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
                   {row}
                   {screen.view === "options" && r.value !== undefined && onChange && (
                     <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
-                      <button type="button" className="lc-ask-btn is-quiet"  data-testid="plugin-tui-prev" onClick={() => onChange(pos, -1)} title="Claude Code's ←">◀</button>
+                      <button type="button" className="lc-ask-btn is-quiet" data-testid="plugin-tui-prev" onClick={() => onChange(pos, -1)} title="Claude Code's ←">◀</button>
                       <span data-testid="plugin-tui-value" style={{ fontSize: 12 }}>{r.value}</span>
-                      <button type="button" className="lc-ask-btn is-quiet"  data-testid="plugin-tui-next" onClick={() => onChange(pos, 1)} title="Claude Code's →">▶</button>
+                      <button type="button" className="lc-ask-btn is-quiet" data-testid="plugin-tui-next" onClick={() => onChange(pos, 1)} title="Claude Code's →">▶</button>
                     </span>
                   )}
                   {screen.keys?.toggle && r.mark !== "add" && onKeyAt && (
-                    <button type="button" className="lc-ask-btn is-quiet"  data-testid="plugin-tui-toggle" onClick={() => onKeyAt(pos, " ")} title="Claude Code's Space" style={{ whiteSpace: "nowrap" }}>
+                    <button type="button" className="lc-ask-btn is-quiet" data-testid="plugin-tui-toggle" onClick={() => onKeyAt(pos, " ")} title="Claude Code's Space" style={{ whiteSpace: "nowrap" }}>
                       {r.mark === "off" ? "Pick" : "Turn on/off"}
                     </button>
                   )}
                   {onRowKey &&
                     rowKeys.map((k) => (
-                      <button key={k.key} type="button" className="lc-ask-btn is-quiet"  data-testid="plugin-tui-rowkey" data-key={k.key} onClick={() => onRowKey(pos, k.key)} title={`Claude Code's ${k.key}`} style={{ whiteSpace: "nowrap" }}>
+                      <button key={k.key} type="button" className="lc-ask-btn is-quiet" data-testid="plugin-tui-rowkey" data-key={k.key} onClick={() => onRowKey(pos, k.key)} title={`Claude Code's ${k.key}`} style={{ whiteSpace: "nowrap" }}>
                         {k.label}
                       </button>
                     ))}
                   {screen.keys?.favorite && r.mark !== "add" && onKeyAt && (
-                    <button type="button" className="lc-ask-btn is-quiet"  data-testid="plugin-tui-favorite" onClick={() => onKeyAt(pos, "f")} title="Claude Code's f" aria-label="Favorite">
+                    <button type="button" className="lc-ask-btn is-quiet" data-testid="plugin-tui-favorite" onClick={() => onKeyAt(pos, "f")} title="Claude Code's f" aria-label="Favorite">
                       ★
                     </button>
                   )}
@@ -222,7 +222,7 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
       )}
       <div className="lc-ask-foot">
         <button
-          className="lc-ask-btn is-quiet"          
+          className="lc-ask-btn is-quiet"
           data-testid="plugin-tui-back"
           onClick={onBack}
           title="Esc — Claude Code's own way back out of this screen"

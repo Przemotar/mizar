@@ -377,9 +377,9 @@ for (const [theme, width] of [["dark", 1440], ["light", 760]]) {
       await p.waitForSelector("[data-testid='pty-auq-stack']", { timeout: 8000 }).catch(() => {});
       await mustSee(p, "[data-testid='pty-auq-stack']", "the stack count");
       const count = (await p.locator("[data-testid='pty-auq-stack']").innerText()).trim();
-      if (count !== "1 of 3") throw new Error(`b70: the count reads "${count}"`);
+      if (!/^2 more permissions wait/.test(count)) throw new Error(`b70: the count reads "${count}"`);
       await mustSeeText(p, "from the general-purpose agent", "who asks");
-      const title = ((await p.locator("[data-testid='pty-auq-title']").textContent()) ?? "").trim();
+      const title = `${await p.locator("[data-testid='pty-auq-title']").textContent()} · ${await p.locator("[data-testid='pty-auq-tag']").textContent()}`;
       if (title !== "Permission · Bash command") throw new Error(`b70: the title reads "${title}"`);
       // B236 (F40): the critic saw this card ghosted - a frame of its entry fade (the app reaches full
       // opacity). The shot waits for the card's animations to end, and the card must then be opaque.
@@ -454,7 +454,7 @@ for (const [theme, width] of [["dark", 1440], ["light", 760]]) {
       }
       await p.waitForSelector("[data-testid='pty-auq-command']", { timeout: 8000 }).catch(() => {});
       await mustSee(p, "[data-testid='pty-auq-command']", "the command");
-      const title = ((await p.locator("[data-testid='pty-auq-title']").textContent()) ?? "").trim();
+      const title = `${await p.locator("[data-testid='pty-auq-title']").textContent()} · ${await p.locator("[data-testid='pty-auq-tag']").textContent()}`;
       if (title !== "Permission · Bash command") throw new Error(`b250-a1: the title reads "${title}"`);
       await mustSeeText(p, 'Append "one" to note-b.txt', "the description");
       const card = await p.locator("[data-testid='pty-auq-card']").first().innerText();

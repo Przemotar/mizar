@@ -44,7 +44,7 @@ export function Usage() {
   // the bars glide only from one reading to the next, never up from nothing at a start
   const glide = useChangedSinceMount(on && known ? `${five.fill}|${week.fill}|${week.expectedPct ?? ""}` : null);
   const over = week.pct !== null && week.expectedPct !== null ? Math.round(week.pct - week.expectedPct) : 0;
-  const offer = <UsageEverySessionOffer figureMissing={on && (week.pct === null || reading.stale)} />;
+  const offer = <div className="lc-foot-notes"><UsageEverySessionOffer figureMissing={on && (week.pct === null || reading.stale)} /></div>;
   // with the request switched off the meters stay and say so; before a first reading there are none
   if (!on || (!known && usage?.off !== true)) return offer;
   const foot = [five.resetIn && `New window in ${five.resetIn}.`, fiveHourCardFoot(five, reading.note)].filter(Boolean).join(" ") || null;

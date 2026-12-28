@@ -64,7 +64,7 @@ const noteFits = async (p, tag) => {
       note: note ? r(note) : null,
       btn: btn ? r(btn) : null,
       pane: pane ? r(pane) : null,
-      card: document.querySelectorAll("[data-testid='pty-auq-unreadable'], .lc-auq-card").length,
+      card: document.querySelectorAll("[data-testid='pty-auq-unreadable']").length,
       text: note?.textContent ?? "",
     };
   });

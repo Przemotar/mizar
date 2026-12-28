@@ -40,16 +40,14 @@ export function SlashCommandPopover({ commands, selectedIndex, onSelect, onHover
 
   if (commands.length === 0) {
     return (
-      <div className={cls} style={emptyStyle}>
-        <div style={{ padding: "8px 12px", color: "var(--fg-muted)", fontSize: 12, fontStyle: "italic" }}>
-          No commands match
-        </div>
+      <div className={cls}>
+        <div className="none">No commands match</div>
       </div>
     );
   }
 
   return (
-    <div ref={containerRef} className={cls} style={popoverStyle}>
+    <div ref={containerRef} className={cls}>
       {commands.map((cmd, i) => {
         const isSelected = i === selectedIndex;
         // Session 185 ROUND 2 #11 enhance: render a category divider when the kind changes.
@@ -58,66 +56,25 @@ export function SlashCommandPopover({ commands, selectedIndex, onSelect, onHover
         const showDivider = !prevCmd || prevCmd.kind !== cmd.kind;
         return (
           <div key={cmd.kind + ":" + cmd.name}>
-            {showDivider && (
-              <div
-                style={{
-                  padding: "4px 12px 2px",
-                  fontSize: 11,
-                  fontFamily: "var(--font-mono)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.1em",
-                  color: "var(--fg-muted)",
-                  background: "var(--bg-base)",
-                  borderTop: i > 0 ? "1px solid var(--border)" : "none",
-                  marginTop: i > 0 ? 2 : 0,
-                  fontWeight: 590,
-                }}
-                aria-hidden
-              >
-                {categoryLabel(cmd.kind)}
-              </div>
-            )}
+            {showDivider && <div className="cat" aria-hidden>{categoryLabel(cmd.kind)}</div>}
             <div
               ref={(el) => { itemRefs.current[i] = el; }}
               onClick={() => onSelect(cmd)}
               onMouseEnter={() => onHoverIndex?.(i)}
-              style={{
-                display: "flex",
-                alignItems: "baseline",
-                gap: 8,
-                padding: "6px 10px",
-                cursor: "pointer",
-                background: isSelected ? "var(--bg-elevated)" : "transparent",
-                borderLeft: isSelected ? "2px solid var(--chip-on)" : "2px solid transparent",
-                // Leave room below for the sticky hint bar so scrollIntoView("nearest")
-                // doesn't park the selected item behind it (#20).
-                scrollMarginBottom: 44,
-              }}
+              className="row"
+              data-on={isSelected ? "1" : undefined}
             >
-              <span style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 13,
-                color: "var(--fg-primary)",
-                fontWeight: 590,
-                flexShrink: 0,
-              }}>
+              <span className="name">
                 /{cmd.name}
               </span>
-              <span style={{
-                fontSize: 12,
-                color: "var(--fg-secondary)",
-                flex: 1,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}>
+              <span className="about">
                 {cmd.description}
               </span>
             </div>
           </div>
         );
       })}
-      <div style={hintStyle}>
+      <div className="keys">
         {/* s804 — this line said "Enter send" while Enter now INSERTS the highlighted command.
             A keyboard hint that contradicts the keyboard is worse than no hint: it is the reason
             `/per` + Enter was typed in the first place. Seen only by screenshotting the running
@@ -143,37 +100,3 @@ function categoryLabel(kind: string): string {
     default: return "Other";
   }
 }
-
-// kindLabel removed in session 185 ROUND 2 #11 enhance — replaced by the category
-// dividers in the popover (sorted per kind in PaneInput's filteredCommands).
-
-const popoverStyle: React.CSSProperties = {
-  position: "absolute",
-  bottom: "100%",
-  left: 8,
-  right: 8,
-  marginBottom: 4,
-  background: "var(--bg-surface)",
-  border: "1px solid var(--border)",
-  borderRadius: 6,
-  boxShadow: "var(--shadow-popover-up)",
-  maxHeight: 280,
-  overflow: "auto",
-  zIndex: 50,
-};
-
-const emptyStyle: React.CSSProperties = {
-  ...popoverStyle,
-  maxHeight: 60,
-};
-
-const hintStyle: React.CSSProperties = {
-  position: "sticky",
-  bottom: 0,
-  padding: "6px 10px",
-  fontSize: 11,
-  color: "var(--fg-muted)",
-  background: "var(--bg-elevated)",
-  borderTop: "1px solid var(--border)",
-};
-

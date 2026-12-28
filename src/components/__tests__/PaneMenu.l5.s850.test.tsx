@@ -72,6 +72,8 @@ describe("B72: the pane menu", { timeout: 20000 }, () => {
       "Export conversation (.md)",
       // B433 (the maintainer's pick 2026-11-02): Remote Control per session.
       "Remote Controlthis session in claude.ai/code and the app",
+      // B911: a narrow header hides its own button for it
+      "Pop out to a window",
       "Terminal",
       // B932: the X leaves the session running; this ends it now.
       "End session",

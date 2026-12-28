@@ -51,7 +51,7 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       if (items !== "Bash(sleep:*), Bash(seq:*), and Bash(node:*)") throw new Error(`b250-a3: the warning lists "${items}"`);
       const warn = await p.locator("[data-testid='pty-auq-warning']").innerText();
       if (!/These will apply without asking/.test(warn)) throw new Error("b250-a3: the warning lost 'These will apply without asking'");
-      const options = await p.locator("[data-testid='pty-auq-option']").allInnerTexts();
+      const options = await p.locator("[data-testid='pty-auq-option'] .words").allInnerTexts();
       console.log(`    b250-a3 options: ${JSON.stringify(options)}`);
       if (options.length !== 2 || !/^No, continue without these permissions/.test(options[0].trim()) || !/^Yes, I trust this folder/.test(options[1].trim())) {
         throw new Error(`b250-a3: the options read ${JSON.stringify(options)}`);
@@ -71,7 +71,7 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       if (!/New MCP server found in this project: everything/.test(card)) throw new Error("b250-b2: the card does not name the server");
       // B585 (24a): Claude Code's title first and unprefixed, the explanation under it at full width.
       if (/Claude Code asks:/.test(card) || card.indexOf("New MCP server found") > card.indexOf("MCP servers may execute code")) throw new Error(`b585-24a: the title is not first: ${card}`);
-      const options = (await p.locator("[data-testid='pty-auq-option']").allInnerTexts()).map((o) => o.replace(/\s*\d+\s*$/, "").trim());
+      const options = (await p.locator("[data-testid='pty-auq-option'] .words").allInnerTexts()).map((o) => o.replace(/\s*\d+\s*$/, "").trim());
       console.log(`    b250-b2 options: ${JSON.stringify(options)}`);
       const want = ["Use this MCP server", "Use this and all future MCP servers in this project", "Continue without using this MCP server"];
       if (JSON.stringify(options) !== JSON.stringify(want)) throw new Error(`b250-b2: the options read ${JSON.stringify(options)}`);
@@ -92,7 +92,7 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       const card = await p.locator("[data-testid='pty-auq-card']").first().innerText();
       if (!/\/clear acts on the main conversation, not this agent/.test(card)) throw new Error(`e1: the card does not carry the question: ${card}`);
       if (/Chat about this/.test(card)) throw new Error("e1: an AskUserQuestion exit row on Claude Code's own confirm");
-      const options = (await p.locator("[data-testid='pty-auq-option']").allInnerTexts()).map((o) => o.replace(/\s*\d+\s*$/, "").trim());
+      const options = (await p.locator("[data-testid='pty-auq-option'] .words").allInnerTexts()).map((o) => o.replace(/\s*\d+\s*$/, "").trim());
       console.log(`    e1 options: ${JSON.stringify(options)}`);
       if (JSON.stringify(options) !== JSON.stringify(["Run /clear on the main conversation", "No, cancel"])) throw new Error(`e1: the options read ${JSON.stringify(options)}`);
     },

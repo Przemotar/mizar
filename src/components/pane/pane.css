@@ -102,9 +102,11 @@
   .lc-attn > .after[data-short]::after { content: attr(data-short); }
   .lc-rc-word, .lc-wakeup-chip .lc-wk-time { display: none; }
 }
-/* narrower still, the buttons lie over the end of the row while they show, so the words have the room the rest of the time */
+/* narrower still, the buttons lie over the end of the row while they show, so the words have the room the rest of the time;
+   a row that ends with a mark to click gives them their own room */
 @container pane-header (max-width: 560px) {
-  .lc-ph-btns { position: absolute; right: 4px; padding-left: 6px; border-radius: 6px; pointer-events: none; }
+  .lc-head-extras:empty + .lc-ph-btns { position: absolute; right: 4px; padding-left: 6px; border-radius: 6px; pointer-events: none; }
+  .lc-ph-btns [data-testid="pane-popout"] { display: none; }
   .lc-pane-header:is(:hover, :focus-within) .lc-ph-btns { pointer-events: auto; background: color-mix(in srgb, var(--agent-color) var(--head-tint), var(--bg-elevated)); }
   .lc-pane:hover .lc-pane-header:not(:hover) .ctrl { opacity: 0; }
   .lc-ph-past { display: none; }
@@ -115,6 +117,7 @@
   .lc-ph-sign { grid-row: span 2; }
   .session-title { order: 5; flex: 1 1 100%; margin-top: -3px; font-size: 12.5px; line-height: 17px; font-weight: 450; color: var(--fg-secondary); }
   .lc-head-extras { display: none; }
+  .lc-head-extras + .lc-ph-btns { position: absolute; right: 4px; padding-left: 6px; border-radius: 6px; }
   .lc-ph-btns .ctrl:not([aria-label="More actions"], [aria-label="Close session"], [data-testid="pane-minimize"]) { display: none; }
 }
 
@@ -139,7 +142,7 @@
 .lc-pane-status .gap { flex: 1 1 0; }
 .lc-pane-status .model-label[data-observed="0"] { font-style: italic; }
 @container lc-col (max-width: 470px) { .lc-pane-status :is(.f-perms, .git-status) { display: none; } }
-@container lc-col (max-width: 340px) { .lc-pane-status :is(.branch, .f-msg) { display: none; } }
+@container lc-col (max-width: 340px) { .lc-pane-status .branch { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .lc-pane .lc-pane-sweep::before, .lc-pane.lc-pane-arrived::after, .lc-pane[data-warm] .lc-pane-split::after { animation: none; }

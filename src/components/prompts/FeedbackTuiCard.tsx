@@ -84,7 +84,6 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
                 {!r.isNew && (
                   <button
                     className="lc-ask-btn is-quiet"
-                    
                     data-armed={armed === r.pos ? "1" : "0"}
                     data-testid="feedback-tui-discard-row"
                     onClick={() => discard(r.pos)}
@@ -197,7 +196,7 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
           </button>
         )}
         {screen.kind === "confirm" && (
-          <button className="lc-ask-btn is-quiet"  data-testid="feedback-tui-change" onClick={onChange} title="Back to the history choice (←)">
+          <button className="lc-ask-btn is-quiet" data-testid="feedback-tui-change" onClick={onChange} title="Back to the history choice (←)">
             Change
           </button>
         )}
@@ -220,7 +219,6 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
         {screen.kind === "review" && (
           <button
             className="lc-ask-btn is-quiet"
-            
             data-armed={armed === "review" ? "1" : "0"}
             data-testid="feedback-tui-discard"
             onClick={() => discard("review")}

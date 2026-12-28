@@ -73,7 +73,7 @@ for (const [what, rows] of Object.entries(SCREENS)) {
           card.appendChild(s);
           const primary = getComputedStyle(s).color;
           s.remove();
-          return [...card.querySelectorAll(".lc-auq-btn:not(:disabled)")].map((b) => ({ text: b.textContent, neutral: getComputedStyle(b).backgroundColor === primary && getComputedStyle(b).backgroundImage === "none", honey: /gradient/.test(getComputedStyle(b).backgroundImage) }));
+          return [...card.querySelectorAll(".lc-ask-btn:not(:disabled)")].map((b) => ({ text: b.textContent, neutral: getComputedStyle(b).backgroundColor === primary && getComputedStyle(b).backgroundImage === "none", honey: /gradient/.test(getComputedStyle(b).backgroundImage) }));
         });
         if (acts.some((a) => a.honey) || acts.filter((a) => a.neutral).length > 1) throw new Error(`b585-13: the login card's buttons: ${JSON.stringify(acts)}`);
         const g = await p.evaluate(() => {

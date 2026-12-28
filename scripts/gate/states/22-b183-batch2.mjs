@@ -387,18 +387,20 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
     drive: async (p) => {
       await toQuestion(p);
       // B585 (24a): a single question names Claude Code's header chip, as a form's tabs do.
-      const title = await p.locator("[data-testid='pty-auq-title']").innerText();
+      const title = `${await p.locator("[data-testid='pty-auq-title']").innerText()} · ${await p.locator("[data-testid='pty-auq-tag']").innerText()}`;
       if (title !== "Question · Fruit") throw new Error(`b585-24a: the eyebrow reads ${title}`);
       await p.locator("[data-testid='pty-auq-option'][data-auq-index='2']").click();
       const g = await p.evaluate(() => {
-        const mark = document.querySelector("[data-testid='pty-auq-option'][data-auq-index='2'] .lc-auq-index");
-        const anims = mark ? mark.getAnimations() : [];
+        // B911: the picked row is ink at once, and its number pops; the others step back
+        const rows = [...document.querySelectorAll("[data-testid='pty-auq-option']")];
+        const row = rows.find((r) => r.getAttribute("data-auq-index") === "2");
+        const anims = row.querySelector(".lc-ask-key").getAnimations();
         for (const a of anims) { a.pause(); a.currentTime = 60; }
-        return { pop: anims.length, card: document.querySelectorAll("[data-testid='pty-auq-card']").length };
+        return { given: rows.filter((r) => r.dataset.answered === "1").map((r) => r.getAttribute("data-auq-index")), pops: anims.length, card: document.querySelectorAll("[data-testid='pty-auq-card']").length };
       });
       console.log(`    b183 pick mid ${theme}: ${JSON.stringify(g)}`);
-      if (g.pop !== 1) throw new Error(`b183-7: the picked option's number does not pop (${g.pop})`);
-      if (g.card !== 1) throw new Error("b183-7: the card went before its pop");
+      if (g.given.join() !== "2" || g.pops !== 1) throw new Error(`b183-7: the picked answer does not pop: ${JSON.stringify(g)}`);
+      if (g.card !== 1) throw new Error("b183-7: the card went before its answer was seen");
     },
   });
 
@@ -529,7 +531,7 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
       await spawnAndStream(B183_LONG, sid)(p);
       await paneMenu(p, /Expand all/);
       await settle(p, 800);
-      const at = await readUnder(p, 3);
+      const at = await readUnder(p, 2); // with enough of the conversation under it to fill the view once the groups are folded
       if (at.err) throw new Error(`b183-13: ${at.err}`);
       await settle(p, 400);
       const g = { at, before: await offsetOf(p, at.index) };
@@ -652,17 +654,17 @@ const toQuestion2 = async (p) => {
 const catchTurn = (p, dir, ms) => p.evaluate(([d, t]) => {
   window.__b183Turn = null;
   const mo = new MutationObserver(() => {
-    const el = document.querySelector(`.lc-auq-body[data-turn='${d}']`);
+    const el = document.querySelector(`[data-testid='pty-auq-card'] .lc-ask-body[data-turn='${d}']`);
     if (!el) return;
     mo.disconnect();
     const scope = el.closest("[data-testid='pty-auq-card']");
     const moved = [el, scope.querySelector("[data-testid='pty-auq-scroll']")].flatMap((x) => x.getAnimations());
-    const anims = [...moved, ...[...scope.querySelectorAll(".lc-b183-fade")].flatMap((x) => x.getAnimations())];
+    const anims = moved;
     window.__b183Turn = {
       from: moved[0]?.effect?.getKeyframes?.()[0]?.transform ?? null,
       moved: moved.length,
       n: anims.length,
-      title: scope.querySelector("[data-testid='pty-auq-title']")?.textContent,
+      title: scope.querySelector("[data-testid='pty-auq-tag']")?.textContent,
     };
     if (t !== null) for (const a of anims) { a.pause(); a.currentTime = t; }
   });
@@ -674,17 +676,17 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
     width,
     drive: async (p) => {
       await toMulti(p);
-      const g = { title: await p.locator("[data-testid='pty-auq-title']").first().textContent() };
+      const g = { title: await p.locator("[data-testid='pty-auq-tag']").first().textContent() };
       await p.evaluate(() => document.querySelector("[data-testid='pty-auq-option'][data-auq-index='2']").click());
       Object.assign(g, await p.evaluate(() => {
         const row = document.querySelector("[data-testid='pty-auq-option'][data-auq-index='2']");
-        const fill = row.getAnimations({ subtree: true }).filter((a) => a.animationName === "lc-fade");
+        const pop = row.querySelector(".lc-ask-key").getAnimations();
         for (const a of row.getAnimations({ subtree: true })) { a.pause(); a.currentTime = 60; }
-        return { picked: row.classList.contains("is-picked"), fill: fill.length };
+        return { picked: row.dataset.answered === "1", pop: pop.length };
       }));
       console.log(`    b183 pick16 mid ${theme}: ${JSON.stringify(g)}`);
-      if (!/Question 1 of 3/.test(g.title ?? "")) throw new Error(`b183-16: not a multi-question card: ${g.title}`);
-      if (!g.picked || g.fill !== 1) throw new Error(`b183-16: the picked answer has no filled layer: ${JSON.stringify(g)}`);
+      if (!/^1 of 3 · /.test(g.title ?? "")) throw new Error(`b183-16: not a multi-question card: ${g.title}`);
+      if (!g.picked || g.pop !== 1) throw new Error(`b183-16: the picked answer does not pop: ${JSON.stringify(g)}`);
     },
   });
 
@@ -703,8 +705,8 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
       if (g) g.focusInCard = await p.evaluate(() => !!document.activeElement?.closest("[data-testid='pty-auq-card']"));
       console.log(`    b183 next mid ${theme}: ${JSON.stringify(g)}`);
       if (g && !g.focusInCard) throw new Error("b183-16: the next question lost the focus - the card's keys stop");
-      if (!g || g.from !== "translateX(12px)" || g.moved !== 2 || g.n < 3) throw new Error(`b183-16: the next question does not enter from the right: ${JSON.stringify(g)}`);
-      if (!/Question 2 of 3/.test(g.title ?? "")) throw new Error(`b183-16: the step did not move: ${JSON.stringify(g)}`);
+      if (!g || g.from !== "translateX(12px)" || g.moved !== 2) throw new Error(`b183-16: the next question does not enter from the right: ${JSON.stringify(g)}`);
+      if (!/^2 of 3 · /.test(g.title ?? "")) throw new Error(`b183-16: the step did not move: ${JSON.stringify(g)}`);
     },
   });
 
@@ -726,12 +728,12 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
       await settle(p, 600);
       const g = {
         back,
-        title: await p.locator("[data-testid='pty-auq-title']").first().textContent(),
+        title: await p.locator("[data-testid='pty-auq-tag']").first().textContent(),
         running: await running(p, "[data-testid='pty-auq-card']"),
       };
       console.log(`    b183 next end ${theme}: ${JSON.stringify(g)}`);
       if (!back || back.from !== "translateX(-12px)") throw new Error(`b183-16: Back does not enter from the left: ${JSON.stringify(back)}`);
-      if (!/Question 2 of 3/.test(g.title ?? "")) throw new Error(`b183-16: not on question 2: ${g.title}`);
+      if (!/^2 of 3 · /.test(g.title ?? "")) throw new Error(`b183-16: not on question 2: ${g.title}`);
       if (g.running) throw new Error(`b183-16: ${g.running} animations still run after the moment`);
     },
   });
@@ -742,14 +744,14 @@ await step("b183-16-off-dark", {
   drive: async (p) => {
     await toMulti(p);
     await p.evaluate(() => document.querySelector("[data-testid='pty-auq-option'][data-auq-index='2']").click());
-    const g = { picked: await p.locator(".lc-auq-option.is-picked").count() };
+    const g = { pops: await p.evaluate(() => document.querySelector("[data-testid='pty-auq-option'][data-auq-index='2'] .lc-ask-key").getAnimations().length) };
     await toQuestion2(p);
     await settle(p, 16);
     g.turn = await p.locator("[data-turn]").count();
     g.moved = await running(p, "[data-testid='pty-auq-card']");
-    g.title = await p.locator("[data-testid='pty-auq-title']").first().textContent();
+    g.title = await p.locator("[data-testid='pty-auq-tag']").first().textContent();
     console.log(`    b183 16 off: ${JSON.stringify(g)}`);
-    if (g.picked || g.turn) throw new Error(`b183-16: motion with Motion Off: ${JSON.stringify(g)}`);
+    if (g.pops || g.turn) throw new Error(`b183-16: motion with Motion Off: ${JSON.stringify(g)}`);
   },
 });
 

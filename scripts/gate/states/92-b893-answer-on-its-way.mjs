@@ -30,7 +30,7 @@ for (const theme of ["dark", "light"]) {
       const r = await p.evaluate(() => {
         const last = [...document.querySelectorAll("[data-testid='pty-auq-option']")].at(-1);
         const view = last.closest("[data-testid='transcript']").getBoundingClientRect();
-        return { label: last.textContent, below: Math.round(last.getBoundingClientRect().bottom - view.bottom), rows: document.querySelectorAll(".lc-auq-file-row").length };
+        return { label: last.textContent, below: Math.round(last.getBoundingClientRect().bottom - view.bottom), rows: document.querySelectorAll(".lc-ask-file-row").length };
       });
       console.log(`    b893: ${JSON.stringify(r)}`);
       if (r.below > 0) throw new Error(`b893: the last choice is cut off: ${JSON.stringify(r)}`);

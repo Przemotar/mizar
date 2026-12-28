@@ -6,7 +6,7 @@
 // Only when it asks / Silent for 1 hour / Silent). It stops toasts and sounds only; Muted (B934) also
 // keeps the project's sessions in the list's Muted row.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bell, BellOff, Check, ChevronRight, History, Settings2, Trash2 } from "lucide-react";
 import { activeRule, minutesLeft, QUIET_HOUR_MS, useQuietRulesStore, type QuietRule } from "@/lib/quiet-rules";
@@ -97,10 +97,16 @@ export function ProjectRowMenu({ x, y, projectId, label, onRemove, onSettings, o
     };
   }, []);
   const left = Math.max(8, Math.min(x, window.innerWidth - W - 8));
-  const top = Math.max(8, Math.min(y, window.innerHeight - 136));
+  const top = Math.max(8, y);
   // B433: the submenu opens beside its row - on the right, or on the left where the window ends.
   const subLeft = left + W + 4 + SUB_W <= window.innerWidth - 8 ? left + W + 4 : Math.max(8, left - SUB_W - 4);
-  const subTop = Math.max(8, Math.min(top + 34, window.innerHeight - 236));
+  // the projects stand at the window's bottom: what would run past it opens higher, by the height it turns out to have
+  useLayoutEffect(() => {
+    for (const el of [box.current, subBox.current]) {
+      const over = el ? el.offsetTop + el.offsetHeight - (window.innerHeight - 8) : 0; // not its rect: the card is still scaling in
+      if (el && over > 0) el.style.top = `${Math.max(8, el.offsetTop - over)}px`;
+    }
+  }, [subOpen]);
   useEffect(() => {
     if (subOpen) subBox.current?.querySelector<HTMLButtonElement>("[aria-checked='true']")?.focus();
   }, [subOpen]);
@@ -182,7 +188,7 @@ export function ProjectRowMenu({ x, y, projectId, label, onRemove, onSettings, o
           aria-label={`Notifications for ${label}`}
           data-testid="project-notifications-menu"
           className="lc-ctx-menu lc-ctx-submenu"
-          style={{ left: subLeft, top: subTop, width: SUB_W }}
+          style={{ left: subLeft, top: top + 34, width: SUB_W }}
         >
           {choice("quiet-all", "All", "questions, permissions, finished turns", rule.mode === "all", () => ({ mode: "all" }))}
           {choice("quiet-asks", "Only when it asks", "no toast or sound for a finished turn", rule.mode === "asks", () => ({ mode: "asks" }))}

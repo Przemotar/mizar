@@ -75,7 +75,7 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
       // (1) the question card arrives
       await emit(p, sid, [{ type: "assistant", message: { id: "b103_q", role: "assistant", model: "claude-fable-5", content: [{ type: "tool_use", id: "tu_b103q", name: "AskUserQuestion", input: { questions: [{ question: "Commit the two files?", header: "Commit", multiSelect: false, options: [{ label: "Commit", description: "one commit, both files" }, { label: "Not yet", description: "keep them staged" }] }] } }] } }], 0);
       await settle(p, 60);
-      g.card = await animOf(p, ".lc-auq");
+      g.card = await animOf(p, "[data-testid='pty-auq-card']");
       await settle(p, 600);
       console.log(`    b103: ${JSON.stringify(g)}`);
       const want = { historyFades: 0, reply: "lc-msg-in", landedFades: 0, copied: "lc-swap-in", reveal: "lc-reveal", menu: "lc-pop-in", panelIn: "lc-slide-in", panelOut: "lc-slide-out", panelGone: true, subagent: "lc-sig-sweep", card: "lc-ask-in" };
@@ -172,7 +172,10 @@ await step("142-b107-composer-after-question-dark", {
     const before = await box.evaluate((el) => el.getBoundingClientRect().height);
     await emit(p, sid, [{ type: "assistant", message: { id: "b107_q", role: "assistant", model: "claude-fable-5", content: [{ type: "tool_use", id: "tu_b107", name: "AskUserQuestion", input: { questions: [{ question: "Go on?", header: "Go", multiSelect: false, options: [{ label: "Yes", description: "go on" }, { label: "No", description: "stop" }] }] } }] } }]);
     await settle(p, 500);
-    await mustSee(p, "[data-testid='composer-question-lock']", "the question card in the composer's place");
+    // B911: what he writes stays where it is under a question, at its height
+    await mustSee(p, "[data-testid='pty-auq-card']", "the question card");
+    const under = await p.locator("textarea").first().evaluate((el) => ({ h: el.getBoundingClientRect().height, v: el.value.split("\n").length }));
+    if (under.v !== 5 || Math.abs(under.h - before) > 2) throw new Error(`b107: the question took the box or its text away: ${JSON.stringify({ before, ...under })}`);
     await emit(p, sid, [{ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "tu_b107", content: "User has answered your questions: \"Go on?\"=\"Yes\"." }] } }]);
     await settle(p, 800);
     await mustSee(p, "textarea", "the input box, back");
@@ -405,7 +408,7 @@ for (const [theme, width, screen] of [["dark", 1440, B117_DRAFTS], ["light", 900
           document.querySelector("[data-testid='feedback-tui-card']")?.appendChild(s);
           const primary = getComputedStyle(s).color;
           s.remove();
-          return [...document.querySelectorAll("[data-testid='feedback-tui-card'] .lc-auq-btn")].map((b) => ({ text: b.textContent, bg: getComputedStyle(b).backgroundColor, img: getComputedStyle(b).backgroundImage, primary }));
+          return [...document.querySelectorAll("[data-testid='feedback-tui-card'] .lc-ask-btn")].map((b) => ({ text: b.textContent, bg: getComputedStyle(b).backgroundColor, img: getComputedStyle(b).backgroundImage, primary }));
         });
         const neutral = commit.filter((c) => c.bg === c.primary && c.img === "none");
         if (neutral.length !== 1 || !/Send to Anthropic/.test(neutral[0].text) || commit.some((c) => /gradient/.test(c.img))) throw new Error(`b585-13: the card's commit buttons: ${JSON.stringify(commit)}`);

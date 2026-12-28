@@ -40,4 +40,35 @@
 .lc-send-menu-row:disabled { opacity: 0.55; cursor: default; }
 .lc-send-menu-key { margin-left: auto; padding-left: 16px; color: var(--fg-muted); font: 12px var(--font-body); }
 
+.lc-plus { display: contents; }
+
+/* ---------------------------------------------------------------- over the box: one line for each thing there is to say */
+.lc-note { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0 0 5px; padding: 3px 6px 3px 11px; border: 0; border-radius: 8px; background: var(--box-bg); color: var(--fg-secondary); font: 12.75px/22px var(--font-body); text-align: left; animation: lc-rise var(--motion-fast) var(--ease-out); }
+.lc-note[data-tone="warn"] { background: var(--notice-bg); }
+.lc-note > svg { flex: none; color: var(--fg-muted); }
+.lc-note[data-tone="warn"] > svg { color: var(--notice-text); }
+.lc-note .fill { flex: 1 1 220px; min-width: 0; }
+.lc-note b { color: var(--fg-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+.lc-note .keys { white-space: nowrap; color: var(--fg-muted); font-size: 12px; }
+.lc-note.is-button { padding-right: 11px; cursor: pointer; }
+.lc-note.is-button:hover { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-note.is-button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+
+/* what goes with the message */
+.lc-atts { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 5px; }
+.lc-att { display: inline-flex; align-items: center; gap: 6px; max-width: 240px; height: 34px; padding: 0 3px 0 9px; border-radius: 8px; background: var(--box-bg); box-shadow: inset 0 0 0 1px var(--box-edge); color: var(--fg-secondary); font-size: 12.75px; }
+.lc-att > svg { flex: none; color: var(--fg-muted); }
+.lc-att .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-att img { flex: none; display: block; height: 28px; max-width: 60px; margin-left: -6px; border-radius: 6px; object-fit: cover; cursor: pointer; }
+
+/* the commands and the files, as they are typed */
+.lc-slash-popover { position: absolute; inset: auto 0 100%; z-index: 50; margin-bottom: 4px; padding: 5px 5px 0; max-height: min(320px, 45vh); overflow: hidden auto; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg-elevated); box-shadow: var(--shadow-popover); font-size: 13px; line-height: 20px; scrollbar-width: thin; }
+.lc-slash-popover .cat { padding: 6px 8px 2px; font-size: 12px; color: var(--fg-muted); }
+.lc-slash-popover .row { display: flex; align-items: baseline; gap: 10px; min-height: 28px; padding: 4px 8px; border-radius: 6px; cursor: pointer; scroll-margin-bottom: 36px; } /* clear of the line of keys */
+.lc-slash-popover .row[data-on] { background: var(--bg-hover); }
+.lc-slash-popover .name { flex: none; font-weight: 550; color: var(--fg-primary); }
+.lc-slash-popover .about { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-secondary); }
+.lc-slash-popover .none { padding: 4px 8px 9px; color: var(--fg-muted); }
+.lc-slash-popover .keys { position: sticky; bottom: 0; margin: 0 -5px; padding: 5px 13px; border-top: 1px solid var(--border); background: inherit; font-size: 12px; color: var(--fg-muted); }
+
 .lc-pane[data-short] .lc-pane-input { padding: 2px 0; }

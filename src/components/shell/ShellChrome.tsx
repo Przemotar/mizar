@@ -20,6 +20,7 @@ import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { usePtyAgentsStore } from "@/stores/ptyAgentsStore";
 import { usePaneWarmthStore, warmTabIds } from "@/stores/paneWarmthStore";
 import { windowTitle } from "@/lib/attention";
+import { panesShown } from "@/lib/pane-count";
 import { workingPanes } from "@/lib/update-busy";
 import { taskbarState, taskbarKey, type TaskbarPlatform } from "@/lib/taskbar-state";
 import { createTaskbarApplier, type TaskbarApplier, type TaskbarWindow } from "@/lib/taskbar-apply";
@@ -113,6 +114,7 @@ export function HiddenSidebarCluster({
  */
 export function WindowCaptionButtons() {
   const [isMaximized, setIsMaximized] = useState(false);
+  const bare = useTabsStore((s) => panesShown(s) === 0);
   useEffect(() => {
     let cancelled = false;
     const refresh = async () => {
@@ -142,7 +144,7 @@ export function WindowCaptionButtons() {
   const close = useCallback(() => void getCurrentWindow().close(), []);
   return (
     // B194: the notch around the buttons is window, so it drags the window like any empty header part
-    <div className="lc-caption-btns" data-testid="window-caption-buttons" data-tauri-drag-region>
+    <div className="lc-caption-btns" data-testid="window-caption-buttons" data-bare={bare ? "" : undefined} data-tauri-drag-region>
       <button type="button" className="lc-caption-btn" onClick={minimize} title="Minimize" aria-label="Minimize">
         <Minus size={12} strokeWidth={1.6} />
       </button>

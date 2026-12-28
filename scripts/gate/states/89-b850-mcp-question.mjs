@@ -39,7 +39,7 @@ for (const [name, file, title] of [
         if (/cannot read this menu/.test(card)) throw new Error("b887: the first-run card says it cannot be read");
         if (!/Dark mode|Continue/.test(card)) throw new Error(`b887: nothing to click on the first-run card: ${card}`);
       } else await mustSee(p, "[data-testid='pty-auq-show-terminal']", "Show terminal on the card");
-      await mustSee(p, "[data-testid='question-lock-hint']", "the composer locked while Claude Code waits");
+      await mustSee(p, "[data-testid='composer-question-lock']", "the composer locked while Claude Code waits");
       await settle(p, 300);
     },
   });

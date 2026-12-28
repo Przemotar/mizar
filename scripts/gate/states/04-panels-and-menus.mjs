@@ -101,7 +101,7 @@ for (const [theme, width] of [["dark", 1440], ["light", 700]]) {
 // B128: Expand all left the header for this menu.
 // B158: "Artifacts" joined the Panels group (it reads "none in this session" while the session has none).
 // B433: the Remote Control row sits above Terminal (its description reads with its label).
-const B72_ROWS = ["Files", "Context", "Repository", "Artifactsnone in this session", "View settings…", "Expand all", "Export conversation (.md)", "Remote Controlthis session in claude.ai/code and the app", "Terminal", "End session"];
+const B72_ROWS = ["Files", "Context", "Repository", "Artifactsnone in this session", "View settings…", "Expand all", "Export conversation (.md)", "Remote Controlthis session in claude.ai/code and the app", "Pop out to a window", "Terminal", "End session"];
 
 for (const [name, theme, width] of [["87-r57-pane-menu-dark", "dark", 1100], ["126-b72-pane-menu-narrow-light", "light", 700]]) {
   await step(name, {
@@ -451,8 +451,8 @@ for (const [theme, width] of [["dark", 1440], ["light", 760]]) {
       if (rows !== 5) throw new Error(`b250-b7: expected the 5 plugin rows, got ${rows}`);
       await mustSeeText(p, "Discover plugins (1/3703)", "the screen's own heading");
       // B585 (13): the card commits through its rows; "Back (Esc)" is a quiet button, never honey.
-      const back = await p.locator("[data-testid='plugin-tui-back']").getAttribute("data-variant");
-      if (back !== "ghost") throw new Error(`b585-13: Back (Esc) is not the quiet button (${back})`);
+      const back = await p.locator("[data-testid='plugin-tui-back']").getAttribute("class");
+      if (!/is-quiet/.test(back ?? "")) throw new Error(`b585-13: Back (Esc) is not the quiet button (${back})`);
       // B324 (b): he opened /plugin himself - Claude Code is not asking him: no "question", no glow.
       await mustNotAsk(p, "b324");
     },
@@ -560,8 +560,8 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
       }
       await p.waitForSelector("[data-testid='pty-auq-option']", { timeout: 8000 }).catch(() => {});
       // R49 layout A: the own-answer field is on screen without a click.
-      await mustSee(p, ".lc-auq-input", "the own-answer field on a multi-select question");
-      await p.locator(".lc-auq-input").fill("Mango, and a pear if there is one");
+      await mustSee(p, "[data-testid='pty-auq-card'] input[aria-label='Your own answer']", "the own-answer field on a multi-select question");
+      await p.locator("[data-testid='pty-auq-card'] input[aria-label='Your own answer']").fill("Mango, and a pear if there is one");
       if (await p.getByText(/external editor/).count()) throw new Error("b37: the old ctrl+g hint is still drawn");
       // B236 F8 (owner 2026-10-19): a commit button drawn inside a pane is the neutral primary; honey
       // stays in floating dialogs. B585 (13): exactly one such button (Submit); "Add" is quiet.
@@ -571,7 +571,7 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
         document.querySelector("[data-testid='pty-auq-card']")?.appendChild(s);
         const primary = getComputedStyle(s).color;
         s.remove();
-        return [...document.querySelectorAll("[data-testid='pty-auq-card'] .lc-auq-btn")].map((b) => ({ text: b.textContent, bg: getComputedStyle(b).backgroundColor, img: getComputedStyle(b).backgroundImage, primary }));
+        return [...document.querySelectorAll("[data-testid='pty-auq-card'] .lc-ask-btn")].map((b) => ({ text: b.textContent, bg: getComputedStyle(b).backgroundColor, img: getComputedStyle(b).backgroundImage, primary }));
       });
       const neutral = commit.filter((c) => c.bg === c.primary && c.img === "none");
       if (neutral.length !== 1 || neutral[0].text !== "Submit" || commit.some((c) => /gradient/.test(c.img))) throw new Error(`b585-13: the card's commit buttons: ${JSON.stringify(commit)}`);

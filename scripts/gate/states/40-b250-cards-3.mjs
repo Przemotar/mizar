@@ -62,9 +62,8 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       // B585 (6): the fold says how much it hides; the head names the file.
       if (more !== "+13 more lines") throw new Error(`b250-a13: the control reads ${more}`);
       const head = await p.locator("[data-testid='pty-auq-title']").textContent();
-      if (head !== "Permission · Create file") throw new Error(`b250-a13: the head reads ${head}`);
-      const headFile = await p.locator("[data-testid='pty-auq-head-file']").textContent();
-      if (headFile !== "long.txt") throw new Error(`b585: the head's file reads ${headFile}`);
+      const tag = await p.locator("[data-testid='pty-auq-tag']").textContent();
+      if (head !== "Permission" || tag !== "Create file · long.txt") throw new Error(`b250-a13: the head reads ${head} · ${tag}`);
     },
   });
 }

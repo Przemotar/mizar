@@ -16,7 +16,7 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
       {tabs && onTab && (
         <div className="lc-ask-tabs" data-testid="dialog-tui-tabs" role="tablist">
           {tabs.current === null && (
-            <button className="lc-ask-btn is-quiet"  data-testid="dialog-tui-tab-prev" onClick={() => onTab(-1)} title="Claude Code's ←" aria-label="Previous tab">
+            <button className="lc-ask-btn is-quiet" data-testid="dialog-tui-tab-prev" onClick={() => onTab(-1)} title="Claude Code's ←" aria-label="Previous tab">
               <ChevronLeft size={14} aria-hidden />
             </button>
           )}
@@ -36,7 +36,7 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
             </button>
           ))}
           {tabs.current === null && (
-            <button className="lc-ask-btn is-quiet"  data-testid="dialog-tui-tab-next" onClick={() => onTab(1)} title="Claude Code's →" aria-label="Next tab">
+            <button className="lc-ask-btn is-quiet" data-testid="dialog-tui-tab-next" onClick={() => onTab(1)} title="Claude Code's →" aria-label="Next tab">
               <ChevronRight size={14} aria-hidden />
             </button>
           )}
@@ -71,7 +71,7 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
           return screen.artifacts && onCopyAt ? (
             <div key={o.pos} style={{ display: "flex", gap: 6, alignItems: "stretch" }}>
               {row}
-              <button className="lc-ask-btn is-quiet"  data-testid="dialog-tui-copy" onClick={() => onCopyAt(o.pos)} title="Claude Code's c" style={{ fontSize: 12, padding: "2px 10px", alignSelf: "center", whiteSpace: "nowrap" }}>
+              <button className="lc-ask-btn is-quiet" data-testid="dialog-tui-copy" onClick={() => onCopyAt(o.pos)} title="Claude Code's c" style={{ fontSize: 12, padding: "2px 10px", alignSelf: "center", whiteSpace: "nowrap" }}>
                 Copy URL
               </button>
             </div>
@@ -117,7 +117,7 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
             {screen.enterLabel}
           </button>
         )}
-        <button className="lc-ask-btn is-quiet"  data-testid="dialog-tui-close" onClick={onClose} title="Claude Code's Esc">
+        <button className="lc-ask-btn is-quiet" data-testid="dialog-tui-close" onClick={onClose} title="Claude Code's Esc">
           Close
         </button>
       </div>

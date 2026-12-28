@@ -515,7 +515,8 @@ for (const theme of ["dark", "light"]) {
     theme,
     drive: async (p) => {
       await p.keyboard.press("Control+Comma");
-      await settle(p, 400);
+      await p.waitForSelector("[data-testid='settings-screen'] nav button", { timeout: 8000 }).catch(() => {});
+      await settle(p, 200);
       const tabs = await p.locator("[data-testid='settings-screen'] nav button").allInnerTexts();
       console.log(`    b264 settings tabs: ${JSON.stringify(tabs)}`);
       if (tabs.some((t) => /Messages/.test(t))) throw new Error(`b264: the Messages tab is still there: ${JSON.stringify(tabs)}`);

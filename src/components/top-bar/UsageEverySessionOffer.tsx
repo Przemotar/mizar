@@ -64,7 +64,7 @@ export function UsageEverySessionOffer({ figureMissing }: { figureMissing: boole
         onClick={() => setOpen((v) => !v)}
         title="Sessions in Claude Code's background do not report usage here. Click for details."
       >
-        Usage: background sessions not counted
+        Background sessions not counted
       </button>
       {open && (
         <div className="lc-host-banner" role="status" data-testid="usage-offer-popover">

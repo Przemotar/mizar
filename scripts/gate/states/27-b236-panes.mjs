@@ -138,7 +138,7 @@ for (const theme of ["dark", "light"]) {
       await mustSee(p, "[data-testid='artifacts-panel']", "the side panel");
       const g = await p.evaluate(() => {
         const pane = document.querySelector("[data-testid='artifacts-panel']")?.closest(".lc-pane");
-        const plus = pane?.querySelector(".lc-tools-popover-btn");
+        const plus = pane?.querySelector("[data-testid='composer-plus']");
         const line = pane?.querySelector("[data-testid='banner-model-line']");
         const col = pane?.querySelector(".lc-pane-input")?.getBoundingClientRect();
         return {
@@ -211,25 +211,23 @@ for (const theme of ["dark", "light"]) {
       }
       await spawnAgent(p, "repo");
       await settle(p, 800);
-      await mustSee(p, ".lc-auq .lc-auq-head--q", "the in-pane question card");
+      await mustSee(p, "[data-testid='pty-auq-card'] .lc-ask-head", "the in-pane question card");
       const g = await p.evaluate(() => {
-        const card = document.querySelector(".lc-auq");
+        const card = document.querySelector("[data-testid='pty-auq-card']");
         const left = (el) => (el ? Math.round(el.getBoundingClientRect().left) : null);
-        const head = card?.querySelector(".lc-auq-head--q");
-        const headText = head ? Math.round(head.getBoundingClientRect().left + parseFloat(getComputedStyle(head).paddingLeft)) : null;
-        const foot = card?.querySelector(".lc-auq-foot > *");
         return {
           edges: {
-            eyebrow: headText,
-            question: left(card?.querySelector(".lc-auq-question")),
-            mark: left(card?.querySelector(".lc-auq-mark")),
-            foot: left(foot),
+            head: left(card?.querySelector(".lc-ask-head > svg")),
+            question: left(card?.querySelector(".lc-ask-title")),
+            answers: left(card?.querySelector("[data-testid='pty-auq-scroll']")),
           },
+          // B911: the answers are rows with a ground of their own; their numbers stand in one column
+          keys: [...new Set([...card.querySelectorAll("[data-testid='pty-auq-option'] .lc-ask-key")].map(left))],
         };
       });
       console.log(`    b236-f8-f14 ${theme}: ${JSON.stringify(g)}`);
       const xs = Object.values(g.edges);
-      if (xs.some((x) => x === null) || Math.max(...xs) - Math.min(...xs) > 1) fail("f14", "the question card's left edges differ", g.edges);
+      if (xs.some((x) => x === null) || Math.max(...xs) - Math.min(...xs) > 2 || g.keys.length !== 1) fail("f14", "the question card's left edges differ", g);
     },
   });
 }

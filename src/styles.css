@@ -1365,7 +1365,7 @@ html[data-motion="off"] .lc-dot--working { animation: none; }
    room the limit prose ("Current week (all models)") had; every row reads the same template. */
 .lc-usage-row {
   display: grid; align-items: center; gap: 10px; font-size: 12px;
-  grid-template-columns: minmax(0, min(max(var(--lc-usage-name-floor, 16ch), calc(var(--lc-usage-label-chars, 0) * 0.6em + 1ch)), 48ch, 45%)) 1fr 5ch;
+  grid-template-columns: minmax(0, min(max(var(--lc-usage-name-floor, 16ch), calc(var(--lc-usage-label-chars, 0) * 0.6em + 1.5ch)), 48ch, 45%)) 1fr 5ch;
 }
 .lc-usage:has(.lc-usage-limits) { --lc-usage-name-floor: 24ch; }
 .lc-usage-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-primary); font-family: var(--font-mono); }
@@ -1459,7 +1459,8 @@ div[data-testid="pty-auq-card"] { animation-name: lc-ask-in; }
    lc-pop-in, lc-card-in) live in shell.css. */
 /* shared: a mark that pops (240 ms), a count that cross-fades (120 ms), a badge that pops (180 ms) */
 .lc-b183-check { display: inline-flex; animation: lc-check-pop var(--motion-glide) var(--ease-out) backwards; }
-.lc-b183-fade { display: inline-block; animation: lc-fade var(--motion-fast) var(--ease-out) backwards; }
+.lc-b183-fade, .lc-b183-fade-b { display: inline-block; animation: lc-fade var(--motion-fast) var(--ease-out) backwards; }
+.lc-b183-fade-b { animation-name: lc-fade-b; } /* liveFadeClass builds this name: `${base}-b` */
 /* B263: the twin a hot count alternates with (liveFadeClass): a restart with no remount */
 .lc-b183-pop { animation: lc-swap-in var(--motion-move) var(--ease-out) backwards; }
 

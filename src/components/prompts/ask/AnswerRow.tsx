@@ -11,12 +11,12 @@ export const splitRecommended = (label: string): { words: string; recommended: b
 export function RowKey({ n, checked }: { n?: number; checked?: boolean }) {
   return (
     <>
+      {n !== undefined && <span className="lc-ask-key">{n}</span>}
       {checked !== undefined && (
         <span className="lc-ask-tick" data-checked={checked ? "1" : "0"}>
           {checked ? <SquareCheck size={15} aria-hidden /> : <Square size={15} aria-hidden />}
         </span>
       )}
-      {n !== undefined && <span className="lc-ask-key">{n}</span>}
     </>
   );
 }

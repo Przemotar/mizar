@@ -344,9 +344,9 @@ for (const theme of ["dark", "light"]) {
       const g = await b155Sidebar(p);
       console.log(`    b155-2 ${theme}: ${JSON.stringify(g)}`);
       if (g.aside?.w !== 248) throw new Error(`b155-2: the sidebar is ${g.aside?.w} px, not 248`);
-      // B203 / B911: the limits are one line of two equal halves, each with its bar and nothing past its own end
+      // B203 / B911: the limits share one line: two bars of one length, and nothing past its own end
       const [m5, m7] = g.meters;
-      if (g.meters.length !== 2 || m5.t !== m7.t || Math.abs(m5.w - m7.w) > 1 || m5.endR > m7.l || m7.endR > g.aside.l + g.aside.w - 2 || g.meters.some((m) => m.barW < 14 || m.endR > m.l + m.w + 1) || !g.pill) throw new Error(`b203: the meters do not share one line: ${JSON.stringify({ meters: g.meters, pill: g.pill })}`);
+      if (g.meters.length !== 2 || m5.t !== m7.t || Math.abs(m5.barW - m7.barW) > 1 || m5.endR > m7.l || m7.endR > g.aside.l + g.aside.w - 2 || g.meters.some((m) => m.barW < 14 || m.endR > m.l + m.w + 1) || !g.pill) throw new Error(`b203: the meters do not share one line: ${JSON.stringify({ meters: g.meters, pill: g.pill })}`);
       if (!g.open || Math.abs(g.open.t - g.top.b) > 1) throw new Error(`b155-2: the sessions do not lead the panel (top ${g.open?.t}, the first row ends at ${g.top?.b})`);
       // B911: a session at rest is one line (24 px), one that works or waits two (44 px); every one has its row
       if (g.rows.length !== 3 || g.rows.some((x) => x.h !== (x.one ? 24 : 44))) throw new Error(`b155-2: open-session rows: ${JSON.stringify(g.rows)}`);
@@ -812,7 +812,7 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "mac"], ["dark", "wi
       if (JSON.stringify(menu.rows) !== JSON.stringify(B155_SEND_ROWS[platform]) || !menu.inWindow) throw new Error(`b155-4: the menu rows: ${JSON.stringify(menu)}`);
       if (menu.spill !== 0) throw new Error(`b155-4: a row or key chip runs past the menu's edge (B201): ${JSON.stringify(menu)}`);
       if (g.panes.some((x) => x.park !== 0)) throw new Error("b155-4: a Park or More-send-options button is still in the composer");
-      if (new Set(g.panes.map((x) => x.h)).size !== 1 || g.panes[0].h < 32 || g.panes[0].h > 33) {
+      if (new Set(g.panes.map((x) => x.h)).size !== 1 || g.panes[0].h !== 36) {
         // B288 (1 of 10 loaded runs: [33, 66, 33]): say which box and why - its text, the textarea's
         // inline height against its scroll height, the field's width - so the next failure explains itself
         const why = await p.evaluate(() => [...document.querySelectorAll(".lc-grid > .lc-pane:not([data-minimized])")].map((pane) => {
@@ -823,7 +823,7 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "mac"], ["dark", "wi
         throw new Error(`b155-4: the composer heights (B157): ${JSON.stringify(g.panes.map((x) => x.h))} - ${JSON.stringify(why)}`);
       }
       const others = g.panes.slice(1);
-      if (others.some((x) => x.hint !== "Type / for commands")) throw new Error(`b155-4: the hint in the other panes: ${JSON.stringify(others.map((x) => x.hint))}`);
+      if (others.some((x) => x.hint !== "Reply, / or @")) throw new Error(`b155-4: the hint in the other panes: ${JSON.stringify(others.map((x) => x.hint))}`);
       if (g.panes.some((x) => x.sendBg && x.sendBg.replace(/\s/g, "") === g.accent.replace(/\s/g, ""))) throw new Error("b155-4: a send button is amber");
       if (!others.every((x) => x.sendEmpty)) throw new Error("b155-4: an empty composer's send button is not a ghost");
       const st = g.panes[0];

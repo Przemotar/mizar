@@ -15,15 +15,12 @@
 import { openFilePreview } from "@/lib/file-preview-origin";
 import { useEffect, useState } from "react";
 import { keyActivate } from "@/lib/key-activate";
-import { Paperclip, X } from "lucide-react";
+import { Paperclip, TextQuote, X } from "lucide-react";
 import { readFileBase64 } from "@/lib/tauri";
 import { isImagePath } from "@/lib/image-record";
 import { countLines, isPasteSnippetPath, pasteChipLabel, pastePreview } from "@/lib/paste-snippet";
 import { decodeBase64Utf8 } from "@/components/claude/messages/PastedTextMessage";
 import type { Attachment } from "@/stores/attachmentsStore";
-
-/** Chip height. Tall enough to recognise a screenshot, short enough to leave the composer alone. */
-const THUMB_HEIGHT = 28;
 
 export function AttachmentChip({
   attachment,
@@ -67,7 +64,7 @@ export function AttachmentChip({
   return (
     <span
       data-testid="attachment-chip"
-      className={landing ? "lc-att-land" : undefined}
+      className={landing ? "lc-att lc-att-land" : "lc-att"}
       title={
         isPaste
           ? pasteText
@@ -75,19 +72,6 @@ export function AttachmentChip({
             : "Pasted text"
           : attachment.path
       }
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 4,
-        background: "var(--bg-elevated)",
-        border: "1px solid var(--border)",
-        borderRadius: 4,
-        padding: dataUrl ? "2px 4px 2px 2px" : "2px 4px 2px 6px",
-        fontSize: 11,
-        fontFamily: "var(--font-mono)",
-        color: "var(--fg-secondary)",
-        maxWidth: 220,
-      }}
     >
       {dataUrl ? (
         <img
@@ -97,53 +81,20 @@ export function AttachmentChip({
           title={`${attachment.name} — click to preview`}
           {...keyActivate(preview, undefined, false)}
           onClick={preview}
-          style={{
-            height: THUMB_HEIGHT,
-            maxWidth: 60,
-            objectFit: "cover",
-            borderRadius: 3,
-            cursor: "pointer",
-            display: "block",
-          }}
         />
       ) : isPaste ? (
-        <span data-testid="attachment-paste-glyph" style={{ opacity: 0.7 }}>
-          ¶
-        </span>
+        <TextQuote size={13} aria-hidden data-testid="attachment-paste-glyph" />
       ) : (
-        <span data-testid="attachment-paperclip" style={{ opacity: 0.7, display: "inline-flex" }}>
-          <Paperclip size={12} aria-hidden />
-        </span>
+        <Paperclip size={13} aria-hidden data-testid="attachment-paperclip" />
       )}
-      <span
-        style={{
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
-          flex: 1,
-          minWidth: 0,
-        }}
-      >
+      <span className="name">
         {isPaste
           ? pasteText
             ? pasteChipLabel(countLines(pasteText))
             : "Pasted text"
           : (attachment.label ?? attachment.name)}
       </span>
-      <button
-        type="button"
-        onClick={onRemove}
-        title="Remove attachment"
-        style={{
-          background: "transparent",
-          border: "none",
-          cursor: "pointer",
-          padding: "0 4px",
-          color: "var(--fg-muted)",
-          fontSize: 13,
-          lineHeight: 1,
-        }}
-      >
+      <button type="button" className="ui-ib" onClick={onRemove} title="Remove attachment" aria-label="Remove attachment">
         <X size={12} aria-hidden />
       </button>
     </span>

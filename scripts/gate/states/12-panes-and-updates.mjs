@@ -383,15 +383,13 @@ for (const theme of ["light", "dark"]) {
       const fit = await p.evaluate(() => {
         const c = document.querySelector("[data-testid='release-update-chip']");
         const r = c?.getBoundingClientRect();
-        // the nearest drawn control to its right in the footer row (icons, buttons)
-        const right = r ? [...document.querySelectorAll(".lc-foot-row button, .lc-foot-row a")].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.left >= r.right - 1 && Math.abs(b.top + b.height / 2 - (r.top + r.height / 2)) < 12) : [];
-        const nextLeft = right.length ? Math.min(...right.map((b) => b.left)) : null;
-        const row = document.querySelector(".lc-foot-row").getBoundingClientRect();
-        const past = [...document.querySelectorAll(".lc-foot-row button")].map((e) => e.getBoundingClientRect()).filter((b) => b.right > row.right + 1).length;
-        return { cut: c ? c.scrollWidth > c.clientWidth + 1 : null, gap: r && nextLeft !== null ? Math.round(nextLeft - r.right) : null, past };
+        // B911: it stands with the foot's notes, over the row of icons
+        const over = document.querySelector(".lc-foot-row").getBoundingClientRect().top - (r?.bottom ?? 0);
+        const foot = document.querySelector(".lc-foot").getBoundingClientRect();
+        return { cut: c ? c.scrollWidth > c.clientWidth + 1 : null, over: Math.round(over), inside: !!r && r.left >= foot.left && r.right <= foot.right };
       });
       console.log(`    b236-f3 ${theme}: ${JSON.stringify(fit)}`);
-      if (fit.cut || fit.gap === null || fit.gap < 4 || fit.past) throw new Error(`b236-f3: the ready chip is cut, touches the icons or pushes them out: ${JSON.stringify(fit)}`);
+      if (fit.cut !== false || fit.over < 0 || !fit.inside) throw new Error(`b236-f3: the ready chip is cut, touches the icons or pushes them out: ${JSON.stringify(fit)}`);
       await p.locator("[data-testid='release-update-chip']").first().click();
       await settle(p, 400);
       await mustSee(p, "[data-testid='update-popover']", "the ready popover");

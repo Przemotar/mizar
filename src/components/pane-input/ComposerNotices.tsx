@@ -1,16 +1,12 @@
-// T1825: the small notices and menus of the composer - the stash chip (s825-fix2 C7), the
-// "editing queued message" banner (s836 point T), the send refusal (s841 point 8), the `+` menu
-// (T1782) and the whole composer under an open question card (L12 point 5). Moved out of
-// PaneInput.tsx unchanged. Plain functions, not components: PaneInput calls them every render, so
-// the element tree is the one it rendered before.
+// The small notices over the message box (one look: .lc-note), its `+` menu, and what stands in its place under a question.
+// Plain functions, not components: PaneInput calls them every render.
 
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import { popStash, stashCount } from "@/lib/draft-store";
 import { formatShortcut } from "@/lib/platform-keys";
 import type { Tab } from "@/stores/tabsStore";
-import { Snowflake, SquareTerminal } from "lucide-react";
+import { Archive, Pencil, Snowflake, SquareTerminal, TriangleAlert, X } from "lucide-react";
 import type { ColdSendLine } from "@/lib/cold-send";
-import "./cold-send.css";
 import { openSessionTerminal } from "@/lib/open-session-terminal";
 
 export interface StashChipArgs {
@@ -31,7 +27,8 @@ export function renderStashChip({ tab, stashDepth, setStashDepth, setText, input
   return (
     <button
       type="button"
-      className="lc-stash-chip"
+      className="lc-note is-button"
+      data-testid="stash-chip"
       onClick={() => {
         const restored = popStash(tab.tabId);
         if (restored !== null) {
@@ -41,19 +38,8 @@ export function renderStashChip({ tab, stashDepth, setStashDepth, setText, input
         }
       }}
       title={`Restore the most recently stashed draft (${key} on an empty field does the same)`}
-      style={{
-        alignSelf: "flex-start",
-        background: "transparent",
-        border: "1px solid var(--border)",
-        borderRadius: 4,
-        color: "var(--fg-muted)",
-        cursor: "pointer",
-        fontSize: 11,
-        padding: "1px 8px",
-        marginBottom: 4,
-      }}
     >
-      {`${stashDepth} stashed · ${key}`}
+      <Archive size={13} aria-hidden /> {`${stashDepth} stashed · ${key}`}
     </button>
   );
 }
@@ -62,30 +48,11 @@ export function renderStashChip({ tab, stashDepth, setStashDepth, setText, input
 export function renderEditingQueuedBanner(editing: boolean, cancelQueuedEdit: () => void) {
   if (!editing) return null;
   return (
-    <div
-      data-testid="editing-queued-banner"
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        margin: "0 2px 4px",
-        padding: "3px 8px",
-        // audit pick 3 (2026-11-20): neutral - editing a queued message is not "needs you"
-        border: "1px solid var(--border-strong)",
-        borderRadius: 4,
-        fontSize: 11,
-        color: "var(--fg-secondary)",
-      }}
-    >
-      <span style={{ flex: 1 }}>Editing queued message {"\u00b7"} Esc = cancel</span>
-      <button
-        type="button"
-        data-testid="editing-queued-cancel"
-        onClick={cancelQueuedEdit}
-        title="Put the message back in the queue, unchanged"
-        style={{ all: "unset", cursor: "pointer", padding: "0 2px" }}
-      >
-        x
+    <div className="lc-note" data-testid="editing-queued-banner">
+      <Pencil size={13} aria-hidden />
+      <span className="fill">Editing a message that waits · Esc puts it back unchanged</span>
+      <button type="button" className="ui-ib" data-testid="editing-queued-cancel" onClick={cancelQueuedEdit} title="Put the message back in the queue, unchanged" aria-label="Put it back">
+        <X size={13} aria-hidden />
       </button>
     </div>
   );
@@ -95,19 +62,9 @@ export function renderEditingQueuedBanner(editing: boolean, cancelQueuedEdit: ()
 export function renderSendRefusal(sendRefusal: string | null) {
   if (!sendRefusal) return null;
   return (
-    <div
-      data-testid="send-refused"
-      style={{
-        margin: "0 2px 4px",
-        padding: "3px 8px",
-        borderRadius: 4,
-        border: "1px solid var(--notice-border)",
-        background: "var(--notice-bg)",
-        fontSize: 11,
-        color: "var(--fg-secondary)",
-      }}
-    >
-      {sendRefusal}
+    <div className="lc-note" data-tone="warn" role="status" data-testid="send-refused">
+      <TriangleAlert size={13} aria-hidden />
+      <span className="fill">{sendRefusal}</span>
     </div>
   );
 }
@@ -181,7 +138,7 @@ export const UNREAD_LOCK_HINT = "Answer in the terminal - Claude Code is asking 
 /** What stands in the box's place while a question is up: the card itself is at the end of the conversation. */
 export function renderQuestionLock({ composerRef, slot, waitingRoom, unreadSessionId = null, signingIn = false }: QuestionLockArgs) {
   return (
-    <div className="lc-pane-input lc-pane-input--question" ref={composerRef} data-testid="composer-question-lock" style={{ position: "relative" }}>
+    <div className="lc-pane-input lc-pane-input--question" ref={composerRef} data-testid="composer-question-lock">
       {slot}
       {(unreadSessionId || signingIn) && (
         <div className="lc-question-lock-hint" data-testid="question-lock-hint">
@@ -204,8 +161,8 @@ export function renderQuestionLock({ composerRef, slot, waitingRoom, unreadSessi
 export function renderColdSendLine(line: ColdSendLine | undefined) {
   if (!line) return null;
   return (
-    <div className="lc-cold-send" role="status" data-testid="cold-send-line">
-      <Snowflake size={13} aria-hidden className="ic" />
+    <div className="lc-note" data-tone="warn" role="status" data-testid="cold-send-line">
+      <Snowflake size={13} aria-hidden />
       <span className="fill">
         {line.idle ? `Cold for ${line.idle}: ` : "Prompt cache cold: "}this send re-reads <b>{line.tokens}</b> tokens,{" "}
         <b>{line.credits}</b> ({line.usd} at API prices).

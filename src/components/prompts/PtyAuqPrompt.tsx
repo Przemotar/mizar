@@ -257,7 +257,7 @@ export function PtyAuqPrompt({ menu, onSelect, onSubmitText, onSubmit, streamHas
         )}
         {screen !== null
           ? <div className="lc-ask-screen" data-testid="pty-auq-context" data-held={menu.held ? "1" : undefined}>{screen}</div>
-          : menu.header && !titleFirst && !perm && <AskTitle>{menu.header}</AskTitle>}
+          : menu.header && !titleFirst && !perm && menu.header !== kindText && <AskTitle>{menu.header}</AskTitle>}
         {/* Claude Code's own caution in a start-up dialog, in its words */}
         {menu.warning && (
           <div className="lc-ask-reason" role="note" data-testid="pty-auq-warning">
@@ -327,7 +327,7 @@ export function PtyAuqPrompt({ menu, onSelect, onSubmitText, onSubmit, streamHas
           {reviewButtons && (
             <span className="acts" data-testid="pty-auq-review-acts">
               {menu.options.map((o, pos) => (
-                <AskButton key={o.index} quiet={!SUBMIT.test(o.label)} data-testid="pty-auq-option" data-auq-index={o.index} data-focus={pos === cursor.focus ? "1" : "0"} disabled={busy} onClick={() => take(pos)}
+                <AskButton key={o.index} quiet={!SUBMIT.test(o.label)} data-testid="pty-auq-option" data-auq-index={o.index} data-live={o.selected ? "1" : "0"} data-focus={pos === cursor.focus ? "1" : "0"} disabled={busy} onClick={() => take(pos)}
                   title={`${SUBMIT.test(o.label) ? "Send these answers to Claude" : "Cancel the form; nothing is sent"}${pos === cursor.focus ? " (Enter)" : ""}`}>
                   {splitRecommended(o.label).words}
                 </AskButton>

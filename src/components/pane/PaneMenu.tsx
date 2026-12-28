@@ -2,7 +2,7 @@
 import { useState } from "react";
 import {
   AppWindow, ChevronsDownUp, ChevronsUpDown, Columns2, Download, Ellipsis, Folder, Gauge, GitBranch, Mail, Maximize2,
-  PanelBottom, PanelRight, Power, Settings2, Slash, Smartphone, SquareTerminal, X,
+  PanelBottom, PanelRight, Power, Settings2, Slash, Smartphone, SquareArrowOutUpRight, SquareTerminal, X,
 } from "lucide-react";
 import { endTabWithConfirm } from "@/lib/close-guard";
 import { exportConversation, hasSidePanel, toggleSidePanel } from "@/lib/pane-actions";
@@ -29,6 +29,8 @@ export interface PaneMenuProps {
   /** A quiet, seen session can be lit up again until it is picked up. */
   canMarkUnread: boolean;
   onOpenViewSettings: () => void;
+  /** Into a window of its own; the header's button for it is hidden in a narrow pane. */
+  onDetach: () => void;
   onOpenTerminal?: () => void;
   /** Runs one of the project's quick actions. */
   onChipClick?: (cmd: string) => void;
@@ -49,7 +51,7 @@ export function PaneMenu(props: PaneMenuProps) {
 }
 
 /** Mounted only while the menu is open, so its store reads cost a closed menu nothing. */
-function PaneMenuBody({ tab, agent, remote, canMarkUnread, onOpenViewSettings, onOpenTerminal, onChipClick }: PaneMenuProps) {
+function PaneMenuBody({ tab, agent, remote, canMarkUnread, onOpenViewSettings, onDetach, onOpenTerminal, onChipClick }: PaneMenuProps) {
   const sid = tab.session?.session_id ?? null;
   const allOpen = usePaneExpandStore((s) => (sid ? (s.bySession[sid]?.open ?? false) : false));
   const artifacts = useArtifactsStore((s) => (sid ? (s.bySession[sid]?.entries.length ?? 0) : 0));
@@ -94,6 +96,7 @@ function PaneMenuBody({ tab, agent, remote, canMarkUnread, onOpenViewSettings, o
         {sid && <MenuItem icon={<Download size={14} />} onSelect={() => exportConversation(sid, "download")}>Export conversation (.md)</MenuItem>}
         {canMarkUnread && <MenuItem icon={<Mail size={14} />} onSelect={() => markUnread(tab.tabId)}>Mark as unread</MenuItem>}
         {sid && <RemoteControlRow tab={tab} remote={remote} />}
+        <MenuItem icon={<SquareArrowOutUpRight size={14} />} onSelect={onDetach}>Pop out to a window</MenuItem>
         {onOpenTerminal && <MenuItem icon={<SquareTerminal size={14} />} onSelect={onOpenTerminal}>Terminal</MenuItem>}
       </MenuGroup>
       {quick.length > 0 && (

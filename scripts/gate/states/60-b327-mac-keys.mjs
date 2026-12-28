@@ -80,9 +80,9 @@ for (const platform of ["mac", "win"]) {
         // the composer answers ctrlKey || metaKey on both platforms
         await p.keyboard.press("Control+s");
         await settle(p, 300);
-        await mustSee(p, ".lc-stash-chip", "the stash chip");
+        await mustSee(p, "[data-testid='stash-chip']", "the stash chip");
         const g = await p.evaluate(() => {
-          const chip = document.querySelector(".lc-stash-chip");
+          const chip = document.querySelector("[data-testid='stash-chip']");
           const pane = chip?.closest(".lc-pane")?.getBoundingClientRect();
           const r = chip?.getBoundingClientRect();
           return {

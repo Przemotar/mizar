@@ -111,8 +111,8 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       await mustSee(p, "[data-testid='pty-auq-review']", "the review step's answers");
       const review = await p.locator("[data-testid='pty-auq-review']").innerText();
       if (!/Which size\?[\s\S]*Large[\s\S]*Which shape\?[\s\S]*Square/.test(review)) throw new Error(`b250-a8: the answers are not listed: ${review}`);
-      const tabs = await p.evaluate(() => [...document.querySelectorAll(".lc-auq-tab")].map((t) => `${t.textContent}:${t.getAttribute("data-answered")}:${t.getAttribute("data-current")}`));
-      if (tabs.join(" ") !== "Size:1:0 Shape:1:0 Submit:null:1") throw new Error(`b250-a8: tabs ${tabs.join(" ")}`);
+      const tabs = await p.evaluate(() => [...document.querySelectorAll("[data-testid='pty-auq-tabs'] > span")].map((t) => `${t.textContent}:${t.getAttribute("data-answered")}:${t.getAttribute("data-current")}`));
+      if (tabs.join(" ") !== "Size:1:0 Shape:1:0 Submit:0:1") throw new Error(`b250-a8: tabs ${tabs.join(" ")}`);
       // B585 (2): the card says what the screen says - its title, the answers once, two options.
       const card = await p.locator("[data-testid='pty-auq-card']").innerText();
       const title = await p.locator("[data-testid='pty-auq-title']").innerText();
@@ -125,7 +125,7 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
         document.querySelector("[data-testid='pty-auq-card']")?.appendChild(s);
         const primary = getComputedStyle(s).color;
         s.remove();
-        return [...document.querySelectorAll("[data-testid='pty-auq-card'] .lc-auq-btn")].map((b) => ({ text: b.textContent, bg: getComputedStyle(b).backgroundColor, img: getComputedStyle(b).backgroundImage, primary }));
+        return [...document.querySelectorAll("[data-testid='pty-auq-card'] .lc-ask-btn")].map((b) => ({ text: b.textContent, bg: getComputedStyle(b).backgroundColor, img: getComputedStyle(b).backgroundImage, primary }));
       });
       const neutral = commit.filter((c) => c.bg === c.primary && c.img === "none").map((c) => c.text);
       if (neutral.join("|") !== "Submit answers" || commit.some((c) => /gradient/.test(c.img))) throw new Error(`b585-13: the commit buttons: ${JSON.stringify(commit)}`);
@@ -206,7 +206,7 @@ await step("250-a18-multiselect-submit-dark", {
     await showScreen(p, MULTI);
     await p.waitForSelector("[data-testid='pty-auq-card']", { timeout: 8000 }).catch(() => {});
     await mustSee(p, "[data-testid='pty-auq-card']", "the multi-select card");
-    const foot = await p.locator(".lc-auq-foot").innerText();
+    const foot = await p.locator("[data-testid='pty-auq-card'] .lc-ask-foot").innerText();
     if (!/\bSubmit\b/.test(foot) || /Confirm/.test(foot)) throw new Error(`b250-a18: the foot reads ${foot}`);
   },
 });
@@ -219,9 +219,9 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
     drive: async (p) => {
       await spawnAndStream([init], sid)(p);
       await showScreen(p, BASH);
-      await p.waitForSelector("[data-testid='pty-auq-keys']", { timeout: 8000 }).catch(() => {});
-      await mustSee(p, "[data-testid='pty-auq-keys']", "the card's key line");
-      const keys = await p.locator("[data-testid='pty-auq-keys']").innerText();
+      await p.waitForSelector("[data-testid='pty-auq-card']", { timeout: 8000 }).catch(() => {});
+      await mustSee(p, "[data-testid='pty-auq-card']", "the permission card");
+      const keys = await p.locator("[data-testid='pty-auq-card']").innerText();
       if (/Tab to amend/.test(keys)) throw new Error(`b250-a19: the card offers Tab to amend: ${keys}`);
       const hint = await p.locator("[data-testid='question-lock-hint']").first().textContent({ timeout: 2000 }).catch(() => "");
       if (/↑↓|Enter|Esc/.test(hint ?? "")) throw new Error(`b250-a19: the composer repeats the keys: ${hint}`);

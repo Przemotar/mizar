@@ -112,13 +112,15 @@ function detachedItem(row: DetachedRow, now: number): SessionItem {
   const lastMs = row.lastActivityMs ?? useDetachedSessionsStore.getState().lastRequest[row.uuid] ?? null;
   const idleMs = lastMs === null ? null : now - lastMs;
   const project = muteKeyOf(useAgentsStore.getState().agents, row.cwd);
+  // opening one from a folder of no project adds the folder (openSessionInPane)
+  const opens = row.kind === "outside" ? "watches it here" : agentId || !row.cwd ? "opens it here" : `opens it here and adds ${folderName(row.cwd)} to your projects`;
   const lost = failed?.uuid === row.uuid ? failed.why : null;
   const word = armed?.session_uuid === row.uuid ? "after this turn" : lost ? "could not take over" : row.ended ? "ended" : wordOf(attention);
   const time = row.ended && idleMs === null ? "" : listAge(row.state === "working" || idleMs === null ? now - row.startedAt : idleMs);
   return {
     key: row.uuid, uuid: row.uuid, detached: row, attention, idleMs, name, agentId, project, word, time, title: row.title && row.title !== name ? row.title : null, sign: agentInitials(name),
     seenAt: seenAt(row.uuid), pinned: usePinStore.getState().pins.has(row.uuid), muted: isMuted(useQuietRulesStore.getState().byProject[project]), onScreen: false, folder: row.cwd,
-    hint: [`${name}${row.title ? ` · ${row.title}` : ""}`, attention.title, lost && `Could not take it over: ${lost}`, row.ended ? "Ended: a click opens it again" : `${WHERE[row.kind]}: a click ${row.kind === "background" ? "opens" : "watches"} it here`, row.cwd].filter(Boolean).join("\n"),
+    hint: [`${name}${row.title ? ` · ${row.title}` : ""}`, attention.title, lost && `Could not take it over: ${lost}`, row.ended ? "Ended: a click opens it again" : `${WHERE[row.kind]}: a click ${opens}`, row.cwd].filter(Boolean).join("\n"),
   };
 }
 

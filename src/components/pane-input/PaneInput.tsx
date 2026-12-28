@@ -22,6 +22,7 @@ import { useSuggestionStore } from "@/stores/suggestionStore";
 import { useAttachmentsStore, NO_ATTACHMENTS } from "@/stores/attachmentsStore";
 import { useLiveArrivals } from "@/lib/use-live-arrivals";
 import { useLiveChange } from "@/lib/use-live-change";
+import { afterPress } from "@/lib/after-press";
 import { AttachmentChip } from "./AttachmentChip";
 import { SlashCommandPopover, type SlashCommandItem } from "./SlashCommandPopover";
 import { activeSlashToken } from "@/lib/slash-token";
@@ -100,7 +101,8 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   };
   // s841 point 8: this pane's live menu state, from its own screen parse.
   const menuOpen = usePaneActivityStore((s) => s.menuOpenByTab[tab.tabId] ?? false);
-  const [inBox, setInBox] = useState(false);
+  // words written here while a question is up: the box stays until the keyboard leaves it, emptied or not
+  const [writing, setWriting] = useState(false);
   // read at each sign of the session's activity, drawn again only when it turns
   const turnRuns = usePaneActivityStore((s) => derivePaneState(tab.status, s.byTab[tab.tabId], Date.now()) === "busy");
   // Audit 2026-11-20: the card that replaces the box may be the sign-in, not a question.
@@ -415,13 +417,14 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
 
   // A question takes the box's place, unless the user is writing: then the box, its words and the keyboard stay where
   // they are, and what is sent from it waits and goes after the answer (send-message.ts).
-  const slot = <div ref={(el) => useComposerStore.getState().setAuqSlot(tab.tabId, el)} className="lc-auq-slot" data-testid="composer-auq-slot" />;
-  if (menuOpen && !canPark && !inBox) {
+  // its key keeps the cards in it mounted when the box comes or goes around them
+  const slot = <div key="slot" ref={(el) => useComposerStore.getState().setAuqSlot(tab.tabId, el)} className="lc-auq-slot" data-testid="composer-auq-slot" />;
+  if (menuOpen && !canPark && !writing) {
     return renderQuestionLock({ composerRef, slot, waitingRoom: waitingRoom(false), unreadSessionId: unreadPrompt ? liveSessionId : null, signingIn });
   }
 
   return (
-    <div className={composerBack.live ? "lc-pane-input lc-b183-back" : "lc-pane-input"} ref={composerRef} style={{ position: "relative" }}>
+    <div className={composerBack.live ? "lc-pane-input lc-b183-back" : "lc-pane-input"} ref={composerRef}>
       {/* B295: a file drag over this pane - the composer is the drop target (lib/app-shell/file-drop-over.ts). */}
       {dropOver && (
         <div className="lc-file-drop-target" data-testid="file-drop-target" aria-hidden>
@@ -449,14 +452,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
         />
       )}
       {attachments.length > 0 && (
-        <div
-          style={{
-            display: "flex",
-            gap: 6,
-            padding: "4px 6px 0 6px",
-            flexWrap: "wrap",
-          }}
-        >
+        <div className="lc-atts">
           {/* s835: an image attachment shows the image; others keep the paperclip. The payload is
               unchanged (the path rides after the text). */}
           {attachments.map((a) => (
@@ -474,7 +470,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
       <div className="lc-input-line">
         {/* T1782: the `+` button (MEASURED: it called a prop no caller passed, so it did nothing) opens
             the two things the composer can do. */}
-        <span ref={plusRef} style={{ display: "contents" }}>
+        <span ref={plusRef} className="lc-plus">
         <button
           className="ui-ib"
           data-testid="composer-plus"
@@ -522,6 +518,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
           value={text}
           onChange={(e) => {
             setText(e.target.value);
+            setWriting(true);
             // T569: keep the caret in sync for slash detection.
             setCursorPos(e.target.selectionStart ?? e.target.value.length);
             setSlashDismissed(false);
@@ -531,8 +528,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
             if (historyOffset >= 0) setHistoryOffset(-1);
           }}
           onSelect={(e) => setCursorPos(e.currentTarget.selectionStart ?? 0)}
-          onFocus={() => setInBox(true)}
-          onBlur={() => setInBox(false)}
+          onBlur={() => afterPress(() => document.activeElement !== inputRef.current && setWriting(false))}
           onKeyDown={handleKey}
           onPaste={onPaste}
           placeholder={placeholder}
