@@ -129,7 +129,12 @@ pub fn reveal<R: tauri::Runtime>(app: &tauri::App<R>) {
         });
     }
     #[cfg(not(target_os = "macos"))]
-    let _ = win.show();
+    {
+        let _ = win.show();
+        // Its taskbar button bore the name and the icon of the copy in use: a click on it raised a window
+        // nobody can see. After the show, because the show puts the button back.
+        let _ = win.set_skip_taskbar(true);
+    }
     log::info!("T1900: background window mode — main window shown off-screen, not activated");
 }
 
