@@ -493,7 +493,7 @@
       { "send": "Use the Agent tool (general-purpose, not in the background) to read README.md and then run `sleep 20` with Bash, and report the README's first line. Then reply with that line." },
       { "wait_for": "general-purpose|Agent" },
       { "wait_ms": 3000 },
-      { "click": "$PANE [data-testid=panel-agent-row]" },
+      { "click": "$PANE [data-testid=dock-helper] .row" },
       { "wait_ms": 2500 },
       { "send": "Also tell me how many lines README.md has." },
       { "wait_ms": 4000 },
