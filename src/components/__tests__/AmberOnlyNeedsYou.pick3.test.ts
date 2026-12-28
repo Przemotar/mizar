@@ -15,7 +15,8 @@ describe("audit pick 3 - amber only where he is needed", () => {
     expect(charts).not.toMatch(/amber = new/);
     expect(block(src("components", "pane-input", "ComposerNotices.tsx"), "editing-queued-banner", 500)).not.toMatch(/notice-|accent/);
     const remove = block(src("components", "pane", "RecoveryToast.tsx"), 'data-testid="missing-dir-remove"', 700);
-    expect(remove).toMatch(/--lc-danger-fill/);
+    expect(remove).toMatch(/data-danger/);
+    expect(src("components", "ui", "ui.css")).toMatch(/\[data-danger\] \{ background: var\(--lc-danger-fill\)/);
     expect(remove).not.toMatch(/var\(--accent/);
   });
 });

@@ -1,3 +1,5 @@
+import { Hourglass } from "lucide-react";
+import { Note, NoteButton } from "@/components/ui/Note";
 import { useEffect, useState } from "react";
 import { minutesUntilClock, type CcUsageLimit } from "@/lib/cc-usage-limit";
 import { compactDuration } from "@/lib/pane-signal";
@@ -54,18 +56,14 @@ export function UsageLimitNotice({ limit, onCancel, now }: Props) {
     return () => window.clearInterval(id);
   }, [now]);
   return (
-    <div className="lc-usage-limit-notice" role="status" data-testid="usage-limit-notice" title={limit.line}>
-      <span>{usageLimitNoticeText(limit, now ?? tick)}</span>
-      {limit.phase === "auto-continue" && (
-        <button
-          type="button"
-          className="lc-app-bar-btn"
-          onClick={onCancel}
-          title="Sends Claude Code's own Esc to this session and nothing else; no message is written."
-        >
-          Cancel the wait
-        </button>
-      )}
-    </div>
+    <Note
+      icon={<Hourglass size={13} aria-hidden />}
+      role="status"
+      data-testid="usage-limit-notice"
+      title={limit.line}
+      acts={limit.phase === "auto-continue" && <NoteButton onClick={onCancel} title="Sends Claude Code's own Esc to this session and nothing else; no message is written.">Cancel the wait</NoteButton>}
+    >
+      {usageLimitNoticeText(limit, now ?? tick)}
+    </Note>
   );
 }

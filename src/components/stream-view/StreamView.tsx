@@ -706,12 +706,14 @@ function StreamViewImpl({ tab, isActive = true }: Props) {
       )}
       {/* s813: unsent text in claude's OWN terminal composer; the next send would APPEND to it. */}
       {tuiComposer && !ptyMenu && (
-        <TuiComposerBanner
-          tuiComposer={tuiComposer} cut={tuiComposerCut}
-          sessionId={sessionId}
-          unsentInInput={unsentInInput}
-          onDismiss={() => setTuiComposer(null)}
-        />
+        <ContentWidthBlock testId="unsent-width-block">
+          <TuiComposerBanner
+            tuiComposer={tuiComposer} cut={tuiComposerCut}
+            sessionId={sessionId}
+            unsentInInput={unsentInInput}
+            onDismiss={() => setTuiComposer(null)}
+          />
+        </ContentWidthBlock>
       )}
       {survey && sessionId && (
         <ContentWidthBlock testId="session-survey-width-block">

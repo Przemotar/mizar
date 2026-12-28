@@ -806,12 +806,6 @@ span.lc-shim { display: inline-block; }
   padding: 0 6px; border-radius: 4px; cursor: pointer;
 }
 .lc-idle-wait-chip button:hover { color: var(--fg-primary); background: var(--bg-hover); }
-/* T1817: a session at a usage limit - a calm status row, not a question card (no amber). */
-.lc-usage-limit-notice {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  margin: 8px 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px;
-  background: var(--bg-surface); color: var(--fg-secondary); font-size: 12px; line-height: 1.5;
-}
 /* T1818 / D-396: once-per-launch note on the direct PTY host. */
 /* T1841 (owner s849): the direct-host note is a top-bar chip; the note itself opens under it. */
 .lc-host-chip-anchor { position: relative; display: inline-flex; align-items: center; }
@@ -1122,7 +1116,7 @@ html[data-motion="off"] .lc-dot--working { animation: none; }
    room the limit prose ("Current week (all models)") had; every row reads the same template. */
 .lc-usage-row {
   display: grid; align-items: center; gap: 10px; font-size: 12px;
-  grid-template-columns: minmax(0, min(max(var(--lc-usage-name-floor, 16ch), calc(var(--lc-usage-label-chars, 0) * 0.6em + 1.5ch)), 48ch, 45%)) 1fr 5ch;
+  grid-template-columns: minmax(0, min(max(var(--lc-usage-name-floor, 16ch), calc(var(--lc-usage-label-chars, 0) * 0.6em + 1ch)), 48ch, 45%)) 1fr 5ch;
 }
 .lc-usage:has(.lc-usage-limits) { --lc-usage-name-floor: 24ch; }
 .lc-usage-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-primary); font-family: var(--font-mono); }
@@ -1134,13 +1128,6 @@ html[data-motion="off"] .lc-dot--working { animation: none; }
    no spinner verb - nothing is thinking. */
 .lc-fullscreen-opening { margin-top: 10px; font-size: 12px; color: var(--fg-secondary); }
 .lc-fullscreen-opening-hint { margin-left: 8px; color: var(--fg-muted); }
-/* B425: a prompt the readers did not recognise on a newer Claude Code - one quiet row, the way out
-   beside it (wraps under the words in a narrow pane). */
-.lc-unread-screen { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--fg-secondary); }
-.lc-unread-screen-text { flex: 1 1 24ch; min-width: 0; }
-.lc-unread-screen-btn { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border-strong); background: transparent; color: var(--fg-primary); font: inherit; font-size: 12px; cursor: pointer; flex-shrink: 0; }
-.lc-unread-screen-btn:hover { background: var(--bg-hover); }
-.lc-unread-screen-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 /* B250 B3 (2.1.303): the plan-limit bars, the Session block's figures and Claude Code's own
    scanning / unavailable lines. The limit label is prose, not a name: no mono, more room. */
 .lc-usage-limits { gap: 8px; }

@@ -7,6 +7,7 @@ import { formatShortcut } from "@/lib/platform-keys";
 import type { Tab } from "@/stores/tabsStore";
 import { Archive, Pencil, Snowflake, SquareTerminal, TriangleAlert, X } from "lucide-react";
 import type { ColdSendLine } from "@/lib/cold-send";
+import { Note, NoteButton } from "../ui/Note";
 import { openSessionTerminal } from "@/lib/open-session-terminal";
 
 export interface StashChipArgs {
@@ -141,15 +142,13 @@ export function renderQuestionLock({ composerRef, slot, waitingRoom, unreadSessi
     <div className="lc-pane-input lc-pane-input--question" ref={composerRef} data-testid="composer-question-lock">
       {slot}
       {(unreadSessionId || signingIn) && (
-        <div className="lc-question-lock-hint" data-testid="question-lock-hint">
-          <span>{unreadSessionId ? UNREAD_LOCK_HINT : "Finish signing in on the card above"}</span>
-          {unreadSessionId && (
-            <button type="button" className="lc-unread-screen-btn" data-testid="question-lock-show-terminal" onClick={() => void openSessionTerminal(unreadSessionId).catch((e) => console.warn("open terminal window failed", e))}>
-              <SquareTerminal size={12} aria-hidden />
-              Show terminal
-            </button>
-          )}
-        </div>
+        <Note
+          data-testid="question-lock-hint"
+          icon={<SquareTerminal size={13} aria-hidden />}
+          acts={unreadSessionId && <NoteButton main data-testid="question-lock-show-terminal" onClick={() => void openSessionTerminal(unreadSessionId).catch((e) => console.warn("open terminal window failed", e))}>Show terminal</NoteButton>}
+        >
+          {unreadSessionId ? UNREAD_LOCK_HINT : "Finish signing in on the card above"}
+        </Note>
       )}
       {waitingRoom}
     </div>

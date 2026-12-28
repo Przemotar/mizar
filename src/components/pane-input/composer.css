@@ -2,10 +2,9 @@
 
 .lc-pane-input { position: relative; flex: none; padding: 4px 0 2px; background: var(--bg-base); }
 .lc-pane-input--question { padding: 0; }
-.lc-pane-input--question:not(:has(.lc-question-lock-hint, .lc-waiting-room)) { min-height: 6px; }
+.lc-pane-input--question:not(:has(.lc-note)) { min-height: 6px; }
 .lc-auq-slot { display: flex; flex-direction: column; min-height: 0; }
-.lc-question-lock-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 6px 12px; font-size: 12.5px; color: var(--fg-muted); }
-.lc-auq-slot:not(:empty) + .lc-question-lock-hint { display: none; }
+.lc-auq-slot:not(:empty) + .lc-note { display: none; }
 
 .lc-input-line { position: relative; display: flex; align-items: flex-end; gap: 4px; min-height: 36px; padding: 5px; border-radius: 9px; background: var(--box-bg); box-shadow: inset 0 0 0 1px var(--box-edge); transition: box-shadow var(--motion-fast); }
 .lc-pane:hover .lc-input-line { box-shadow: inset 0 0 0 1px var(--box-edge-hover); }
@@ -41,18 +40,6 @@
 .lc-send-menu-key { margin-left: auto; padding-left: 16px; color: var(--fg-muted); font: 12px var(--font-body); }
 
 .lc-plus { display: contents; }
-
-/* ---------------------------------------------------------------- over the box: one line for each thing there is to say */
-.lc-note { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0 0 5px; padding: 3px 6px 3px 11px; border: 0; border-radius: 8px; background: var(--box-bg); color: var(--fg-secondary); font: 12.75px/22px var(--font-body); text-align: left; animation: lc-rise var(--motion-fast) var(--ease-out); }
-.lc-note[data-tone="warn"] { background: var(--notice-bg); }
-.lc-note > svg { flex: none; color: var(--fg-muted); }
-.lc-note[data-tone="warn"] > svg { color: var(--notice-text); }
-.lc-note .fill { flex: 1 1 220px; min-width: 0; }
-.lc-note b { color: var(--fg-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
-.lc-note .keys { white-space: nowrap; color: var(--fg-muted); font-size: 12px; }
-.lc-note.is-button { padding-right: 11px; cursor: pointer; }
-.lc-note.is-button:hover { background: var(--bg-hover); color: var(--fg-primary); }
-.lc-note.is-button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 
 /* what goes with the message */
 .lc-atts { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 5px; }

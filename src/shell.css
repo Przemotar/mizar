@@ -2079,16 +2079,7 @@ html[data-motion="off"] .lc-esc-confirm { animation: none; }
 /* B503: the watching pane's input box, locked until Take over (the composer's place and shape) */
 .lc-watch-input { flex: none; display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 6px 16px 8px; padding: 0 12px; border: 1px dashed var(--border-strong); border-radius: 8px; background: var(--bg-surface); color: var(--fg-muted); font-size: 13px; cursor: not-allowed; user-select: none; }
 .lc-watch-foot button { white-space: nowrap; flex: none; }
-/* B527 (his pick R2): Claude Code's latest recap above the input, "While you were away" */
-.lc-recap-away { margin: 6px 0 2px; padding: 8px 10px 9px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-elevated); animation: lc-recap-away-in 300ms cubic-bezier(.2,.7,.2,1) both; }
-.lc-recap-away-head { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--fg-muted); }
-.lc-recap-away-head > span { flex: 1; min-width: 0; }
-.lc-recap-away-head > button { flex: none; display: inline-flex; padding: 2px; border: none; border-radius: 4px; background: transparent; color: var(--fg-muted); cursor: pointer; }
-.lc-recap-away-head > button:hover { color: var(--fg-primary); background: var(--bg-hover); }
-.lc-recap-away-text { margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--fg-primary); overflow-wrap: anywhere; }
 @keyframes lc-recap-away-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .lc-recap-away { animation: none; } }
-html[data-motion="off"] .lc-recap-away { animation: none; }
 
 /* B544 (his pick A, 2026-11-19): Claude Code's corner before the line under the live row */
 .lc-rc-link { margin: 10px 0 2px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-base); font: 11px var(--font-mono); color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }

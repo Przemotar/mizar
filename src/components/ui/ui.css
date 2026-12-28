@@ -38,3 +38,34 @@ html[data-motion="off"] .ui-menu { animation: none; }
 .ui-menu.is-pick { min-width: 170px; max-width: min(340px, var(--radix-dropdown-menu-content-available-width, 340px)); max-height: min(420px, var(--radix-dropdown-menu-content-available-height, 420px)); overflow-y: auto; }
 .ui-menu-row[data-picked] { color: var(--fg-primary); }
 .ui-menu-foot { margin-top: 5px; padding: 6px 8px 2px; border-top: 1px solid var(--border); font-size: 12px; line-height: 16px; color: var(--fg-muted); }
+
+/* ---------------------------------------------------------------- note: one line for each thing the app has to say */
+.lc-note { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0 0 5px; padding: 3px 6px 3px 11px; border: 0; border-radius: 8px; background: var(--box-bg); box-shadow: inset 0 0 0 1px var(--border); color: var(--fg-secondary); font: 12.75px/22px var(--font-body); text-align: left; animation: lc-rise var(--motion-fast) var(--ease-out); }
+.lc-note[data-tone="warn"] { background: var(--notice-bg); box-shadow: none; }
+.lc-note[data-tone="trouble"] { background: var(--trouble-wash); box-shadow: none; }
+.lc-note > svg { flex: none; color: var(--fg-muted); }
+.lc-note[data-tone="warn"] > svg { color: var(--notice-text); }
+.lc-note[data-tone="trouble"] > svg { color: var(--trouble-text); }
+.lc-note code { font: 12.5px var(--font-mono); color: var(--fg-primary); }
+.lc-note .cut { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-note .acts { flex: none; display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.lc-note .acts > button { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border: 0; border-radius: 6px; background: color-mix(in srgb, var(--fg-primary) 8%, transparent); color: var(--fg-primary); font: 500 12.5px var(--font-body); white-space: nowrap; cursor: pointer; }
+.lc-note .acts > button:hover:not(:disabled) { background: color-mix(in srgb, var(--fg-primary) 15%, transparent); }
+.lc-note .acts > button[data-main] { background: var(--fg-primary); color: var(--bg-base); }
+.lc-note .acts > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.lc-note .acts > button:disabled { opacity: 0.45; cursor: default; }
+/* one with more to read: a heading, then its text at full width */
+.lc-note.is-tall { align-items: flex-start; padding: 8px 8px 10px 12px; }
+.lc-note.is-tall > svg { margin-top: 4px; }
+.lc-note .head { display: block; font-weight: 600; font-size: 13.5px; color: var(--fg-primary); }
+.lc-note .text { display: block; overflow-wrap: anywhere; line-height: 20px; }
+.lc-note .text.is-raw { font: 12px/18px var(--font-mono); white-space: pre-wrap; }
+.lc-note .fill { flex: 1 1 220px; min-width: 0; }
+.lc-note b { color: var(--fg-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+.lc-note .keys { white-space: nowrap; color: var(--fg-muted); font-size: 12px; }
+.lc-note.is-button { padding-right: 11px; cursor: pointer; }
+.lc-note.is-button:hover { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-note.is-button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.lc-note .acts > button[data-danger] { background: var(--lc-danger-fill); color: var(--fg-on-danger); }
+/* a session that failed or ended: over the message box, in the text's column */
+.lc-recovery { margin: 0 12px 8px; }
