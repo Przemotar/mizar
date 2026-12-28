@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 //
-// B183 batch 2 (docs/redesign/b183/SPEC.md, owner 2026-10-18: "build all of them as you
-// recommend"): the composer's own moments. Each plays on a LIVE change only - never on mount, a
+// B183 batch 2 (docs/redesign/b183/SPEC.md): the composer's own moments. Each plays on a LIVE change only - never on mount, a
 // remount or a draft put back - and never under Motion Off.
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, cleanup, act, renderHook } from "@testing-library/react";
@@ -116,21 +115,14 @@ describe("B183 (17): popovers enter alike, on open only", () => {
   const queued = (id: string): RenderedMessage =>
     ({ id, role: "user", contentBlocks: [{ type: "text", text: `queued ${id}` }], timestamp: 1, finalized: true }) as RenderedMessage;
 
-  it("the mid-turn tray fades in when it opens for a send queued now; a tray there at mount does not", () => {
-    const { container, rerender } = render(tray([]));
-    expect(container.querySelector("[data-testid='mid-turn-tray']")).toBeNull();
-    rerender(tray([queued("q1")]));
-    expect(container.querySelector("[data-testid='mid-turn-tray']")!.className).toContain("lc-enter-fade");
-    cleanup();
-    const mounted = render(tray([queued("q2")]));
-    expect(mounted.container.querySelector("[data-testid='mid-turn-tray']")!.className).not.toContain("lc-enter-fade");
-    // a second send into an open tray: only its row rises, the tray stays
-    mounted.rerender(tray([queued("q2"), queued("q3")]));
-    expect(mounted.container.querySelector("[data-testid='mid-turn-tray']")!.className).not.toContain("lc-enter-fade");
-    expect(mounted.container.querySelectorAll(".lc-tray-arrive")).toHaveLength(1);
+  it("a second send that has to wait rises in as a row of its own; the one there at mount does not", () => {
+    const { container, rerender } = render(tray([queued("q2")]));
+    expect(container.querySelector(".lc-tray-arrive")).toBeNull();
+    rerender(tray([queued("q2"), queued("q3")]));
+    expect([...container.querySelectorAll(".lc-tray-arrive .lc-wait-text")].map((t) => t.textContent)).toEqual(["queued q3"]);
   });
 
-  it("the + menu and the background popover mount only on a press: their CSS carries the pop-in", () => {
-    for (const sel of [/\.lc-bg-popover \{ animation: lc-pop-in var\(--motion-fast\)/, /:is\(\.lc-send-menu, \.lc-plus-menu\) \{[^}]*animation: lc-pop-in var\(--motion-fast\)/]) expect(appCss()).toMatch(sel);
+  it("the send and + menus mount only on a press: their CSS carries the pop-in", () => {
+    expect(appCss()).toMatch(/:is\(\.lc-send-menu, \.lc-plus-menu\) \{[^}]*animation: lc-pop-in var\(--motion-fast\)/);
   });
 });

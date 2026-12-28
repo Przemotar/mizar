@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { OUT } from "../env.mjs";
 import { sid, convo, SUBAGENTS, B30_SCREENS, B14_BG_START, sandboxSubagent, B129_RECENT, TRAY_8_DONE } from "../fixtures.mjs";
 import { step, footerOneRow, spawnAgent, spawnAndStream, settle } from "../harness.mjs";
-import { emit, openRecent } from "../helpers.mjs";
+import { emit, openRecent, dockFits } from "../helpers.mjs";
 
 // ============================================================================ B155 (A4, 2026-10-13)
 // The window redesign, built from docs/redesign/b155/A4.html. Every state is at his Mac window
@@ -296,8 +296,9 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "win"]]) {
   });
 }
 
-// B226 (owner pick A, 2026-10-18): the tray has no "List N done" row; the "8 done" chip in the header
-// row opens the list. Four panes (one about 890 x 550, as in the maintainer's report), Mac dark and Windows light.
+// B226 (owner pick A, 2026-10-18), B911: the helpers that are done are ONE row of the bottom panel, "8
+// helpers done", and a click opens them; the panel keeps its cap then and scrolls inside. Four panes (one
+// about 890 x 550, as in the maintainer's report), Mac dark and Windows light.
 for (const [theme, platform] of [["dark", "mac"], ["light", "win"]]) {
   await step(`177-b226-tray-done-chip-${theme}`, {
     theme,
@@ -309,23 +310,24 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "win"]]) {
       await spawnAndStream(convo.slice(0, 4), sid)(p);
       for (const id of ["repo", "beta", "sandbox"]) await spawnAgent(p, id);
       await settle(p, 1200);
-      const read = () => p.evaluate(() => {
-        const panel = document.querySelector(".lc-subagents-panel");
-        const chip = document.querySelector("[data-testid='panel-agents-finished-fold']");
-        const head = document.querySelector(".lc-subagents-headrow")?.getBoundingClientRect();
-        const c = chip?.getBoundingClientRect();
-        return { h: Math.round(panel?.getBoundingClientRect().height ?? 0), listRow: /List \d+ done/.test(panel?.textContent ?? ""),
-          chipInHead: !!(c && head && c.top >= head.top - 1 && c.bottom <= head.bottom + 1), open: chip?.getAttribute("aria-expanded") };
-      });
-      const r = await read();
-      console.log(`    b226 ${theme}: ${JSON.stringify(r)}`);
-      if (r.listRow) throw new Error("b226: the List N done row is still there");
-      if (!r.chipInHead) throw new Error(`b226: the done toggle is not in the header row: ${JSON.stringify(r)}`);
-      if (r.h > 70) throw new Error(`b226: the tray is ${r.h} px tall (one running row: about 64)`);
-      await p.locator("[data-testid='panel-agents-finished-fold']").first().click();
+      const r = await dockFits(p, "b226");
+      if (r.sum !== "1 helper works" || r.rows.length !== 2 || r.rows[0].name !== "Write the later backlog file") throw new Error(`b226: the panel: ${JSON.stringify(r)}`);
+      const fold = p.locator("[data-testid='dock-done']").first();
+      if ((await fold.innerText()).trim() !== "8 helpers done") throw new Error(`b226: the done row says "${await fold.innerText()}"`);
+      if (r.h > 88) throw new Error(`b226: the panel is ${r.h} px tall (its head and two rows: 87)`);
+      await fold.click();
       await settle(p, 400);
-      const o = await read();
-      if (o.open !== "true") throw new Error("b226: the chip did not open the done list");
+      const o = await dockFits(p, "b226 opened");
+      if ((await fold.getAttribute("aria-expanded")) !== "true" || o.rows.length !== 10) throw new Error(`b226: the click did not open the eight: ${o.rows.length} rows`);
+      // more rows than the cap holds: the last one comes whole into view by scrolling the panel
+      const last = await p.evaluate(() => {
+        const body = document.querySelector("[data-testid='dock'] .body");
+        body.scrollTop = body.scrollHeight;
+        const b = body.getBoundingClientRect(), r = [...body.querySelectorAll("[data-testid='dock-helper']")].at(-1).getBoundingClientRect();
+        return { over: Math.round(r.bottom - b.bottom), under: Math.round(b.top - r.top) };
+      });
+      if (last.over > 0 || last.under > 0) throw new Error(`b226: the last helper cannot be scrolled into view: ${JSON.stringify(last)}`);
+      await p.evaluate(() => { document.querySelector("[data-testid='dock'] .body").scrollTop = 0; });
     },
   });
 }

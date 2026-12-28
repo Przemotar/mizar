@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { LAUNCHER, OUT } from "../env.mjs";
 import { sid, convo } from "../fixtures.mjs";
 import { step, spawnAndStream, settle } from "../harness.mjs";
-import { emit, longConvo } from "../helpers.mjs";
+import { emit, longConvo, dockFits, textStands } from "../helpers.mjs";
 
 /** Pause every running animation / transition at `ms` into it; returns how many were paused. */
 const pauseAll = (p, ms) =>
@@ -61,10 +61,10 @@ for (const theme of ["dark", "light"]) {
   });
 }
 
-// ------------------------------------------------------------------ (9) a subagent finishes live
-// The B226 tray (one running, eight done); the running one goes silent for an hour, the next poll
-// counts it done: the "9 done" chip's mark pops and its count cross-fades. The first paint (8 done,
-// from history) plays nothing.
+// ------------------------------------------------------------------ (9) a helper finishes live
+// One helper runs, eight are done; the running one goes silent for an hour, the next read counts it
+// done. B911: its row leaves, and with nothing running any more the panel folds itself to one line that
+// says "9 helpers done"; the conversation keeps its place while it does. Opened, all nine are there.
 const TRAY = `window.__mockSubagents = [
   { agent_id: "w1", tool_use_id: "toolu_w1", agent_type: "general-purpose", description: "Write the later backlog file", model: "opus", spawn_depth: 1, last_activity_ms: Date.now() - 1500, first_activity_ms: Date.now() - 1384000, has_transcript: true, last_line: "Write", stopped_by_user: false },
   ...Array.from({ length: 8 }, (_, i) => ({ agent_id: "d" + i, tool_use_id: "toolu_d" + i, agent_type: i % 2 ? "Explore" : "general-purpose", description: "Earlier task " + (i + 1), model: "opus", spawn_depth: 1, last_activity_ms: Date.now() - 3600000 - i * 60000, first_activity_ms: Date.now() - 4000000 - i * 60000, has_transcript: true, last_line: "Read", stopped_by_user: false })),
@@ -81,32 +81,31 @@ for (const [theme, platform] of [["dark", "mac"], ["light", "win"]]) {
     drive: async (p) => {
       await spawnAndStream(convo.slice(0, 4), sid)(p);
       await settle(p, 1200);
-      const before = await p.evaluate(() => {
-        const c = document.querySelector("[data-testid='subagents-count-done']");
-        return { text: c?.textContent, live: c?.classList.contains("lc-b183-done-live") };
-      });
+      const before = await dockFits(p, "b183 9 before");
+      if (before.sum !== "1 helper works" || before.rows.length !== 2 || before.rows[1].name || !before.rows[0].running) throw new Error(`b183 (9): before: ${JSON.stringify(before)}`);
       await p.evaluate(() => {
         window.__mockSubagents = window.__mockSubagents.map((e) => (e.agent_id === "w1" ? { ...e, last_activity_ms: Date.now() - 3600000 } : e));
         window.__mockFilesChanged(); // Perf A: the watcher's word, as in the app
       });
-      await p.waitForFunction(() => document.querySelector("[data-testid='subagents-count-done'].lc-b183-done-live"), null, { timeout: 9000 });
-      const paused = await pauseAll(p, 110);
-      await midShot(p, name);
-      await finishAll(p);
-      await settle(p, 1200);
-      const after = await p.evaluate(() => document.querySelector("[data-testid='subagents-count-done']")?.textContent);
-      console.log(`    b183 subagent done ${theme}: ${JSON.stringify({ before, paused, after })}`);
-      if (before.live) throw new Error("b183 (9): the first paint pops the done chip");
-      if (!paused.includes("lc-check-pop") || !paused.includes("lc-fade")) throw new Error(`b183 (9): the pop / cross-fade did not run: ${paused}`);
-      if (!/9 done/.test(after ?? "")) throw new Error(`b183 (9): the chip says ${after}`);
+      await p.waitForFunction(() => /9 helpers done/.test(document.querySelector("[data-testid='dock-sum']")?.textContent ?? ""), null, { timeout: 9000 });
+      await settle(p, 400);
+      const after = await dockFits(p, "b183 9 after");
+      if (!after.folded || after.live || after.h !== 29 || after.sum !== "9 helpers done") throw new Error(`b183 (9): nothing runs, yet the panel is not one line: ${JSON.stringify(after)}`);
+      // opened by hand it stays open, and its one row opens the nine
+      await p.locator("[data-testid='dock-toggle']").click();
+      await settle(p, 300);
+      await p.locator("[data-testid='dock-done']").click();
+      await settle(p, 300);
+      const open = await dockFits(p, "b183 9 open");
+      if (open.rows.filter((r) => r.is === "dock-helper" && !r.running).length !== 9) throw new Error(`b183 (9): the done helpers: ${JSON.stringify(open.rows)}`);
     },
   });
 }
 
 // ------------------------------------------------------------------ (15) a checklist task ticks done
-// Three tasks from history (one done, one running, one open); the running one is ticked done live:
-// its check pops, the strike draws in from the left, "tasks 1/3" cross-fades to 2/3. The task done
-// in history plays nothing.
+// Three tasks from history (one done, one running, one open), the list opened from its row in the
+// bottom panel; the running one is ticked done live: its check pops, "1 of 3 tasks" cross-fades to 2.
+// The task done in history plays nothing.
 const tu = (id, name, input) => ({ type: "assistant", message: { id: "msg_t" + id, role: "assistant", model: "claude-fable-5", content: [{ type: "tool_use", id: "tu_t" + id, name, input }] } });
 const tr = (id, text) => ({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "tu_t" + id, content: text }] } });
 // B543 (report 2026-11-19-1016): a long conversation first, so opening the list shrinks a view
@@ -124,7 +123,7 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
   await step(name, {
     theme,
     width,
-    // B543: subagents too, so the panel and the list can take each other's place
+    // B543: helpers too, so the panel is as tall as his
     extraInit: TRAY,
     drive: async (p) => {
       await spawnAndStream(TASKS, sid)(p);
@@ -134,45 +133,23 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
       // the last answer sits against the bottom of the view pinned to the end; it must not move.
       // Read AFTER each frame painted (a message posted from rAF runs after its paint): a read inside
       // rAF sees the layout before the frame's ResizeObserver pin (B401's false jumps).
-      const steady = async (selector, what) => {
-        await p.evaluate(() => {
-          const sc = document.querySelector("[data-testid='transcript']");
-          const t0 = performance.now();
-          window.__b543 = [];
-          const ch = new MessageChannel();
-          ch.port1.onmessage = () => {
-            const last = [...sc.querySelectorAll("p, div")].find((e) => e.children.length === 0 && /^alpha answer 29:/.test(e.textContent ?? ""));
-            window.__b543.push(last ? Math.round(last.getBoundingClientRect().bottom - sc.getBoundingClientRect().bottom) : null);
-            if (performance.now() - t0 < 900) requestAnimationFrame(tick);
-          };
-          const tick = () => ch.port2.postMessage(0);
-          requestAnimationFrame(tick);
-        });
-        await p.locator(selector).click();
-        await settle(p, 1000);
-        const seen = await p.evaluate(() => window.__b543);
-        console.log(`    b543 ${what} ${theme}: ${JSON.stringify([...new Set(seen)])} over ${seen.length} frames`);
-        if (new Set(seen).size !== 1) throw new Error(`b543: the conversation moves when ${what}: ${JSON.stringify(seen)}`);
-      };
-      // B525 (the maintainer's pick S1): the list is folded in the row by default; open it
-      await steady("[data-testid='task-checklist-toggle']", "the task list opens");
-      await p.waitForSelector("[data-testid='task-checklist']", { timeout: 6000 });
-      // the subagents panel opens and folds the task list, then the task list takes its place back
-      await steady("[data-testid='subagents-fold']", "the subagents panel replaces the task list");
-      await steady("[data-testid='task-checklist-toggle']", "the task list replaces the subagents panel");
-      const before = await p.evaluate(() => document.querySelectorAll("[data-testid='task-checklist'] .lc-b183-check, [data-testid='task-checklist'] .is-ticking").length);
+      const steady = (selector, what) => textStands(p, `b543 ${theme}`, what, () => p.locator(selector).first().click());
+      const list = "[data-testid='dock-task-list']";
+      await steady("[data-testid='dock-tasks'] .row", "the task list opens");
+      await p.waitForSelector(list, { timeout: 6000 });
+      await steady("[data-testid='dock-toggle']", "the panel folds");
+      await steady("[data-testid='dock-toggle']", "the panel opens");
+      if (!(await p.locator(list).count())) await steady("[data-testid='dock-tasks'] .row", "the task list opens again");
+      await dockFits(p, "b183 15");
+      const before = await p.locator(`${list} .lc-b183-check`).count();
       await emit(p, sid, [tu(6, "TaskUpdate", { taskId: "2", status: "completed" })], 0);
-      await p.waitForSelector("[data-testid='task-checklist'] li[data-ticked]", { timeout: 4000 });
+      await p.waitForSelector(`${list} li[data-ticked]`, { timeout: 4000 });
       const paused = await pauseAll(p, 110);
       // the count's 120 ms cross-fade can be over before a busy run pauses it; its live class says it ran
-      const countFaded = await p.evaluate(() => !!document.querySelector("[data-testid='task-checklist-count'] .lc-b183-fade"));
-      const strike = await p.evaluate(() => {
-        const t = document.querySelector("[data-testid='task-checklist'] li[data-ticked] .lc-task-text");
-        return t ? getComputedStyle(t, "::after").transform : null;
-      });
+      const countFaded = await p.evaluate(() => !!document.querySelector("[data-testid='dock-tasks-count'] .lc-b183-fade"));
       // where each row's icon sits in its row (centre, so the pop's scale does not move it): the done
-      // rows' checks, live or not, sit where the open row's box does (the old inline -2 px place)
-      const iconY = () => p.evaluate(() => [...document.querySelectorAll("[data-testid='task-checklist'] li")].map((li) => {
+      // rows' checks, live or not, sit where the open row's box does
+      const iconY = () => p.evaluate(() => [...document.querySelectorAll("[data-testid='dock-task-list'] li")].map((li) => {
         const r = li.querySelector("svg").getBoundingClientRect();
         return Math.round((r.top + r.height / 2 - li.getBoundingClientRect().top) * 10) / 10;
       }));
@@ -182,33 +159,25 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
       await settle(p, 1200);
       const yEnd = await iconY();
       const after = await p.evaluate(() => ({
-        count: document.querySelector("[data-testid='task-checklist-count']")?.textContent,
-        done: document.querySelectorAll("[data-testid='task-checklist'] .lc-task-text.is-done").length,
-        live: document.querySelectorAll("[data-testid='task-checklist'] li[data-ticked]").length,
+        count: document.querySelector("[data-testid='dock-tasks-count']")?.textContent,
+        done: document.querySelectorAll("[data-testid='dock-task-list'] li[data-status='completed']").length,
+        live: document.querySelectorAll("[data-testid='dock-task-list'] li[data-ticked]").length,
       }));
-      console.log(`    b183 checklist ${theme}: ${JSON.stringify({ before, paused, strike, yMid, yEnd, after })}`);
-      if (new Set([...yMid, ...yEnd]).size !== 1) throw new Error(`b183 (15): a check moves or sits off the row's line: mid ${yMid}, end ${yEnd}`);
+      console.log(`    b183 checklist ${theme}: ${JSON.stringify({ before, paused, yMid, yEnd, after })}`);
       if (before) throw new Error("b183 (15): the checklist's first paint ticks");
-      if (!paused.includes("lc-check-pop") || !paused.includes("lc-b183-strike") || !countFaded) throw new Error(`b183 (15): the pop / strike / cross-fade did not run: ${paused}, count faded ${countFaded}`);
-      if (after.count !== "2/3" || after.done !== 2 || after.live !== 0) throw new Error(`b183 (15): the end state: ${JSON.stringify(after)}`);
+      if (!paused.includes("lc-check-pop") || !countFaded) throw new Error(`b183 (15): the pop / cross-fade did not run: ${paused}, count faded ${countFaded}`);
+      if (after.count !== "2 of 3 tasks" || after.done !== 2 || after.live !== 0) throw new Error(`b183 (15): the end state: ${JSON.stringify(after)}`);
       // B543 (his live trace 30.11: reading 511 px above the end, the panel took 140 px and the text moved
-      // 140 px): scrolled up to read, the task list folds and opens again - the row he reads stays put
-      const readTop = () => p.evaluate(() => {
-        const sc = document.querySelector("[data-testid='transcript']");
-        const box = sc.getBoundingClientRect();
-        const row = [...sc.querySelectorAll("[data-index]")].find((r) => r.getBoundingClientRect().top >= box.top - 1);
-        return row ? { index: row.getAttribute("data-index"), top: Math.round(row.getBoundingClientRect().top - box.top) } : null;
-      });
+      // 140 px): scrolled up to read, the task list and the whole panel fold and open again - the row he
+      // reads stays put in every frame
       await p.evaluate(() => { const sc = document.querySelector("[data-testid='transcript']"); sc.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true })); sc.scrollTop = Math.max(0, sc.scrollTop - 700); });
       await settle(p, 600);
-      const reading = await readTop();
-      for (const what of ["the task list folds", "the task list opens"]) {
-        await p.locator("[data-testid='task-checklist-toggle']").click();
-        await settle(p, 1000);
-        const now = await readTop();
-        console.log(`    b543 reading ${what} ${theme}: ${JSON.stringify({ reading, now })}`);
-        if (!reading || !now || now.index !== reading.index || Math.abs(now.top - reading.top) > 1) throw new Error(`b543: the text he reads moves when ${what}: ${JSON.stringify({ reading, now })}`);
-      }
+      await steady("[data-testid='dock-tasks'] .row", "the task list folds, read from above");
+      await steady("[data-testid='dock-tasks'] .row", "the task list opens, read from above");
+      await steady("[data-testid='dock-toggle']", "the panel folds, read from above");
+      await steady("[data-testid='dock-toggle']", "the panel opens, read from above");
+      // last, so a check off its line does not hide the ones above
+      if (new Set([...yMid, ...yEnd]).size !== 1) throw new Error(`b183 (15): a check moves or sits off the row's line: mid ${yMid}, end ${yEnd}`);
     },
   });
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// C2 (pick A, 2026-12-20): the queued, the held and the parked messages are ONE list above the composer,
+// C2 (pick A, 2026-12-20): the queued, the held and the parked messages are ONE list in the bottom panel,
 // each row saying when it goes. FAILS BEFORE: two blocks, and a parked row said nothing.
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,6 +30,12 @@ function Pane({ cc, parked: initial }: { cc: RenderedMessage[]; parked: ParkedMe
   );
 }
 
+/** The message box alone, with no bottom panel beside it. */
+function Parked() {
+  const [parked, setParked] = useState(park(1));
+  return renderWaitingRoom({ canSend: true, tab: { tabId: "t1" } as Tab, parked, setParked, roomKey: "k", roomOpen: false, setRoomOpen: () => {}, sendParked: () => {}, setText: () => {}, makeRoom: () => {}, inputRef: { current: null }, slot: null });
+}
+
 describe("C2: one list of the messages that wait", () => {
   beforeEach(() => {
     __resetComposerStore();
@@ -40,7 +46,7 @@ describe("C2: one list of the messages that wait", () => {
   it("queued, held, parked: one list in that order, each row with its when and the same action names", () => {
     useQueueStore.getState().push("t1", "held one", "s1");
     const { container } = render(<Pane cc={[queued]} parked={park(1)} />);
-    expect(container.querySelectorAll(".lc-wait")).toHaveLength(1);
+    expect(within(screen.getByTestId("mid-turn-tray")).getByTestId("waiting-room")).toBeTruthy();
     const rows = [...container.querySelectorAll<HTMLElement>(".lc-wait-row")];
     expect(rows.map((r) => [r.dataset.kind, r.querySelector(".lc-wait-text")!.textContent, r.querySelector(".lc-wait-end > .lc-wait-when")!.textContent])).toEqual([
       ["cc", "queued one", "next pause"],
@@ -50,18 +56,24 @@ describe("C2: one list of the messages that wait", () => {
     for (const r of rows) expect(within(r).getAllByRole("button").map((b) => b.textContent).slice(1)).toEqual(["Send now", "Edit", "Remove"]);
   });
 
-  it("parked alone are a list of their own; three fold behind one row", () => {
-    const { container } = render(<Pane cc={[]} parked={park(3)} />);
-    expect(container.querySelectorAll(".lc-wait")).toHaveLength(1);
+  it("parked alone stand in the same place; three fold behind one row", () => {
+    render(<Pane cc={[]} parked={park(3)} />);
+    expect(within(screen.getByTestId("mid-turn-tray")).getByTestId("waiting-room")).toBeTruthy();
     expect(screen.queryAllByTestId("waiting-room-item")).toHaveLength(0);
     expect(screen.getByTestId("waiting-room-chip").textContent).toBe("3 parked");
   });
 
-  it("the last queued message gone, the parked ones stand on their own again", () => {
-    const { rerender, container } = render(<Pane cc={[queued]} parked={park(1)} />);
-    expect(within(screen.getByTestId("mid-turn-tray")).getByTestId("waiting-room-item")).toBeTruthy();
+  it("the last queued message gone, the parked ones stay where they were", () => {
+    const { rerender } = render(<Pane cc={[queued]} parked={park(1)} />);
     rerender(<Pane cc={[]} parked={park(1)} />);
+    expect(screen.queryByTestId("tray-cc-item")).toBeNull();
+    expect(screen.getAllByTestId("waiting-room-item")).toHaveLength(1);
+    expect(within(screen.getByTestId("mid-turn-tray")).getByTestId("waiting-room-item")).toBeTruthy();
+  });
+
+  it("with no place for them yet, the parked ones stand by the box", () => {
+    render(<Parked />);
     expect(screen.queryByTestId("mid-turn-tray")).toBeNull();
-    expect(container.querySelector(".lc-wait [data-testid='waiting-room-item']")).toBeTruthy();
+    expect(screen.getByTestId("waiting-room-item")).toBeTruthy();
   });
 });

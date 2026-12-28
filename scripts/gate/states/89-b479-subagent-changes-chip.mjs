@@ -3,7 +3,7 @@
 // subagent wrote two. Inside the subagent's view the header chip counts the subagent's two (framed in
 // the subagent accent, its tooltip says so); Esc back to the session brings `6 files` back; the chip
 // clicked inside the subagent opens the Changes view on "This subagent". Real surroundings: the
-// header's other chips, the subagent strip, both themes, dark Windows wide (1440) and light Mac narrow
+// header's other chips, the bottom panel, both themes, dark Windows wide (1440) and light Mac narrow
 // (760).
 import { step, spawnAgent, settle } from "../harness.mjs";
 import { mustSee, mustSeeText } from "../helpers.mjs";
@@ -81,7 +81,7 @@ const expectChip = async (p, files, scope, tag) => {
   return c;
 };
 const enterSubagent = async (p) => {
-  await p.locator("[data-testid='panel-agent-row']").first().click({ force: true });
+  await p.locator("[data-testid='dock-helper'] .row").first().click();
   await settle(p, 900);
   await mustSee(p, "[data-testid='subagent-viewer']", "the subagent's view");
 };

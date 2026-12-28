@@ -7,10 +7,9 @@ import { mustSee, mustSeeText, B61_REPO, emit, longConvo } from "../helpers.mjs"
 // B103 (owner 2026-10-09, all eight approved): motion where state changes, nothing while reading.
 // Each surface is caught DURING its motion (the computed animation), next to what it lives with:
 // history that must stay still, a new reply that fades in, a tool row he opens, a code block's
-// Copied morph, a menu, the side panel in and out, a working subagent row, and the question card.
+// Copied morph, a menu, the side panel in and out, and the question card.
 const animOf = (p, sel) => p.evaluate((s) => { const el = document.querySelector(s); return el ? getComputedStyle(el).animationName : null; }, sel);
 
-const animAfterOf = (p, sel) => p.evaluate((s) => { const el = document.querySelector(s); return el ? getComputedStyle(el, "::after").animationName : null; }, sel);
 
 for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
   await step(`140-b103-motion-${theme}`, {
@@ -65,20 +64,20 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
       g.scrimOut = await animOf(p, "[data-testid='side-stack-scrim'].is-leaving");
       await settle(p, 500);
       g.panelGone = (await p.locator("[data-testid='side-stack']").count()) === 0;
-      // (5) a working subagent row
+      // (5) a working helper has its row in the bottom panel (its sweep went with B911)
       await emit(p, sid, [
         { type: "assistant", message: { id: "b103_agent", role: "assistant", model: "claude-fable-5", content: [{ type: "tool_use", id: "toolu_b103", name: "Agent", input: { subagent_type: "general-purpose", description: "Scan the test logs", run_in_background: true } }] } },
         { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_b103", content: "Async agent launched successfully" }] } },
       ]);
       await settle(p, 800);
-      g.subagent = await animAfterOf(p, "[data-testid='panel-agent-row'][data-working] .lc-subagent-sweep");
+      g.helper = await p.locator("[data-testid='dock-helper'] .name").first().innerText({ timeout: 2000 }).catch(() => null);
       // (1) the question card arrives
       await emit(p, sid, [{ type: "assistant", message: { id: "b103_q", role: "assistant", model: "claude-fable-5", content: [{ type: "tool_use", id: "tu_b103q", name: "AskUserQuestion", input: { questions: [{ question: "Commit the two files?", header: "Commit", multiSelect: false, options: [{ label: "Commit", description: "one commit, both files" }, { label: "Not yet", description: "keep them staged" }] }] } }] } }], 0);
       await settle(p, 60);
       g.card = await animOf(p, "[data-testid='pty-auq-card']");
       await settle(p, 600);
       console.log(`    b103: ${JSON.stringify(g)}`);
-      const want = { historyFades: 0, reply: "lc-msg-in", landedFades: 0, copied: "lc-swap-in", reveal: "lc-reveal", menu: "lc-pop-in", panelIn: "lc-slide-in", panelOut: "lc-slide-out", panelGone: true, subagent: "lc-sig-sweep", card: "lc-ask-in" };
+      const want = { historyFades: 0, reply: "lc-msg-in", landedFades: 0, copied: "lc-swap-in", reveal: "lc-reveal", menu: "lc-pop-in", panelIn: "lc-slide-in", panelOut: "lc-slide-out", panelGone: true, helper: "Scan the test logs", card: "lc-ask-in" };
       const off = Object.entries(want).filter(([k, v]) => g[k] !== v);
       if (off.length) throw new Error(`b103: ${off.map(([k, v]) => `${k}=${g[k]} (want ${v})`).join(", ")}`);
     },

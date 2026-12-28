@@ -5,13 +5,12 @@
 //   b183-5-send-mid-*     his row 40 ms into its 180 ms rise, the spinner row starting its fade
 //   b183-5-send-end-*     the end: his row in place, the spinner row, a queued send risen into the tray
 //   b183-6-stop-mid-*     the turn ends: the group's gloss and the spinner row 60 ms into their fade
-//   b183-6-sweep-mid-*    a subagent row stops: its sweep caught where it was (on the shared clock), fading
 //   b183-6-stop-end-*     the end: plain header, no spinner row
 //   b183-18-attach-mid-*  a pasted image's chip 60 ms into its 180 ms pop (scale .6 -> 1)
 //   b183-18-attach-end-*  the end: the chip in place, nothing left running
 //   b183-17-pop-mid-*     the slash popover 40 ms into its 120 ms pop-in
 //   b183-17-pop-end-*     the + menu popped in; the slash popover filtered by keys, one element, no replay
-//   b183-17-viewer-mid-dark  the background popover popped in; the subagent viewer 50 ms into its fade
+//   b183-17-viewer-mid-dark  a helper opened from the bottom panel: its viewer 50 ms into its fade
 //   b183-17-drawer-mid-light the files drawer 50 ms into its fade
 //   b183-7-pick-mid-*     a single-choice pick: the option's number 60 ms into its 180 ms pop, the card held
 //   b183-7-back-mid-*     the question left the screen: the composer 40 ms into its 120 ms rise
@@ -134,79 +133,6 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
     },
   });
 
-  // (6) a subagent row stops (review fix): its sweep fades out WHERE IT IS. The stopped row is a new
-  // <li> in the done fold, so the light stays in place only because every row's sweep runs on one
-  // clock (lib/sweep-phase.ts): the working row's sweep and the stopped row's both sit at the
-  // clock's phase. Caught the moment the stopped row lands: its sweep paused where it is, its fade
-  // 60 ms in.
-  await step(`b183-6-sweep-mid-${theme}`, {
-    theme,
-    width,
-    extraInit: `window.__mockSubagents = [
-  { agent_id: "agent1", tool_use_id: "toolu_1", agent_type: "general-purpose", description: "Smoke batch worker", model: "opus", spawn_depth: 1, last_activity_ms: Date.now() - 2000, first_activity_ms: Date.now() - 300000, has_transcript: true, last_line: "Bash", stopped_by_user: false },
-  { agent_id: "agent2", agent_type: "Plan", description: "Keeps working", model: "sonnet", spawn_depth: 1, last_activity_ms: Date.now() + 600000, first_activity_ms: Date.now() - 100000, has_transcript: true, last_line: "Read", stopped_by_user: false },
-  { agent_id: "agent3", agent_type: "Explore", description: "Fixture sweep", model: "sonnet", spawn_depth: 1, last_activity_ms: Date.now() - 1200000, first_activity_ms: Date.now() - 1500000, has_transcript: true, last_line: "Grep", stopped_by_user: false },
-];
-window.__mockSubagentUsage = { child_session_id: "c1", input_tokens: 50000, output_tokens: 4000, cache_read_tokens: 40000, cache_creation_tokens: 1000, context_tokens: 48800, model: "claude-opus-5", effort: "medium", last_activity_ms: Date.now() - 2000, agent_type: "general-purpose", spawn_depth: 1, child_count: 0, last_action: "Bash pnpm vitest run", tool_calls: 12 };`,
-    drive: async (p) => {
-      await spawnAndStream(convo.slice(0, 4), sid)(p);
-      await p.waitForSelector(".lc-subagent-row[data-working]", { timeout: 6000 }).catch(() => {});
-      await mustSee(p, ".lc-subagent-row[data-working]", "the working subagent row");
-      await p.locator("[data-testid='panel-agents-finished-fold']").first().click();
-      await settle(p, 100);
-      const before = await p.locator(".lc-subagent-row").count();
-      if (before !== 3) throw new Error(`b183-6: the panel does not show the working rows and the open done fold (${before} rows)`);
-      // where a sweep's light is against the clock: ms off (time mod 2 s), circular
-      await p.evaluate(() => {
-        window.__b183Off = (a) => {
-          const ph = (a.currentTime - a.effect.getTiming().delay) % 2000;
-          const d = (((ph - (document.timeline.currentTime % 2000)) % 2000) + 2000) % 2000;
-          return Math.round(Math.min(d, 2000 - d));
-        };
-      });
-      const working = await p.evaluate(() => {
-        const li = document.querySelector(".lc-subagent-row[data-working]");
-        li.dataset.b183 = "working";
-        const a = li.getAnimations({ subtree: true }).find((x) => x.animationName === "lc-sig-sweep");
-        return a ? window.__b183Off(a) : null;
-      });
-      await p.evaluate(() => {
-        window.__b183Sweep = null;
-        const mo = new MutationObserver(() => {
-          const li = document.querySelector(".lc-subagent-row[data-sweep-end]");
-          if (!li) return;
-          mo.disconnect();
-          const anims = li.getAnimations({ subtree: true });
-          const sweep = anims.find((x) => x.animationName === "lc-sig-sweep");
-          const fade = anims.find((x) => x.animationName === "lc-b183-sweep-out");
-          window.__b183Sweep = { sameLi: li.dataset.b183 === "working", sweepOff: sweep ? window.__b183Off(sweep) : null, fade: !!fade };
-          sweep?.pause();
-          if (fade) { fade.pause(); fade.currentTime = 60; }
-        });
-        mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-sweep-end"] });
-      });
-      // the subagent stops: its transcript goes silent past the stale window (the mock jumps the
-      // clock by changing its answer, and says so as the watcher would: Perf A)
-      await p.evaluate(() => {
-        const old = Date.now() - 11 * 60_000;
-        window.__mockSubagents[0].last_activity_ms = old;
-        window.__mockSubagentUsage = { ...window.__mockSubagentUsage, last_activity_ms: old };
-        window.__mockFilesChanged();
-      });
-      await p.waitForFunction(() => window.__b183Sweep !== null, null, { timeout: 8000 }).catch(() => {});
-      const g = {
-        working,
-        ...(await p.evaluate(() => window.__b183Sweep ?? {
-          rows: [...document.querySelectorAll(".lc-subagent-row")].map((li) => [li.textContent.slice(0, 40), li.getAttribute("data-working"), li.getAttribute("data-sweep-end")]),
-        })),
-      };
-      console.log(`    b183 sweep mid ${theme}: ${JSON.stringify(g)}`);
-      if (!g.fade) throw new Error(`b183-6: the stopped row's sweep does not fade: ${JSON.stringify(g)}`);
-      if (g.sweepOff === null || g.sweepOff > 120) throw new Error(`b183-6: the stopped row's sweep is not where the light was (off the clock by ${g.sweepOff} ms)`);
-      if (g.working === null || g.working > 120) throw new Error(`b183-6: the working row's sweep is off the shared clock by ${g.working} ms`);
-    },
-  });
-
   await step(`b183-6-stop-end-${theme}`, {
     theme,
     width,
@@ -314,17 +240,12 @@ window.__mockSubagentTranscript = {
   drive: async (p) => {
     await spawnAndStream([...convo.slice(0, 4), ...B14_BG_START], sid)(p);
     await settle(p, 300);
-    // the background-commands popover pops in when he opens it
-    await p.locator("[data-testid='background-chip']").first().click();
-    const g = { bg: await animOf(p, "[data-testid='background-popover']") };
-    await p.locator("[data-testid='background-chip']").first().click();
     // the subagent viewer fades in over the conversation
-    await p.locator("[data-testid='panel-agent-row']").first().click({ force: true });
+    await p.locator("[data-testid='dock-helper'] .row").first().click();
     await p.waitForSelector("[data-testid='subagent-viewer']", { timeout: 4000 }).catch(() => {});
-    g.viewer = await animOf(p, "[data-testid='subagent-viewer']");
+    const g = { viewer: await animOf(p, "[data-testid='subagent-viewer']") };
     g.paused = await pauseAt(p, "[data-testid='subagent-viewer']", 50);
     console.log(`    b183 viewer mid: ${JSON.stringify(g)}`);
-    if (g.bg !== "lc-pop-in") throw new Error(`b183-17: the background popover does not pop in (${g.bg})`);
     if (g.viewer !== "lc-fade") throw new Error(`b183-17: the subagent viewer does not fade in (${g.viewer})`);
   },
 });

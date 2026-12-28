@@ -1,11 +1,13 @@
 // Gate state: B463 (owner 2026-11-05: "show it like that in Mizar, and keep what we show today"). The
 // frames below keep the measured shape of Claude Code's live row. While the row is a sentence, the pane
-// shows it in the bright weight with its detail under it; the dot blinks, so every second frame reads
-// nothing and the sentence holds; when the row is the counter, the quiet line of today comes back.
+// shows it in the bright weight; the dot blinks, so every second frame reads nothing and the sentence
+// holds; when the row is the counter, it stands beside the verb. B911: all of it is ONE status line - the
+// sentence, the step under way, the time - of one height whatever it says; the command under Claude
+// Code's row is in the tooltip of its arrow and opens on a click.
 // Dark Windows wide, light Mac narrow.
 import { sid, convo } from "../fixtures.mjs";
 import { step, spawnAndStream, settle } from "../harness.mjs";
-import { longConvo } from "../helpers.mjs";
+import { emit, longConvo, statusLine } from "../helpers.mjs";
 
 const RULE = "─".repeat(100);
 const tail = (s) => ["", `✻ Gitifying… (${s}s · ↓ 5.2k tokens)`, "  ⎿  Tip: Run /help for help", "", RULE, "❯ ", RULE, "  ⏵⏵ bypass permissions on (shift+tab to cycle)"];
@@ -15,43 +17,36 @@ const counter = (s) => ["  Ran 1 shell command", "", `● Thinking for ${s}s, ru
 for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 760]]) {
   await step(`463-live-sentence-${platform}-${theme}`, {
     theme, platform, width,
+    actionGroups: "now", // as the app starts: the step under way is said by the status line alone
     drive: async (p) => {
       await spawnAndStream(convo.slice(0, 4), sid)(p);
       await settle(p, 300);
       const draw = (rows) => p.evaluate(([s2, c]) => window.__mockEmit("session:" + s2, { type: "data", chunk: c }), [sid, "\x1b[2J\x1b[H" + rows.join("\r\n")]);
-      const read = () => p.evaluate(() => {
-        const el = document.querySelector("[data-testid='live-work']");
-        const corner = document.querySelector("[data-testid='live-work-detail'] .lc-live-detail-corner");
-        return el ? { text: el.textContent, weight: getComputedStyle(el).fontWeight, size: getComputedStyle(el).fontSize, under: el.nextElementSibling?.textContent ?? null, corner: corner ? getComputedStyle(corner, "::before").content : null } : null;
-      });
       await draw(sentence(" ", 40));
       await settle(p, 900);
-      const dark = await read();
+      const dark = await statusLine(p, "b463 dot off");
       await draw(sentence("●", 41));
       await settle(p, 600);
-      const lit = await read();
-      console.log(`    b463 ${platform}: ${JSON.stringify({ dark, lit })}`);
-      if (!/^Concatenating the notes/.test(dark?.text ?? "") || !/^\$ cat note0/.test(dark?.under ?? "")) throw new Error(`b463: the sentence: ${JSON.stringify(dark)}`);
+      const lit = await statusLine(p, "b463 dot on");
+      if (!/^Concatenating the notes/.test(dark.said ?? "")) throw new Error(`b463: the sentence: ${JSON.stringify(dark)}`);
       if (Number(dark.weight) <= 400) throw new Error("b463: a sentence reads like the counter");
-      // B544 (the maintainer's pick A, 2026-11-19): Claude Code's corner before the line, not in its text
-      if (dark.corner !== '"⎿"') throw new Error(`b544: no ⎿ before the sub-line: ${dark.corner}`);
-      if (dark.size !== "13px") throw new Error(`b469: the sentence is not at the spinner's size: ${dark.size}`);
-      if (lit?.text !== dark.text) throw new Error(`b463: the sentence blinked: ${JSON.stringify(lit)}`);
-      // B499 (report 2026-11-09-0905): the row's dot sits in the spinner asterisk's column and its
-      // words line up with the spinner's verb, as in Claude Code's gutter; the dot blinks.
-      const cols = await p.evaluate(() => {
-        const x = (sel) => { const e = document.querySelector(sel); return e ? Math.round(e.getBoundingClientRect().left) : null; };
-        const dot = document.querySelector("[data-testid='live-work-dot']");
-        return { dot: x("[data-testid='live-work-dot']"), star: x(".lc-spinner-asterisk"), words: x("[data-testid='live-work']"), verb: x(".lc-spinner-verb"), anim: dot ? getComputedStyle(dot).animationName : null };
-      });
-      if (cols.dot === null || Math.abs(cols.dot - cols.star) > 1 || Math.abs(cols.words - cols.verb) > 1) throw new Error(`b499: the live row is off the spinner's columns: ${JSON.stringify(cols)}`);
-      if (cols.anim !== "lc-live-blink") throw new Error(`b499: the dot does not blink: ${JSON.stringify(cols)}`);
+      if (lit.said !== dark.said || lit.weight !== dark.weight) throw new Error(`b463: the sentence blinked: ${JSON.stringify(lit)}`);
+      if (!/^\$ cat note0/.test(dark.whole ?? "")) throw new Error(`b463: the command under the sentence is not a click away: ${dark.whole}`);
+      if (!/^\(4[01]s /.test(dark.time)) throw new Error(`b463: the line's time: ${dark.time}`);
+      // B911: a step starts - it joins the sentence in the same line, and the line keeps its height
+      await emit(p, sid, [{ type: "assistant", message: { id: "b463_text", role: "assistant", model: "claude-fable-5", content: [{ type: "text", text: "Now the notes." }] } }, { type: "assistant", message: { id: "b463_step", role: "assistant", model: "claude-fable-5", content: [{ type: "tool_use", id: "tu_b463", name: "Bash", input: { command: "cat note0.txt note1.txt note2.txt > merged-notes.txt" } }] } }], 0);
+      await settle(p, 500);
+      const both = await statusLine(p, "b463 with a step");
+      if (both.said !== dark.said || !/cat note0\.txt/.test(both.step ?? "")) throw new Error(`b463: the sentence and the step are not in one line: ${JSON.stringify(both)}`);
+      if (both.w.said < 80 || both.w.step < 80) throw new Error(`b463: the sentence or the step has no room: ${JSON.stringify(both.w)}`);
+      if (both.h !== dark.h || lit.h !== dark.h) throw new Error(`b463: the line's height moves: ${[dark.h, lit.h, both.h]}`);
       // B510 (reports 2026-11-08-1351 / -1355): a plugin's pinned status line under the prompt shows in
       // the pane's footer row, shortened to fit, the model and the mode still in place.
       const withMod = sentence("●", 42);
       withMod.splice(withMod.length - 1, 0, "  ⚠ demo-plugin: run: task 5 of 25, fix the review notes of task 2, 0 min; review of task 4 running");
       await draw(withMod);
-      await settle(p, 600);
+      await p.waitForSelector("[data-testid='statusline-mod']", { timeout: 6000 }).catch(() => {}); // a fixed wait failed once on a busy machine
+      await settle(p, 300);
       const mod = await p.evaluate(() => {
         const el = document.querySelector("[data-testid='statusline-mod']");
         const bar = el?.closest(".lc-pane-status")?.getBoundingClientRect();
@@ -73,26 +68,22 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       await settle(p, 300);
       const worded = (dot, s) => ["  Ran 5 shell commands", "", `${dot} Reading § 1 the whole and § 5 the talk module and § 6`, "  ⎿  $ sed -n 21,32p notes.md", ...tail(s)];
       const draw = (rows) => p.evaluate(([s2, c]) => window.__mockEmit("session:" + s2, { type: "data", chunk: c }), [sid, "\x1b[2J\x1b[H" + rows.join("\r\n")]);
-      const read = () => p.evaluate(() => {
-        const el = document.querySelector("[data-testid='live-work']");
-        return el ? { text: el.textContent, weight: getComputedStyle(el).fontWeight } : null;
-      });
       await draw(worded(" ", 60));
       await settle(p, 900);
-      const dark = await read();
+      const dark = await statusLine(p, "b466");
       const seen = [];
       for (let i = 0; i < 4; i++) {
         await draw(worded(i % 2 ? " " : "●", 61 + i));
         await settle(p, 500);
-        seen.push(await read());
+        seen.push(await statusLine(p, "b466"));
       }
-      console.log(`    b466 ${platform}: ${JSON.stringify({ dark, seen })}`);
-      if (!/^Reading § 1/.test(dark?.text ?? "") || Number(dark.weight) <= 400) throw new Error(`b466: the sentence: ${JSON.stringify(dark)}`);
-      if (seen.some((g) => g?.text !== dark.text || g?.weight !== dark.weight)) throw new Error(`b466: the row blinked: ${JSON.stringify(seen)}`);
+      if (!/^Reading § 1/.test(dark.said ?? "") || Number(dark.weight) <= 400) throw new Error(`b466: the sentence: ${JSON.stringify(dark)}`);
+      if (seen.some((g) => g.said !== dark.said || g.weight !== dark.weight || g.h !== dark.h)) throw new Error(`b466: the row blinked: ${JSON.stringify(seen)}`);
     },
   });
-  // B470 (the maintainer's pick 2026-11-07, "a preview on click"): the line under the sentence opens on a click, shows
-  // every row Claude Code drew, stays open as frames pass, and the view stays at the end around it.
+  // B470 (the maintainer's pick 2026-11-07, "a preview on click"): the command under the sentence opens on
+  // a click of the line's arrow, shows every row Claude Code drew, stays open as frames pass, and the view
+  // stays at the end around it. A new sentence closes it.
   await step(`470-live-detail-opens-${platform}-${theme}`, {
     theme, platform, width,
     drive: async (p) => {
@@ -101,9 +92,11 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       const wrapped = (dot, s, name = "Checking the changed areas") => ["  Ran 1 shell command", "", `${dot} ${name}`, "  ⎿  $ cd /mock/alpha; sed -n 1,14p CHANGELOG.md | cut -c1-200; pnpm check 2>&1 | tail", "     -12 | cut -c1-170; ls shots | grep -E 'one|two' | head (29s · 15 lines)", "     (ctrl+b to run in background)", ...tail(s)];
       const draw = (rows) => p.evaluate(([s2, c]) => window.__mockEmit("session:" + s2, { type: "data", chunk: c }), [sid, "\x1b[2J\x1b[H" + rows.join("\r\n")]);
       const read = () => p.evaluate(() => {
+        const row = document.querySelector("[data-testid='spinner-row']");
         const el = document.querySelector("[data-testid='live-work-detail']");
         const sc = document.querySelector("[data-testid='transcript']");
-        return el ? { text: el.textContent, open: el.getAttribute("aria-expanded"), h: Math.round(el.getBoundingClientRect().height), gap: Math.round(sc.scrollHeight - sc.scrollTop - sc.clientHeight) } : null;
+        const past = Math.round((row?.getBoundingClientRect().bottom ?? 0) - sc.getBoundingClientRect().bottom);
+        return { open: document.querySelector("[data-testid='live-work-toggle']")?.getAttribute("aria-expanded") ?? null, text: el?.textContent ?? null, h: Math.round(row?.getBoundingClientRect().height ?? 0), past, gap: Math.round(sc.scrollHeight - sc.scrollTop - sc.clientHeight) };
       });
       // B475: each step waits for its own result; fixed sleeps failed once under a loaded gate
       const until = async (ok) => {
@@ -116,7 +109,7 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       };
       await draw(wrapped(" ", 40));
       const closed = await until((g) => g?.open === "false");
-      await p.locator("[data-testid='live-work-detail']").first().click();
+      await p.locator("[data-testid='live-work-toggle']").first().click();
       const opened = await until((g) => g?.open === "true" && g.gap <= 4);
       await draw(wrapped("●", 41));
       await settle(p, 600);
@@ -124,11 +117,11 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       await draw(wrapped(" ", 42, "Reading the next file"));
       const next = await until((g) => g?.open === "false");
       console.log(`    b470 ${platform}: ${JSON.stringify({ closed, opened, held, next })}`);
-      if (closed?.open !== "false" || closed.h > 20) throw new Error(`b470: closed: ${JSON.stringify(closed)}`);
+      if (closed?.open !== "false" || closed.text !== null || closed.h > 24) throw new Error(`b470: closed: ${JSON.stringify(closed)}`);
       if (opened?.open !== "true" || !/head \(29s/.test(opened.text) || /ctrl\+b/.test(opened.text) || opened.h <= closed.h) throw new Error(`b470: opened: ${JSON.stringify(opened)}`);
-      if (opened.gap > 4) throw new Error(`b470: the open detail is below the view: ${opened.gap}`);
+      if (opened.gap > 4 || opened.past > 0) throw new Error(`b470: the open detail is below the view: ${JSON.stringify(opened)}`);
       if (held?.open !== "true") throw new Error(`b470: a frame closed it: ${JSON.stringify(held)}`);
-      if (next?.open !== "false") throw new Error(`b470: a new sentence left it open: ${JSON.stringify(next)}`);
+      if (next?.open !== "false" || next.text !== null || next.h !== closed.h) throw new Error(`b470: a new sentence left it open: ${JSON.stringify(next)}`);
     },
   });
   await step(`463-live-counter-stays-${platform}-${theme}`, {
@@ -138,12 +131,8 @@ for (const [theme, platform, width] of [["dark", "win", 1440], ["light", "mac", 
       await settle(p, 300);
       await p.evaluate(([s2, c]) => window.__mockEmit("session:" + s2, { type: "data", chunk: c }), [sid, "\x1b[2J\x1b[H" + counter(37).join("\r\n")]);
       await settle(p, 900);
-      const g = await p.evaluate(() => {
-        const el = document.querySelector("[data-testid='live-work']");
-        return el ? { text: el.textContent, weight: getComputedStyle(el).fontWeight } : null;
-      });
-      console.log(`    b463 counter ${platform}: ${JSON.stringify(g)}`);
-      if (g?.text !== "Thinking for 37s, running 2 shell commands" || Number(g.weight) > 400) throw new Error(`b463: the counter changed: ${JSON.stringify(g)}`);
+      const g = await statusLine(p, "b463 counter");
+      if (g.said !== null || g.beside !== "Thinking for 37s, running 2 shell commands" || !/^Gitifying…$/.test(g.verb ?? "")) throw new Error(`b463: the counter changed: ${JSON.stringify(g)}`);
     },
   });
 }

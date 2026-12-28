@@ -2,7 +2,7 @@
 // Run in this order by scripts/render-audit.mjs; each `step()` is one state.
 import { sid, convo, B30_SCREENS } from "../fixtures.mjs";
 import { step, spawnAgent, spawnAndStream, settle } from "../harness.mjs";
-import { noBareUnknown, mustSee, openRecent } from "../helpers.mjs";
+import { noBareUnknown, mustSee, openRecent, dockFits } from "../helpers.mjs";
 import { readdirSync, readFileSync } from "node:fs";
 
 // B599: the Claude Code version the launcher is adapted to (the manifest's), so an install reads as current.
@@ -82,33 +82,18 @@ await step("31-l12-subagent-strip-resumed-dark", {
       await settle(p, 120);
     }
     await settle(p, 600);
-    // T1784 (s847): the live tray and the from-disk preview are ONE panel now; the effort is the
-    // row's own column (a letter) plus the row tooltip, which carries the words L12 point 1 asked
-    // for ("effort: medium (inherited)" became the pure column's own sentence).
-    await mustSee(p, "[data-testid='subagents-panel']", "the subagent panel (L12 points 1-2)");
-    await mustSee(p, "[data-testid='panel-agent-row']", "a subagent row (L12 points 1-2)");
-    // The point of the state: what that cell SAYS. `?` elsewhere on the screen (an unknown token
-    // count, the help button) is not this defect, so the assertion reads the cell itself.
-    const rowTitle =
-      (await p.locator("[data-testid='panel-agent-row']").first().getAttribute("title")) ?? "";
-    if (!/Reasoning effort |No source reported an effort/.test(rowTitle) || /\binh\b/.test(rowTitle)) {
-      throw new Error(
-        `the row's effort sentence is missing (L12 point 1 wanted words): ${rowTitle.slice(0, 160)}`,
-      );
-    }
-    // s836 point Q + T1784: the task description is the ROW's tooltip, not a cell — it is the
-    // longest, least scannable thing on the row. L12 point 2 is still pinned, on the tooltip.
-    if (!rowTitle.includes("NEXT CARD - E18")) {
-      throw new Error(
-        `the row is not titled with the latest card (L12 point 2): ${rowTitle.slice(0, 200)}`,
-      );
-    }
+    // B911: the panel's row is titled with the latest card (L12 point 2), and its tooltip carries the
+    // effort in words (L12 point 1).
+    const g = await dockFits(p, "l12");
+    const hint = (await p.locator("[data-testid='dock-helper'] .row").first().getAttribute("title")) ?? "";
+    if (!/Reasoning effort |No source reported an effort/.test(hint) || /\binh\b/.test(hint)) throw new Error(`the row's effort sentence is missing (L12 point 1 wanted words): ${hint.slice(0, 400)}`);
+    if (g.rows.length !== 1 || !g.rows[0].name.includes("NEXT CARD - E18")) throw new Error(`the row is not titled with the latest card (L12 point 2): ${JSON.stringify(g.rows)}`);
   },
 });
 
-// B95 (cc-update 2.1.292): the Agent call names an effort; the subagent's row shows it as its own
-// (not the parent's "~" inherited mark), and the row tooltip says it was asked for. A pane with a
-// different effort of its own, so the two cannot be confused; both themes, the light one narrow.
+// B95 (cc-update 2.1.292): the Agent call names an effort; the helper's tooltip shows it as its own
+// (not the parent's "~" inherited mark) and says it was asked for. A pane with a different effort of
+// its own, so the two cannot be confused; both themes, the light one narrow.
 for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
   await step(`137-b95-subagent-asked-effort-${theme}`, {
     theme,
@@ -119,16 +104,13 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
         { type: "assistant", effort: "medium", message: { id: "b95_1", role: "assistant", model: "claude-fable-5", content: [{ type: "tool_use", id: "toolu_b95", name: "Agent", input: { subagent_type: "general-purpose", description: "Scan the test logs", effort: "high", run_in_background: true } }] } },
         { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_b95", content: "Async agent launched successfully" }] } },
       ], sid)(p);
-      await mustSee(p, "[data-testid='panel-agent-row']", "the subagent's row");
-      const cell = p.locator("[data-testid='panel-agent-effort']").first();
-      await mustSee(p, "[data-testid='panel-agent-effort']", "the effort token");
-      const g = { text: (await cell.innerText()).trim(), source: await cell.getAttribute("data-source"), title: (await p.locator("[data-testid='panel-agent-row']").first().getAttribute("title")) ?? "" };
-      console.log(`    b95: ${JSON.stringify({ ...g, title: g.title.slice(0, 120) })}`);
-      if (g.source !== "dispatch" || /~/.test(g.text) || !/high/.test(g.text)) throw new Error(`b95: the row does not show the asked effort: ${JSON.stringify(g)}`);
-      if (!/asked for by the Agent call/.test(g.title)) throw new Error("b95: the row tooltip does not say the effort was asked for");
-      // B100 (owner): just the model and the effort - the session's model when the dispatch named none.
-      const cellText = ((await p.locator("[data-testid='panel-agent-model']").first().textContent()) ?? "").replace(/\s+/g, " ").trim();
-      if (cellText !== "Fable 5 · high") throw new Error(`b100: the model cell reads "${cellText}"`);
+      const g = await dockFits(p, "b95");
+      if (g.rows.length !== 1 || g.rows[0].name !== "Scan the test logs") throw new Error(`b95: the helper's row: ${JSON.stringify(g.rows)}`);
+      const hint = (await p.locator("[data-testid='dock-helper'] .row").first().getAttribute("title")) ?? "";
+      console.log(`    b95: ${JSON.stringify(hint)}`);
+      // B100 (owner): just the model and the effort - the session's model when the dispatch named none
+      if (!/^general-purpose · Fable 5 · high$/m.test(hint)) throw new Error(`b95 / b100: the tooltip does not show the asked effort as the helper's own: ${hint}`);
+      if (!/asked for by the Agent call/.test(hint)) throw new Error("b95: the tooltip does not say the effort was asked for");
     },
   });
 }

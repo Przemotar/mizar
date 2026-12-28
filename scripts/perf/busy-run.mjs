@@ -202,7 +202,7 @@ await step(`busy-run-${PHASE}-dark`, {
     const info = await p.evaluate(() => {
       const panes = [...document.querySelectorAll(".lc-grid > .lc-pane")];
       const sc = panes[0]?.querySelector("[data-testid='transcript']");
-      return { panes: panes.length, nodes: document.getElementsByTagName("*").length, pane1Nodes: panes[0]?.getElementsByTagName("*").length ?? 0, pane1ScrollHeight: sc?.scrollHeight ?? 0, subagentRows: panes[0]?.querySelectorAll("[data-testid='panel-agent-row']").length ?? 0 };
+      return { panes: panes.length, nodes: document.getElementsByTagName("*").length, pane1Nodes: panes[0]?.getElementsByTagName("*").length ?? 0, pane1ScrollHeight: sc?.scrollHeight ?? 0, subagentRows: panes[0]?.querySelectorAll("[data-testid='dock-helper']").length ?? 0 };
     });
     info.records = run.length;
     const heap0 = await heapAfterGc(cdp);

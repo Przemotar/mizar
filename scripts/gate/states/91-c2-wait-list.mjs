@@ -1,8 +1,10 @@
 // Gate states C2 (the maintainer's pick A, 2026-12-20, docs/redesign/c2): the messages that wait are one
 // list above the composer - Claude Code's queue, what Mizar holds, what is parked - each row with when
-// it goes. B873: in a narrow pane the rows showed no text and their buttons ran over the frame.
+// it goes. B911: that list is the last rows of the bottom panel. B873: in a narrow pane the rows showed
+// no text and their buttons ran over the frame.
 import { step, settle, spawnAndStream, spawnAgent } from "../harness.mjs";
 import { convo, sid } from "../fixtures.mjs";
+import { dockFits } from "../helpers.mjs";
 
 const RULE = "─".repeat(120);
 const fiveWait = async (p) => {
@@ -28,11 +30,11 @@ const fiveWait = async (p) => {
 };
 const read = (p) =>
   p.evaluate(() => {
-    const lists = document.querySelectorAll(".lc-wait");
+    const lists = [...document.querySelectorAll("[data-testid='dock']")].filter((d) => d.querySelector(".lc-wait-row"));
     const frame = lists[0]?.getBoundingClientRect();
     return {
       lists: lists.length,
-      height: Math.round(frame?.height ?? 0),
+      outside: [...document.querySelectorAll(".lc-wait-row")].filter((r) => !r.closest("[data-testid='dock']")).length,
       rows: [...document.querySelectorAll(".lc-wait-row")].map((r) => {
         const t = r.querySelector(".lc-wait-text").getBoundingClientRect();
         return { kind: r.dataset.kind, when: r.querySelector(".lc-wait-end > .lc-wait-when").textContent, text: Math.round(t.width), inside: [...r.querySelectorAll("*")].every((e) => e.getBoundingClientRect().right <= frame.right + 1) };
@@ -56,7 +58,10 @@ for (const [name, width, hover] of [["wide", 1512, true], ["narrow", 660, false]
       await settle(p, 250);
       const g = await read(p);
       console.log(`    c2 ${name}: ${JSON.stringify(g)}`);
-      if (g.lists !== 1) throw new Error(`c2: ${g.lists} lists, wanted one`);
+      if (g.lists !== 1 || g.outside) throw new Error(`c2: ${g.lists} panels with waiting rows, ${g.outside} rows outside them, wanted one panel`);
+      // the panel is capped (five rows take 170 px at most, 90 in a narrow pane) and scrolls inside
+      const panel = await dockFits(p, `c2 ${name}`, { long: /lc-wait-text/ });
+      if (panel.sum !== "5 messages wait") throw new Error(`c2: the panel says "${panel.sum}"`);
       if (g.rows.map((r) => r.kind).join() !== "cc,held,held,parked,parked") throw new Error(`c2: the rows: ${JSON.stringify(g.rows)}`);
       if (g.rows.map((r) => r.when).join() !== "next pause,after this turn,after this turn,when you send it,when you send it") throw new Error(`c2: when they go: ${JSON.stringify(g.rows)}`);
       if (g.rows.some((r) => !r.inside || r.text < 40)) throw new Error(`b873: a row without its text, or past the frame: ${JSON.stringify(g.rows)}`);
@@ -64,11 +69,10 @@ for (const [name, width, hover] of [["wide", 1512, true], ["narrow", 660, false]
         // the actions come with the whole text, a click away
         await p.locator("[data-testid='tray-item-text']").first().click();
         await settle(p, 250);
-        const open = await p.evaluate(() => { const r = document.querySelector(".lc-wait-row"), f = r.closest(".lc-wait").getBoundingClientRect(); return [...r.querySelectorAll("button")].map((b) => ({ t: b.textContent, in: b.getBoundingClientRect().width > 0 && b.getBoundingClientRect().right <= f.right + 1 })); });
+        const open = await p.evaluate(() => { const r = document.querySelector(".lc-wait-row"), f = r.closest("[data-testid='dock']").getBoundingClientRect(); return [...r.querySelectorAll("button")].map((b) => ({ t: b.textContent, in: b.getBoundingClientRect().width > 0 && b.getBoundingClientRect().right <= f.right + 1 })); });
         if (open.map((b) => b.t).join() !== "Copy,Send now,Edit,Remove" || open.some((b) => !b.in)) throw new Error(`b873: the opened row's actions: ${JSON.stringify(open)}`);
-        return;
+        await dockFits(p, "c2 opened");
       }
-      if (g.height > 170) throw new Error(`c2: five rows take ${g.height} px`);
     },
   });
 
@@ -85,7 +89,7 @@ await step("91-c2-wait-list-narrow-picture-dark", {
     await p.setViewportSize({ width: 660, height: 854 });
     await settle(p, 500);
     const row = p.locator(".lc-wait-row[data-kind='parked']");
-    const width = await p.evaluate(() => Math.round(document.querySelector(".lc-wait").getBoundingClientRect().width));
+    const width = await p.evaluate(() => Math.round(document.querySelector("[data-testid='dock']").getBoundingClientRect().width));
     if (width > 380) throw new Error(`b885: the list is ${width} px wide, not a narrow pane`);
     await row.locator("[data-testid='tray-item-text']").click();
     await settle(p, 250);

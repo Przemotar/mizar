@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 //
-// B183 batch 2 (docs/redesign/b183/SPEC.md, owner 2026-10-18: "build all of them as you
-// recommend"): conversation and composer motion. Each effect plays on a LIVE change only - never
+// B183 batch 2 (docs/redesign/b183/SPEC.md): conversation and composer motion. Each effect plays on a LIVE change only - never
 // on mount, a remount, history - and never under Motion Off.
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, cleanup, act, renderHook } from "@testing-library/react";
@@ -10,11 +9,9 @@ import { SpinnerPresence } from "@/components/claude/SpinnerPresence";
 import { NewActionGroup } from "@/components/conversation/NewConversation";
 import { PaneSessionContext } from "@/components/claude/pane-session-context";
 import { useLiveArrivals } from "@/lib/use-live-arrivals";
-import { lockSweepPhase, SWEEP_PERIOD_MS } from "@/lib/sweep-phase";
 import { FRESH_MS } from "@/lib/fresh-rows";
 import type { RenderedMessage } from "@/lib/claude-session";
 import type { GroupItem } from "@/lib/action-grouping";
-import { appCss } from "@/__tests__/helpers/app-css";
 
 const user = (id: string, text: string, ts: number): RenderedMessage =>
   ({ id, role: "user", contentBlocks: [{ type: "text", text }], timestamp: ts, finalized: true }) as RenderedMessage;
@@ -129,32 +126,6 @@ describe("B183 (5): a send queued for after this turn rises into the tray", () =
     motionOff();
     rerender({ keys: ["x", "y"], skip: false });
     expect(result.current("y")).toBe(false);
-  });
-});
-
-describe("B183 (6): a stopped subagent row's sweep fades where it is", () => {
-  it("each row's sweep is locked to one clock, once, when the row is attached", () => {
-    const now = vi.spyOn(performance, "now").mockReturnValue(12_345.4);
-    const li = document.createElement("li");
-    lockSweepPhase(li);
-    expect(li.style.getPropertyValue("--lc-sweep-delay")).toBe("-345ms");
-    now.mockReturnValue(13_999);
-    lockSweepPhase(li); // a re-render: kept, or the light would jump
-    expect(li.style.getPropertyValue("--lc-sweep-delay")).toBe("-345ms");
-    lockSweepPhase(null);
-    now.mockRestore();
-  });
-
-  it("the stopped row keeps the running sweep (same clock) and fades it; the working row runs on that clock", () => {
-    const styles = appCss();
-    const shell = appCss();
-    const end = styles.slice(styles.indexOf(".lc-subagent-row[data-sweep-end] .lc-subagent-sweep::after"));
-    expect(end.slice(0, end.indexOf("}"))).toMatch(
-      /animation: lc-sig-sweep 2s ease-in-out var\(--lc-sweep-delay, 0s\) infinite, lc-b183-sweep-out var\(--motion-fast\) var\(--ease-out\) forwards;/,
-    );
-    const working = shell.slice(shell.indexOf(".lc-subagent-row[data-working] .lc-subagent-sweep::after {"));
-    expect(working.slice(0, working.indexOf("}"))).toMatch(/animation: lc-sig-sweep 2s ease-in-out var\(--lc-sweep-delay, 0s\) infinite;/);
-    expect(SWEEP_PERIOD_MS).toBe(2000);
   });
 });
 

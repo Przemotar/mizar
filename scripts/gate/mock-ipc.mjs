@@ -312,6 +312,8 @@ export const MOCK = `
     claude_help: () => window.__mockClaudeHelp ?? null,
     // B36: the file drawer's reads. Unset = null, the old unhandled answer.
     read_file_preview: (args) => (window.__mockFilePreview ?? {})[args?.path] ?? null,
+    // B911: a background command's output file, by its path (the bottom panel reads its end while the row is open).
+    read_file_tail: (args) => { const text = (window.__mockFileTails ?? {})[args?.path] ?? ""; return { text, size: text.length, truncated: false }; },
     // B403: Settings > Interface "Allow live profiling" (the state lives in window.__b403Profiling).
     live_profiling_active: () => window.__b477Open ?? false,
     live_profiling_get: () => window.__b403Profiling ?? false,

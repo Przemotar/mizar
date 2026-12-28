@@ -2,7 +2,7 @@
 // Run in this order by scripts/render-audit.mjs; each `step()` is one state.
 import { sid, convo, BATCH12, SUBAGENTS } from "../fixtures.mjs";
 import { step, spawnAndStream, settle } from "../harness.mjs";
-import { mustSee, mustSeeText, foldPictureGroups } from "../helpers.mjs";
+import { mustSee, mustSeeText, foldPictureGroups, dockFits } from "../helpers.mjs";
 
 /** The mirror of `mustSee`: a state that must NOT contain a piece of text. */
 const mustNotSee = async (p, text, what) => {
@@ -71,17 +71,13 @@ for (const theme of ["dark", "light"]) {
     extraInit: SUBAGENTS,
     drive: async (p) => {
       await spawnAndStream(convo.slice(0, 4), sid)(p);
-      // T1784 (s847): one panel, one row testid — `disk-agent-row` went with the from-disk-only
-      // shape when the transcript rows and the file rows became a single list.
-      await mustSee(p, "[data-testid='panel-agent-row']", "a subagent row (point 8)");
-      await mustSee(p, "[data-testid='panel-agent-model']", "the model + effort column (point 8)");
-      // R53: the kind is the word that tells rows apart - "general-purpose" is shown whole.
-      const cut = await p.evaluate(() =>
-        [...document.querySelectorAll("[data-testid='panel-agent-kind']")]
-          .filter((k) => k.scrollWidth > k.clientWidth + 1)
-          .map((k) => k.textContent),
-      );
-      if (cut.length) throw new Error(`r53: the subagent kind is truncated: ${cut.join(", ")}`);
+      // B911: a helper's row is its name, what it does and its time; its kind, model and effort are the
+      // row's tooltip (they were columns, and R53 kept the kind whole).
+      const g = await dockFits(p, "s837 8");
+      if (g.sum !== "2 helpers work" || g.rows.length !== 2) throw new Error(`s837 8: the panel says "${g.sum}" over ${g.rows.length} rows`);
+      if (g.rows.some((r) => r.is !== "dock-helper" || !r.running || r.doing !== "Bash pnpm vitest run" || !/^\d+:\d\d$/.test(r.time))) throw new Error(`s837 8: a helper's row: ${JSON.stringify(g.rows)}`);
+      const hint = await p.locator("[data-testid='dock-helper'] .row").first().getAttribute("title");
+      if (!/^general-purpose · Opus 5\S* · med · 248.8k tokens$/m.test(hint ?? "")) throw new Error(`r53: the tooltip does not say its kind, model, effort and tokens: ${hint}`);
     },
   });
 }

@@ -12,16 +12,8 @@ import { render, cleanup } from "@testing-library/react";
 vi.mock("../claude/Markdown", () => ({ Markdown: ({ children }: { children: string }) => <div>{children}</div> }));
 
 import { FoldCaret, ExpandCaret } from "../ui/icons";
-import { appCss } from "@/__tests__/helpers/app-css";
 
 afterEach(cleanup);
-
-const css = appCss();
-function rule(selector: string): string {
-  const i = css.indexOf(`${selector} {`);
-  expect(i, selector).toBeGreaterThanOrEqual(0);
-  return css.slice(i, css.indexOf("}", i));
-}
 
 describe("a disclosure caret shares one line with its label", () => {
   it("the caret svg is inline, whatever its parent", () => {
@@ -34,14 +26,4 @@ describe("a disclosure caret shares one line with its label", () => {
     expect(svgs).toHaveLength(2);
     for (const s of svgs) expect(getComputedStyle(s).display).toBe("inline-block");
   });
-
-  it("the subagent bar toggle and the 'List N done' fold are inline-flex rows", () => {
-    // B226: the "List N done" row became the "N done" chip's toggle in the header row
-    for (const sel of [".lc-subagents-head-toggle", ".lc-subagents-done-toggle"]) {
-      const r = rule(sel);
-      expect(r, sel).toMatch(/display:\s*inline-flex/);
-      expect(r, sel).toMatch(/align-items:\s*center/);
-    }
-  });
-
 });

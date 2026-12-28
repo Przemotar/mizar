@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { LAUNCHER } from "../env.mjs";
 import { sid, convo, SUBAGENTS } from "../fixtures.mjs";
 import { step, openLaunchOptions, spawnAndStream, settle } from "../harness.mjs";
-import { mustSee, mustSeeText, openRecent } from "../helpers.mjs";
+import { mustSee, mustSeeText, openRecent, dockOf, dockFits } from "../helpers.mjs";
 
 // Owner request 2026-10-01: the system prompt chip lists the *.md files under
 // prompts/system-prompts/** (newest version first, the list scrolls), each with an edit pencil,
@@ -584,9 +584,10 @@ for (const [theme, width] of [["dark", 1440], ["light", 900]]) {
   });
 }
 
-// B64 (owner report 2026-10-05 20:22): a question card in a short pane with two subagents running.
-// The subagents panel steps aside while the question waits, so the card reaches the status bar;
-// the bar stays. When the question is gone, the panel is back. Both themes.
+// B64 (owner report 2026-10-05 20:22): a question card in a short pane with two helpers running. The
+// panel steps aside while the question waits, so the card reaches the status bar; the bar stays. When
+// the question is gone, the panel is back. Both themes. B911: with a message waiting, only that message
+// stays under the question - no helper, nothing about them in the head, nothing to fold.
 for (const [theme, width, height] of [["dark", 1440, 700], ["light", 1100, 640]]) {
   await step(`123-b64-subagents-yield-to-question-${theme}`, {
     theme,
@@ -596,30 +597,42 @@ for (const [theme, width, height] of [["dark", 1440, 700], ["light", 1100, 640]]
     // B159: this state waits on the PTY screen's poll interval, which settle() does not track - fixed waits.
   drive: async (p) => {
       await spawnAndStream(convo.slice(0, 4), sid)(p);
-      await mustSee(p, "[data-testid='panel-agent-row']", "the subagents panel before the question");
-      for (let k = 0; k < 3; k++) {
-        await p.evaluate(([s2, c]) => window.__mockEmit("session:" + s2, { type: "data", chunk: c }), [sid, "\x1b[2J\x1b[H" + B58_SCREEN.join("\r\n")]);
-        await p.waitForTimeout(700);
-      }
-      await p.waitForSelector("[data-testid='pty-auq-option']", { timeout: 8000 }).catch(() => {});
-      await mustSee(p, "[data-testid='pty-auq-option']", "the question card");
-      const hidden = await p.locator("[data-testid='subagents-width-block']").first().evaluate((el) => el.hidden);
-      if (!hidden) throw new Error("b64: the subagents panel still takes room under the question");
+      const screen = async (rows) => {
+        for (let k = 0; k < 3; k++) {
+          await p.evaluate(([s2, c]) => window.__mockEmit("session:" + s2, { type: "data", chunk: c }), [sid, "\x1b[2J\x1b[H" + rows.join("\r\n")]);
+          await p.waitForTimeout(700);
+        }
+      };
+      const ask = async (what) => {
+        await screen(B58_SCREEN);
+        await p.waitForSelector("[data-testid='pty-auq-option']", { timeout: 8000 }).catch(() => {});
+        await mustSee(p, "[data-testid='pty-auq-option']", what);
+      };
+      const before = await dockFits(p, "b64 before");
+      if (before.rows.length !== 2) throw new Error(`b64: the helpers before the question: ${JSON.stringify(before.rows)}`);
+      await ask("the question card");
+      const under = await dockOf(p);
+      if (under.there) throw new Error(`b64: the panel still takes room under the question: ${JSON.stringify(under)}`);
       await mustSee(p, ".lc-pane-status", "the status bar, which stays");
       // The question goes away: the panel comes back.
-      for (let k = 0; k < 3; k++) {
-        await p.evaluate(([s2, c]) => window.__mockEmit("session:" + s2, { type: "data", chunk: c }), [sid, "\x1b[2J\x1b[H● Done.\r\n\r\n❯ "]);
-        await p.waitForTimeout(700);
-      }
+      await screen(["● Done.", "", "❯ "]);
       await p.waitForTimeout(1500);
-      const back = await p.locator("[data-testid='subagents-width-block']").first().evaluate((el) => !el.hidden);
-      if (!back) throw new Error("b64: the subagents panel did not come back after the question");
-      // The shot is the question again, with the panel out of its way.
-      for (let k = 0; k < 3; k++) {
-        await p.evaluate(([s2, c]) => window.__mockEmit("session:" + s2, { type: "data", chunk: c }), [sid, "\x1b[2J\x1b[H" + B58_SCREEN.join("\r\n")]);
-        await p.waitForTimeout(700);
-      }
-      await mustSee(p, "[data-testid='pty-auq-option']", "the question card, for the shot");
+      const back = await dockFits(p, "b64 back");
+      if (back.rows.length !== 2 || back.folded) throw new Error(`b64: the panel did not come back as it was after the question: ${JSON.stringify(back)}`);
+      // a message parked, then the question again (the shot): of the panel only that message is left
+      const box = p.locator("[data-testid='composer']").first();
+      await box.click({ force: true });
+      await box.fill("ask about the nightly run");
+      await p.keyboard.press("Meta+Shift+Enter");
+      await p.waitForTimeout(300);
+      const both = await dockFits(p, "b64 with a message");
+      if (both.sum !== "2 helpers work · 1 message waits" || both.rows.map((r) => r.is).join() !== "dock-helper,dock-helper,parked") throw new Error(`b64: the panel with a message: ${JSON.stringify(both)}`);
+      await ask("the question card, for the shot");
+      const only = await dockOf(p);
+      console.log(`    b64 under the question: ${JSON.stringify(only)}`);
+      if (!only.there || only.sum !== "1 message waits" || only.rows.map((r) => r.is).join() !== "parked") throw new Error(`b64: not only the waiting message under the question: ${JSON.stringify(only)}`);
+      if (only.faults.length) throw new Error(`b64: the panel under the question: ${only.faults.join("; ")}`);
+      if (!(await p.locator("[data-testid='dock-toggle']").isDisabled())) throw new Error("b64: the waiting message can be folded away under a question");
     },
   });
 }

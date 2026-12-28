@@ -2,7 +2,7 @@
 // Run in this order by scripts/render-audit.mjs; each `step()` is one state.
 import { sid, convo, BATCH12, SUBAGENTS, B14_BG_START } from "../fixtures.mjs";
 import { step, assertEqualComposers, spawnAndStream, settle } from "../harness.mjs";
-import { mustSee, mustSeeText } from "../helpers.mjs";
+import { mustSee, mustSeeText, dockFits } from "../helpers.mjs";
 
 // T1762 / card L21 — the ONE state the launcher is allowed to draw about a message it cannot
 // confirm. The mock's `write_session` resolves and nothing ever echoes the text back, which is
@@ -71,21 +71,21 @@ await step("45-t1769-no-overscroll-band-dark", {
   },
 });
 
-// T1769 point 3: the subagents panel folded to its one counted line, and open again beside it.
+// T1769 point 3: the bottom panel folded at first (a setting) is one line that says what runs; the
+// click opens it, and folds it back for the shot.
 await step("46-t1769-subagents-collapsed-dark", {
   extraInit: `${SUBAGENTS}\nwindow.localStorage.setItem("claude-launcher:subagents-collapsed", "1");`,
   drive: async (p) => {
     await spawnAndStream(convo.slice(0, 4), sid)(p);
-    await mustSee(p, "[data-testid='subagent-strip-collapsed']", "the folded subagents line");
-    const line = await p.locator("[data-testid='subagents-fold']").first().innerText();
-    if (!/SUBAGENTS/i.test(line) || !/done/i.test(line)) {
-      throw new Error(`the folded line does not carry its counts: ${line}`);
-    }
-    // The shot is of the FOLD; that it opens again is pinned by the component test (the click
-    // would photograph the open panel instead of the one line this state exists to show).
-    if ((await p.locator("[data-testid='panel-agent-row']").count()) !== 0) {
-      throw new Error("the folded panel is still rendering its rows");
-    }
+    const line = await dockFits(p, "t1769 folded");
+    if (!line.folded || line.rows.length || line.h !== 29 || line.sum !== "2 helpers work") throw new Error(`t1769: the folded panel: ${JSON.stringify(line)}`);
+    await p.locator("[data-testid='dock-toggle']").click();
+    await settle(p, 300);
+    const open = await dockFits(p, "t1769 open");
+    if (open.folded || open.rows.length !== 2) throw new Error(`t1769: the click did not open the panel: ${JSON.stringify(open)}`);
+    await p.locator("[data-testid='dock-toggle']").click();
+    await settle(p, 300);
+    if ((await dockFits(p, "t1769 folded again")).h !== 29) throw new Error("t1769: the second click did not fold it");
   },
 });
 
@@ -308,7 +308,7 @@ window.__mockSubagentTranscript = {
 };`,
   drive: async (p) => {
     await spawnAndStream(convo.slice(0, 4), sid)(p);
-    await p.locator("[data-testid='panel-agent-row']").first().click({ force: true });
+    await p.locator("[data-testid='dock-helper'] .row").first().click();
     await settle(p, 800);
     await mustSee(p, "[data-testid='subagent-brief']", "the brief as a task card");
     const g = await p.evaluate(() => ({
@@ -346,7 +346,7 @@ window.__mockSubagentTranscript = {
 };`,
     drive: async (p) => {
       await spawnAndStream(convo.slice(0, 4), sid)(p);
-      await p.locator("[data-testid='panel-agent-row']").first().click({ force: true });
+      await p.locator("[data-testid='dock-helper'] .row").first().click();
       await settle(p, 800);
       await mustSee(p, "[data-testid='subagent-brief']", "the task card, though line 1 is past the window");
       const text = await p.locator("[data-testid='subagent-brief']").innerText();
@@ -364,16 +364,15 @@ const b14Check = async (p) => {
     window.dispatchEvent(new CustomEvent("lc-local-user-msg", { detail: { sessionId: sessId, text: "build it and tell me when it is done" } }));
   }, sid);
   await settle(p, 600);
-  await mustSee(p, "[data-testid='background-chip']", "the background chip");
-  await mustSee(p, "[data-testid='spinner-row']", "the live spinner row");
-  const g = await p.evaluate(() => {
-    const box = (sel) => document.querySelector(sel)?.getBoundingClientRect() ?? null;
-    return { chip: box("[data-testid='background-chip']"), spin: box("[data-testid='spinner-row']"), input: box(".lc-input-line") };
+  await mustSee(p, "[data-testid='spinner-row']", "the live status line");
+  // B14: the panel over the box stands on the box's column and never over the status line
+  const g = await dockFits(p, "b14");
+  if (g.sum !== "1 command in the background" || g.rows.length !== 1 || g.rows[0].name !== "pnpm tauri:build") throw new Error(`b14: the panel: ${JSON.stringify(g)}`);
+  const { dock, spin } = await p.evaluate(() => {
+    const box = (sel) => document.querySelector(sel).getBoundingClientRect().toJSON();
+    return { dock: box("[data-testid='dock']"), spin: box("[data-testid='spinner-row']") };
   });
-  const { chip, spin, input } = g;
-  const overlap = chip.left < spin.right && spin.left < chip.right && chip.top < spin.bottom && spin.top < chip.bottom;
-  if (overlap) throw new Error(`the chip overlaps the spinner row (chip ${Math.round(chip.top)}-${Math.round(chip.bottom)}, spinner ${Math.round(spin.top)}-${Math.round(spin.bottom)})`);
-  if (Math.abs(chip.left - input.left) > 1.5) throw new Error(`the chip is off the column: left ${Math.round(chip.left)} vs the input box ${Math.round(input.left)}`);
+  if (dock.top < spin.bottom - 0.5) throw new Error(`b14: the panel (from ${Math.round(dock.top)}) lies over the status line (to ${Math.round(spin.bottom)})`);
 };
 
 await step("56-b14-background-chip-in-column-dark", {

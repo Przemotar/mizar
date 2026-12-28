@@ -2,7 +2,7 @@
 // Run in this order by scripts/render-audit.mjs; each `step()` is one state.
 import { sid, convo } from "../fixtures.mjs";
 import { step, ensureSidebar, spawnAgent, spawnAndStream, settle } from "../harness.mjs";
-import { mustSee, mustSeeText } from "../helpers.mjs";
+import { mustSee, mustSeeText, dockFits } from "../helpers.mjs";
 
 // R36 / R56: the report dialog - its button says what it does ("Save", a local file) and
 // the intro says where it goes. Opened from the sidebar's flag button; both themes.
@@ -241,6 +241,9 @@ await step("36-l13-waiting-room-dark", {
     await settle(p, 250);
     const acts = await p.evaluate(() => [...document.querySelectorAll("[data-testid='waiting-room-item'] .lc-wait-acts")].map((e) => getComputedStyle(e).display));
     if (acts[0] !== "flex" || acts[1] !== "none") throw new Error(`pick D: the row actions should show on hover only: ${JSON.stringify(acts)}`);
+    // B911: they are rows of the bottom panel, which counts them; nothing else runs
+    const g = await dockFits(p, "pick D");
+    if (g.sum !== "2 messages wait" || g.live || g.rows.map((r) => r.is).join() !== "parked,parked") throw new Error(`pick D: the panel: ${JSON.stringify(g)}`);
   },
 });
 
@@ -266,6 +269,8 @@ for (const theme of ["dark", "light"]) {
       if (!(await p.locator("[data-testid='waiting-room-item']").count())) await p.locator("[data-testid='waiting-room-chip']").click();
       await settle(p, 200);
       if ((await p.locator("[data-testid='waiting-room-item']").count()) !== 3) throw new Error("pick D: the fold row did not open the three rows");
+      const g = await dockFits(p, "pick D fold");
+      if (g.sum !== "3 messages wait") throw new Error(`pick D: the panel says "${g.sum}"`);
     },
   });
 }

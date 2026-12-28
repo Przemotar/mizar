@@ -2,7 +2,7 @@
 // Run in this order by scripts/render-audit.mjs; each `step()` is one state.
 import { sid, convo, BATCH12, SUBAGENTS, B14_BG_START, B129_RECENT } from "../fixtures.mjs";
 import { step, spawnAgent, spawnAndStream, settle } from "../harness.mjs";
-import { mustSee } from "../helpers.mjs";
+import { dockFits } from "../helpers.mjs";
 import { join } from "node:path";
 import { OUT } from "../env.mjs";
 
@@ -22,8 +22,7 @@ await step("174-layout-before-dark", {
   },
 });
 
-// B525 (owner 2026-11-18, the maintainer's pick S1): a task list beside them - the background chip, the subagents
-// and the tasks share one row; an open subagents panel or task list is the one drawer under it.
+// A task list beside the helpers and a command in the background (B525).
 const tuT = (id, name, input) => ({ type: "assistant", message: { id: "msg_s1" + id, role: "assistant", model: "claude-fable-5", content: [{ type: "tool_use", id: "tu_s1" + id, name, input }] } });
 const trT = (id, text) => ({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "tu_s1" + id, content: text }] } });
 const S1_TASKS = [
@@ -35,10 +34,9 @@ const S1_TASKS = [
 ];
 
 // B127 (owner report 2026-10-12 09:37: "all the extra info at the bottom takes too much vertical
-// space - the subagents panel, the background row"): the three "Above the input box" layouts in a
-// pane his size (2x2 grid at 2048 x 1112, ~1000 x 530) with a background build running and two
-// subagents in the panel. The height the stack takes between the conversation and the composer is
-// logged; Floating takes none.
+// space - the subagents panel, the background row"), B525, B911: the task list, two helpers and a
+// background build in a pane his size (2x2 grid at 2048 x 1112, ~1000 x 530) are the rows of ONE panel.
+// Folded it is one line that says all three; the task row opens the whole list inside the same cap.
 for (const [stack, theme] of [["row", "dark"], ["row", "light"]]) {
   await step(`154-b127-stack-${stack}-${theme}`, {
     theme,
@@ -49,47 +47,36 @@ for (const [stack, theme] of [["row", "dark"], ["row", "light"]]) {
       await spawnAndStream([...convo.slice(0, 4), ...S1_TASKS, ...B14_BG_START], sid)(p);
       for (const a of ["beta", "sandbox", "repo"]) await spawnAgent(p, a);
       await settle(p, 900);
-      const geo = () => p.evaluate(() => {
-        const pane = document.querySelector(".lc-pane");
-        const top = (sel) => { const r = pane?.querySelector(sel)?.getBoundingClientRect(); return r ? Math.round(r.top) : null; };
-        const block = pane?.querySelector("[data-testid='bottom-stack-width-block']")?.getBoundingClientRect();
-        const r = pane?.getBoundingClientRect();
-        return {
-          pane: r ? [Math.round(r.width), Math.round(r.height)] : null,
-          stackHeight: block ? Math.round(block.height) : null,
-          chip: Boolean(pane?.querySelector("[data-testid='background-chip']")),
-          panel: Boolean(pane?.querySelector("[data-testid='subagents-panel']")),
-          folded: Boolean(pane?.querySelector("[data-testid='subagent-strip-collapsed']")),
-          tasksChip: top("[data-testid='task-checklist-chip']"),
-          tasksPanel: top("[data-testid='task-checklist']"),
-          chipTop: top("[data-testid='background-chip']"),
-          composerTop: top(".lc-composer, [data-testid='composer']"),
-        };
-      });
-      const g = await geo();
-      // B525: the folded row (before the task list opens) for the look
+      const g = await dockFits(p, "b127");
+      if (g.rows.map((r) => r.is).join() !== "dock-tasks,dock-helper,dock-helper,dock-command") throw new Error(`b127: the panel's rows: ${JSON.stringify(g.rows)}`);
+      if (g.sum !== "2 helpers work · 1 command in the background") throw new Error(`b127: the head says "${g.sum}"`);
+      // B525: the present task and how far, in its own row
+      if (g.rows[0].name !== "Fixing the failing step" || g.rows[0].time !== "1 of 3 tasks") throw new Error(`b525: the task row: ${JSON.stringify(g.rows[0])}`);
+      const bar = await p.evaluate(() => { const b = document.querySelector("[data-testid='dock-tasks'] .bar"); return b.firstElementChild.getBoundingClientRect().width / b.getBoundingClientRect().width; });
+      if (Math.abs(bar - 1 / 3) > 0.03) throw new Error(`b525: the bar is filled to ${bar.toFixed(2)}, 1 of 3 is done`);
+      await p.locator("[data-testid='dock-toggle']").first().click();
+      await settle(p, 400);
+      const line = await dockFits(p, "b127 folded");
       await p.screenshot({ path: join(OUT, `154-b127-stack-${stack}-${theme}-folded.png`) });
-      console.log(`    b127 ${stack}: ${JSON.stringify(g)}`);
-      if (!g.chip) throw new Error("b127: the background chip is missing");
-      // B525 (S1): folded, the task list sits in the chip's row; opened, it is the drawer under the row and the subagents panel folds
-      if (g.tasksChip === null || Math.abs(g.tasksChip - g.chipTop) > 6) throw new Error(`b525: the folded task list is not in the row: ${JSON.stringify(g)}`);
-      await p.locator("[data-testid='task-checklist-toggle']").first().click();
+      if (line.h !== 29 || line.sum !== "2 helpers work · 1 command in the background · 1 of 3 tasks") throw new Error(`b127: folded: ${JSON.stringify(line)}`);
+      await p.locator("[data-testid='dock-toggle']").first().click();
+      await settle(p, 400);
+      await p.locator("[data-testid='dock-tasks'] .row").first().click();
       await settle(p, 500);
-      const o = await geo();
-      console.log(`    b525 ${stack} tasks open: ${JSON.stringify(o)}`);
-      if (o.tasksPanel === null || o.tasksPanel <= o.chipTop) throw new Error(`b525: the open task list is not under the row: ${JSON.stringify(o)}`);
-      if (o.panel || !o.folded) throw new Error(`b525: two drawers are open at once: ${JSON.stringify(o)}`);
+      await dockFits(p, "b525 the list open");
+      const list = await p.locator("[data-testid='dock-task-list'] li").evaluateAll((ls) => ls.map((l) => ({ status: l.dataset.status, text: l.textContent, cut: l.lastElementChild.scrollWidth > l.lastElementChild.clientWidth + 1, h: l.getBoundingClientRect().height })));
+      if (JSON.stringify(list.map((l) => [l.status, l.text])) !== JSON.stringify([["completed", "Read the build log"], ["in_progress", "Fixing the failing step"], ["pending", "Run the suite again"]]) || list.some((l) => l.cut || l.h > 24)) throw new Error(`b525: the open list: ${JSON.stringify(list)}`);
     },
   });
 }
 
-// B127, the case he photographed: nothing running any more (two subagents long finished) while a
-// background build still runs. Row folds the panel to its line beside the chip, Live drops it,
-// Floating keeps it out of the layout.
+// B127, the case he photographed: no helper running any more (two finished long ago) while a background
+// build still runs. The two are one quiet row; a pane where nothing runs at all has one line.
 const SUBAGENTS_IDLE = SUBAGENTS.replace(/Date\.now\(\) - 2000/g, "Date.now() - 2400000").replace(/Date\.now\(\) - 45000/g, "Date.now() - 2500000");
 
 // B151 (owner 2026-10-13, his screenshot of a ~600 px pane): the background chip and the folded
-// subagents line wrapped into two rows. His Mac window (1512 x 854), two panes side by side.
+// subagents line wrapped into two rows. His Mac window (1512 x 854), two panes side by side: one head,
+// one line for each thing, no word of them cut.
 for (const theme of ["dark", "light"]) {
   await step(`170-b151-row-narrow-${theme}`, {
     theme,
@@ -100,24 +87,10 @@ for (const theme of ["dark", "light"]) {
       await spawnAndStream([...convo.slice(0, 4), ...B14_BG_START], sid)(p);
       await spawnAgent(p, "beta");
       await settle(p, 900);
-      const g = await p.evaluate(() => {
-        const pane = document.querySelector(".lc-pane");
-        const chip = pane?.querySelector("[data-testid='background-chip']")?.getBoundingClientRect();
-        const line = pane?.querySelector("[data-testid='subagents-width-block']")?.getBoundingClientRect();
-        const r = pane?.getBoundingClientRect();
-        return {
-          paneWidth: r ? Math.round(r.width) : null,
-          chipTop: chip ? Math.round(chip.top) : null,
-          chipRight: chip ? Math.round(chip.right) : null,
-          lineTop: line ? Math.round(line.top) : null,
-          lineLeft: line ? Math.round(line.left) : null,
-          lineHeight: line ? Math.round(line.height) : null,
-        };
-      });
-      console.log(`    b151: ${JSON.stringify(g)}`);
-      if (g.chipTop === null || g.lineTop === null) throw new Error("b151: the chip or the subagents line is missing");
-      if (g.paneWidth > 700) throw new Error(`b151: the pane is ${g.paneWidth} px, not his narrow pane`);
-      if (g.lineLeft < g.chipRight) throw new Error(`b151: the subagents line wrapped under the chip: ${JSON.stringify(g)}`);
+      const g = await dockFits(p, "b151");
+      if (g.pane > 700) throw new Error(`b151: the pane is ${g.pane} px, not his narrow pane`);
+      if (g.cut.length) throw new Error(`b151: words cut in his narrow pane: ${g.cut.join("; ")}`);
+      if (g.sum !== "1 command in the background" || g.rows.length !== 2 || g.rows[0].doing !== "Build the release bundle") throw new Error(`b151: the panel: ${JSON.stringify(g)}`);
     },
   });
 }
@@ -131,16 +104,19 @@ for (const stack of ["row"]) {
       await spawnAndStream([...convo.slice(0, 4), ...B14_BG_START], sid)(p);
       for (const a of ["beta", "sandbox", "repo"]) await spawnAgent(p, a);
       await settle(p, 900);
-      const g = await p.evaluate(() => {
-        const pane = document.querySelector(".lc-pane");
-        return {
-          stackHeight: Math.round(pane?.querySelector("[data-testid='bottom-stack-width-block']")?.getBoundingClientRect().height ?? -1),
-          panel: Boolean(pane?.querySelector("[data-testid='subagents-panel']")),
-          folded: Boolean(pane?.querySelector("[data-testid='subagent-strip-collapsed']")),
-        };
-      });
-      console.log(`    b127 idle ${stack}: ${JSON.stringify(g)}`);
-      if (g.panel || !g.folded) throw new Error(`b127: Row did not fold the idle panel: ${JSON.stringify(g)}`);
+      const g = await dockFits(p, "b127 idle");
+      if (g.folded || g.h > 88 || g.sum !== "1 command in the background") throw new Error(`b127: the build with two finished helpers: ${JSON.stringify(g)}`);
+      if ((await p.locator("[data-testid='dock-done']").first().innerText()).trim() !== "2 helpers done") throw new Error("b127: the finished helpers are not one row");
+      // the other panes: nothing runs there
+      for (const at of [1, 2, 3]) {
+        const rest = await dockFits(p, `b127 idle, pane ${at}`, { pane: at });
+        if (!rest.folded || rest.live || rest.h !== 29 || rest.sum !== "2 helpers done") throw new Error(`b127: nothing runs, yet the panel is not one line: ${JSON.stringify(rest)}`);
+      }
+      // its X takes the line away, in that pane alone
+      await p.locator(".lc-grid > .lc-pane").nth(3).locator("[data-testid='dock-close']").click();
+      await settle(p, 300);
+      const left = await p.locator("[data-testid='dock']").evaluateAll((ds) => ds.map((d) => d.getClientRects().length > 0));
+      if (left.join() !== "true,true,true,false") throw new Error(`b127: the panel closed with its X: ${left}`);
     },
   });
 }
