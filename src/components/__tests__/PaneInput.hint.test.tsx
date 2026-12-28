@@ -45,7 +45,7 @@ function mount() {
   const r = render(<PaneInput tab={TAB} />);
   return {
     ...r,
-    input: screen.getByPlaceholderText(/Type \/ for commands/) as HTMLTextAreaElement,
+    input: screen.getByPlaceholderText(/Reply, \/ or @/) as HTMLTextAreaElement,
     hint: () => r.container.querySelector(".lc-input-hint"),
   };
 }
@@ -57,11 +57,11 @@ describe("the composer hint (D2)", () => {
     const { input, hint } = mount();
     // The attribute stays: it is the textarea's accessible name, and it is where the full,
     // unshortened sentence still lives for assistive tech.
-    expect(input.getAttribute("placeholder")).toMatch(/Type \/ for commands/);
-    // B155 (A4, owner 15:12 / 15:15): ONE hint in every pane - "Type / for commands"; the short
+    expect(input.getAttribute("placeholder")).toMatch(/Reply, \/ or @/);
+    // B155 (A4, owner 15:12 / 15:15): ONE hint in every pane - "Reply, / or @"; the short
     // "Type / or @" twin and "@ for files" are gone.
     expect(hint()?.querySelector(".lc-hint-long")?.textContent).toBe(input.getAttribute("placeholder"));
-    expect(input.getAttribute("placeholder")).toBe("Type / for commands");
+    expect(input.getAttribute("placeholder")).toBe("Reply, / or @");
     expect(hint()?.querySelector(".lc-hint-short")).toBeNull();
   });
 
@@ -86,6 +86,6 @@ describe("the composer while Claude Code is starting (T1865)", () => {
     expect(input.getAttribute("placeholder")).toMatch(/^Claude Code is starting/);
     expect(hint()?.textContent).toMatch(/^Claude Code is starting/);
     act(() => eventHandlers.get("cc-starting:s1")?.({ payload: { held: false } }));
-    expect(input.getAttribute("placeholder")).toMatch(/Type \/ for commands/);
+    expect(input.getAttribute("placeholder")).toMatch(/Reply, \/ or @/);
   });
 });

@@ -23,17 +23,18 @@ const noop = { onSelect: vi.fn(), onSubmitText: vi.fn(), onSubmit: vi.fn() };
 describe("the 2.1.303 permission card (B250)", () => {
   it("A1: the Bash prompt is a permission card - title, command, no Tip, no exit row, no footer as a description", () => {
     render(<PtyAuqPrompt menu={parseAuqMenu(fixture("permission-bash-2.1.303.txt"))!} {...noop} />);
-    expect(screen.getByTestId("pty-auq-title").textContent).toBe("Permission · Bash command");
+    expect(screen.getByTestId("pty-auq-title").textContent).toBe("Permission");
+    expect(screen.getByTestId("pty-auq-tag").textContent).toBe("Bash command");
     expect(screen.getByTestId("pty-auq-command").textContent).toBe("echo one >> note-b.txt");
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/Tip: auto mode/);
     expect(text).not.toMatch(/Chat about this/);
     expect(text).not.toMatch(/╌/);
-    // The footer is no option's description (the card's own key line ends in "Esc to cancel" since
-    // A19 dropped "Tab to amend" where Claude Code has none).
-    const descs = [...document.querySelectorAll(".lc-auq-desc")].map((d) => d.textContent ?? "");
+    // The footer is no option's description, and the card adds no key line of its own.
+    const descs = [...document.querySelectorAll(".lc-ask-row small")].map((d) => d.textContent ?? "");
     expect(descs.some((d) => /Esc to cancel/.test(d))).toBe(false);
-    expect(screen.getByTestId("pty-auq-keys").textContent).not.toContain("Tab to amend");
+    expect(text).not.toContain("Tab to amend");
+    expect(screen.queryByTestId("pty-auq-keys")).toBeNull();
   });
 
   it("A12: the Edit excerpt has no rule rows and marks its - / + rows", () => {

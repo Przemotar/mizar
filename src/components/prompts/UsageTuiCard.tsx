@@ -1,7 +1,8 @@
 import type { UsageTuiScreen } from "@/lib/pty-usage-tui";
+import { AskCard } from "./ask/AskCard";
 
 // T1794 (owner s847 08:59) — the `/usage` and `/cost` report as a CARD in the launcher, never
-// "open the raw terminal". Same surface language and the same `.lc-auq-*` classes as the AUQ and
+// "open the raw terminal". Same surface language and the same `AskCard` as the AUQ and
 // `/plugin` cards: one namespace for "a CC-owned interactive screen mirrored here".
 //
 // What the card owes the operator:
@@ -93,7 +94,7 @@ export function UsageTuiCard({ screen, onPeriod, onBack, onRetry }: Props) {
   // B585 (19): the Session block under its own heading, where Claude Code puts it - first for
   // /cost, last for /usage.
   const statsBlock = (screen.stats?.length ?? 0) > 0 && (
-    <div className="lc-auq-body lc-usage-stats" data-testid="usage-tui-stats">
+    <div className="lc-ask-body lc-usage-stats" data-testid="usage-tui-stats">
       {screen.statsTitle && (
         <div className="lc-usage-insights-title" data-testid="usage-tui-stats-title">
           {screen.statsTitle}
@@ -108,18 +109,16 @@ export function UsageTuiCard({ screen, onPeriod, onBack, onRetry }: Props) {
     </div>
   );
   return (
-    <div
-      className="lc-auq lc-usage"
+    <AskCard
+      kind="Notice"
+      kindText="Usage"
+      tag={screen.period ? `last ${screen.period}` : null}
+      className="lc-usage"
       data-testid="usage-tui-card"
       tabIndex={0}
       onKeyDown={onCardKeyDown}
       style={{ "--lc-usage-label-chars": labelChars } as React.CSSProperties}
-    >
-      <div className="lc-auq-head">
-        <span className="lc-auq-dot" />
-        <span>Usage{screen.period ? ` · last ${screen.period}` : ""}</span>
-        <span style={{ flex: 1 }} />
-        {canSwitch && (
+      meta={canSwitch && (
         <div className="lc-seg" role="group" aria-label="Period">
           {ACTIONS.map((a, pos) => (
             <button
@@ -136,11 +135,11 @@ export function UsageTuiCard({ screen, onPeriod, onBack, onRetry }: Props) {
           ))}
         </div>
         )}
-      </div>
+    >
 
       {screen.partial && (
-        <div className="lc-auq-body" data-testid="usage-tui-partial">
-          <div className="lc-auq-hint">
+        <div className="lc-ask-body" data-testid="usage-tui-partial">
+          <div className="lc-ask-hint">
             {screen.bottomCut && (screen.topCut ?? false)
               ? `Only the middle of this report is shown: its start has scrolled away and its end is past the bottom of Claude Code's screen.`
               : screen.bottomCut
@@ -153,7 +152,7 @@ export function UsageTuiCard({ screen, onPeriod, onBack, onRetry }: Props) {
       {screen.statsFirst && statsBlock}
 
       {(screen.limits?.length ?? 0) > 0 && (
-        <div className="lc-auq-body lc-usage-table lc-usage-limits" data-testid="usage-tui-limits">
+        <div className="lc-ask-body lc-usage-table lc-usage-limits" data-testid="usage-tui-limits">
           {screen.limits.map((l) => {
             const pct = percentOf(l.used);
             return (
@@ -173,8 +172,8 @@ export function UsageTuiCard({ screen, onPeriod, onBack, onRetry }: Props) {
       )}
 
       {(screen.notes?.length ?? 0) > 0 && !screen.insightsTitle && (
-        <div className="lc-auq-body" data-testid="usage-tui-notes">
-          <div className="lc-auq-hint">
+        <div className="lc-ask-body" data-testid="usage-tui-notes">
+          <div className="lc-ask-hint">
             {screen.notes.map((n) => (
               <div key={n} data-testid="usage-tui-note">{n}</div>
             ))}
@@ -183,7 +182,7 @@ export function UsageTuiCard({ screen, onPeriod, onBack, onRetry }: Props) {
       )}
 
       {(screen.insights.length > 0 || screen.insightsTitle) && (
-        <div className="lc-auq-body lc-usage-insights" data-testid="usage-tui-insights">
+        <div className="lc-ask-body lc-usage-insights" data-testid="usage-tui-insights">
           {/* B280 (2.1.308): Claude Code's own heading over the recommendation rows, and its caveat */}
           {screen.insightsTitle && (
             <div className="lc-usage-insights-title" data-testid="usage-tui-insights-title">
@@ -197,7 +196,7 @@ export function UsageTuiCard({ screen, onPeriod, onBack, onRetry }: Props) {
           )}
           {/* B585 (19): Claude Code's scanning / unavailable lines sit under that heading */}
           {(screen.notes?.length ?? 0) > 0 && (
-            <div className="lc-auq-hint" data-testid="usage-tui-notes">
+            <div className="lc-ask-hint" data-testid="usage-tui-notes">
               {screen.notes.map((n) => (
                 <div key={n} data-testid="usage-tui-note">{n}</div>
               ))}
@@ -216,7 +215,7 @@ export function UsageTuiCard({ screen, onPeriod, onBack, onRetry }: Props) {
       )}
 
       {screen.tables.map((t) => (
-        <div key={t.title} className="lc-auq-body lc-usage-table" data-usage-table={t.title}>
+        <div key={t.title} className="lc-ask-body lc-usage-table" data-usage-table={t.title}>
           <div className="lc-usage-table-title">{t.title}</div>
           {t.rows.map((r) => {
             const pct = percentOf(r.value);
@@ -235,13 +234,13 @@ export function UsageTuiCard({ screen, onPeriod, onBack, onRetry }: Props) {
 
       {!screen.statsFirst && statsBlock}
 
-      <div className="lc-auq-foot lc-usage-foot">
+      <div className="lc-ask-foot lc-usage-foot">
         {screen.credits && <span data-testid="usage-tui-credits">{screen.credits}</span>}
         <span style={{ flex: 1 }} />
         {canRetry && (
           <button
             type="button"
-            className="lc-usage-back"
+            className="lc-ask-btn is-quiet"
             data-testid="usage-tui-retry"
             onClick={onRetry}
             title="r - Claude Code's own retry of the per-model breakdown"
@@ -251,7 +250,7 @@ export function UsageTuiCard({ screen, onPeriod, onBack, onRetry }: Props) {
         )}
         <button
           type="button"
-          className="lc-usage-back"
+          className="lc-ask-btn is-quiet"
           data-testid="usage-tui-back"
           onClick={onBack}
           title="Esc - Claude Code's own way back out of this screen"
@@ -259,6 +258,6 @@ export function UsageTuiCard({ screen, onPeriod, onBack, onRetry }: Props) {
           Close (Esc)
         </button>
       </div>
-    </div>
+    </AskCard>
   );
 }

@@ -30,15 +30,16 @@ describe("B585 (24a) - the question's header chip, and the MCP card's title firs
     expect(fenced.topic).toBeUndefined();
     expect(auqMenusFromToolUse({ questions: [{ question: "Which fruit?", header: "Fruit", options: [{ label: "Apple" }] }] })[0]!.topic).toBe("Fruit");
     render(<PtyAuqPrompt menu={single} onSelect={noop} onSubmitText={noop} onSubmit={noop} />);
-    expect(screen.getByTestId("pty-auq-title").textContent).toBe("Question · Fruit");
+    expect(screen.getByTestId("pty-auq-title").textContent).toBe("Question");
+    expect(screen.getByTestId("pty-auq-tag").textContent).toBe("Fruit");
     cleanup();
 
     const mcp = parseMcpServerDialog(fixture("mcp-server-dialog-2.1.303.txt"))!;
     expect(mcp.header).toBe("New MCP server found in this project: everything");
     const { container } = render(<PtyAuqPrompt menu={mcp} onSelect={noop} onSubmitText={noop} onSubmit={noop} />);
-    const text = container.querySelector(".lc-auq-body")!.textContent ?? "";
+    const text = container.querySelector(".lc-ask-body")!.textContent ?? "";
     expect(text.indexOf("New MCP server found")).toBeGreaterThanOrEqual(0);
     expect(text.indexOf("New MCP server found")).toBeLessThan(text.indexOf("MCP servers may execute code"));
-    expect(container.querySelector(".lc-auq-note")!.getAttribute("data-wide")).toBe("1");
+    expect(container.querySelector(".lc-ask-note")!.getAttribute("data-wide")).toBe("1");
   });
 });

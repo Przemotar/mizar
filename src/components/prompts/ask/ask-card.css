@@ -1,0 +1,119 @@
+/* The card that waits for an answer (B911), the same for a question, a permission, a dialog and Claude Code's own screens.
+   It stands at the end of the conversation on a ground of its own; amber only where the user has to answer. */
+
+.lc-ask {
+  position: relative; display: flex; flex-direction: column; min-width: 0; margin: 8px 0; padding: 0 12px 12px; border-radius: 10px; outline: none; overflow: clip;
+  background: var(--ask-bg); box-shadow: 0 0 0 1px var(--border-strong), inset 0 2px 0 var(--wait), var(--ask-shadow); color: var(--fg-primary); font-size: 14px; line-height: 20px;
+}
+.lc-ask[data-kind="Notice"] { box-shadow: 0 0 0 1px var(--border-strong), var(--ask-shadow); }
+.lc-ask > * { flex: none; }
+.lc-ask:focus-visible { box-shadow: 0 0 0 1px var(--border-strong), inset 0 2px 0 var(--wait), var(--ask-shadow), 0 0 0 3px color-mix(in srgb, var(--fg-primary) 14%, transparent); }
+
+.lc-ask-head { display: flex; align-items: center; gap: 7px; height: 36px; margin: 0 -8px 0 0; color: var(--fg-secondary); font-size: 13px; white-space: nowrap; }
+.lc-ask-head > svg, .lc-ask-head .kind { flex: none; color: var(--wait-text); font-weight: 600; }
+.lc-ask[data-kind="Notice"] .lc-ask-head :is(svg, .kind) { color: var(--fg-primary); }
+.lc-ask-head .tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lc-ask-head .fill { flex: 1 1 0; }
+.lc-ask-head .meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+
+/* folded: one line that brings it back */
+.lc-ask[data-collapsed="1"] { padding: 0; }
+.lc-ask-line { display: flex; align-items: center; gap: 7px; width: 100%; height: 34px; padding: 0 12px; border: 0; background: none; color: var(--fg-secondary); font: 13px var(--font-body); text-align: left; cursor: pointer; }
+.lc-ask-line:hover { background: var(--bg-hover); }
+.lc-ask-line:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.lc-ask-line > svg, .lc-ask-line .kind { flex: none; color: var(--wait-text); font-weight: 600; }
+.lc-ask-line .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-primary); }
+.lc-ask-line u { flex: none; text-underline-offset: 2px; }
+
+/* ---------------------------------------------------------------- what it is about */
+.lc-ask-body { display: flex; flex-direction: column; gap: 8px; padding: 0 2px 8px; overflow-wrap: anywhere; }
+.lc-ask-body:empty { display: none; }
+.lc-ask-title { max-width: 72ch; font-size: 16px; line-height: 23px; font-weight: 600; letter-spacing: -0.006em; }
+.lc-ask-note { max-width: 80ch; font-size: 13px; color: var(--fg-secondary); white-space: pre-wrap; }
+.lc-ask-note[data-wide] { max-width: none; }
+.lc-ask-reason { padding: 7px 10px; border-radius: 7px; background: var(--wait-wash); font-size: 13px; white-space: pre-wrap; }
+.lc-ask-reason b { font-weight: 600; }
+.lc-ask-items { font-family: var(--font-mono); font-size: 12.5px; }
+.lc-ask-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 8px; padding: 7px 10px; border-radius: 7px; background: var(--ask-well); color: var(--fg-secondary); font-size: 13px; overflow-wrap: anywhere; }
+/* a command or a file: its own well; a long one scrolls inside, so the answers stay in view */
+.lc-ask-code { margin: 0; max-height: max(120px, 32vh); overflow: auto; padding: 8px 12px; border-radius: 7px; background: var(--ask-well); color: var(--fg-primary); font: 500 13px/19px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-width: thin; }
+.lc-ask-file-row { display: block; margin: 0 -12px; padding: 0 12px; }
+.lc-ask-file-row[data-diff="del"] { background: color-mix(in oklch, var(--fg-danger) 13%, transparent); }
+.lc-ask-file-row[data-diff="add"] { background: color-mix(in oklch, var(--fg-ok) 13%, transparent); }
+.lc-ask-file { display: flex; flex-direction: column; gap: 4px; }
+.lc-ask-file-title { display: flex; gap: 8px; font-size: 13px; color: var(--fg-secondary); }
+.lc-ask-file-title .n { margin-left: auto; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.lc-ask-more { align-self: flex-start; padding: 2px 8px; border: 0; border-radius: 5px; background: none; color: var(--fg-secondary); font: 12.5px var(--font-body); cursor: pointer; }
+.lc-ask-more:hover { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-ask-said { padding-left: 10px; border-left: 2px solid var(--border-strong); white-space: pre-wrap; }
+.lc-ask-screen { padding: 8px 12px; border-radius: 7px; background: var(--ask-well); font: 12.5px/18px var(--font-mono); white-space: pre-wrap; overflow-x: auto; }
+.lc-ask-screen[data-held] { color: var(--fg-muted); }
+.lc-ask-review { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.lc-ask-review li { display: grid; gap: 1px; }
+.lc-ask-review span { color: var(--fg-secondary); }
+.lc-ask-review b { font-weight: 550; }
+.lc-ask-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 8px; }
+.lc-ask-tabs > * { padding: 1px 9px; border: 0; border-radius: 6px; background: none; color: var(--fg-muted); font: 12.5px/20px var(--font-body); }
+.lc-ask-tabs > button:not(:disabled) { cursor: pointer; }
+.lc-ask-tabs > button:hover:not(:disabled) { background: var(--bg-hover); }
+.lc-ask-tabs > [data-current="1"] { background: var(--ask-pick); color: var(--fg-primary); font-weight: 550; }
+.lc-ask-tabs > [data-answered="1"]::before { content: "✓ "; color: var(--fg-ok); }
+
+/* ---------------------------------------------------------------- the answers */
+.lc-ask-rows { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.lc-ask-rows > .list { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.lc-ask-rows[data-axis="horizontal"] { flex-direction: row; flex-wrap: wrap; }
+.lc-ask-row { position: relative; display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 36px; padding: 7px 10px 7px 7px; border: 0; border-radius: 8px; background: none; color: var(--fg-primary); font: 500 14px/22px var(--font-body); text-align: left; cursor: pointer; transition: background var(--motion-fast), opacity var(--motion-fast); }
+.lc-ask-rows[data-axis="horizontal"] > .lc-ask-row { width: auto; }
+.lc-ask-row:hover { background: color-mix(in srgb, var(--ask-pick) 60%, transparent); }
+.lc-ask-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.lc-pane.active .lc-ask-row[data-focus="1"], .lc-ask-row[data-focus="1"]:focus-within { background: var(--ask-pick); }
+.lc-ask-row > .words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lc-ask-row small { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--fg-secondary); }
+.lc-ask-key { flex: none; display: grid; place-items: center; min-width: 21px; height: 21px; border-radius: 5px; background: color-mix(in srgb, var(--fg-primary) 9%, transparent); color: var(--fg-secondary); font: 600 12px var(--font-body); font-variant-numeric: tabular-nums; }
+.lc-ask-tick { flex: none; display: grid; place-items: center; height: 22px; color: var(--fg-muted); }
+.lc-ask-tick[data-checked="1"] { color: var(--fg-primary); }
+.lc-ask-row > .lc-kbd { flex: none; margin-top: 2px; border: 0; background: none; box-shadow: none; color: var(--fg-muted); }
+/* only the pane the keys go to says so */
+.lc-pane:not(.active) .lc-ask-row > .lc-kbd { visibility: hidden; }
+.lc-ask-rec { display: inline-block; margin-left: 9px; padding: 0 7px; border-radius: 5px; background: var(--ask-rec-bg); color: var(--ask-rec); font-size: 12px; line-height: 18px; font-weight: 550; vertical-align: 1px; }
+.lc-ask-row[data-exit="1"] { font-weight: 400; color: var(--fg-secondary); }
+.lc-ask-row[data-answered] { background: var(--fg-primary); color: var(--ask-bg); }
+.lc-ask-row[data-answered] :is(small, .lc-ask-key) { color: inherit; opacity: 0.75; }
+[data-answering] .lc-ask-row:not([data-answered]) { opacity: 0.35; cursor: default; }
+/* the user's own answer is a field, and looks like one */
+.lc-ask-row.is-own { align-items: center; min-height: 38px; margin-top: 4px; padding-top: 5px; padding-bottom: 5px; background: var(--ask-well) !important; box-shadow: inset 0 0 0 1px var(--border-strong); cursor: text; }
+.lc-ask-row.is-own:focus-within { box-shadow: inset 0 0 0 1px var(--fg-muted); }
+.lc-ask-row.is-own > input { flex: 1; min-width: 0; height: 26px; padding: 0; border: 0; background: none; color: inherit; font: 400 14px var(--font-body); outline: none; }
+.lc-ask-input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--ask-well); color: inherit; font: 14px var(--font-body); outline: none; }
+.lc-ask-input:focus { border-color: var(--fg-muted); }
+:is(.lc-ask-row.is-own > input, .lc-ask-input)::placeholder { color: var(--fg-muted); }
+
+/* a look at each answer beside the list; under it in a narrow pane */
+.lc-ask[data-preview="1"] .lc-ask-rows { display: grid; grid-template-columns: minmax(200px, 5fr) 7fr; gap: 12px; }
+.lc-ask-preview { min-width: 0; padding: 10px 12px; border-radius: 7px; background: var(--ask-well); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lc-ask-preview pre { margin: 4px 0; overflow-x: auto; font: 12.5px/18px var(--font-mono); white-space: pre; }
+@container lc-col (max-width: 760px) { .lc-ask[data-preview="1"] .lc-ask-rows { grid-template-columns: 1fr; } }
+
+.lc-ask-more-wait { margin-top: 6px; padding: 5px 12px; border-radius: 7px; background: var(--wait-wash); color: var(--fg-secondary); font-size: 13px; }
+.lc-ask-more-wait b { color: var(--wait-text); font-weight: 600; }
+
+/* ---------------------------------------------------------------- the last line */
+.lc-ask-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px 2px 0; color: var(--fg-muted); font-size: 12.5px; }
+.lc-ask-foot .acts { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.lc-ask-keys { flex: 1 1 auto; min-width: 0; color: var(--fg-muted); font-size: 12.5px; white-space: pre-wrap; }
+.lc-ask-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 3px 14px; border: 1px solid transparent; border-radius: 7px; background: var(--fg-primary); color: var(--ask-bg); font: 550 13px var(--font-body); white-space: nowrap; cursor: pointer; }
+.lc-ask-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg-primary) 88%, var(--ask-bg)); }
+.lc-ask-btn.is-quiet { border-color: var(--border-strong); background: none; color: var(--fg-secondary); font-weight: 500; }
+.lc-ask-btn.is-quiet:hover:not(:disabled) { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-ask-btn[data-armed="1"] { border-color: var(--trouble); color: var(--trouble-text); }
+.lc-ask-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.lc-ask-btn:disabled { opacity: 0.45; cursor: default; }
+:is(.lc-ask-head, .lc-ask-row, .lc-ask-hint) .lc-ask-btn { min-height: 24px; padding: 1px 10px; font-size: 12.5px; }
+
+/* a pane with little room: smaller steps, the note under its answer */
+@container lc-col (max-width: 520px) {
+  .lc-ask { padding: 0 9px 9px; }
+  .lc-ask-row { min-height: 32px; padding-top: 5px; padding-bottom: 5px; line-height: 20px; }
+  .lc-ask-row small { display: block; margin-left: 0; line-height: 17px; }
+}

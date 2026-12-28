@@ -2,7 +2,7 @@
 //
 // B171 batch 2b: the prompt cards, update / rebuild, the banners and the diagnostics overlays carry
 // the A4 look. Amber means only "needs you" (DESIGN.md 3b): the question and permission cards keep
-// their amber spine and the ONE button that answers them; everything else is neutral, and the
+// an amber top edge and kind (B911), their buttons are plain ink; everything else is neutral, and the
 // overlays share the dialog / popover look (bg-overlay, 12 px). FAILS BEFORE: Download / Restart to
 // update and the rebuild actions were `.btn-accent`, the plan-mode banner an amber gradient, the
 // usage inspector's "caution" amber, the card eyebrows amber-text, option focus amber, and the
@@ -47,17 +47,19 @@ describe("B171 2b: amber stays only where something waits on him", () => {
     }
   });
 
-  it("the question card: Send answers is the amber answer", () => {
-    expect(rule(styles, ".lc-auq-btn")).toMatch(/background:\s*var\(--accent\)/);
+  it("the question card: its answer button is plain ink, not amber", () => {
+    expect(rule(styles, ".lc-ask-btn")).toMatch(/background:\s*var\(--fg-primary\)/);
+    expect(rule(styles, ".lc-ask-btn")).not.toMatch(/accent|--wait/);
   });
 
-  it("B217: the question card has no amber spine (the ordinary border), and nothing else of its chrome is amber", () => {
-    expect(rule(styles, ".lc-auq")).not.toMatch(/border-left|accent/);
-    expect(rule(styles, ".lc-auq-head")).not.toMatch(/accent/);
-    expect(rule(styles, '.lc-auq-tab[data-current="1"]')).not.toMatch(/accent/);
-    expect(rule(styles, ".lc-auq-autodeny")).not.toMatch(/amber|accent/);
-    expect(rule(styles, ".lc-auq-option:focus-visible")).toMatch(/var\(--ring\)/);
-    expect(rule(styles, ".lc-auq-input:focus")).not.toMatch(/accent/);
+  it("B911: a waiting card has the amber top edge and kind, a notice has none; no other chrome is amber", () => {
+    expect(rule(styles, ".lc-ask")).toMatch(/inset 0 2px 0 var\(--wait\)/);
+    expect(rule(styles, '.lc-ask[data-kind="Notice"]')).not.toMatch(/--wait|accent/);
+    expect(styles).toMatch(/\.lc-ask-head > svg, \.lc-ask-head \.kind \{[^}]*color: var\(--wait-text\)/);
+    expect(rule(styles, ".lc-ask-head")).not.toMatch(/accent|--wait/);
+    expect(rule(styles, '.lc-ask-tabs > [data-current="1"]')).not.toMatch(/accent|--wait/);
+    expect(rule(styles, ".lc-ask-row:focus-visible")).toMatch(/var\(--ring\)/);
+    expect(rule(styles, ".lc-ask-input:focus")).not.toMatch(/accent|--wait/);
   });
 
   it("the update chip's ready dot and the rebuild panel carry no amber", () => {

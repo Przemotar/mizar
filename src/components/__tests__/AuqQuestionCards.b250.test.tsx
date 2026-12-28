@@ -45,12 +45,14 @@ describe("A8 - the review step lists what will be submitted", () => {
     const { container } = render(<PtyAuqPrompt menu={REVIEW} onSelect={noop} onSubmitText={noop} onSubmit={noop} />);
     const list = screen.getByTestId("pty-auq-review");
     expect(list.textContent).toContain("Which size?");
-    expect(list.textContent).toContain("→ Large");
+    expect(list.textContent).toContain("Large");
     expect(list.textContent).toContain("Which shape?");
-    expect(list.textContent).toContain("→ Square");
-    const tabs = [...container.querySelectorAll(".lc-auq-tab:not(.lc-auq-tab-submit)")];
-    expect(tabs.map((t) => t.getAttribute("data-answered"))).toEqual(["1", "1"]);
-    expect(container.querySelector(".lc-auq-tab-submit")!.getAttribute("data-current")).toBe("1");
+    expect(list.textContent).toContain("Square");
+    expect([...list.querySelectorAll("li b")].map((b) => b.textContent)).toEqual(["Large", "Square"]);
+    const tabs = [...container.querySelectorAll("[data-testid='pty-auq-tabs'] > *")];
+    expect(tabs.map((t) => t.textContent)).toEqual(["Size", "Shape", "Submit"]);
+    expect(tabs.map((t) => t.getAttribute("data-answered"))).toEqual(["1", "1", "0"]);
+    expect(tabs.map((t) => t.getAttribute("data-current"))).toEqual(["0", "0", "1"]);
   });
 
   it("without the terminal's list, the answers the card sent are listed", () => {
@@ -68,7 +70,7 @@ describe("A8 - the review step lists what will be submitted", () => {
     screen.getByText("Large").closest("button")!.click();
     const { review: _drop, ...bare } = REVIEW;
     rerender(<PtyAuqPrompt menu={bare} onSelect={noop} onSubmitText={noop} onSubmit={noop} />);
-    expect(screen.getByTestId("pty-auq-review").textContent).toContain("Which size?→ Large");
+    expect(screen.getByTestId("pty-auq-review").textContent).toContain("Which size?Large");
   });
 });
 
@@ -104,7 +106,7 @@ describe("A19 - Tab to amend only where Claude Code offers it", () => {
 
   it("2.1.303's Bash prompt (no Tab to amend) gets no amend hint", () => {
     render(<PtyAuqPrompt menu={perm(false)} onSelect={noop} onSubmitText={noop} onSubmit={noop} />);
-    expect(screen.getByTestId("pty-auq-keys").textContent).not.toContain("Tab to amend");
+    expect(document.body.textContent).not.toContain("Tab to amend");
   });
 
   // B585 (15) (readers audit, QA C03 / C04 / C17): the card cannot amend, so no prompt gets the
@@ -117,7 +119,7 @@ describe("A19 - Tab to amend only where Claude Code offers it", () => {
     )!;
     expect(write.permission?.amend).toBe(true);
     render(<PtyAuqPrompt menu={write} onSelect={noop} onSubmitText={noop} onSubmit={noop} />);
-    expect(screen.getByTestId("pty-auq-keys").textContent).not.toContain("Tab to amend");
+    expect(document.body.textContent).not.toContain("Tab to amend");
     expect(write.options[1]!.label).toBe(
       "Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session",
     );

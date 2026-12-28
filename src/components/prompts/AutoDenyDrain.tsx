@@ -52,7 +52,7 @@ export function AutoDenyClock({ text, requestKey }: { text: string | null | unde
   }, [clock]);
   if (!clock) return null;
   return (
-    <span className="lc-auq-head-count" data-testid="pty-auq-autodeny" title={text ?? undefined}>
+    <span className="meta" data-testid="pty-auq-autodeny" title={text ?? undefined}>
       {`auto-deny ${clockText((clock.deadline - now) / 1000)}`}
     </span>
   );

@@ -10,6 +10,8 @@ import "./components/ui/ui.css";
 import "./components/shell/window.css";
 import "./components/pane/pane.css";
 import "./components/sidebar/sidebar.css";
+import "./components/pane-input/composer.css";
+import "./components/prompts/ask/ask-card.css";
 import { describeError, installCrashLog, writeInfoToAppLog, writeToAppLog } from "./lib/crash-log";
 import { installSlowMoments } from "./lib/slow-moments";
 import { startFlightRecorder } from "./lib/flight-recorder";

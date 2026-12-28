@@ -66,7 +66,7 @@ export function useFullScreenView({
     if (!sessionId) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || !viewRef.current) return;
-      if (e.target instanceof Element && e.target.closest(".lc-auq")) return;
+      if (e.target instanceof Element && e.target.closest(".lc-ask")) return;
       const paneRoot = containerRef.current?.closest(".lc-pane") ?? containerRef.current;
       if (!escapeInterruptsPane(e, paneRoot, isActiveRef.current)) return;
       e.preventDefault();

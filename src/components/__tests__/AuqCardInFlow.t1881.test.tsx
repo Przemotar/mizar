@@ -38,20 +38,20 @@ const rule = (selector: string) => {
 };
 
 describe("T1881 - the question card at full height, in the conversation's own scroll", () => {
-  it("THE CASE: no inner scrollbars - the card, the options and the preview take the height they need", () => {
-    // FAILS BEFORE: `.lc-auq` had max-height 100%, the options region `overflow-y: auto`, and the
-    // preview `max-height: 260px; overflow: auto` - three nested scrollers in a half-pane strip.
-    expect(rule(".lc-auq")).not.toMatch(/max-height/);
-    expect(rule(".lc-auq")).not.toMatch(/overflow(-y)?: auto/);
-    expect(css).not.toMatch(/\.lc-auq > \.lc-auq-scroll \{[^}]*overflow-y: auto/);
-    const preview = rule(".lc-auq-preview");
+  it("THE CASE: no inner scrollbars - the card and the options take the height they need", () => {
+    // FAILS BEFORE: the card had max-height 100% and the options region `overflow-y: auto`.
+    expect(rule(".lc-ask")).not.toMatch(/max-height/);
+    expect(rule(".lc-ask")).not.toMatch(/overflow(-y)?: auto/);
+    expect(css).not.toMatch(/\.lc-ask-rows[^{]*\{[^}]*(max-height|overflow-y)/);
+  });
+
+  it("a preview takes the height it needs; only a code block inside it scrolls, sideways", () => {
+    const preview = rule(".lc-ask-preview");
     expect(preview).not.toMatch(/max-height/);
     expect(preview).toMatch(/white-space: pre-wrap;/);
-    // only a code block inside a preview scrolls, and only sideways
-    const code = rule(".lc-auq-preview-code");
+    const code = rule(".lc-ask-preview pre");
     expect(code).toMatch(/white-space: pre;/);
     expect(code).toMatch(/overflow-x: auto;/);
-    expect(code).toMatch(/overflow-y: hidden;/);
   });
 
   it("the preview's prose wraps and a fenced code block keeps its lines", () => {

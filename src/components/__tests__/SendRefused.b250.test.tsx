@@ -34,7 +34,7 @@ const tab: Tab = {
   session: { session_id: "s-alpha", working_dir: "/w", agent_id: "alpha" } as Tab["session"],
 };
 
-function send(text: string) {
+function send(text: string, relayTo: Parameters<typeof makeSend>[0]["relayTo"] = null) {
   let refusal: string | null = null;
   let box = text;
   const run = makeSend({
@@ -43,7 +43,7 @@ function send(text: string) {
     setText: (v) => {
       box = typeof v === "function" ? v(box) : v;
     },
-    relayTo: null,
+    relayTo,
     allCommands: [],
     setSendRefusal: (v) => {
       refusal = typeof v === "function" ? v(refusal) : v;
@@ -76,11 +76,24 @@ describe("B250 M2 a message typed during a start-up question waits for the sessi
     expect(q[0]).toMatchObject({ text: "Hello, start with the README", sessionId: "s-alpha", waitsForStart: true });
   });
 
-  it("an ordinary question menu still refuses (its Enter would pick an option)", async () => {
+  it("B911: during an ordinary question the message waits for the answer, never written into the menu", async () => {
     usePaneActivityStore.getState().setMenuOpen("alpha", true, false);
     const r = await send("hello");
+    expect(r.taken).toBe(true);
+    expect(r.box).toBe("");
+    expect(writeSession).not.toHaveBeenCalled();
+    const q = useQueueStore.getState().byTab.alpha ?? [];
+    expect(q).toHaveLength(1);
+    expect(q[0]).toMatchObject({ text: "hello" });
+    expect(q[0]!.waitsForStart).toBeFalsy();
+  });
+
+  it("a message for a subagent is still refused while a menu is open (its Enter would pick an option)", async () => {
+    usePaneActivityStore.getState().setMenuOpen("alpha", true, false);
+    const r = await send("hello", { agentId: "a1", label: "helper" } as never);
     expect(r.taken).toBe(false);
     expect(r.refusal).toBe(MENU_REFUSAL);
+    expect(writeSession).not.toHaveBeenCalled();
     expect(useQueueStore.getState().byTab.alpha ?? []).toHaveLength(0);
   });
 

@@ -151,12 +151,26 @@ describe("a send while a question menu is open", () => {
     const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: "A, install tmux" } });
     act(() => usePaneActivityStore.getState().setMenuOpen("tab-1", true));
-    expect(screen.queryByRole("textbox")).toBeNull();
+    // B911: with words in it the box stays, and nothing goes to the menu by itself
+    const kept = screen.getByRole("textbox") as HTMLTextAreaElement;
+    expect(kept.value).toBe("A, install tmux");
+    expect(kept.placeholder).toBe("Add something for later");
     expect(writeSession).not.toHaveBeenCalled();
     act(() => usePaneActivityStore.getState().setMenuOpen("tab-1", false));
     const back = screen.getByRole("textbox") as HTMLTextAreaElement;
     expect(back.value).toBe("A, install tmux");
     fireEvent.keyDown(back, { key: "Enter" });
     expect(writeSession).toHaveBeenCalledWith("s1", "A, install tmux");
+  });
+
+  it("B911: sent while the question is up, the message waits in the queue and writes nothing", async () => {
+    render(<PaneInput tab={tabWith({})} />);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "after the answer" } });
+    act(() => usePaneActivityStore.getState().setMenuOpen("tab-1", true));
+    await act(async () => {
+      fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    });
+    expect(useQueueStore.getState().get("tab-1").map((q) => q.text)).toEqual(["after the answer"]);
+    expect(writeSession).not.toHaveBeenCalled();
   });
 });

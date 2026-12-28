@@ -1,10 +1,11 @@
 import { useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { PluginTuiScreen } from "@/lib/pty-plugin-tui";
 import { PRODUCT } from "@/lib/product";
+import { AskCard } from "./ask/AskCard";
 
 // T1778 (owner s847 08:59) — the `/plugin` TUI as a CARD in the launcher, never "open the raw
 // terminal". Same surface language as the AskUserQuestion card (`PtyAuqPrompt`), and deliberately
-// the same `.lc-auq-*` classes: one namespace for "a CC-owned interactive screen mirrored here",
+// the same `AskCard`: one namespace for "a CC-owned interactive screen mirrored here",
 // so a restyle of that surface moves both and the app grows no second token set.
 //
 // What the card owes the operator, in the owner's order:
@@ -71,20 +72,15 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
   };
 
   return (
-    <div className="lc-auq" data-testid="plugin-tui-card" tabIndex={0} onKeyDown={onCardKeyDown}>
-      <div className="lc-auq-head">
-        <span className="lc-auq-dot" />
-        <span>{screen.scopeMenu ? "Where should this plugin be installed?" : modern && screen.heading ? screen.heading : "Claude Code plugins"}</span>
-      </div>
+    <AskCard kind="Notice" kindText={screen.scopeMenu ? "Where should this plugin be installed?" : modern && screen.heading ? screen.heading : "Claude Code plugins"} data-testid="plugin-tui-card" tabIndex={0} onKeyDown={onCardKeyDown}>
       {screen.tabs.length > 0 && (
-        <div className="lc-auq-tabs" data-testid="plugin-tui-tabs">
+        <div className="lc-ask-tabs" data-testid="plugin-tui-tabs">
           {/* B798: on 2.1.334 a tab is a click (←/→ by its distance) where the screen says which is drawn */}
           {screen.tabs.map((t, i) =>
             modern && onTab && currentTab >= 0 && screen.view !== "options" ? (
               <button
                 key={t.title}
                 type="button"
-                className="lc-auq-tab"
                 data-testid="plugin-tui-tab"
                 data-tab={t.title}
                 data-current={t.current ? "1" : "0"}
@@ -95,7 +91,7 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
                 {t.title}
               </button>
             ) : (
-              <span key={t.title} className="lc-auq-tab" data-current={t.current ? "1" : "0"} data-answered="0">
+              <span key={t.title} data-current={t.current ? "1" : "0"} data-answered="0">
                 {t.title}
               </span>
             ),
@@ -104,7 +100,7 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
       )}
       {/* B798: a plugin's or a marketplace's page - its `Label:  value` rows and its text, as drawn */}
       {modern && (screen.info?.length || screen.text?.length) ? (
-        <div className="lc-auq-body" data-testid="plugin-tui-page">
+        <div className="lc-ask-body" data-testid="plugin-tui-page">
           {screen.info?.map((r) => (
             <div key={r.label} data-testid="plugin-tui-info" style={{ fontSize: 12 }}>
               <span style={{ color: "var(--fg-muted)" }}>{r.label}:</span> {r.value}
@@ -119,7 +115,7 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
       ) : null}
       {modern && screen.keys?.search && onSearch && (
         <form
-          className="lc-auq-body"
+          className="lc-ask-body"
           data-testid="plugin-tui-search"
           style={{ display: "flex", gap: 6, alignItems: "center" }}
           onSubmit={(e) => {
@@ -135,29 +131,29 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
             onKeyDown={(e) => e.stopPropagation()}
             style={{ flex: 1, minWidth: 0, font: "inherit", fontSize: 13, padding: "4px 8px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--bg-base, transparent)", color: "var(--fg-primary)" }}
           />
-          <button type="submit" className="lc-auq-btn" data-variant="ghost" data-testid="plugin-tui-search-go" disabled={!query.trim()} title="Claude Code's / and the words">
+          <button type="submit" className="lc-ask-btn is-quiet"  data-testid="plugin-tui-search-go" disabled={!query.trim()} title="Claude Code's / and the words">
             Search
           </button>
         </form>
       )}
       {!modern && screen.heading && (
-        <div className="lc-auq-body">
-          <div className="lc-auq-question">{screen.heading}</div>
+        <div className="lc-ask-body">
+          <div className="lc-ask-title">{screen.heading}</div>
         </div>
       )}
       {/* B585 (9): Claude Code is still loading the marketplace - the card is up, in its words. */}
       {screen.loading && (
-        <div className="lc-auq-body">
-          <div className="lc-auq-note" data-testid="plugin-tui-loading">{screen.loading}</div>
+        <div className="lc-ask-body">
+          <div className="lc-ask-note" data-testid="plugin-tui-loading">{screen.loading}</div>
         </div>
       )}
-      <div className="lc-auq-options">
+      <div className="lc-ask-rows">
         {screen.rows.map((r, pos) => {
           const sectionHead = r.section && r.section !== screen.rows[pos - 1]?.section;
           const row = (
             <button
               key={r.index}
-              className="lc-auq-option"
+              className="lc-ask-row"
               data-testid="plugin-tui-row"
               data-plugin-index={r.index}
               data-label={r.label}
@@ -169,7 +165,7 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
               style={modern ? { flex: 1, minWidth: 0 } : undefined}
             >
               <span style={{ minWidth: 0 }}>
-                {!modern && <span className="lc-auq-index lc-auq-index--lead">{r.index}</span>}
+                {!modern && <span className="lc-ask-key">{r.index}</span>}
                 {/* B798: the row's mark as Claude Code draws it - on, off, about to change, add */}
                 {r.mark && <span aria-hidden="true" style={{ marginRight: 8, color: r.mark === "changing" ? "var(--lc-warning, var(--fg-primary))" : "var(--fg-muted)" }}>{r.mark === "on" ? "✔" : r.mark === "off" ? "☐" : r.mark === "add" ? "+" : "→"}</span>}
                 {r.label}
@@ -190,24 +186,24 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
                   {row}
                   {screen.view === "options" && r.value !== undefined && onChange && (
                     <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
-                      <button type="button" className="lc-auq-btn" data-variant="ghost" data-testid="plugin-tui-prev" onClick={() => onChange(pos, -1)} title="Claude Code's ←">◀</button>
+                      <button type="button" className="lc-ask-btn is-quiet"  data-testid="plugin-tui-prev" onClick={() => onChange(pos, -1)} title="Claude Code's ←">◀</button>
                       <span data-testid="plugin-tui-value" style={{ fontSize: 12 }}>{r.value}</span>
-                      <button type="button" className="lc-auq-btn" data-variant="ghost" data-testid="plugin-tui-next" onClick={() => onChange(pos, 1)} title="Claude Code's →">▶</button>
+                      <button type="button" className="lc-ask-btn is-quiet"  data-testid="plugin-tui-next" onClick={() => onChange(pos, 1)} title="Claude Code's →">▶</button>
                     </span>
                   )}
                   {screen.keys?.toggle && r.mark !== "add" && onKeyAt && (
-                    <button type="button" className="lc-auq-btn" data-variant="ghost" data-testid="plugin-tui-toggle" onClick={() => onKeyAt(pos, " ")} title="Claude Code's Space" style={{ whiteSpace: "nowrap" }}>
+                    <button type="button" className="lc-ask-btn is-quiet"  data-testid="plugin-tui-toggle" onClick={() => onKeyAt(pos, " ")} title="Claude Code's Space" style={{ whiteSpace: "nowrap" }}>
                       {r.mark === "off" ? "Pick" : "Turn on/off"}
                     </button>
                   )}
                   {onRowKey &&
                     rowKeys.map((k) => (
-                      <button key={k.key} type="button" className="lc-auq-btn" data-variant="ghost" data-testid="plugin-tui-rowkey" data-key={k.key} onClick={() => onRowKey(pos, k.key)} title={`Claude Code's ${k.key}`} style={{ whiteSpace: "nowrap" }}>
+                      <button key={k.key} type="button" className="lc-ask-btn is-quiet"  data-testid="plugin-tui-rowkey" data-key={k.key} onClick={() => onRowKey(pos, k.key)} title={`Claude Code's ${k.key}`} style={{ whiteSpace: "nowrap" }}>
                         {k.label}
                       </button>
                     ))}
                   {screen.keys?.favorite && r.mark !== "add" && onKeyAt && (
-                    <button type="button" className="lc-auq-btn" data-variant="ghost" data-testid="plugin-tui-favorite" onClick={() => onKeyAt(pos, "f")} title="Claude Code's f" aria-label="Favorite">
+                    <button type="button" className="lc-ask-btn is-quiet"  data-testid="plugin-tui-favorite" onClick={() => onKeyAt(pos, "f")} title="Claude Code's f" aria-label="Favorite">
                       ★
                     </button>
                   )}
@@ -220,15 +216,13 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
         })}
       </div>
       {modern && screen.notes && screen.notes.length > 0 && (
-        <div className="lc-auq-keys" data-testid="plugin-tui-notes" style={{ whiteSpace: "pre-wrap" }}>
+        <div className="lc-ask-keys" data-testid="plugin-tui-notes" style={{ whiteSpace: "pre-wrap" }}>
           {screen.notes.join("\n")}
         </div>
       )}
-      <div className="lc-auq-foot">
+      <div className="lc-ask-foot">
         <button
-          className="lc-auq-btn"
-          // B585 (13): a way back is a quiet button; honey is only for the card's commit.
-          data-variant="ghost"
+          className="lc-ask-btn is-quiet"          
           data-testid="plugin-tui-back"
           onClick={onBack}
           title="Esc — Claude Code's own way back out of this screen"
@@ -237,9 +231,9 @@ export function PluginTuiCard({ screen, onSelect, onBack, onKeyAt, onTab, onChan
         </button>
         <span>{PRODUCT} drives Claude Code's own menu; nothing is installed until you pick.</span>
       </div>
-      <div className="lc-auq-keys" data-testid="plugin-tui-keys">
+      <div className="lc-ask-keys" data-testid="plugin-tui-keys">
         {modern ? screen.footer || "Esc to close" : screen.loading ? "Esc to close" : "Enter to select · ↑↓ navigate · Esc to go back"}
       </div>
-    </div>
+    </AskCard>
   );
 }

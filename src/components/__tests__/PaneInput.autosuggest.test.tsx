@@ -33,7 +33,7 @@ const TAB: Tab = {
 };
 
 function composer(): HTMLTextAreaElement {
-  return screen.getByPlaceholderText(/Type \/ for commands/) as HTMLTextAreaElement;
+  return screen.getByPlaceholderText(/Reply, \/ or @/) as HTMLTextAreaElement;
 }
 
 function type(el: HTMLTextAreaElement, value: string) {

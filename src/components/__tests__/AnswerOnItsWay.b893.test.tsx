@@ -72,7 +72,7 @@ describe("B893: an Edit's card in a short pane", () => {
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(cardPx);
     vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(viewPx);
   };
-  const shown = () => [...document.querySelectorAll(".lc-auq-file-row")].map((e) => e.textContent);
+  const shown = () => [...document.querySelectorAll(".lc-ask-file-row")].map((e) => e.textContent);
   it("taller than its pane: one unchanged row on each side of the change", () => {
     heights(500, 415);
     render(card(menu()));

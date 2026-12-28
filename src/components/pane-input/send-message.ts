@@ -206,14 +206,12 @@ export function makeSend({
     // s841 point 8: NO LAUNCHER-SIDE QUEUE ON PTY: CC queues a mid-turn message itself (MEASURED on
     // 2.1.272: it becomes a queued message with "Press up to edit queued messages"). ONE screen still
     // stops a send: an open question MENU (MEASURED: CC ignores pasted text there and the CR confirms
-    // the highlighted option). Refused visibly, the text stays; `menuOpenByTab` comes from the live
-    // screen on every poll.
+    // the highlighted option). `menuOpenByTab` comes from the live screen on every poll.
     const paneActivity = usePaneActivityStore.getState();
-    // B250 M2 (owner pick 2026-10-19: "a queue until the start"): typed while Claude Code still asks
-    // its start-up question, the message waits in the tray and goes by itself once the session is
-    // ready (PaneShell's drain holds while a menu is open); Edit takes it back to the box.
-    if (paneActivity.menuOpenByTab[tab.tabId] && paneActivity.startupDialogByTab[tab.tabId] && !relayTo) {
-      enqueue(true);
+    // So a message written while a question is up waits, and goes by itself once the session is ready
+    // (PaneShell's drain holds while a menu is open); Edit takes it back to the box.
+    if (paneActivity.menuOpenByTab[tab.tabId] && !relayTo) {
+      enqueue(paneActivity.startupDialogByTab[tab.tabId] || undefined);
       if (trimmed) pushCommand(tab.tabId, trimmed);
       clearComposer();
       setHistoryOffset(-1);

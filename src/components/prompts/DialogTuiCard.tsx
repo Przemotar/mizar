@@ -4,22 +4,19 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { DialogTuiScreen } from "@/lib/pty-dialog-tui";
+import { AskCard } from "./ask/AskCard";
 
 export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyAt, onTab, onClose }: { screen: DialogTuiScreen; onSelect: (pos: number) => void; onEnter: () => void; onSubmitText: (text: string) => void; onCopyAt?: (pos: number) => void; onTab?: (delta: number) => void; onClose: () => void }) {
   const tabs = screen.tabs;
   const [text, setText] = useState("");
   return (
-    <div className="lc-auq" data-testid="dialog-tui-card">
-      <div className="lc-auq-head">
-        <span className="lc-auq-dot" />
-        <span>{screen.title}</span>
-      </div>
+    <AskCard kind="Notice" kindText={screen.title} data-testid="dialog-tui-card">
       {/* B797: a panel with tabs (/sandbox): each tab is Claude Code's ←/→ by its distance; where the
           screen does not say which one is drawn, the arrows step one at a time */}
       {tabs && onTab && (
-        <div className="lc-auq-tabs" data-testid="dialog-tui-tabs" role="tablist" style={{ display: "flex", gap: 6, padding: "0 12px 6px", flexWrap: "wrap", alignItems: "center" }}>
+        <div className="lc-ask-tabs" data-testid="dialog-tui-tabs" role="tablist">
           {tabs.current === null && (
-            <button className="lc-auq-btn" data-variant="ghost" data-testid="dialog-tui-tab-prev" onClick={() => onTab(-1)} title="Claude Code's ←" aria-label="Previous tab">
+            <button className="lc-ask-btn is-quiet"  data-testid="dialog-tui-tab-prev" onClick={() => onTab(-1)} title="Claude Code's ←" aria-label="Previous tab">
               <ChevronLeft size={14} aria-hidden />
             </button>
           )}
@@ -28,7 +25,6 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
               key={t}
               role="tab"
               aria-selected={tabs.current === i}
-              className="lc-auq-tab"
               data-testid="dialog-tui-tab"
               data-tab={t}
               data-current={tabs.current === i ? "1" : "0"}
@@ -40,7 +36,7 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
             </button>
           ))}
           {tabs.current === null && (
-            <button className="lc-auq-btn" data-variant="ghost" data-testid="dialog-tui-tab-next" onClick={() => onTab(1)} title="Claude Code's →" aria-label="Next tab">
+            <button className="lc-ask-btn is-quiet"  data-testid="dialog-tui-tab-next" onClick={() => onTab(1)} title="Claude Code's →" aria-label="Next tab">
               <ChevronRight size={14} aria-hidden />
             </button>
           )}
@@ -48,7 +44,7 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
       )}
       {screen.body.length > 0 && (
         <div
-          className="lc-auq-body"
+          className="lc-ask-body"
           data-testid="dialog-tui-body"
           // B727: /mobile's QR code is drawn in block characters - only a monospace font keeps it square
           style={{ whiteSpace: "pre-wrap", fontSize: 12, ...(/[█▀▄]/.test(screen.body.join("")) ? { fontFamily: "var(--font-mono)", lineHeight: 1 } : {}) }}
@@ -56,10 +52,10 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
           {screen.body.join("\n")}
         </div>
       )}
-      {screen.options.length > 0 && <div className="lc-auq-options" data-axis={screen.axis} style={screen.axis === "horizontal" ? { display: "flex", flexDirection: "row", flexWrap: "wrap", gap: 6 } : undefined}>
+      {screen.options.length > 0 && <div className="lc-ask-rows" data-axis={screen.axis} style={screen.axis === "horizontal" ? { display: "flex", flexDirection: "row", flexWrap: "wrap", gap: 6 } : undefined}>
         {screen.options.map((o) => {
           const row = (
-          <button key={o.pos} className="lc-auq-option" data-testid="dialog-tui-option" data-label={o.label} data-live={o.selected ? "1" : "0"} data-checked={o.checked === undefined ? undefined : o.checked ? "1" : "0"} onClick={() => onSelect(o.pos)} style={screen.axis === "horizontal" ? { width: "auto", flex: "0 0 auto" } : undefined}>
+          <button key={o.pos} className="lc-ask-row" data-testid="dialog-tui-option" data-label={o.label} data-live={o.selected ? "1" : "0"} data-checked={o.checked === undefined ? undefined : o.checked ? "1" : "0"} onClick={() => onSelect(o.pos)} style={screen.axis === "horizontal" ? { width: "auto", flex: "0 0 auto" } : undefined}>
             {/* B737: a Space-toggle row shows its box or its value; a click toggles it (Space) */}
             <span>
               {o.checked !== undefined && <span aria-hidden="true" style={{ marginRight: 8 }}>{o.checked ? "☑" : "☐"}</span>}
@@ -75,7 +71,7 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
           return screen.artifacts && onCopyAt ? (
             <div key={o.pos} style={{ display: "flex", gap: 6, alignItems: "stretch" }}>
               {row}
-              <button className="lc-auq-btn" data-variant="ghost" data-testid="dialog-tui-copy" onClick={() => onCopyAt(o.pos)} title="Claude Code's c" style={{ fontSize: 12, padding: "2px 10px", alignSelf: "center", whiteSpace: "nowrap" }}>
+              <button className="lc-ask-btn is-quiet"  data-testid="dialog-tui-copy" onClick={() => onCopyAt(o.pos)} title="Claude Code's c" style={{ fontSize: 12, padding: "2px 10px", alignSelf: "center", whiteSpace: "nowrap" }}>
                 Copy URL
               </button>
             </div>
@@ -85,7 +81,7 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
       {/* B729: Claude Code's text field (/add-dir's Directory path): typed there, then its Enter */}
       {screen.input && (
         <form
-          className="lc-auq-body"
+          className="lc-ask-body"
           data-testid="dialog-tui-input-row"
           onSubmit={(e) => {
             e.preventDefault();
@@ -103,15 +99,15 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
         </form>
       )}
       {screen.after.length > 0 && (
-        <div className="lc-auq-keys" data-testid="dialog-tui-after" style={{ whiteSpace: "pre-wrap", marginTop: 6 }}>
+        <div className="lc-ask-keys" data-testid="dialog-tui-after" style={{ whiteSpace: "pre-wrap", marginTop: 6 }}>
           {screen.after.join("\n")}
         </div>
       )}
-      <div className="lc-auq-actions" style={{ display: "flex", justifyContent: "flex-end", alignItems: "stretch", padding: "8px 12px 12px" }}>
+      <div className="lc-ask-foot">
         {/* B728: a panel's one Enter action (Copy link, Continue), next to Close */}
         {screen.enterLabel && (
           <button
-            className="lc-auq-btn"
+            className="lc-ask-btn"
             data-testid="dialog-tui-enter"
             onClick={() => (screen.input ? text.trim() && onSubmitText(text.trim()) : onEnter())}
             disabled={Boolean(screen.input) && !text.trim()}
@@ -121,10 +117,10 @@ export function DialogTuiCard({ screen, onSelect, onEnter, onSubmitText, onCopyA
             {screen.enterLabel}
           </button>
         )}
-        <button className="lc-auq-btn" data-variant="ghost" data-testid="dialog-tui-close" onClick={onClose} title="Claude Code's Esc">
+        <button className="lc-ask-btn is-quiet"  data-testid="dialog-tui-close" onClick={onClose} title="Claude Code's Esc">
           Close
         </button>
       </div>
-    </div>
+    </AskCard>
   );
 }

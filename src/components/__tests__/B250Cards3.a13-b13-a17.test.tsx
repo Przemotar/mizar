@@ -117,8 +117,8 @@ describe("B250 A13 - a Write card shows the whole file from the transcript", () 
       { id: "tu-long", name: "Write", input: { file_path: "/mock/qa/long.txt", content: LONG } },
     ]);
     render(<PtyAuqPrompt menu={witnessed} onSelect={vi.fn()} onSubmitText={vi.fn()} onSubmit={vi.fn()} />);
-    expect(screen.getByTestId("pty-auq-title").textContent).toBe("Permission · Create file");
-    expect(screen.getByTestId("pty-auq-head-file").textContent).toBe("long.txt");
+    expect(screen.getByTestId("pty-auq-title").textContent).toBe("Permission");
+    expect(screen.getByTestId("pty-auq-tag").textContent).toBe("Create file · long.txt");
     expect(screen.getByTestId("pty-auq-file-title").textContent).toContain("Create file long.txt");
     const pre = screen.getByTestId("pty-auq-file");
     expect(pre.textContent!.split("\n")).toHaveLength(PENDING_FILE_PREVIEW_ROWS);

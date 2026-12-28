@@ -51,7 +51,7 @@ describe("T1806 - a long question card keeps its action row in view", () => {
     for (const o of screen.getAllByTestId("pty-auq-option")) expect(scroll.contains(o)).toBe(true);
     // ...and the action row and the key hint are pinned below it, as the card's own children.
     // R49 layout A: the key hint and the primary action share ONE foot, pinned below the scroll.
-    const foot = screen.getByRole("button", { name: /^(Submit|Next question →)$/ }).closest(".lc-auq-foot")!;
+    const foot = screen.getByRole("button", { name: /^(Submit|Next question)$/ }).closest(".lc-ask-foot")!;
     expect(foot.contains(screen.getByTestId("pty-auq-keys"))).toBe(true);
     expect(scroll.contains(foot)).toBe(false);
     expect(foot.parentElement).toBe(card);
@@ -63,9 +63,9 @@ describe("T1806 - a long question card keeps its action row in view", () => {
   // T1881 (owner s851) SUPERSEDES the inner scroll: the card now sits at the end of the conversation
   // at its full height, so the action row can never be cut off - the conversation scrolls instead.
   it("T1881: the card is a column with no inner scroller and no height cap", () => {
-    expect(rule(".lc-auq")).toMatch(/display: flex;[\s\S]*flex-direction: column;/);
-    expect(rule(".lc-auq")).not.toMatch(/max-height/);
-    expect(css).not.toMatch(/\.lc-auq > \.lc-auq-scroll \{/);
+    expect(rule(".lc-ask")).toMatch(/display: flex;[\s\S]*flex-direction: column;/);
+    expect(rule(".lc-ask")).not.toMatch(/max-height/);
+    expect(css).not.toMatch(/\.lc-ask-rows[^{]*\{[^}]*(max-height|overflow-y)/);
     expect(rule(".lc-auq-slot")).toMatch(/min-height: 0;/);
   });
 

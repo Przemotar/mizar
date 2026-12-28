@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 //
 // B183 (16, SPEC item 16 - "next question", owner 2026-10-18: "build all of them as you recommend"):
-// in a multi-question card the answer he picks gets a filled layer (120 ms); the next question enters
-// from 12 px right (180 ms), Back from the left; "Question 2 of 3" cross-fades. Only on a live
+// in a multi-question card the answer he picks is marked at once; the next question enters
+// from 12 px right (180 ms), Back from the left; the head says "2 of 3". Only on a live
 // change - a card that mounts on a later question plays nothing - and nothing under Motion Off.
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
@@ -37,25 +37,23 @@ function menu(tab: number, extra: Partial<AuqMenu> = {}): AuqMenu {
     ...extra,
   };
 }
-const body = (c: HTMLElement) => c.querySelector(".lc-auq-body")!;
-const title = (c: HTMLElement) => c.querySelector("[data-testid='pty-auq-title']")!;
+const body = (c: HTMLElement) => c.querySelector(".lc-ask-body")!;
+const step = (c: HTMLElement) => c.querySelector("[data-testid='pty-auq-tag']")!;
 const row = (c: HTMLElement, i: number) => c.querySelector(`[data-testid='pty-auq-option'][data-auq-index='${i}']`)!;
 
 describe("B183 (16): the next question", () => {
-  it("a card that mounts on question 2 is still; moving on to 3 enters from the right and cross-fades the step", () => {
+  it("a card that mounts on question 2 is still; moving on to 3 enters from the right and the step counts on", () => {
     const { container, rerender } = render(<PtyAuqPrompt menu={menu(1)} {...noop} />);
     expect(body(container).getAttribute("data-turn")).toBeNull();
     expect(animate).not.toHaveBeenCalled();
-    expect(title(container).className).not.toContain("lc-b183-fade");
     const scroll = container.querySelector("[data-testid='pty-auq-scroll']");
     rerender(<PtyAuqPrompt menu={menu(2)} {...noop} />);
-    expect(title(container).textContent).toContain("Question 3 of 3");
+    expect(step(container).textContent).toContain("3 of 3");
     expect(body(container).getAttribute("data-turn")).toBe("next");
     // the body and the options enter on the nodes already there (no remount)
     expect(container.querySelector("[data-testid='pty-auq-scroll']")).toBe(scroll);
     expect(animate).toHaveBeenCalledTimes(2);
     expect(animate.mock.calls[0]![0][0].transform).toBe("translateX(12px)");
-    expect(title(container).className).toContain("lc-b183-fade");
   });
 
   it("Back enters from the left", () => {
@@ -80,30 +78,21 @@ describe("B183 (16): the next question", () => {
     expect(onSelect).toHaveBeenCalledWith(0);
   });
 
-  it("the picked answer gets the filled layer; a new question drops it; the exit row and a one-question card get none", () => {
+  it("the picked answer is marked; a new question drops the mark", () => {
     const { container, rerender } = render(<PtyAuqPrompt menu={menu(0)} {...noop} />);
     fireEvent.click(row(container, 2));
-    expect(row(container, 2).className).toContain("is-picked");
-    expect(row(container, 1).className).not.toContain("is-picked");
+    expect(row(container, 2).getAttribute("data-answered")).toBe("1");
+    expect(row(container, 1).getAttribute("data-answered")).toBeNull();
     rerender(<PtyAuqPrompt menu={menu(1)} {...noop} />);
-    expect(container.querySelectorAll(".is-picked").length).toBe(0);
-    fireEvent.click(row(container, 3));
-    expect(container.querySelectorAll(".is-picked").length).toBe(0);
-    cleanup();
-    const one = render(<PtyAuqPrompt menu={menu(0, { tabTitles: undefined, tabIndex: undefined })} {...noop} />);
-    fireEvent.click(row(one.container, 1));
-    expect(one.container.querySelectorAll(".is-picked").length).toBe(0);
+    expect(container.querySelectorAll("[data-testid='pty-auq-option'][data-answered]").length).toBe(0);
   });
 
-  it("Motion Off: no fill, no enter, no cross-fade - the step text carries the progress", () => {
+  it("Motion Off: no enter - the step text carries the progress", () => {
     document.documentElement.setAttribute("data-motion", "off");
     const { container, rerender } = render(<PtyAuqPrompt menu={menu(0)} {...noop} />);
-    fireEvent.click(row(container, 2));
-    expect(container.querySelectorAll(".is-picked").length).toBe(0);
     rerender(<PtyAuqPrompt menu={menu(1)} {...noop} />);
-    expect(title(container).textContent).toContain("Question 2 of 3");
+    expect(step(container).textContent).toContain("2 of 3");
     expect(body(container).getAttribute("data-turn")).toBeNull();
     expect(animate).not.toHaveBeenCalled();
-    expect(title(container).className).not.toContain("lc-b183-fade");
   });
 });

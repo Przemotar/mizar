@@ -74,7 +74,7 @@ describe("B183 (7): the picked option's mark pops, the card holds 180 ms", () =>
     render(card(menu(), "s-hold-1"));
     fireEvent.click(option(2));
     expect(animate).toHaveBeenCalledTimes(1);
-    expect((animate.mock.contexts[0] as Element).className).toBe("lc-auq-index");
+    expect((animate.mock.contexts[0] as Element).className).toBe("lc-ask-key");
     expect(option(2).contains(animate.mock.contexts[0] as Element)).toBe(true);
     const frames = animate.mock.calls[0]![0] as Keyframe[];
     expect(frames.every((f) => Object.keys(f).every((k) => k === "transform" || k === "offset"))).toBe(true);

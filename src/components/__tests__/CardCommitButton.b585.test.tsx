@@ -15,10 +15,10 @@ import { appCss } from "@/__tests__/helpers/app-css";
 afterEach(cleanup);
 
 const noop = () => {};
-const commits = (root: HTMLElement) => [...root.querySelectorAll(".lc-auq-btn:not([data-variant])")].map((b) => b.textContent);
+const commits = (root: HTMLElement) => [...root.querySelectorAll(".lc-ask-btn:not(.is-quiet)")].map((b) => b.textContent);
 
 describe("B585 (13) - one neutral-primary commit button per in-pane card", () => {
-  it("the review step commits with Submit answers, Cancel is quiet; /plugin's Back is quiet; the pane rule keeps them neutral", () => {
+  it("the review step commits with Submit answers, Cancel is quiet; /plugin's Back is quiet; the commit button is plain ink", () => {
     const review: AuqMenu = {
       header: "",
       options: [
@@ -31,7 +31,7 @@ describe("B585 (13) - one neutral-primary commit button per in-pane card", () =>
     };
     const a = render(<PtyAuqPrompt menu={review} onSelect={noop} onSubmitText={noop} onSubmit={noop} />);
     expect(commits(a.container)).toEqual(["Submit answers"]);
-    expect(a.container.querySelector(".lc-auq-option")).toBeNull();
+    expect(a.container.querySelector(".lc-ask-row")).toBeNull();
     cleanup();
 
     const b = render(
@@ -45,6 +45,7 @@ describe("B585 (13) - one neutral-primary commit button per in-pane card", () =>
 
     // B236 F8: the in-pane commit is the neutral primary, not the floating dialogs' honey.
     const css = appCss();
-    expect(css).toMatch(/\.lc-pane \.lc-auq-btn:not\(\[data-variant\]\):not\(:disabled\)/);
+    expect(css).toMatch(/\n\.lc-ask-btn \{[^}]*background: var\(--fg-primary\);/);
+    expect(css).toMatch(/\n\.lc-ask-btn\.is-quiet \{[^}]*background: none;/);
   });
 });

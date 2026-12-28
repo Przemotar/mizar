@@ -53,28 +53,28 @@ describe("Claude Code's permission prompt card (T1853)", () => {
   it("shows who asks, the command row for row, the description and the reason", () => {
     const menu = parseAuqMenu(SCREEN)!;
     render(<PtyAuqPrompt menu={menu} {...noop} />);
-    expect(screen.getByTestId("pty-auq-title").textContent).toBe("Permission · Bash command");
+    expect(screen.getByTestId("pty-auq-title").textContent).toBe("Permission");
+    expect(screen.getByTestId("pty-auq-tag").textContent).toBe("Bash command");
     expect(screen.getByTestId("pty-auq-asker").textContent).toBe("from the ui-worker agent");
     const cmd = screen.getByTestId("pty-auq-command");
     expect(cmd.tagName).toBe("PRE");
-    expect(cmd.className).toBe("lc-auq-file"); // the wrapped mono block (pre-wrap, overflow-wrap)
+    expect(cmd.className).toBe("lc-ask-code"); // the wrapped mono block (pre-wrap, overflow-wrap)
     expect(cmd.textContent).toContain("rm -rf C:/demo");
     expect(cmd.textContent!.split("\n").length).toBe(11);
     expect(screen.getByText("Stop my pid, restore config, copy captures, clean up")).toBeTruthy();
     expect(screen.getByTestId("pty-auq-reason").textContent).toBe(
       "Dangerous rm operation on critical path: C:/demo",
     );
-    const rows = screen.getAllByTestId("pty-auq-option").map((b) => b.textContent);
-    // R49 layout A: the key number sits at the row's end.
-    expect(rows).toEqual(["Yes1", "No2"]);
+    const rows = screen.getAllByTestId("pty-auq-option").map((b) => [b.querySelector(".lc-ask-key")?.textContent, b.querySelector(".words")?.textContent]);
+    expect(rows).toEqual([["1", "Yes"], ["2", "No"]]);
     expect(screen.queryByText(/Chat about this/)).toBeNull();
-    expect(screen.getByTestId("pty-auq-keys").textContent).not.toContain("Tab to amend"); // B585 (15)
+    expect(document.body.textContent).not.toContain("Tab to amend"); // B585 (15)
   });
 
-  it("names the main session when the title carries no agent", () => {
+  it("names no asker when the title carries no agent", () => {
     const menu = parseAuqMenu(fixture("permission-prompt.txt"))!;
     render(<PtyAuqPrompt menu={menu} {...noop} />);
-    expect(screen.getByTestId("pty-auq-asker").textContent).toBe("main session");
+    expect(screen.queryByTestId("pty-auq-asker")).toBeNull();
     expect(screen.getByTestId("pty-auq-command").textContent).toBe('echo probe > "C:/tmp/s825-probe.txt"');
     expect(screen.queryByTestId("pty-auq-reason")).toBeNull();
   });
@@ -93,12 +93,13 @@ describe("Claude Code's permission prompt card (T1853)", () => {
 describe("several permission prompts waiting at once (B70)", () => {
   const STACKED = fixture("permission-stacked-subagents-2.1.291.txt");
 
-  it("names the subagent and shows the prompt's place in the stack", () => {
+  it("names the subagent and says how many prompts wait after this one", () => {
     const menu = parseAuqMenu(STACKED)!;
     render(<PtyAuqPrompt menu={menu} {...noop} />);
-    expect(screen.getByTestId("pty-auq-title").textContent).toBe("Permission · Bash command");
+    expect(screen.getByTestId("pty-auq-title").textContent).toBe("Permission");
+    expect(screen.getByTestId("pty-auq-tag").textContent).toBe("Bash command");
     expect(screen.getByTestId("pty-auq-asker").textContent).toBe("from the general-purpose agent");
-    expect(screen.getByTestId("pty-auq-stack").textContent).toBe("1 of 3");
+    expect(screen.getByTestId("pty-auq-stack").textContent).toBe("2 more permissions wait after this one");
   });
 
   it("a single prompt shows no count", () => {

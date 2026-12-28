@@ -1,8 +1,9 @@
+import { confirmEscStop } from "@/lib/esc-confirm";
 import { useFileDropOverStore } from "@/lib/app-shell/file-drop-over";
 import { useColdSendStore } from "@/lib/cold-send";
 import { useDismiss } from "@/lib/use-dismiss";
 import { EscConfirmCard } from "./EscConfirmCard";
-import { Plus } from "lucide-react";
+import { Paperclip } from "lucide-react";
 import { memo, useState, useRef, useEffect, useMemo } from "react";
 import { readSendDefault } from "@/lib/send-mode";
 import { invoke } from "@tauri-apps/api/core";
@@ -26,7 +27,7 @@ import { SlashCommandPopover, type SlashCommandItem } from "./SlashCommandPopove
 import { activeSlashToken } from "@/lib/slash-token";
 import { activeAtToken, rankPathMatches } from "@/lib/at-token";
 import { SendButton } from "./SendButton";
-import { usePaneActivityStore } from "@/stores/paneActivityStore";
+import { derivePaneState, usePaneActivityStore } from "@/stores/paneActivityStore";
 import { useLoginStore } from "@/stores/loginStore";
 import { useCcStartingStore, listenCcStarting } from "@/stores/ccStartingStore";
 import { relayPlaceholder } from "@/lib/subagent-relay";
@@ -70,7 +71,7 @@ interface Props {
 
 /** B155 (A4): the composer's hint, the same in every pane. */
 /** B155 (A4): the composer's hint, the same in every pane. */
-export const COMPOSER_HINT = "Type / for commands";
+export const COMPOSER_HINT = "Reply, / or @";
 
 function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   // s825: the composer opens on what was left unsent in THIS pane (a remount or close ate the draft).
@@ -99,6 +100,9 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   };
   // s841 point 8: this pane's live menu state, from its own screen parse.
   const menuOpen = usePaneActivityStore((s) => s.menuOpenByTab[tab.tabId] ?? false);
+  const [inBox, setInBox] = useState(false);
+  // read at each sign of the session's activity, drawn again only when it turns
+  const turnRuns = usePaneActivityStore((s) => derivePaneState(tab.status, s.byTab[tab.tabId], Date.now()) === "busy");
   // Audit 2026-11-20: the card that replaces the box may be the sign-in, not a question.
   const signingIn = useLoginStore((s) => Boolean(s.signedOutByTab[tab.tabId]));
   // B183 (7): the card answered, the composer rises back in (4 px + fade, 120 ms) - transform and
@@ -387,12 +391,12 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
     ? "Claude Code is starting… your message goes out when it is ready"
     : relayTo
     ? relayPlaceholder(relayTo, narrowComposer)
+    : menuOpen || turnRuns
+    ? "Add something for later"
     : COMPOSER_HINT;
-  const isTypeHint = !ccStarting && !relayTo;
+  const isTypeHint = !ccStarting && !relayTo && !menuOpen && !turnRuns;
 
-  // L12 point 5: the question card replaces the input box (as in CC's TUI): `PtyAuqPrompt` lives in
-  // StreamView and is PORTALED into the slot below. T1756: the waiting room renders in both states;
-  // under a card parking still works, only its Send goes away.
+  // The waiting room stands with a question up too; only its Send goes away meanwhile.
   const waitingRoom = (canSend: boolean) =>
     renderWaitingRoom({
       canSend,
@@ -409,16 +413,11 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
       slot: waitSlot,
     });
 
-  if (menuOpen) {
-    return renderQuestionLock({
-      tab,
-      composerRef,
-      canPark,
-      parkCurrentText,
-      waitingRoom: waitingRoom(false),
-      unreadSessionId: unreadPrompt ? liveSessionId : null,
-      signingIn,
-    });
+  // A question takes the box's place, unless the user is writing: then the box, its words and the keyboard stay where
+  // they are, and what is sent from it waits and goes after the answer (send-message.ts).
+  const slot = <div ref={(el) => useComposerStore.getState().setAuqSlot(tab.tabId, el)} className="lc-auq-slot" data-testid="composer-auq-slot" />;
+  if (menuOpen && !canPark && !inBox) {
+    return renderQuestionLock({ composerRef, slot, waitingRoom: waitingRoom(false), unreadSessionId: unreadPrompt ? liveSessionId : null, signingIn });
   }
 
   return (
@@ -465,7 +464,8 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
           ))}
         </div>
       )}
-      {waitingRoom(true)}
+      {menuOpen && slot}
+      {waitingRoom(!menuOpen)}
       {/* The stash chip, the queued-edit banner and the s841 refusal: pane-input/ComposerNotices.tsx. */}
       {renderStashChip({ tab, stashDepth, setStashDepth, setText, inputRef })}
       {renderEditingQueuedBanner(Boolean(editingQueued), cancelQueuedEdit)}
@@ -476,7 +476,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
             the two things the composer can do. */}
         <span ref={plusRef} style={{ display: "contents" }}>
         <button
-          className="lc-tools-popover-btn"
+          className="ui-ib"
           data-testid="composer-plus"
           aria-haspopup="menu"
           aria-expanded={plusOpen}
@@ -485,7 +485,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
           type="button"
           aria-label="Attach or open a command menu"
         >
-          <Plus size={16} aria-hidden />
+          <Paperclip size={15} aria-hidden />
         </button>
         {renderPlusMenu({ plusOpen, setPlusOpen, attachViaPicker, setText, inputRef })}
         </span>
@@ -531,6 +531,8 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
             if (historyOffset >= 0) setHistoryOffset(-1);
           }}
           onSelect={(e) => setCursorPos(e.currentTarget.selectionStart ?? 0)}
+          onFocus={() => setInBox(true)}
+          onBlur={() => setInBox(false)}
           onKeyDown={handleKey}
           onPaste={onPaste}
           placeholder={placeholder}
@@ -542,6 +544,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
             menu (hover 300 ms, right-click, focus + ↑; never on an empty composer). */}
         <SendButton
           disabled={disabled}
+          onStop={turnRuns ? () => confirmEscStop(tab.tabId) : undefined}
           menu={{
             sendDefault: readSendDefault(tab.agentId),
             mac: isMacPlatform(),

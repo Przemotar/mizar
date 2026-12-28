@@ -1,0 +1,43 @@
+/* The message box (B911): a clear field of its own in every pane, one height, with its files, notes and menus. */
+
+.lc-pane-input { position: relative; flex: none; padding: 4px 0 2px; background: var(--bg-base); }
+.lc-pane-input--question { padding: 0; }
+.lc-pane-input--question:not(:has(.lc-question-lock-hint, .lc-waiting-room)) { min-height: 6px; }
+.lc-auq-slot { display: flex; flex-direction: column; min-height: 0; }
+.lc-question-lock-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 6px 12px; font-size: 12.5px; color: var(--fg-muted); }
+.lc-auq-slot:not(:empty) + .lc-question-lock-hint { display: none; }
+
+.lc-input-line { position: relative; display: flex; align-items: flex-end; gap: 4px; min-height: 36px; padding: 5px; border-radius: 9px; background: var(--box-bg); box-shadow: inset 0 0 0 1px var(--box-edge); transition: box-shadow var(--motion-fast); }
+.lc-pane:hover .lc-input-line { box-shadow: inset 0 0 0 1px var(--box-edge-hover); }
+.lc-pane .lc-input-line:focus-within { box-shadow: inset 0 0 0 1.5px var(--box-edge-on); }
+.lc-input-line .ui-ib { width: 28px; height: 26px; }
+.lc-input-field { position: relative; flex: 1; display: flex; min-width: 0; align-self: center; }
+/* the ghost and the hint lie under the field with the same type, so they start at the caret */
+:is(.lc-input-text, .lc-input-ghost, .lc-input-hint) { padding: 2px 0; font: 400 14px/22px var(--font-body); }
+.lc-input-text { flex: 1; width: 100%; min-height: 26px; max-height: 200px; border: 0; background: none; color: var(--fg-primary); outline: none; resize: none; overflow-y: auto; }
+/* the placeholder is the field's name for a screen reader; what is seen is the hint, which can end in "…" */
+.lc-input-text::placeholder { color: transparent; }
+.lc-input-ghost, .lc-input-hint { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--fg-muted); }
+.lc-input-ghost { display: flex; align-items: flex-start; white-space: pre; }
+.lc-input-hint { white-space: nowrap; text-overflow: ellipsis; }
+.lc-input-ghost-typed { color: transparent; }
+.lc-input-ghost-key { flex: none; margin-left: 8px; padding: 0 5px; border-radius: 4px; background: var(--bg-hover); font-size: 11.5px; line-height: 20px; }
+
+/* the one button: quiet while empty, ink when there is something to send, a square while a turn runs */
+.lc-send-wrap { position: relative; flex: none; display: inline-flex; }
+.lc-send { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: var(--fg-primary); color: var(--bg-base); cursor: pointer; transition: background var(--motion-fast), color var(--motion-fast), transform 80ms; }
+.lc-send:active { transform: scale(0.88); }
+.lc-send[aria-disabled="true"] { background: var(--bg-hover); color: var(--fg-muted); cursor: default; transform: none; }
+.lc-send[data-stop] { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-send[data-stop]:hover { background: var(--bg-elevated); }
+.lc-send:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+:is(.lc-send-menu, .lc-plus-menu) { position: absolute; bottom: calc(100% + 8px); z-index: 60; display: flex; flex-direction: column; padding: 5px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg-elevated); box-shadow: var(--shadow-popover); animation: lc-pop-in var(--motion-fast) var(--ease-out) backwards; }
+.lc-send-menu { right: -4px; width: max-content; min-width: 280px; max-width: calc(100vw - 24px); }
+.lc-plus-menu { left: 0; min-width: 210px; }
+:is(.lc-send-menu-row, .lc-plus-menu > button) { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 9px; min-height: 28px; padding: 4px 8px; border-radius: 6px; color: var(--fg-secondary); font: 13px var(--font-body); white-space: nowrap; cursor: pointer; }
+:is(.lc-send-menu-row, .lc-plus-menu > button):is(:hover, :focus-visible):not(:disabled) { background: var(--bg-hover); color: var(--fg-primary); }
+.lc-send-menu-row:disabled { opacity: 0.55; cursor: default; }
+.lc-send-menu-key { margin-left: auto; padding-left: 16px; color: var(--fg-muted); font: 12px var(--font-body); }
+
+.lc-pane[data-short] .lc-pane-input { padding: 2px 0; }

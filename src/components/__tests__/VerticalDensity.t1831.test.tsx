@@ -80,7 +80,6 @@ describe("4. a short pane gets the compact composer", () => {
     expect(css).not.toMatch(/\.lc-pane\[data-short\] \.lc-pane-status \{ height: 20px; \}/);
     // B155 (A4): one hint in every pane, short panes included - the short twin is gone.
     expect(css).not.toMatch(/lc-hint-short \{ display: inline; \}/);
-    expect(appCss()).toMatch(/\.lc-pane\[data-short\] \.lc-input-hint \.lc-hint-long \{ display: inline; \}/);
   });
   // B3 -> B28: jsdom has no layout, so the geometry (every footer inside its pane, one line, the
   // composers of a row aligned) is asserted by the render gate states `52-b3-five-pane-mixed-footer`

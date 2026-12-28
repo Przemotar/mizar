@@ -54,10 +54,11 @@ describe("the AskUserQuestion card is the TUI's shape (L15 points 1-2)", () => {
     expect(strip.querySelectorAll('[data-answered="1"]').length, "Rola is behind us").toBe(1);
   });
 
-  it("ONE hint line under the options, and it is the TUI's", () => {
+  it("no line of key hints: the row the keys are on carries the one Enter hint", () => {
     render(<PtyAuqPrompt menu={menu()} {...noop} />);
-    const keys = screen.getByTestId("pty-auq-keys");
-    expect(keys.textContent).toBe("Enter to select · ↑↓ navigate · Esc to cancel");
+    expect(screen.queryByTestId("pty-auq-keys")).toBeNull();
+    const rows = screen.getAllByTestId("pty-auq-option");
+    expect(rows.map((r) => r.querySelectorAll("kbd").length)).toEqual([1, 0, 0, 0]);
     // the old footer sentence listing the questions is gone
     expect(screen.queryByText(/answered one at a time/i)).toBeNull();
   });

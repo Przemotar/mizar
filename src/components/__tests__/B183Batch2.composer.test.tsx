@@ -131,8 +131,6 @@ describe("B183 (17): popovers enter alike, on open only", () => {
   });
 
   it("the + menu and the background popover mount only on a press: their CSS carries the pop-in", () => {
-    const css = appCss();
-    const block = css.slice(css.indexOf("(17) popovers enter alike"));
-    expect(block).toMatch(/\.lc-slash-popover\.lc-pop-open,\s*\.lc-plus-menu,\s*\.lc-bg-popover \{ animation: lc-pop-in var\(--motion-fast\)/);
+    for (const sel of [/\.lc-bg-popover \{ animation: lc-pop-in var\(--motion-fast\)/, /:is\(\.lc-send-menu, \.lc-plus-menu\) \{[^}]*animation: lc-pop-in var\(--motion-fast\)/]) expect(appCss()).toMatch(sel);
   });
 });

@@ -10,10 +10,13 @@ import { WaitRow } from "@/components/pane-input/WaitRow";
 afterEach(cleanup);
 
 describe("the cards", () => {
-  it("Claude Code's security notes are no question: one way on, and the keys say so", () => {
+  it("Claude Code's security notes are no question: one way on, with the Enter hint on it", () => {
     render(<PtyAuqPrompt menu={{ header: "Claude Code's security notes", preamble: "1. Claude can make mistakes.", options: [{ index: 1, label: "Continue", selected: true }], tabTitles: null, multiSelect: false, source: "first-run" }} onSelect={vi.fn()} onSubmitText={vi.fn()} onSubmit={vi.fn()} />);
     expect(screen.getByTestId("pty-auq-title").textContent).toBe("Before you start");
-    expect(screen.getByTestId("pty-auq-keys").textContent).toBe("Enter to continue");
+    const ways = screen.getAllByTestId("pty-auq-option");
+    expect(ways).toHaveLength(1);
+    expect(ways[0]!.textContent).toContain("Continue");
+    expect(ways[0]!.querySelector("kbd")).not.toBeNull();
   });
 
   it("a parked picture with no words has nothing to copy", () => {

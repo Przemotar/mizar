@@ -7,7 +7,6 @@
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import { popStash, stashCount } from "@/lib/draft-store";
 import { formatShortcut } from "@/lib/platform-keys";
-import { useComposerStore } from "@/stores/composerStore";
 import type { Tab } from "@/stores/tabsStore";
 import { Snowflake, SquareTerminal } from "lucide-react";
 import type { ColdSendLine } from "@/lib/cold-send";
@@ -166,88 +165,36 @@ export function renderPlusMenu({ plusOpen, setPlusOpen, attachViaPicker, setText
 }
 
 export interface QuestionLockArgs {
-  tab: Tab;
   composerRef: RefObject<HTMLDivElement | null>;
-  canPark: boolean;
-  parkCurrentText: () => void;
+  /** Where Claude Code's own screens (/usage, /plugin) are drawn. */
+  slot: ReactNode;
   waitingRoom: ReactNode;
-  /** B440: the "question" is a prompt this view cannot read (B425's note): it is answered in the
-   *  terminal, so the lock says so and opens it. */
+  /** The question is one this view cannot read: it is answered in the terminal, and this opens it. */
   unreadSessionId?: string | null;
-  /** Audit 2026-11-20: the card is the sign-in (B517), not a question. */
+  /** The card is the sign-in, not a question. */
   signingIn?: boolean;
 }
 
 /** B440: the lock's words while Claude Code asks something this view cannot show. */
 export const UNREAD_LOCK_HINT = "Answer in the terminal - Claude Code is asking something this view cannot show";
 
-/** L12 point 5 - under an open question card the input box is replaced by the card's portal slot. */
-export function renderQuestionLock({
-  tab,
-  composerRef,
-  canPark,
-  parkCurrentText,
-  waitingRoom,
-  unreadSessionId = null,
-  signingIn = false,
-}: QuestionLockArgs) {
+/** What stands in the box's place while a question is up: the card itself is at the end of the conversation. */
+export function renderQuestionLock({ composerRef, slot, waitingRoom, unreadSessionId = null, signingIn = false }: QuestionLockArgs) {
   return (
-    <div
-      className="lc-pane-input lc-pane-input--question"
-      ref={composerRef}
-      data-testid="composer-question-lock"
-      style={{ position: "relative" }}
-    >
-      <div
-        ref={(el) => useComposerStore.getState().setAuqSlot(tab.tabId, el)}
-        className="lc-auq-slot"
-        data-testid="composer-auq-slot"
-      />
-      {/* T1881: the question card is at the end of the conversation now; the box says where to
-          answer. Hidden by CSS while a /plugin or /usage screen fills the slot above. B250 A19: the
-          keys are named once, in the card's own foot. */}
-      <div className="lc-question-lock-hint" data-testid="question-lock-hint">
-        <span>{unreadSessionId ? UNREAD_LOCK_HINT : signingIn ? "Finish signing in on the card above" : "Answer on the card above"}</span>
-        {unreadSessionId && (
-          <button
-            type="button"
-            className="lc-unread-screen-btn"
-            data-testid="question-lock-show-terminal"
-            onClick={() => void openSessionTerminal(unreadSessionId).catch((e) => console.warn("open terminal window failed", e))}
-          >
-            <SquareTerminal size={12} aria-hidden />
-            Show terminal
-          </button>
-        )}
-      </div>
-      {/* T1756 acceptance: "WHILE an AskUserQuestion card is pending THE SYSTEM SHALL still allow
-          parking". There is no field here, so what can still be parked is the draft the lock hid -
-          and the room itself stays readable, with its Send held back until the card is answered. */}
-      {canPark && (
-        <button
-          type="button"
-          data-testid="park-button-locked"
-          onClick={parkCurrentText}
-          title="Park the text you had typed - the question card blocks sending, not parking"
-          style={{
-            margin: "4px 10px 0",
-            background: "transparent",
-            border: "1px solid var(--border)",
-            color: "var(--fg-muted)",
-            borderRadius: 4,
-            padding: "1px 8px",
-            fontSize: 11,
-            cursor: "pointer",
-          }}
-        >
-          Park the unsent text
-        </button>
+    <div className="lc-pane-input lc-pane-input--question" ref={composerRef} data-testid="composer-question-lock" style={{ position: "relative" }}>
+      {slot}
+      {(unreadSessionId || signingIn) && (
+        <div className="lc-question-lock-hint" data-testid="question-lock-hint">
+          <span>{unreadSessionId ? UNREAD_LOCK_HINT : "Finish signing in on the card above"}</span>
+          {unreadSessionId && (
+            <button type="button" className="lc-unread-screen-btn" data-testid="question-lock-show-terminal" onClick={() => void openSessionTerminal(unreadSessionId).catch((e) => console.warn("open terminal window failed", e))}>
+              <SquareTerminal size={12} aria-hidden />
+              Show terminal
+            </button>
+          )}
+        </div>
       )}
       {waitingRoom}
-      {/* L15 (owner, s845 09:30): the three chrome lines under the card collapse into the card's
-          OWN hint line ("Enter to select · ↑↓ navigate · Esc to cancel"). This line said the same
-          thing a third time and is gone; the park button above stays, and only while there is
-          unsent text to park. */}
     </div>
   );
 }

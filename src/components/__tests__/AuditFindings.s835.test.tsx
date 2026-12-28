@@ -90,13 +90,13 @@ describe("F6 -> s836 C — a collapsed sidebar leaves no column at all", () => {
 
 describe("F9 — the composer hint fits the pane it is in", () => {
   // B155 (A4, owner 15:12 / 15:15): the hint is one short sentence in every pane, so there is no
-  // narrow / medium variant left to fit - "Type / for commands" fits the 520 px breakpoint the audit
+  // narrow / medium variant left to fit - "Reply, / or @" fits the 520 px breakpoint the audit
   // measured (the relay hint still shortens below it).
-  it("one hint in every pane: 'Type / for commands', no '@ for files', no history / broadcast tail", () => {
+  it("one hint in every pane: 'Reply, / or @', no '@ for files', no history / broadcast tail", () => {
     expect(NARROW_COMPOSER_PX).toBe(520);
     expect(MEDIUM_COMPOSER_PX).toBe(760);
     const src = read("components/pane-input/PaneInput.tsx");
-    expect(src).toContain('export const COMPOSER_HINT = "Type / for commands";');
+    expect(src).toContain('export const COMPOSER_HINT = "Reply, / or @";');
     expect(src).not.toContain("@ for files");
     expect(src).not.toContain('"Type / or @"');
   });

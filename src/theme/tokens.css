@@ -453,6 +453,16 @@ html:not(.dark),
   --trouble-ink: #22090c;
   --trouble-text: #ff9aa2;
   --trouble-wash: rgb(255 110 120 / 0.1);
+  --ask-bg: #1a1c1f;          /* a card that waits for an answer, the well inside it, the picked row */
+  --ask-well: #0f1012;
+  --ask-pick: #2a2d32;
+  --ask-rec: #a9c8ff;         /* the badge on the recommended answer */
+  --ask-rec-bg: rgb(120 165 255 / 0.15);
+  --ask-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.9);
+  --box-bg: #16181b;          /* the message box: its ground and its edge, at rest, under the pointer, in use */
+  --box-edge: rgb(255 255 255 / 0.17);
+  --box-edge-hover: rgb(255 255 255 / 0.27);
+  --box-edge-on: rgb(255 255 255 / 0.72);
   --head-tint: 10.5%;         /* the project's colour in its pane's header */
   --head-tint-wait: 20%;
 }
@@ -466,6 +476,16 @@ html:not(.dark),
   --trouble-ink: #ffffff;
   --trouble-text: #b01f2c;
   --trouble-wash: rgb(198 47 59 / 0.09);
+  --ask-bg: #ffffff;
+  --ask-well: #f4f3f0;
+  --ask-pick: #ecebe6;
+  --ask-rec: #1f4fa8;
+  --ask-rec-bg: rgb(60 110 220 / 0.12);
+  --ask-shadow: 0 14px 34px -14px rgb(40 32 16 / 0.35);
+  --box-bg: #ffffff;
+  --box-edge: rgb(30 26 20 / 0.24);
+  --box-edge-hover: rgb(30 26 20 / 0.36);
+  --box-edge-on: rgb(30 26 20 / 0.78);
   --head-tint: 18%;
   --head-tint-wait: 30%;
 }

@@ -70,15 +70,25 @@ describe("the send button", () => {
     fireEvent.keyDown(screen.getByTestId("composer-send"), { key: "ArrowUp" });
     expect(screen.getByTestId("send-menu-list")).toBeTruthy();
   });
-  it("an empty composer: a ghost button, and the menu never opens", () => {
+  it("an empty box: the button is off, and the menu never opens", () => {
     vi.useFakeTimers();
     render(<SendButton menu={{ ...base, canSend: false, canPark: false }} disabled onAction={() => {}} />);
     const btn = screen.getByTestId("composer-send");
-    expect(btn.className).toContain("is-empty");
+    expect(btn.getAttribute("aria-disabled")).toBe("true");
     fireEvent.contextMenu(btn.parentElement!);
     fireEvent.pointerEnter(btn.parentElement!);
     act(() => vi.advanceTimersByTime(1000));
     expect(screen.queryByTestId("send-menu-list")).toBeNull();
+  });
+  it("B911: while a turn runs, the button of an empty box stops it; with words in it, it sends", () => {
+    const onAction = vi.fn();
+    const onStop = vi.fn();
+    const { rerender } = render(<SendButton menu={{ ...base, canSend: false, canPark: false }} disabled onAction={onAction} onStop={onStop} />);
+    fireEvent.click(screen.getByTestId("composer-stop"));
+    expect([onStop.mock.calls.length, onAction.mock.calls.length]).toEqual([1, 0]);
+    rerender(<SendButton menu={base} disabled={false} onAction={onAction} onStop={onStop} />);
+    fireEvent.click(screen.getByTestId("composer-send"));
+    expect([onStop.mock.calls.length, onAction.mock.calls.length]).toEqual([1, 1]);
   });
   // review finding 8: text but no session - Send is disabled, yet the menu (and Park) is reachable
   it("a disabled send still opens its menu, and its click sends nothing", () => {

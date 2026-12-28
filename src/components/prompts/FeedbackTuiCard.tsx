@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { FeedbackTuiScreen } from "@/lib/pty-feedback-tui";
+import { AskCard } from "./ask/AskCard";
 
 // B117 (owner report 2026-10-12 00:00: "we have no UI for feedback") - Claude Code's `/feedback`
-// as a card, the T1778 way: the same `.lc-auq-*` surface as the question and `/plugin` cards, the
+// as a card, the T1778 way: the same `AskCard` as the question and `/plugin` cards, the
 // real TUI driven underneath by its own keys. Nothing is sent to Anthropic except by the one
 // "Send" button on a draft's review - the same Enter Claude Code asks for - and a discard asks
 // twice, because Claude Code's `d` deletes the draft at once.
@@ -56,22 +57,18 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
   };
 
   return (
-    <div className="lc-auq" data-testid="feedback-tui-card" data-screen={screen.kind}>
-      <div className="lc-auq-head">
-        <span className="lc-auq-dot" />
-        <span>{HEAD[screen.kind]}</span>
-      </div>
+    <AskCard kind="Notice" kindText={HEAD[screen.kind]} data-testid="feedback-tui-card" data-screen={screen.kind}>
 
       {screen.kind === "drafts" && (
-        <div className="lc-auq-options">
+        <div className="lc-ask-rows">
           {screen.rows.map((r, i) => (
             <div key={r.pos}>
               {r.group && r.group !== screen.rows[i - 1]?.group && !r.isNew && (
-                <div className="lc-auq-keys" style={{ marginTop: i ? 6 : 0 }}>{r.group}</div>
+                <div className="lc-ask-keys" style={{ marginTop: i ? 6 : 0 }}>{r.group}</div>
               )}
               <div style={{ display: "flex", gap: 6, alignItems: "stretch" }}>
                 <button
-                  className="lc-auq-option"
+                  className="lc-ask-row"
                   data-testid="feedback-tui-row"
                   data-live={r.selected ? "1" : "0"}
                   onClick={() => onOpen(r.pos)}
@@ -86,8 +83,8 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
                 </button>
                 {!r.isNew && (
                   <button
-                    className="lc-auq-btn"
-                    data-variant="ghost"
+                    className="lc-ask-btn is-quiet"
+                    
                     data-armed={armed === r.pos ? "1" : "0"}
                     data-testid="feedback-tui-discard-row"
                     onClick={() => discard(r.pos)}
@@ -104,7 +101,7 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
       )}
 
       {screen.kind === "review" && (
-        <div className="lc-auq-body" data-testid="feedback-tui-review">
+        <div className="lc-ask-body" data-testid="feedback-tui-review">
           <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 12px", margin: 0, fontSize: 12 }}>
             {screen.fields.map((f) => (
               <div key={f.name} style={{ display: "contents" }}>
@@ -122,14 +119,14 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
             </div>
           )}
           {screen.notes.map((n) => (
-            <div key={n} className="lc-auq-keys" style={{ marginTop: 6 }}>{n}</div>
+            <div key={n} className="lc-ask-keys" style={{ marginTop: 6 }}>{n}</div>
           ))}
         </div>
       )}
 
       {screen.kind === "new" && (
-        <div className="lc-auq-body">
-          <div className="lc-auq-question">Describe the issue</div>
+        <div className="lc-ask-body">
+          <div className="lc-ask-title">Describe the issue</div>
           <textarea
             data-testid="feedback-tui-text"
             value={text}
@@ -142,13 +139,13 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
       )}
 
       {screen.kind === "history" && (
-        <div className="lc-auq-body">
-          <div className="lc-auq-question">{screen.question}</div>
-          <div className="lc-auq-options">
+        <div className="lc-ask-body">
+          <div className="lc-ask-title">{screen.question}</div>
+          <div className="lc-ask-rows">
             {screen.options.map((o) => (
               <button
                 key={o.pos}
-                className="lc-auq-option"
+                className="lc-ask-row"
                 data-testid="feedback-tui-choice"
                 data-live={o.selected ? "1" : "0"}
                 onClick={() => onOpen(o.pos)}
@@ -162,8 +159,8 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
       )}
 
       {screen.kind === "confirm" && (
-        <div className="lc-auq-body" data-testid="feedback-tui-confirm">
-          <div className="lc-auq-keys" style={{ marginBottom: 6 }}>{screen.title}</div>
+        <div className="lc-ask-body" data-testid="feedback-tui-confirm">
+          <div className="lc-ask-keys" style={{ marginBottom: 6 }}>{screen.title}</div>
           <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 12px", margin: 0, fontSize: 12 }}>
             {screen.items.map((f) => (
               <div key={f.name} style={{ display: "contents" }}>
@@ -173,14 +170,14 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
             ))}
           </dl>
           {screen.notes.map((n) => (
-            <div key={n} className="lc-auq-keys" style={{ marginTop: 6 }}>{n}</div>
+            <div key={n} className="lc-ask-keys" style={{ marginTop: 6 }}>{n}</div>
           ))}
         </div>
       )}
 
       {screen.kind === "done" && (
-        <div className="lc-auq-body" data-testid="feedback-tui-done">
-          <div className="lc-auq-question">{screen.title}</div>
+        <div className="lc-ask-body" data-testid="feedback-tui-done">
+          <div className="lc-ask-title">{screen.title}</div>
           {screen.id && (
             <div style={{ fontSize: 12 }}>
               <span style={{ color: "var(--fg-muted)" }}>ID </span>
@@ -188,30 +185,30 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
             </div>
           )}
           {screen.notes.map((n) => (
-            <div key={n} className="lc-auq-keys" style={{ marginTop: 6 }}>{n}</div>
+            <div key={n} className="lc-ask-keys" style={{ marginTop: 6 }}>{n}</div>
           ))}
         </div>
       )}
 
-      <div className="lc-auq-foot" style={{ justifyContent: "flex-start", gap: 8 }}>
+      <div className="lc-ask-foot">
         {screen.kind === "confirm" && (
-          <button className="lc-auq-btn" data-testid="feedback-tui-submit" onClick={onSend} title="Send this report to Anthropic (Enter)">
+          <button className="lc-ask-btn" data-testid="feedback-tui-submit" onClick={onSend} title="Send this report to Anthropic (Enter)">
             Send to Anthropic
           </button>
         )}
         {screen.kind === "confirm" && (
-          <button className="lc-auq-btn" data-variant="ghost" data-testid="feedback-tui-change" onClick={onChange} title="Back to the history choice (←)">
+          <button className="lc-ask-btn is-quiet"  data-testid="feedback-tui-change" onClick={onChange} title="Back to the history choice (←)">
             Change
           </button>
         )}
         {screen.kind === "done" && screen.canOpenIssue && (
-          <button className="lc-auq-btn" data-testid="feedback-tui-issue" onClick={onSend} title="Open a GitHub issue draft in the browser (Enter)">
+          <button className="lc-ask-btn" data-testid="feedback-tui-issue" onClick={onSend} title="Open a GitHub issue draft in the browser (Enter)">
             Open GitHub issue
           </button>
         )}
         {screen.kind === "review" && (
           <button
-            className="lc-auq-btn"
+            className="lc-ask-btn"
             data-testid="feedback-tui-send"
             disabled={!screen.sendSelected}
             onClick={onSend}
@@ -222,8 +219,8 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
         )}
         {screen.kind === "review" && (
           <button
-            className="lc-auq-btn"
-            data-variant="ghost"
+            className="lc-ask-btn is-quiet"
+            
             data-armed={armed === "review" ? "1" : "0"}
             data-testid="feedback-tui-discard"
             onClick={() => discard("review")}
@@ -233,7 +230,7 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
         )}
         {screen.kind === "new" && (
           <button
-            className="lc-auq-btn"
+            className="lc-ask-btn"
             data-testid="feedback-tui-continue"
             disabled={!text.trim()}
             onClick={() => onSubmitText(text)}
@@ -243,8 +240,8 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
           </button>
         )}
         <button
-          className="lc-auq-btn"
-          data-variant="ghost"
+          className="lc-ask-btn is-quiet"
+          
           data-testid="feedback-tui-back"
           onClick={onBack}
           style={screen.kind === "drafts" || screen.kind === "history" ? undefined : { marginLeft: "auto" }}
@@ -253,8 +250,8 @@ export function FeedbackTuiCard({ screen, onOpen, onDiscard, onSend, onChange, o
         </button>
       </div>
       {screen.kind === "drafts" && screen.note && (
-        <div className="lc-auq-keys" data-testid="feedback-tui-note">{screen.note}</div>
+        <div className="lc-ask-keys" data-testid="feedback-tui-note">{screen.note}</div>
       )}
-    </div>
+    </AskCard>
   );
 }

@@ -30,7 +30,7 @@ export function pickScope(sessionId: string): Element | null {
 export function popPickedMark(scope: ParentNode | null, index: number): boolean {
   if (!scope || !motionEnabled()) return false;
   const row = scope.querySelector(`[data-testid="pty-auq-option"][data-auq-index="${index}"]`);
-  const mark = row?.querySelector(".lc-auq-mark") ?? row?.querySelector(".lc-auq-index");
+  const mark = row?.querySelector(".lc-ask-tick") ?? row?.querySelector(".lc-ask-key");
   if (!(mark instanceof HTMLElement) || typeof mark.animate !== "function") return false;
   mark.animate(POP, { duration: MOTION_MOVE_MS, easing: EASE_OUT });
   return true;

@@ -13,6 +13,8 @@ import type { AuqMenu } from "@/lib/pty-auq";
 import type { SignedOut } from "@/stores/loginStore";
 import { isAnthropicSignInUrl } from "@/lib/cc-login";
 import { openUrl } from "@/lib/tauri";
+import { AskCard } from "./ask/AskCard";
+import { AnswerRow } from "./ask/AnswerRow";
 
 interface Props {
   /** Claude Code's /login screen as read (source "login"), or null while none is open. */
@@ -84,34 +86,31 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
   };
 
   return (
-    <div
+    <AskCard
       ref={cardRef}
-      className="lc-auq lc-enter-card"
+      kind="Question"
+      kindText={menu ? "Sign in" : "Signed out"}
+      tag="Claude Code"
+      short={menu ? "Finish signing in" : "Your Claude login has ended"}
       data-testid="login-card"
       data-step={step ?? "signed-out"}
       aria-busy={busy}
       tabIndex={0}
       onKeyDown={onKeyDown}
+      meta={menu && (step === "method" || step === "browser") && (
+        <button type="button" className="lc-ask-btn is-quiet" data-testid="login-cancel" onClick={onCancel} title="Esc: Claude Code ends the login">Cancel</button>
+      )}
     >
-      <div className="lc-auq-head">
-        <span className="lc-auq-dot" />
-        <span data-testid="login-card-title">{menu ? "Login · Claude Code" : "Signed out · Claude Code"}</span>
-        {menu && (step === "method" || step === "browser") && (
-          <button type="button" className="lc-auq-fold" data-testid="login-cancel" onClick={onCancel} title="Esc: Claude Code ends the login">
-            Cancel
-          </button>
-        )}
-      </div>
       {notice && (
-        <div className="lc-auq-hint" role="alert" data-testid="login-notice">
+        <div className="lc-ask-hint" role="alert" data-testid="login-notice">
           {notice}
         </div>
       )}
-      <div className="lc-auq-body">
+      <div className="lc-ask-body">
         {!menu && signedOut && (
           <>
-            <div className="lc-auq-question">Your Claude login has ended</div>
-            <div className="lc-auq-note" data-testid="login-expired-text">
+            <div className="lc-ask-title">Your Claude login has ended</div>
+            <div className="lc-ask-note" data-testid="login-expired-text">
               {/* B904: its "Please run /login" is what the button does */}
               {signedOut.text.replace(/\s*·\s*Please run \/login\.?$/i, "")}. Sign in again to go on; it signs in every Claude Code
               session on this computer.
@@ -121,47 +120,32 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
         {step === "method" && menu && (
           <>
             {/* B698: a second-level menu (Console, 3rd-party platforms) brings its own question */}
-            <div className="lc-auq-question">{menu.header || "Select login method"}</div>
-            {menu.preamble && <div className="lc-auq-note">{menu.preamble}</div>}
-            <div className="lc-auq-options">
+            <div className="lc-ask-title">{menu.header || "Select login method"}</div>
+            {menu.preamble && <div className="lc-ask-note">{menu.preamble}</div>}
+            <div className="lc-ask-rows">
               {menu.options.map((o, pos) => (
-                <button
-                  key={o.index}
-                  type="button"
-                  className="lc-auq-option"
-                  data-testid="login-method"
-                  data-live={o.selected ? "1" : "0"}
-                  data-focus={pos === focus ? "1" : "0"}
-                  disabled={busy}
-                  onClick={() => onPick(pos)}
-                >
-                  <span className="lc-auq-line">
-                    <span className="lc-auq-label">{o.label}</span>
-                    <span className="lc-auq-index">{o.index}</span>
-                  </span>
-                  {o.desc && <div className="lc-auq-desc">{o.desc}</div>}
-                </button>
+                <AnswerRow key={o.index} n={o.index} label={o.label} note={o.desc} focused={pos === focus} data-testid="login-method" data-live={o.selected ? "1" : "0"} disabled={busy} onClick={() => onPick(pos)} />
               ))}
             </div>
           </>
         )}
         {(step === "browser" || step === "finishing") && menu && (
           <>
-            <div className="lc-auq-question">Finish signing in in your browser</div>
+            <div className="lc-ask-title">Finish signing in in your browser</div>
             {!foreignHost && (
-              <div className="lc-auq-note">
+              <div className="lc-ask-note">
                 Claude Code opened the sign-in page. If the page shows a code, paste it here.
               </div>
             )}
             {url && (
               <div className="lc-login-url-row">
-                <pre className="lc-auq-file lc-login-url" data-testid="login-url" title={url}>
+                <pre className="lc-ask-code lc-login-url" data-testid="login-url" title={url}>
                   <span className="lc-login-url-text">{url}</span>
                 </pre>
                 <button
                   type="button"
-                  className="lc-auq-btn"
-                  data-variant="ghost"
+                  className="lc-ask-btn is-quiet"
+                  
                   data-testid="login-copy"
                   onClick={() => {
                     void navigator.clipboard
@@ -174,8 +158,8 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
                 </button>
                 <button
                   type="button"
-                  className="lc-auq-btn"
-                  data-variant="ghost"
+                  className="lc-ask-btn is-quiet"
+                  
                   data-testid="login-open"
                   onClick={() => void openUrl(url).catch(() => undefined)}
                   title="Open the sign-in page in your browser"
@@ -185,7 +169,7 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
               </div>
             )}
             {foreignHost && (
-              <div className="lc-auq-reason" role="alert" data-testid="login-foreign-url">
+              <div className="lc-ask-reason" role="alert" data-testid="login-foreign-url">
                 The sign-in address on the terminal goes to {foreignHost}, not to Anthropic, so Mizar does not open or
                 copy it. Sign in from the terminal only if you trust that address.
               </div>
@@ -193,7 +177,7 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
             {step === "browser" ? (
               <div className="lc-login-code-row">
                 <input
-                  className="lc-auq-input"
+                  className="lc-ask-input"
                   data-testid="login-code"
                   aria-label="Sign-in code"
                   aria-invalid={menu.login?.error ? true : undefined}
@@ -213,26 +197,26 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
                     e.stopPropagation();
                   }}
                 />
-                <button type="button" className="lc-auq-btn" data-testid="login-submit" disabled={busy || !code.trim()} onClick={submit}>
+                <button type="button" className="lc-ask-btn" data-testid="login-submit" disabled={busy || !code.trim()} onClick={submit}>
                   Submit
                 </button>
               </div>
             ) : (
-              <div className="lc-auq-note" data-testid="login-finishing">
+              <div className="lc-ask-note" data-testid="login-finishing">
                 Finishing sign-in…
               </div>
             )}
             {menu.login?.error && (
-              <div className="lc-auq-reason" role="alert" data-testid="login-error">
+              <div className="lc-ask-reason" role="alert" data-testid="login-error">
                 {menu.login.error}
               </div>
             )}
           </>
         )}
-        {step === "success" && <div className="lc-auq-question" data-testid="login-success">Login successful</div>}
+        {step === "success" && <div className="lc-ask-title" data-testid="login-success">Login successful</div>}
       </div>
-      <div className="lc-auq-foot">
-        <span className="lc-auq-keys" data-testid="login-keys">
+      <div className="lc-ask-foot">
+        <span className="lc-ask-keys" data-testid="login-keys">
           {!menu
             ? "Enter sends /login to this session"
             : step === "method"
@@ -242,16 +226,16 @@ export function LoginCard({ menu, signedOut, busy = false, notice = null, onSign
                 : ""}
         </span>
         {!menu && (
-          <button type="button" className="lc-auq-btn" data-testid="login-sign-in" disabled={busy} onClick={onSignIn}>
+          <button type="button" className="lc-ask-btn" data-testid="login-sign-in" disabled={busy} onClick={onSignIn}>
             Sign in
           </button>
         )}
         {step === "method" && (
-          <button type="button" className="lc-auq-btn" data-testid="login-continue" disabled={busy} onClick={() => onPick(focus)}>
+          <button type="button" className="lc-ask-btn" data-testid="login-continue" disabled={busy} onClick={() => onPick(focus)}>
             Continue
           </button>
         )}
       </div>
-    </div>
+    </AskCard>
   );
 }

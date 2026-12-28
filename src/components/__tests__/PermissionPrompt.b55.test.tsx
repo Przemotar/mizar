@@ -79,7 +79,7 @@ describe("B55 - Claude Code 2.1.289's permission prompt, read whole", () => {
       // a header of its own: the deadline is remembered per request (countdownFor)
       render(<PtyAuqPrompt menu={{ ...parseAuqMenu(SCREEN)!, header: "Do you want to proceed? (b585-23)" }} {...noop} />);
       const clock = screen.getByTestId("pty-auq-autodeny");
-      expect(clock.closest(".lc-auq-head")).not.toBeNull();
+      expect(clock.closest(".lc-ask-head")).not.toBeNull();
       expect(clock.textContent).toBe("auto-deny 1:58");
       expect(clock.getAttribute("title")).toMatch(/automatically deny this request in 1:58/);
       act(() => vi.advanceTimersByTime(2000));

@@ -50,13 +50,15 @@ describe("B188: one honey commit button, never on selection or focus", () => {
     expect(rules.length).toBeGreaterThan(0);
     for (const sel of rules) {
       expect(sel).not.toMatch(/aria-selected|is-highlighted|:focus|\.lc-set-tab|switch|toggle/);
-      expect(sel).toMatch(/btn-primary|lc-addp-btn\.is-primary|lc-auq-btn|btn-accent/);
+      expect(sel).toMatch(/btn-primary|lc-addp-btn\.is-primary|btn-accent/);
     }
   });
 
-  it("ghost buttons of the question card are excluded from the honey", () => {
-    expect(block).toContain(".lc-auq-btn:not([data-variant])");
-    expect(block).not.toMatch(/\.lc-auq-btn:hover/);
+  it("the question card's buttons take no honey", () => {
+    const bare = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    const honey = [...bare.matchAll(/([^{}]+)\{[^}]*var\(--lc-act-(?:top|bot)\)[^}]*\}/g)].map((m) => m[1]!);
+    expect(honey.length).toBeGreaterThan(0);
+    for (const sel of honey) expect(sel).not.toMatch(/\.lc-ask/);
   });
 });
 

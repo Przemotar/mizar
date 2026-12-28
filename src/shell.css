@@ -27,10 +27,6 @@
    the left edge (the verb and the elapsed time still change), so nine busy panes run one animation. */
 /* B654: moved after the ending fade; an ending shimmer keeps its fade as before */
 .lc-pane:not(.active) .lc-shim:not(.is-ending) > .lc-shim-win, .lc-pane:not(.active) .lc-shim-copy { animation: none; }
-/* T1831 (owner s849 09:36): a SHORT pane (PaneShell sets data-short below SHORT_PANE_PX) keeps its
-   height for the conversation - the composer is one tight line and its hint is not drawn (typing
-   still grows the box: the textarea's own autosize). */
-.lc-pane[data-short] .lc-pane-input { padding: 2px 0; }
 /* Quick action chips */
 .lc-chip {
   display: inline-flex;
@@ -64,28 +60,6 @@
 .lc-chip.is-waiting { color: var(--fg-primary); }
 .lc-chip.is-waiting .lc-dock-chip-agent { color: inherit; }
 .lc-chip.is-waiting .lc-dock-chip-state { color: inherit; }
-.lc-send-icon {
-  background: var(--accent);
-  color: white;
-  border: none;
-  border-radius: 6px;
-  padding: 6px 10px;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 590;
-  min-width: 32px;
-  height: 30px;
-}
-.lc-send-icon.disabled {
-  background: transparent;
-  color: var(--fg-muted);
-  border: 1px solid var(--border);
-  cursor: default;
-}
-.lc-send-icon:hover:not(.disabled) { filter: brightness(1.05); }
-@container (max-width: 300px) {
-  .lc-send-icon { min-width: 24px; padding: 6px 4px; }
-}
 .lc-grid-1 { grid-template: 1fr / 1fr; padding: 6px; }
 /* Side panel stack */
 .lc-side-stack {
@@ -105,75 +79,6 @@
    window cluster (top-left); its text and Dismiss keep clear of both. */
 .lc-shell[data-platform="other"] .lc-cc-version-banner { padding-right: calc(var(--shell-caption-w) + 8px); }
 .lc-shell[data-sidebar="hidden"] .lc-cc-version-banner { padding-left: var(--shell-corner-inset); }
-/* T1755 - the AskUserQuestion card (`PtyAuqPrompt`). The owner's verdict on the previous one was
-   "brzydkie i zbugowane": a 3 px amber rail around the whole card, and every option drawn as its
-   own bordered box inside it (a card of cards, the webby tell). House style for a dense dev tool
-   is rows with 1 px dividers, ONE amber element, spacing on the 4 px scale
-   (`knowledge/dev-tool-layout-and-ux-patterns.md`). */
-.lc-auq {
-  margin: 8px 0;
-  /* B217 (SPEC § 5, replacing R49's amber spine): the ordinary 1 px border all round. */
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--bg-surface);
-  /* T1881 (owner s851 10:49, supersedes the T1806 / T1840 caps): the question card sits at the END
-     of the conversation and takes the height it needs - one scroll, the conversation's own, and no
-     inner scrollbars. `clip` keeps the rounded corners without making the card a scroller. */
-  overflow: clip;
-  display: flex;
-  flex-direction: column;
-}
-.lc-auq > * {
-  flex-shrink: 0;
-}
-.lc-auq > .lc-auq-body {
-  /* T1849 item 6: the body never scrolls sideways - long rows wrap. T1881: no height cap, so it
-     never scrolls vertically either (it is as tall as its content). */
-  overflow-x: hidden;
-  overflow-wrap: anywhere;
-}
-.lc-auq[data-collapsed="1"] .lc-auq-head { border-bottom: none; }
-/* B236 (F14): a question card has ONE left inset, the head's and the footer's 16 px - the question
-   (body 12 px) and the option marks (8 + 10 px) started 4 px left and 2 px right of the eyebrow. */
-.lc-auq:has(.lc-auq-head--q) .lc-auq-body { padding-left: 16px; padding-right: 16px; }
-.lc-auq:has(.lc-auq-head--q) .lc-auq-options { padding-left: 6px; padding-right: 6px; }
-/* Claude Code's own permission card (PTY) carries it (prompts/AutoDenyDrain.tsx). */
-.lc-auq:has(.lc-perm-drain) { position: relative; }
-.lc-auq-btn {
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: var(--accent-fg);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 590;
-  padding: 6px 14px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.lc-auq-btn:hover {
-  background: var(--accent-hover);
-}
-/* B117: a secondary action on a card (Later, Discard, Close) - never the accent fill, which belongs
-   to the one action that answers the screen. */
-.lc-auq-btn[data-variant="ghost"] {
-  background: transparent;
-  border-color: var(--border-strong, var(--border));
-  color: var(--fg-secondary, var(--fg-primary));
-  font-weight: 500;
-}
-.lc-auq-btn[data-variant="ghost"]:hover {
-  background: var(--bg-hover);
-  color: var(--fg-primary);
-}
-.lc-auq-btn[data-variant="ghost"][data-armed="1"] {
-  border-color: var(--lc-error, var(--accent));
-  color: var(--lc-error, var(--fg-primary));
-}
-.lc-auq-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
 /* (20) every bar moves by transform: the update download and the /compact row are full width and
    scaled from the left, 180 ms. The bar's own radius clips the fill's ends. */
 .lc-upd-progress .bar .fill.is-determinate {
@@ -311,9 +216,6 @@
 
 /* ---------- pane grid: 8 px gutter, no borders between panes — surfaces do the separating ---------- */
 .lc-grid-1 { padding: var(--shell-gutter); }
-/* s825: an agent row with a session waiting for the operator (sidebar dot ring). */
-.lc-send-icon { height: 28px; min-width: 28px; border-radius: 6px; color: var(--accent-fg); }
-.lc-send-icon.disabled { border-color: transparent; background: transparent; }
 
 /* ---------- overlays: palette, dialogs, prompts ---------- */
 .lc-scrim {
@@ -1254,8 +1156,6 @@ html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after
    Every layer sits UNDER the content: the header's on the header row's own background, the body's
    on pseudo-elements of .lc-pane-split at z-index -1 inside its own stacking context - the words
    never change colour. The body's bottom bar lets the layers show through. */
-/* B830: the composer's strip too - its ground was a black band cut out of the glow around the box */
-.lc-pane[data-warm] .lc-pane-input { background: transparent; }
 /* the conversation paints the pane's own ground inline (StreamView); on a working or warm pane it
    lets the layers below show through - the same colour, as the pane's ground is --bg-base too */
 .lc-pane[data-attn="working"] .lc-stream-view,
@@ -1275,83 +1175,6 @@ html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after
   0%, 70%, 100% { opacity: 1; }
   85% { opacity: 0.55; }
 }
-
-/* ------------------------------------------------------------------ B155 stage 4: composer + status
-   "+" and ONE send button, neutral (amber stays for attention): filled with the text colour when
-   there is something to send, a ghost while the composer is empty. Its menu sits above it. The
-   box keeps B157's one height. */
-.lc-send-wrap { position: relative; display: inline-flex; flex: none; align-items: center; }
-.lc-send-icon,
-.lc-send-icon:hover:not(.disabled) {
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--fg-primary);
-  color: var(--bg-base);
-  filter: none;
-}
-.lc-send-icon.is-empty,
-.lc-send-icon.disabled { background: transparent; color: var(--fg-muted); border: 0; }
-.lc-send-icon:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
-.lc-send-menu {
-  position: absolute;
-  right: -4px;
-  bottom: calc(100% + 8px);
-  /* B201: as wide as its widest row - Windows key names ("Ctrl+Shift+Enter") ran past a fixed
-     300 px - and never wider than the window. */
-  width: max-content;
-  min-width: 300px;
-  max-width: calc(100vw - 24px);
-  padding: 4px;
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background: var(--bg-overlay);
-  box-shadow: var(--shadow-xl);
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  animation: lc-pop-in var(--motion-fast) var(--ease-out) backwards;
-}
-.lc-send-menu-row {
-  width: 100%;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--fg-primary);
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 510;
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.lc-send-menu-row:hover:not(:disabled),
-.lc-send-menu-row:focus-visible { background: var(--bg-hover); outline: none; }
-.lc-send-menu-row:disabled { color: var(--fg-muted); cursor: default; }
-.lc-send-menu-key {
-  margin-left: auto;
-  padding: 0 5px;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 18px;
-  color: var(--fg-secondary);
-}
-/* one hint in every pane, short panes included */
-.lc-pane[data-short] .lc-input-hint .lc-hint-long { display: inline; }
 
 /* ------------------------------------------------------------------ B158: artifacts in the pane
    The panel sits in the pane's split: on the right (default), below the conversation, as its own
@@ -1465,8 +1288,6 @@ html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after
 .lc-art-filechip[aria-selected="true"] { border-color: var(--border-strong); color: var(--fg-primary); background: var(--bg-elevated); }
 .lc-art-files > * { height: 100%; }
 .lc-art-plan { padding: 12px 16px; }
-/* review finding 3: seven icons + the account + Update fit the 260 px row */
-.lc-send-icon[aria-disabled="true"] { cursor: default; }
 /* B554: the active pane's 3 px ring (border + 2 px outline) runs round the notch too: the box grows by
    the outline's 2 px up and right, so its left and bottom edges meet the ring flush, in the ring's ink.
    The B211 banner rules below still win while the banner is up. */
@@ -2084,63 +1905,49 @@ html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after
    the "needs you" signal in the main window, and ONE wheat-honey commit button inside a surface. */
 /* ---------------------------------------------------------------- tokens: src/theme/tokens.css (B191) */
 
-/* ---------------------------------------------------------------- every float: re-bound tokens */
-:is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-host-banner, .lc-bg-popover, .lc-auq, .lc-keys, .lc-lightbox-bar) {
+/* ---------------------------------------------------------------- backdrop: darker, no blur (a
+   blur re-renders the whole window every frame a pane streams) */
+.lc-scrim { background: var(--lc-float-scrim); }
+
+/* ---------------------------------------------------------------- panels: lit from the top */
+.lc-lightbox-bar { border-color: var(--lc-float-edge); box-shadow: inset 0 1px 0 var(--lc-float-highlight), var(--lc-float-shadow); }
+.lc-dialog-foot { background: var(--lc-float-band); border-top-color: var(--lc-float-hairline); }
+/* recess, set where it is wanted (it used to come from --bg-elevated) */
+.lc-dialog :is(.lc-set-nav) { background: var(--lc-float-recess); }
+
+/* ---------------------------------------------------------------- wells: every field in a float */
+.lc-addp-field input { background: transparent; }
+
+/* ---------------------------------------------------------------- the one honey action per surface:
+   the button that commits the decision. Never on selection, focus, eyebrows, toggles or links. */
+:is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-host-banner, .lc-bg-popover, .lc-keys, .lc-lightbox-bar) {
   --bg-overlay: var(--lc-float-pop);
   --bg-elevated: var(--lc-float-raise);
   --bg-hover: var(--lc-float-hover);
   --border: var(--lc-float-hairline);
   --fg-muted: var(--lc-float-muted);
 }
-:root.dark :is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-host-banner, .lc-bg-popover, .lc-auq, .lc-keys, .lc-lightbox-bar) {
+:root.dark :is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-host-banner, .lc-bg-popover, .lc-keys, .lc-lightbox-bar) {
   --border-strong: var(--lc-float-border-strong);
 }
-
-/* ---------------------------------------------------------------- backdrop: darker, no blur (a
-   blur re-renders the whole window every frame a pane streams) */
-.lc-scrim { background: var(--lc-float-scrim); }
-
-/* ---------------------------------------------------------------- panels: lit from the top */
 :is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-send-menu, .lc-art-menu, .lc-ctx-menu, .lc-host-banner, .lc-bg-popover) {
   background-color: var(--lc-float-panel-bot);
   background-image: linear-gradient(to bottom, var(--lc-float-panel-top), var(--lc-float-panel-bot) 70%);
   border-color: var(--lc-float-edge);
   box-shadow: inset 0 1px 0 var(--lc-float-highlight), var(--lc-float-shadow);
 }
-.lc-lightbox-bar { border-color: var(--lc-float-edge); box-shadow: inset 0 1px 0 var(--lc-float-highlight), var(--lc-float-shadow); }
-.lc-dialog-foot { background: var(--lc-float-band); border-top-color: var(--lc-float-hairline); }
-/* recess, set where it is wanted (it used to come from --bg-elevated) */
-.lc-dialog :is(.lc-set-nav) { background: var(--lc-float-recess); }
-
-/* the card that asks: the amber left frame is the "needs you" signal and stays */
-.lc-auq {
-  background-color: var(--lc-float-panel-bot);
-  background-image: linear-gradient(to bottom, var(--lc-float-panel-top), var(--lc-float-panel-bot) 70%);
-  border-top-color: var(--lc-float-edge);
-  border-right-color: var(--lc-float-edge);
-  border-bottom-color: var(--lc-float-edge);
-  box-shadow: inset 0 1px 0 var(--lc-float-highlight), var(--lc-float-shadow);
-}
-
-/* ---------------------------------------------------------------- wells: every field in a float */
-:is(.lc-dialog, .lc-addp, .lc-auq) :is(input:not([type="checkbox"]):not([type="radio"]):not(.lc-palette-input), textarea, .lc-field, .lc-addp-field) {
+:is(.lc-dialog, .lc-addp) :is(input:not([type="checkbox"]):not([type="radio"]):not(.lc-palette-input), textarea, .lc-field, .lc-addp-field) {
   background: var(--lc-float-well);
 }
-.lc-addp-field input { background: transparent; }
-
-/* ---------------------------------------------------------------- keys, scrollbars */
-:is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-sb-popover, .lc-auq, .lc-keys) kbd {
+:is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-sb-popover, .lc-keys) kbd {
   background: var(--lc-float-kbd);
   border-color: var(--lc-float-edge);
 }
-:is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-keys, .lc-auq) ::-webkit-scrollbar-thumb {
+:is(.lc-dialog, .lc-addp, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-keys) ::-webkit-scrollbar-thumb {
   border-color: transparent;
   background-clip: padding-box;
 }
-
-/* ---------------------------------------------------------------- the one honey action per surface:
-   the button that commits the decision. Never on selection, focus, eyebrows, toggles or links. */
-:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary, .lc-addp-btn.is-primary, .lc-auq-btn:not([data-variant]) {
+:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary, .lc-addp-btn.is-primary {
   height: 28px;
   padding: 0 12px;
   border-radius: 6px;
@@ -2153,61 +1960,26 @@ html[data-motion="off"] .lc-subagent-row[data-working] .lc-subagent-sweep::after
   box-shadow: inset 0 1px 0 var(--lc-act-sheen), 0 1px 2px var(--lc-act-drop);
   font-weight: 600;
 }
-:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary:hover:not(:disabled), .lc-addp-btn.is-primary:hover:not(:disabled), .lc-auq-btn:not([data-variant]):hover:not(:disabled) {
+:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary:hover:not(:disabled), .lc-addp-btn.is-primary:hover:not(:disabled) {
   background-color: var(--lc-act-hover-bot);
   background-image: linear-gradient(to bottom, var(--lc-act-hover-top), var(--lc-act-hover-bot));
 }
-:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary:active:not(:disabled), .lc-addp-btn.is-primary:active:not(:disabled), .lc-auq-btn:not([data-variant]):active:not(:disabled) {
+:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary:active:not(:disabled), .lc-addp-btn.is-primary:active:not(:disabled) {
   background-image: none;
   background-color: var(--lc-act-press);
   box-shadow: inset 0 1px 2px var(--lc-act-press-shade);
 }
-:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary:focus-visible, .lc-addp-btn.is-primary:focus-visible, .lc-auq-btn:not([data-variant]):focus-visible {
+:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary:focus-visible, .lc-addp-btn.is-primary:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 /* not ready yet = no colour at all */
-:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary:disabled, .lc-addp-btn.is-primary:disabled, .lc-auq-btn:not([data-variant]):disabled {
+:is(.lc-dialog, .lc-upd-popover, .lc-rebuild-panel, .lc-sb-popover, .lc-host-banner) .btn-primary:disabled, .lc-addp-btn.is-primary:disabled {
   color: var(--lc-act-disabled-fg);
   background: var(--lc-act-disabled-bg);
   border-color: var(--lc-float-hairline);
   box-shadow: none;
   opacity: 1;
-}
-/* the key hint inside the honey button (Allow once [Y]) */
-.lc-auq :is(.btn-primary, .btn-accent, .lc-auq-btn:not([data-variant])) kbd {
-  color: var(--lc-act-ink);
-  background: var(--lc-act-kbd-bg);
-  border-color: var(--lc-act-kbd-border);
-}
-/* B236 F8 (critic finding, owner's verdict 2026-10-19 "fix everything"; docs/redesign/b236/BUILD.md
-   batch 2): honey is for the commit button of a FLOATING surface. Every commit button drawn in the
-   main window - the asking cards inside a pane (.lc-auq-btn: Allow once, Submit, Submit answers, Send
-   to Anthropic, the in-pane login card) and the sidebar's failed-clone card - is the neutral primary
-   (the light fill), hover and press included; B585 (13) keeps it ONE such button per card, every
-   other action quiet. A disabled one keeps the shared "not ready yet" look (hence the :not(:disabled)
-   on every selector here). */
-.lc-pane .lc-auq-btn:not([data-variant]):not(:disabled) {
-  color: var(--bg-base);
-  background-image: none;
-  background-color: var(--fg-primary);
-  border-color: var(--fg-primary);
-  box-shadow: none;
-}
-.lc-pane .lc-auq-btn:not([data-variant]):hover:not(:disabled) {
-  background-image: none;
-  background-color: var(--fg-secondary);
-  border-color: var(--fg-secondary);
-}
-.lc-pane .lc-auq-btn:not([data-variant]):active:not(:disabled) {
-  background-image: none;
-  background-color: var(--fg-primary);
-  box-shadow: none;
-}
-.lc-pane .lc-auq-btn:not([data-variant]) kbd {
-  color: var(--bg-base);
-  background: color-mix(in oklch, var(--bg-base) 12%, transparent);
-  border-color: color-mix(in oklch, var(--bg-base) 35%, transparent);
 }
 /* quiet companions in Add project: outline only */
 .lc-addp-btn:not(.is-primary) { background: transparent; border-color: var(--lc-float-edge); border-radius: 6px; }

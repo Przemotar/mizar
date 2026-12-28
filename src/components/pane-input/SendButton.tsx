@@ -1,22 +1,25 @@
-// B155 (A4): the composer's ONE send button and its menu (Send · Send after this turn / Send now ·
-// Park · Broadcast). Neutral, never amber (amber is the attention signal); a ghost while the
-// composer is empty. The menu opens on a 300 ms hover, a right-click, or focus plus ↑, and never on
+// The box's one button: it sends, or, with nothing written while Claude works, stops the turn. Its menu (Send · Send after
+// this turn / Send now · Park · Broadcast) never opens on an empty box. The menu opens on a 300 ms hover, a right-click, or focus plus ↑, and never on
 // an empty composer; Esc, a press outside, or the pointer leaving for 300 ms close it.
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 import { SEND_MENU_HOVER_MS, sendMenuOpens, sendMenuRows, type SendMenuInput, type SendMenuRowId } from "@/lib/send-menu";
 
 export function SendButton({
   menu,
   disabled,
   onAction,
+  onStop,
 }: {
   menu: SendMenuInput;
   /** The plain click (Send) cannot run. */
   disabled: boolean;
   onAction: (id: SendMenuRowId) => void;
+  /** Present while a turn runs: with an empty box the button stops it. */
+  onStop?: () => void;
 }) {
+  const stops = disabled && !!onStop;
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement | null>(null);
   const btn = useRef<HTMLButtonElement | null>(null);
@@ -101,18 +104,20 @@ export function SendButton({
       <button
         ref={btn}
         type="button"
-        className={`lc-send-icon${empty ? " is-empty" : ""}${disabled ? " disabled" : ""}`}
-        data-testid="composer-send"
+        className="lc-send"
+        data-testid={stops ? "composer-stop" : "composer-send"}
+        data-stop={stops ? "" : undefined}
         // Review finding 8: aria-disabled, not `disabled` - a disabled button receives no right-click,
         // hover or focus, so with text and no session its menu (Park!) was out of reach.
         onClick={() => {
-          if (!disabled) onAction("send");
+          if (stops) onStop();
+          else if (!disabled) onAction("send");
         }}
-        aria-disabled={disabled || undefined}
-        title="Send (Enter) · hover or right-click for more"
-        aria-label="Send"
-        aria-haspopup="menu"
-        aria-expanded={open}
+        aria-disabled={(disabled && !stops) || undefined}
+        title={stops ? "Interrupt this turn (Esc)" : "Send (Enter) · hover or right-click for more"}
+        aria-label={stops ? "Interrupt this turn" : "Send"}
+        aria-haspopup={stops ? undefined : "menu"}
+        aria-expanded={stops ? undefined : open}
         onKeyDown={(e) => {
           if (e.key === "ArrowUp") {
             e.preventDefault();
@@ -121,7 +126,7 @@ export function SendButton({
           }
         }}
       >
-        <ArrowRight size={14} aria-hidden />
+        {stops ? <Square size={11} fill="currentColor" aria-hidden /> : <ArrowUp size={15} aria-hidden />}
       </button>
       {open && (
         <div className="lc-send-menu" role="menu" aria-label="Send options" data-testid="send-menu-list">

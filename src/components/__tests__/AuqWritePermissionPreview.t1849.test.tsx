@@ -54,10 +54,10 @@ describe("the Write permission card shows the file as a readable preview (T1849 
     const block = screen.getByTestId("pty-auq-file");
     expect(block.tagName).toBe("PRE");
     expect(block.textContent).toBe(FILE_ROWS);
-    const r = rule(".lc-auq-file");
+    const r = rule(".lc-ask-code");
     expect(r).toMatch(/white-space:\s*pre-wrap/);
     expect(r).toMatch(/overflow-wrap:\s*anywhere/);
-    expect(r).toMatch(/font-family:\s*var\(--font-mono\)/);
+    expect(r).toMatch(/font:[^;]*var\(--font-mono\)/);
   });
 
   // B788 (Mac QA C04): the excerpt starts at row 4 of the file; the card says what is above it
@@ -67,8 +67,9 @@ describe("the Write permission card shows the file as a readable preview (T1849 
   });
 
   it("the card body never scrolls sideways, and a prose note keeps its line breaks", () => {
-    expect(rule(".lc-auq > .lc-auq-body")).toMatch(/overflow-x:\s*hidden/);
-    expect(rule(".lc-auq-note")).toMatch(/white-space:\s*pre-line/);
+    expect(rule(".lc-ask")).toMatch(/overflow:\s*clip/);
+    expect(rule(".lc-ask-body")).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(rule(".lc-ask-note")).toMatch(/white-space:\s*pre-wrap/);
     render(<PtyAuqPrompt menu={menu("Your next response will be slower.\nSwitch anyway?")} {...noop} />);
     expect(screen.queryByTestId("pty-auq-file")).toBeNull();
   });

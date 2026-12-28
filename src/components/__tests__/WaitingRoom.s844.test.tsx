@@ -149,15 +149,13 @@ describe("parking a thought (T1756)", () => {
     render(<PaneInput tab={tab} />);
     const box = type("thought during a question");
     act(() => usePaneActivityStore.getState().setMenuOpen("tab-1", true));
-    // The lock replaces the field; the draft it hid is still parkable.
-    expect(screen.queryByRole("textbox")).toBeNull();
-    fireEvent.click(screen.getByTestId("park-button-locked"));
+    // B911: with words in it the box stays
+    expect(screen.getByRole("textbox")).toBe(box);
+    fireEvent.keyDown(box, { key: "Enter", metaKey: true, shiftKey: true });
     expect(readWaitingRoom("s1").map((i) => i.text)).toEqual(["thought during a question"]);
-    // parking opens the list, so the row is already on screen
-    const send = screen.getAllByTestId("waiting-room-send")[0]! as HTMLButtonElement;
-    expect(send.disabled).toBe(true);
+    for (const send of screen.queryAllByTestId("waiting-room-send")) expect((send as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("waiting-room-item")).toBeTruthy();
     expect(writeSession).not.toHaveBeenCalled();
-    expect(box).toBeTruthy();
   });
 });
 
