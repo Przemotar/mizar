@@ -656,10 +656,10 @@ fn still_free_now(app: &tauri::AppHandle, session_id: &str) -> bool {
 mod b378_tests {
     use super::*;
 
-    /// B378: `/exit` reaches a host as a pane's own submit - the paste, then a separate Enter -
-    /// each in one `INPUT` frame.
+    /// B378: `/exit` reaches a host as a pane's own submit - the keys that empty the line (B938), the
+    /// paste, then a separate Enter - each in one `INPUT` frame.
     #[test]
-    fn the_exit_keys_are_a_bracketed_exit_then_enter_in_two_input_frames() {
+    fn the_exit_keys_empty_the_line_then_a_bracketed_exit_then_enter_each_in_one_input_frame() {
         use crate::host_protocol::{encode_frame, FrameType};
         let now = SubmitTiming {
             enter_gap: std::time::Duration::ZERO,
@@ -670,6 +670,7 @@ mod b378_tests {
         assert_eq!(
             w.0,
             [
+                encode_frame(FrameType::Input, &crate::pty::empty_input_line_keys()),
                 encode_frame(FrameType::Input, b"\x1b[200~/exit\x1b[201~"),
                 encode_frame(FrameType::Input, b"\r"),
             ]
