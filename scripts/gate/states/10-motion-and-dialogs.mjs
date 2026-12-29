@@ -503,6 +503,11 @@ for (const [theme, width] of [["dark", 1512], ["light", 900]]) {
       await settle(p, 300);
       let sent = await p.evaluate(() => window.__sentKeys ?? []);
       if (JSON.stringify(sent) !== JSON.stringify(["\u001b[B\u001b[B", "\r"])) throw new Error(`b726: the third choice sent ${JSON.stringify(sent)}`);
+      // Claude Code draws the choice's effect; until then the card takes no second action (B911)
+      const chosen = { ...B726_CHROME, body: B726_CHROME.body.map((l) => l.replace("○off", "●on")), options: B726_CHROME.options.map((o) => ({ ...o, selected: o.pos === 2 })) };
+      await p.evaluate(([sessId, s]) => window.dispatchEvent(new CustomEvent("lc-probe-dialog-tui", { detail: { sessionId: sessId, screen: s } })), [sid, chosen]);
+      await settle(p, 500);
+      await mustSeeText(p, "By default: ●on", "the choice's effect");
       await p.evaluate(() => { window.__sentKeys = []; });
       await p.locator("[data-testid='dialog-tui-close']").click();
       await settle(p, 200);
