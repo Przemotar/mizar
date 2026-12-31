@@ -34,7 +34,7 @@ is still working - and nothing tells you which. Mizar keeps them in one window a
 1. Install [Claude Code](https://docs.claude.com/en/docs/claude-code) and sign in. Mizar uses the
    one on your computer; if there is none, or it is signed out, the first window helps with both.
 2. Download Mizar from [Releases](../../releases/latest):
-   - **Windows**: the `.exe`.
+   - **Windows**: the `.exe`. Or with WinGet: `winget install Przemotar.Mizar --source winget`.
    - **macOS** 13 or later, Apple silicon or Intel: the `.dmg`; drag Mizar into Applications. Or with
      Homebrew: `brew install --cask przemotar/tap/mizar`.
    - **Linux** has no installer yet: [build from source](#building-from-source).
