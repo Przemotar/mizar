@@ -145,7 +145,32 @@ fn call_agents() -> Option<Vec<AgentRow>> {
     let claude = crate::path::resolve_claude_path().ok()?;
     let mut cmd = crate::silent_command(&claude.to_string_lossy());
     crate::sessions::spawn_plan::scrub_child_env(&mut cmd);
-    agents_rows(cmd)
+    let mut rows = agents_rows(cmd)?;
+    if let Some(dir) = crate::model::cc_user_dir() {
+        let jobs = dir.join("jobs");
+        settle_first_prompts(&mut rows, |job| {
+            std::fs::read_to_string(jobs.join(job).join("state.json")).ok()
+        });
+    }
+    Some(rows)
+}
+
+/// Claude Code calls a session nobody has written to since it opened `blocked` too ("send a prompt to
+/// start", measured on 2.1.358): nothing of it waits for him, so its row is `idle`. The answer of
+/// `claude agents` does not tell the two apart; the job's own file does, read for the blocked rows only,
+/// once a snapshot.
+fn settle_first_prompts(rows: &mut [AgentRow], job_state: impl Fn(&str) -> Option<String>) {
+    for row in rows.iter_mut().filter(|r| r.state.as_deref() == Some("blocked")) {
+        let text = row.id.as_deref().and_then(&job_state);
+        if text.is_some_and(|t| waits_for_first_prompt(&t)) {
+            row.state = Some("idle".into());
+        }
+    }
+}
+
+fn waits_for_first_prompt(state_json: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(state_json)
+        .is_ok_and(|v| v.get("needs").and_then(|n| n.as_str()) == Some("send a prompt to start"))
 }
 
 /// The one `claude agents --json`: `cmd` is the `claude` to ask (env and folder set by the caller),
@@ -263,6 +288,30 @@ mod tests {
             session_state("dddd4444-0000-4000-8000-000000000004", snap, &[]),
             Some(("working".into(), "agents"))
         );
+    }
+
+    // The night of 31.12: an old conversation opened and never written to stood under "needs you".
+    // Its job file as 2.1.358 writes it, and one that does ask.
+    #[test]
+    fn a_session_that_waits_for_its_first_prompt_asks_nothing() {
+        let fresh = r#"{"state":"working","detail":"(idle \u2014 send a prompt to start)","tempo":"blocked","needs":"send a prompt to start","output":null}"#;
+        assert!(waits_for_first_prompt(fresh));
+        let asks = r#"{"state":"blocked","tempo":"blocked","needs":"pick a fruit, then send a prompt to start over"}"#;
+        assert!(!waits_for_first_prompt(asks));
+        assert!(!waits_for_first_prompt(
+            r#"{"state":"blocked","tempo":"blocked"}"#
+        ));
+        assert!(!waits_for_first_prompt("not json"));
+
+        let mut rows = parse_agents_json(CAPTURED).unwrap();
+        settle_first_prompts(&mut rows, |job| {
+            (job == "bbbb2222")
+                .then(|| fresh.to_string())
+                .or(Some(asks.to_string()))
+        });
+        assert_eq!(rows[1].state.as_deref(), Some("idle"));
+        assert_eq!(rows[2].state.as_deref(), Some("blocked"));
+        assert_eq!(rows[0].state.as_deref(), Some("working"));
     }
 
     // B619: the registry moved after the snapshot (a turn began) - its word, until the next refresh

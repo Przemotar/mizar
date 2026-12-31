@@ -28,7 +28,7 @@ import { SlashCommandPopover, type SlashCommandItem } from "./SlashCommandPopove
 import { activeSlashToken } from "@/lib/slash-token";
 import { activeAtToken, rankPathMatches } from "@/lib/at-token";
 import { SendButton } from "./SendButton";
-import { derivePaneState, usePaneActivityStore } from "@/stores/paneActivityStore";
+import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { useLoginStore } from "@/stores/loginStore";
 import { useCcStartingStore, listenCcStarting } from "@/stores/ccStartingStore";
 import { relayPlaceholder } from "@/lib/subagent-relay";
@@ -41,6 +41,7 @@ import { useComposerStore } from "@/stores/composerStore";
 import { PARKED_EVENT } from "@/stores/heldLineStore";
 import { makeBroadcastSend, makeSend, refusalOutlived } from "./send-message";
 import { useQueuedEdit } from "./use-queued-edit";
+import { useTurnRuns } from "./use-turn-runs";
 import { filterSlashCommands } from "./slash-filter";
 import {
   useAutoGrow,
@@ -109,8 +110,7 @@ function PaneInputImpl({ tab, onShowToolsPopover, relayTo = null }: Props) {
   const menuOpen = usePaneActivityStore((s) => s.menuOpenByTab[tab.tabId] ?? false);
   // words written here while a question is up: the box stays until the keyboard leaves it, emptied or not
   const [writing, setWriting] = useState(false);
-  // read at each sign of the session's activity, drawn again only when it turns
-  const turnRuns = usePaneActivityStore((s) => derivePaneState(tab.status, s.byTab[tab.tabId], Date.now()) === "busy");
+  const turnRuns = useTurnRuns(tab.tabId, tab.status);
   // Audit 2026-11-20: the card that replaces the box may be the sign-in, not a question.
   const signingIn = useLoginStore((s) => Boolean(s.signedOutByTab[tab.tabId]));
   // B183 (7): the card answered, the composer rises back in (4 px + fade, 120 ms) - transform and

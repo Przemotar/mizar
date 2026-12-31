@@ -20,11 +20,14 @@ export const INTERRUPT_RESTORE_WINDOW_MS = 3000;
 export const SUBMIT_SETTLE_MS = 1000;
 
 /** B250 B6: may the text now in the input line be read as Claude Code's rewind of `sentAt`'s send?
- *  Yes once the line was seen empty after the Esc, or when the send had settled before it; never
- *  once a reply to it is in the conversation. */
-export function rewindProven(o: { sentAt: number; escAt: number; sawEmptyAfterEsc: boolean; replied: boolean }): boolean {
+ *  Yes once the line was seen empty after the Esc, when the send had settled before it, or when Claude
+ *  Code had taken this very message by then (`takenAt`: its first sign, B853), for then it had left the
+ *  line: 2.1.358 puts it back before the first look, and an Esc 0.8 s after the send left the bubble
+ *  waiting for good. Never once a reply to it is in the conversation. */
+export function rewindProven(o: { sentAt: number; escAt: number; sawEmptyAfterEsc: boolean; replied: boolean; takenAt?: number }): boolean {
   if (o.replied) return false;
-  return o.sawEmptyAfterEsc || o.escAt - o.sentAt >= SUBMIT_SETTLE_MS;
+  const taken = o.takenAt !== undefined && o.takenAt >= o.sentAt && o.takenAt <= o.escAt;
+  return o.sawEmptyAfterEsc || taken || o.escAt - o.sentAt >= SUBMIT_SETTLE_MS;
 }
 
 /** B250 B6: has an assistant reply followed this bubble? */

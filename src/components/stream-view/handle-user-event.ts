@@ -23,6 +23,7 @@ import {
   claimLocalUserEcho,
   hasPaintedImagesInWindow,
   withoutImageMarkers,
+  recordTime,
 } from "@/lib/message-reducers";
 import { updateCompactCard, type StreamEventContext } from "./event-context";
 import {
@@ -129,8 +130,9 @@ export function handleUserEvent(ctx: StreamEventContext, evt: UserEvent): void {
   // / paste / dims early returns (a message with a picture aged out to "unknown").
   if (sessionId && textBlock && textBlock.type === "text") {
     useMessageDeliveryStore.getState().confirm(sessionId, textBlock.text);
-    // B853: Claude Code has his message - the send's turn is no longer unconfirmed
-    noteSendConfirmed(tab.tabId);
+    // B853: Claude Code has his message - the send's turn is no longer unconfirmed (not a late row of
+    // the turn before, its interrupt marker say)
+    noteSendConfirmed(tab.tabId, recordTime((evt as { timestamp?: unknown }).timestamp));
     // T1875: a queued bubble whose words come back as a user row went in as its own turn: out of the
     // tray, to the end of the conversation.
     const rowText = textBlock.text;

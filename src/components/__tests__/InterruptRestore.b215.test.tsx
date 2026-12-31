@@ -17,6 +17,7 @@ vi.mock("@/lib/tauri", () => ({
 }));
 
 import { registerScreenReader } from "@/lib/pty-screen-registry";
+import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import {
   INTERRUPT_PENDING_TEXT,
   INTERRUPT_RESTORED_TEXT,
@@ -60,11 +61,12 @@ describe("B215: useInterruptRestore", () => {
   });
   afterEach(() => {
     unregister();
+    usePaneActivityStore.setState({ byTab: {} });
     vi.useRealTimers();
   });
 
-  const setup = () => {
-    let messages: RenderedMessage[] = [user("user-local-b", MSG), sys(INTERRUPT_PENDING_TEXT)];
+  const setup = (sentAt = 1, over: Partial<RenderedMessage> = {}) => {
+    let messages: RenderedMessage[] = [{ ...user("user-local-b", MSG), timestamp: sentAt, ...over }, sys(INTERRUPT_PENDING_TEXT)];
     const setMessages = vi.fn((f: RenderedMessage[] | ((p: RenderedMessage[]) => RenderedMessage[])) => {
       messages = typeof f === "function" ? f(messages) : f;
     });
@@ -78,7 +80,7 @@ describe("B215: useInterruptRestore", () => {
     registerPaneTurn("t1", { ...refs, turnStartedAtRef: { current: null }, setTurnState, setSpinnerPhase: vi.fn(), setStuckTurn: vi.fn(), setPtyActivity: vi.fn(), dispatchAuq: vi.fn() });
     turnSignal("t1", { kind: "localSend", now: Date.now() });
     turnSignal("t1", { kind: "interrupt", now: Date.now() });
-    renderHook(() =>
+    const hook = renderHook(() =>
       useInterruptRestore({
         tabId: "t1",
         sessionId: "s1",
@@ -89,7 +91,7 @@ describe("B215: useInterruptRestore", () => {
         setStuckTurn: vi.fn(),
       }),
     );
-    return { get messages() { return messages; }, appendSystemMsg, setTurnState, inserted, refs, done: () => window.removeEventListener("lc-insert-prompt", onInsert) };
+    return { get messages() { return messages; }, appendSystemMsg, setTurnState, inserted, refs, done: () => { hook.unmount(); window.removeEventListener("lc-insert-prompt", onInsert); } };
   };
 
   it("the message comes back to the box, Claude Code's line is emptied and the turn ends", async () => {
@@ -106,6 +108,45 @@ describe("B215: useInterruptRestore", () => {
     expect(paneTurnState("t1").interruptPending).toBe(false);
     expect(h.messages).toEqual([]);
     expect(h.appendSystemMsg).toHaveBeenCalledWith(INTERRUPT_RESTORED_TEXT);
+    h.done();
+  });
+
+  // The night of 31.12, 4 of 4 on Claude Code 2.1.358: an Esc 0.8 s after the send. The rewind was drawn
+  // before the first look at the line, so it was never seen empty, and the send was under a second old.
+  it("an Esc within a second of the send, the text back at once: Claude Code had taken it, so it is a rewind", async () => {
+    vi.setSystemTime(10_000);
+    const h = setup(10_000);
+    usePaneActivityStore.setState({ byTab: { t1: { lastActivityTs: 10_500, lastEndTurnTs: 0, lastUserInputTs: 10_000, sendTakenAt: 10_500 } } });
+    vi.setSystemTime(10_800);
+    typed = MSG;
+    window.dispatchEvent(new CustomEvent("lc-interrupt-sent", { detail: { sessionId: "s1" } }));
+    await vi.advanceTimersByTimeAsync(400);
+    expect(h.inserted).toEqual([MSG]);
+    expect(h.messages).toEqual([]);
+    h.done();
+  });
+
+  it("the same Esc with only an earlier message taken: our text may still wait for its Enter", async () => {
+    vi.setSystemTime(10_000);
+    const h = setup(10_000);
+    usePaneActivityStore.setState({ byTab: { t1: { lastActivityTs: 9_000, lastEndTurnTs: 0, lastUserInputTs: 10_000, sendTakenAt: 9_000 } } });
+    vi.setSystemTime(10_800);
+    typed = MSG;
+    window.dispatchEvent(new CustomEvent("lc-interrupt-sent", { detail: { sessionId: "s1" } }));
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(h.inserted).toEqual([]);
+    h.done();
+  });
+
+  it("a message sent into the turn of one just taken: that sign was not its own", async () => {
+    vi.setSystemTime(10_000);
+    const h = setup(10_000, { midTurn: "queued" });
+    usePaneActivityStore.setState({ byTab: { t1: { lastActivityTs: 10_500, lastEndTurnTs: 0, lastUserInputTs: 10_000, sendTakenAt: 10_500 } } });
+    vi.setSystemTime(10_800);
+    typed = MSG;
+    window.dispatchEvent(new CustomEvent("lc-interrupt-sent", { detail: { sessionId: "s1" } }));
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(h.inserted).toEqual([]);
     h.done();
   });
 

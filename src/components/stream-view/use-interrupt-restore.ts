@@ -17,6 +17,7 @@ import {
   rewindProven,
   withdrawRewoundSend,
 } from "@/lib/interrupt-restore";
+import { usePaneActivityStore } from "@/stores/paneActivityStore";
 import { flushStreamRecordsFor } from "./stream-record-batch";
 import { turnSignal } from "./pane-machine";
 
@@ -49,6 +50,8 @@ export function useInterruptRestore(a: Args): void {
       if (!sent) return;
       const sentText = messageText(sent);
       const escAt = Date.now();
+      // a message sent into a running turn waits its turn: the sign was for the one before it
+      const takenAt = sent.midTurn ? undefined : usePaneActivityStore.getState().byTab[tabId]?.sendTakenAt;
       const until = escAt + INTERRUPT_RESTORE_WINDOW_MS;
       let sawEmptyAfterEsc = false;
       stop();
@@ -68,7 +71,7 @@ export function useInterruptRestore(a: Args): void {
         // B250 B6: our own text waiting for its Enter is not a rewind; a reply means no rewind at all.
         const replied = repliedAfter(latest.current.messages, sent.id);
         if (replied) return stop();
-        if (!rewindProven({ sentAt: sent.timestamp, escAt, sawEmptyAfterEsc, replied })) return;
+        if (!rewindProven({ sentAt: sent.timestamp, escAt, sawEmptyAfterEsc, replied, takenAt })) return;
         stop();
         const cur = latest.current;
         turnSignal(tabId, { kind: "externalEnd", how: "rewound", now: Date.now() });

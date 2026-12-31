@@ -20,6 +20,7 @@ import { interruptMarkerOf } from "./interrupt-marker";
 import { isAsyncLaunchAck, type AgentOutcome } from "./subagent-list";
 import { clockOf } from "./session-changes";
 import { compactDuration } from "@/lib/pane-signal";
+import { INTERRUPT_PENDING_TEXT } from "@/lib/interrupt-restore";
 
 /** The longest error text a row's stat carries (the name before it must still show in a narrow pane). */
 const STAT_MAX = 60;
@@ -199,16 +200,20 @@ export function hookBlockOf(block: ToolBlock): HookBlock | null {
  *  reads "Declined <name>" and the group header "declined a command", not "Ran". A question has
  *  its own declined line (B42), so it is left out. */
 export function isDeclined(block: ToolBlock): boolean {
-  return Boolean(block.result?.isError) && actionKind(block) !== "question" && DECLINED_RE.test(resultText(block));
+  return Boolean(block.result?.isError) && actionKind(block) !== "question" && DECLINED_RE.test(resultText(block)) && !isStoppedByUser(block);
 }
 
 /** B358 (a): a call he stopped with Esc while it ran. MEASURED in real transcripts (2.1.3xx): a
  *  stopped command's result is "<error>Command was aborted before completion</error>", another
  *  tool's "Request was aborted."; never "[Request interrupted by user for tool use]" (that is the
- *  row after it). It is the maintainer's choice, not an error: no red, no "N errors", its stat says "stopped". */
+ *  row after it). It is the maintainer's choice, not an error: no red, no "N errors", its stat says "stopped".
+ *  2.1.358 writes its refusal text there and then takes it back ("Correction to the text above: ..."). */
 const STOPPED_RE = /^\s*(<error>\s*)?(Command was aborted before completion|Request was aborted)\.?\s*(<\/error>)?\s*$/;
+const STOPPED_CORRECTION_RE = /Correction to the text above: this call was stopped while running\b/;
 export function isStoppedByUser(block: ToolBlock): boolean {
-  return Boolean(block.result?.isError) && STOPPED_RE.test(resultText(block));
+  if (!block.result?.isError) return false;
+  const text = resultText(block);
+  return STOPPED_RE.test(text) || (DECLINED_RE.test(text) && STOPPED_CORRECTION_RE.test(text));
 }
 
 /** What Claude Code's "[Request interrupted by user for tool use]" row says, read from the call
@@ -225,12 +230,19 @@ export function interruptRowKind(messages: readonly RenderedMessage[], idx: numb
   if (!msg || msg.role !== "user" || msg.contentBlocks.length !== 1) return null;
   const only = msg.contentBlocks[0]!;
   if (only.type !== "text" || interruptMarkerOf(only.text) !== "tool") return null;
+  let escSent = false;
   for (let i = idx - 1; i >= 0; i -= 1) {
     const prev = messages[i]!;
     if (prev.contentBlocks.length === 0) continue;
+    // Mizar's own row of the same Esc: this row is its confirmation, so it is never dropped
+    if (prev.role === "system" && prev.contentBlocks.every((b) => b.type === "system" && b.text === INTERRUPT_PENDING_TEXT)) {
+      escSent = true;
+      continue;
+    }
     if (prev.role !== "assistant") return null;
     const last = prev.contentBlocks[prev.contentBlocks.length - 1]!;
     if (last.type !== "tool_use") return null;
+    if (escSent) return "stopped";
     if (isDeclined(last)) return "echo";
     return actionKind(last) === "question" ? "echo" : "stopped";
   }
