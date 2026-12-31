@@ -52,6 +52,7 @@ import {
   followedPane,
   freshLeaf,
   freshRemovable,
+  hoverPaneHeader,
   logSince,
   newPaneIds,
   nextPaneToClose,
@@ -574,7 +575,9 @@ async function closeCasePanes(before) {
     if (id === null) return mine.length;
     tried.add(id);
     const pane = id.startsWith("#") ? page.locator(".lc-grid > .lc-pane").last() : page.locator(paneSelector(id)).first();
-    await pane.locator("button[aria-label='Close session']").click({ timeout: 2000 }).catch(() => {});
+    const x = pane.locator("button[aria-label='Close session']");
+    await hoverPaneHeader(x);
+    await x.click({ timeout: 2000 }).catch(() => {});
     await sleep(800);
     // B518: closing a pane asks End / Keep running in background; a case's session ENDS (a kept one
     // would block the next spawn behind the dialog and outlive the run in Claude Code's background).
@@ -1129,7 +1132,9 @@ for (const c of cases) {
         // `hover`: what must be under the pointer first (a row that shows its buttons then); `must`: a click that
         // found nothing fails the case
         if (s.hover) await page.locator(fillPaneSelector(s.hover, paneCss())).last().hover?.({ timeout: 3000 }).catch(() => {});
-        const ok = await page.locator(fillPaneSelector(s.click, paneCss())).last().click({ timeout: 8000 }).then(() => true, () => false);
+        const target = page.locator(fillPaneSelector(s.click, paneCss())).last();
+        await hoverPaneHeader(target);
+        const ok = await target.click({ timeout: 8000 }).then(() => true, () => false);
         res.steps.push(`click ${s.click}: ${ok ? "ok" : "NOT FOUND"}`);
         if (!ok && s.must) res.error ??= `click ${s.click}: not found`;
       } else if (s.resume_copy) {

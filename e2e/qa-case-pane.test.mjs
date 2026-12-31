@@ -14,6 +14,7 @@ import {
   fillPaneSelector,
   freshLeaf,
   freshRemovable,
+  hoverPaneHeader,
   isCommand,
   logSince,
   followedPane,
@@ -284,5 +285,27 @@ describe("the night cases (B936)", () => {
     for (const c of [...night, ...read("docs/qa/b250/CATALOG.json"), ...read("docs/qa/send/CATALOG.json")]) {
       expect(JSON.stringify(c.steps), c.id).not.toMatch(/confirm-choice/);
     }
+  });
+});
+
+// The night of 31.12: six panes of 440 px stayed open after their case, each X missed without a word.
+describe("a pane header's button is clicked with the pointer on the header", () => {
+  const button = (inHeader) => {
+    const did = [];
+    const header = { first: () => header, count: async () => (inHeader ? 1 : 0), hover: async () => did.push("header") };
+    return { did, hover: async () => did.push("button"), locator: () => header };
+  };
+
+  it("hovers the header a button stands in, nothing for a button elsewhere", async () => {
+    const x = button(true);
+    await hoverPaneHeader(x);
+    expect(x.did).toEqual(["header"]);
+    const row = button(false);
+    await hoverPaneHeader(row);
+    expect(row.did).toEqual([]);
+  });
+
+  it("leaves a driver without a pointer alone", async () => {
+    await expect(hoverPaneHeader({ locator: () => { throw new Error("xpath is not CSS"); } })).resolves.toBeUndefined();
   });
 });

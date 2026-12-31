@@ -17,6 +17,16 @@ export function shouldClickRow({ sinceClickMs, newPanes, againMs = CLICK_AGAIN_M
   return newPanes === 0 && sinceClickMs >= againMs;
 }
 
+/** Puts the pointer on the pane header `button` stands in, if it stands in one. In a pane under 560 px the
+ *  header's buttons take a click only while the header is hovered (pane.css), as a person's pointer does on its
+ *  way; a scripted click does not, and six panes stayed open behind a silent miss. A driver with no pointer
+ *  (macOS) has no `hover` and clicks without one. */
+export async function hoverPaneHeader(button) {
+  if (typeof button.hover !== "function") return;
+  const header = button.locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' lc-pane-header ')]").first();
+  if ((await header.count().catch(() => 0)) > 0) await header.hover({ timeout: 2000 }).catch(() => {});
+}
+
 /** The panes in the grid now that were not there when the case began (in grid order); null when
  *  either read failed - unknown, never "all of them" or "none". */
 export function newPaneIds(before, now) {

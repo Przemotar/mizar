@@ -219,12 +219,22 @@
         "wait_ms": 800
       },
       {
+        "expect_eval": "document.querySelector('[data-testid=session-inbox] [data-testid=sidebar-session-row][data-minimized=\"1\"]')?.dataset.attention === 'quiet' && 'asks nothing'",
+        "what": "unfolded, the session nobody wrote to since it opened is at rest: it does not say it needs him",
+        "timeout_s": 3
+      },
+      {
         "click": "[data-testid=session-inbox] [data-testid=sidebar-session-row][data-minimized=\"1\"]",
         "must": true
       },
       {
         "wait_ms": 15000,
         "shot": "opened"
+      },
+      {
+        "expect_eval": "!$PANE.querySelector('[data-testid=composer-stop]') && 'no Stop'",
+        "what": "the opened idle pane offers no Stop",
+        "timeout_s": 15
       },
       {
         "send": "Reply with exactly one word: mango"

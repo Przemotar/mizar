@@ -507,16 +507,20 @@
     "id": "C33",
     "area": "interrupt",
     "title": "Esc in the middle of a running command",
-    "why": "The interrupt path: src/lib/interrupt-target.ts, the interrupted Bash row, CC's 'Interrupted' mark rendered as a quiet line (CHANGELOG 0.1.35), the turn state settled by src/components/stream-view/use-turn-watchdog.ts.",
+    "why": "The interrupt path: src/lib/interrupt-target.ts, the interrupted Bash row, CC's 'Interrupted' mark rendered as a quiet line (CHANGELOG 0.1.35), the turn state settled by src/components/stream-view/use-turn-watchdog.ts. The first Esc only asks (B391), so the case presses it twice; from 1.11 until 31.12 it pressed once, stopped nothing and passed.",
     "setup": "base",
     "steps": [
-      {"send": "Run `sleep 30` with the Bash tool (not in the background), then reply 'finished'."},
-      {"wait_for": "sleep 30"},
+      {"send": "Run exactly this with the Bash tool, in the foreground: node -e \"setTimeout(() => {}, 30000)\" . Then reply 'finished'."},
+      {"answer_if_card": "Yes"},
       {"wait_ms": 4000},
       {"key": "esc"},
-      {"wait_ms": 3000},
+      {"wait_ms": 400, "shot": "asked"},
+      {"expect_eval": "$PANE.querySelector('[data-testid=esc-confirm]')?.textContent", "what": "the first Esc asks", "timeout_s": 3},
+      {"key": "esc"},
+      {"expect_eval": "!/Working \\d/.test($PANE.textContent) && /interrupted/i.test($PANE.textContent) && !/Declined/.test($PANE.textContent) && 'stopped'", "what": "the second Esc stops the turn", "timeout_s": 10},
       {"send": "Say hi in one word."},
-      {"wait_for": "· done \\d"}
+      {"wait_for": "· done \\d", "must": true},
+      {"expect_eval": "!/(^|\\n)\\s*finished\\s*(\\n|$)/.test($PANE.innerText) && 'never finished'", "what": "the stopped turn gave no answer", "timeout_s": 3}
     ],
     "expect": "Within a second of Esc the pane leaves 'working'; the Bash row shows interrupted; a quiet 'Interrupted' line (not a red error); no 'Interrupt sent - waiting for confirmation' left hanging; the next message gets a normal reply.",
     "cost": "S"
@@ -525,16 +529,21 @@
     "id": "C34",
     "area": "interrupt",
     "title": "Esc right after sending, then an edited resend",
-    "why": "B215: Esc before any reply makes CC rewind the turn and put the text back into ITS input; the launcher kept 'Interrupt sent - waiting for confirmation', and the edited resend was glued to the restored text. src/lib/interrupt-restore.ts, src/components/stream-view/use-interrupt-restore.ts.",
+    "why": "B215: Esc before any reply makes CC rewind the turn and put the text back into ITS input; the launcher kept 'Interrupt sent - waiting for confirmation', and the edited resend was glued to the restored text. src/lib/interrupt-restore.ts, src/components/stream-view/use-interrupt-restore.ts. The first Esc only asks (B391), so the case presses it twice; from 1.11 until 31.12 it pressed once, stopped nothing and passed.",
     "setup": "base",
     "steps": [
-      {"send": "Write the numbers 1 to 200, one per line."},
-      {"wait_ms": 400},
+      {"type": "Write the numbers 1 to 200, one per line."},
+      {"key": "enter"},
+      {"wait_ms": 700},
       {"key": "esc"},
-      {"wait_ms": 2500},
-      {"key": "ctrl-u"},
+      {"wait_ms": 100},
+      {"key": "esc"},
+      {"expect_box": "1 to 200", "timeout_s": 6},
+      {"expect_eval": "![...$PANE.querySelectorAll('.lc-user-msg')].some((b) => /1 to 200/.test(b.textContent)) && 'bubble gone'", "what": "the rewound message left the conversation", "timeout_s": 5},
+      {"wait_ms": 500, "shot": "back-in-the-box"},
       {"send": "Write the numbers 1 to 5, one per line."},
-      {"wait_for": "· done \\d"}
+      {"wait_for": "· done \\d", "must": true},
+      {"expect_eval": "(() => { const b = [...$PANE.querySelectorAll('.lc-user-msg')].map((x) => x.textContent); return b.length === 1 && /1 to 5,/.test(b[0]) && !/1 to 200/.test(b[0]) && 'one bubble, alone'; })()", "what": "the edited resend went once, alone"}
     ],
     "expect": "After Esc the first bubble goes and its text is back in Coorbit's composer (as CC does in its own input); the resend goes once, alone (no glued '...per line.Write the numbers...', no queued duplicate in the tray); the reply is 1 to 5.",
     "cost": "S"

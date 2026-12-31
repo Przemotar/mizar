@@ -22,6 +22,7 @@ import { OUT } from "../gate/env.mjs";
 import { convo } from "../gate/fixtures.mjs";
 import { step, spawnAgent, settle } from "../gate/harness.mjs";
 import { longConvo, emit } from "../gate/helpers.mjs";
+import { hoverPaneHeader } from "../../e2e/qa-case-pane.mjs";
 
 const NAMES = ["alpha", "beta", "repo", "sandbox"];
 const CPU = Number(process.env.PERF_CPU ?? 1);
@@ -328,6 +329,7 @@ await step("perfw-window-dark", {
       // the header's minimize button sends pane 2 to the dock, its sidebar row brings it back.
       const toDock = p.locator(".lc-grid > .lc-pane").nth(1).locator("[aria-label='Minimize this pane to the dock']").first();
       if (await toDock.count()) {
+        await hoverPaneHeader(toDock);
         rows.push(await timed(p, cdp, "pane to dock (Minimize)", () => toDock.click()));
         const back = p.locator("[data-testid='sidebar-session-row'][data-minimized='1']").first();
         if (await back.count()) rows.push(await timed(p, cdp, "pane from dock (sidebar row)", () => back.click()));

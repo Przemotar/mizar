@@ -15,6 +15,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OUT } from "../gate/env.mjs";
 import { step, settle } from "../gate/harness.mjs";
+import { hoverPaneHeader } from "../../e2e/qa-case-pane.mjs";
 
 const CPU = Number(process.env.PERF_CPU ?? 1);
 const CLOSE_MS = Number(process.env.CLOSE_MS ?? 4000);
@@ -58,6 +59,7 @@ await step(`perf-close-focus-x${CPU}`, {
       const panes = p.locator(".lc-grid > .lc-pane");
       // the pane he was in is the one he closes: make the last one active first
       await panes.last().locator("[data-testid='composer']").first().click();
+      await hoverPaneHeader(panes.last().getByRole("button", { name: "Close session" }));
       await settle(p, 800);
       const t0 = await p.evaluate(() => { window.__hit = []; for (const t of ["pointerdown", "mousedown", "pointerup", "click", "focusin"]) document.addEventListener(t, (e) => window.__hit.push(`${t}@${Math.round(performance.now())}:${e.target?.tagName}.${String(e.target?.className).slice(0, 40)}`), { capture: true }); return performance.now(); });
 

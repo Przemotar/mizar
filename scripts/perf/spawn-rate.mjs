@@ -18,6 +18,7 @@ import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
 import { auditBinaryPath, auditConfigDir, backgroundWindowEnv, mainLauncherPids, scratchRoot, stopByPid } from "../../e2e/audit-instance.mjs";
 import { ccProjectSlug } from "../../e2e/cc-project-slug.mjs";
+import { hoverPaneHeader } from "../../e2e/qa-case-pane.mjs";
 
 if (process.platform !== "win32") {
   console.error("spawn-rate: Windows only (a job object counts the processes)");
@@ -166,6 +167,7 @@ try {
   for (let i = 0; i < panes + 2; i++) {
     const close = page.locator(".lc-grid > .lc-pane").last().locator("button[aria-label='Close session']");
     if (!(await close.count())) break;
+    await hoverPaneHeader(close);
     await close.click().catch(() => {});
     await sleep(800);
     await page.locator("[data-testid=confirm-choice-end], [data-testid=confirm-confirm]").first().click({ timeout: 2000 }).catch(() => {});
