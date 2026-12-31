@@ -111,7 +111,7 @@ describe("B215: useInterruptRestore", () => {
     h.done();
   });
 
-  // The night of 31.12, 4 of 4 on Claude Code 2.1.358: an Esc 0.8 s after the send. The rewind was drawn
+  // The night of 31.12, 3 of 3 on Claude Code 2.1.358: an Esc 0.8 s after the send. The rewind was drawn
   // before the first look at the line, so it was never seen empty, and the send was under a second old.
   it("an Esc within a second of the send, the text back at once: Claude Code had taken it, so it is a rewind", async () => {
     vi.setSystemTime(10_000);
